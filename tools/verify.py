@@ -44,7 +44,11 @@ def decryption():
     with tempfile.TemporaryDirectory() as t:
         bad = run('decrypt_controller.py', str(R / 'firmware/controller'), t)
         if bad: return bad
+        from decrypt_controller import encrypt
         new = sorted(pathlib.Path(t).iterdir())
+        for p in new:                                 # and encrypting them again gives KingSong's files
+            if p.suffix == '.bin' and encrypt(p.read_bytes()) != (R / 'firmware/controller' / p.name.replace('-decrypted', '')).read_bytes():
+                return [f'encrypting again differs: {p.name}']
         return [f'differs: {p.name}' for p in new if not (q := R / 'firmware/controller' / p.name).exists() or not filecmp.cmp(p, q, False)] \
             or ([] if new else ['nothing was decrypted'])
 
@@ -83,12 +87,15 @@ def run(script, *args):
     return [] if r.returncode == 0 else (r.stdout + r.stderr).strip().split('\n')[-6:]
 
 
-# The display source is made afresh, so this does not touch or test an edited copy
+# The source is made afresh, so this does not touch or test an edited copy
 def rebuilding():
-    """Source made from the display file builds to the same file again."""
+    """Source made from the display, controller and battery files builds to the same files again."""
+    bad = []
     with tempfile.TemporaryDirectory() as t:
-        src = str(pathlib.Path(t) / 'display.s')
-        return run('reassemble.py', src) or run('build_display.py', src, str(pathlib.Path(t) / 'display.bin'), '--same')
+        for part in PARTS:
+            src = str(pathlib.Path(t) / f'{part}.s')
+            bad += run('reassemble.py', part, src) or run('build_firmware.py', part, src, str(pathlib.Path(t) / f'{part}.bin'), '--same')
+    return bad
 
 
 CHECKS = {
@@ -97,11 +104,13 @@ CHECKS = {
     'Controller model': lambda: run('controller_model.py'), 'Battery model': lambda: run('bms_model.py'),
     'Display model': lambda: run('display_model.py'), 'Tilt-back, 20 versions': lambda: run('emulate_tiltback.py'),
     'Serial number check': lambda: run('check_serial.py', '--test'), 'Phone, controller and battery': lambda: run('battery_link.py'),
+    'Starting values of RAM': lambda: run('ram_values.py'),
 }
 
 
-# This one needs a 1 GB toolchain that nothing else uses
-if (R / '.tools/arm-gnu/bin').exists(): CHECKS['Rebuilding'] = rebuilding
+# These need a 1 GB toolchain that nothing else uses
+if (R / '.tools/arm-gnu/bin').exists():
+    CHECKS |= {'Rebuilding': rebuilding, 'Rebuilding with moved code': lambda: run('test_rebuild.py', '--fresh')}
 
 
 # Time one check and turn a crash into a failure

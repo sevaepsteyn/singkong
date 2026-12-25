@@ -5,8 +5,9 @@ commands and setup are in [docs/tools.md](docs/tools.md).
 
 ## Rules
 - **Never commit KingSong's firmware.** `firmware/**/*.bin` is ignored by git; do not force-add it. Do not delete the local copies either.
+  The source in `rebuild/` builds to the same files, so it is ignored too. Share changes to it as a diff.
 - **Do not edit `analysis/` by hand.** `tools/ghidra/run.sh` generates it.
-- **Run `.venv/bin/python tools/verify.py` after any change.** It takes about 10 seconds, works offline and must pass.
+- **Run `.venv/bin/python tools/verify.py` after any change.** It takes about 25 seconds, works offline and must pass.
 - Only `fetch_firmware.py` and `fetch_release_notes.py` contact KingSong's server. Run them only when needed.
 
 ## Document every finding

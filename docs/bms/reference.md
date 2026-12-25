@@ -98,6 +98,12 @@ reset. The bootloader (`KSS16+Boot`) should then take over. No signature check i
 see [bms/bootloader.md](bootloader.md).
 How an update gets here from the phone is in [updates.md](../updates.md#battery-update).
 
+## Rebuilding
+2.19 can be rebuilt from source to the same bytes: see [rebuilding.md](../rebuilding.md). Read in the code of 2.19:
+- `0x08009660` jumps by a table placed after the call: a count, one byte for each case, one for the rest. 10 places use it.
+- The table at `0x08012036` (4 bytes for each entry) is read by `0x0800D91C` without a check of the entry number.
+- `0x08004300` holds a number (`0x145519B5`) that nothing was found to use.
+
 ## Open questions
 - Exact microcontroller and SPI battery chip (candidates in [bms/chips.md](chips.md)).
 - Full decode of commands `90`-`E7`. Which ones a phone can send is in [controller/reference.md](../controller/reference.md#commands-passed-on-to-the-battery).

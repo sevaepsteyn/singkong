@@ -180,6 +180,23 @@ Addresses are for 2.55. Function names are not in the file. In the code, 4096 = 
 | Bluetooth commands; diagnostic mode; status messages | `08010350`; `0801633c`; `0800a0f8` |
 | Battery messages; polling and fault flags; sending | `0801af94`; `08009030`; `08014800` |
 
+## Header
+At `08008300`, always at the same place. The names are KingSong's, from the parameter table; the uses marked "likely" are inferred.
+
+| Address | Name | In 2.55 | Use |
+|---|---|---|---|
+| `08008300` | none | `08019CF5` | First-run function. It writes to `08008304` and `08016bc0` clears this pointer (read in the code, not run) |
+| `08008304` | none | Blank | Written by the first-run function, likely the chip-ID sum as in the [display](../display/reference.md#chip-lock) |
+| `08008308` | `APPVERSION` | `20211027` (hex) | The same in the display, so not the 2.55 version |
+| `08008310` | `RUNOKFLG` | `268479DF` | |
+| `08008314` | `APPSIZE` | 0 | Length covered by the checksum. Filled in only in 2.37 |
+| `08008318` | `APPCRCCODE` | `12345678` | Checksum. Filled in only in 2.37: see [encryption.md](encryption.md#how-we-know-the-key-is-right) |
+| `0800831C` | `APPCRCCHECK` | `268479DF` | |
+
+A changed program should leave these fields as they are (likely safest: 19 of 20 files have no size or checksum).
+The starting values of RAM hold 7 pointers into the program: see [rebuilding.md](../rebuilding.md#things-that-would-have-gone-wrong).
+
 ## Not known
+- Whether the bootloader uses the size and checksum in the header.
 - Charging, calibration, lights and parts of the battery messages were only skimmed.
 - How the controller accepts its own updates: that is in the bootloader, which has not been seen.

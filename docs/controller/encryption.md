@@ -18,6 +18,7 @@ To repeat it, run `python3 tools/decrypt_controller.py`. It needs only Python an
 | Check | Result |
 |---|---|
 | Built-in checksum, 2.37 | Matches exactly: `0x85C8EF8A` over 96,944 bytes. The other 19 files leave this field unfilled |
+| The other way | Encrypting the decrypted files again gives all 20 published files exactly (`verify.py`) |
 | Startup addresses | Valid in all 20; every file starts at `0x800820D` |
 | Model name | All 20 contain `KS-S16P` (`KS-S16PB` in the `KS-S16PB` build) |
 | Parameter names | Readable in all 20, such as `VehicleSpeed` and `LimitSpeed` |

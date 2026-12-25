@@ -128,5 +128,8 @@ The checksum is trivial to recompute. A flash dump from one wheel may therefore 
 - No key or controller-decryption code was found in the display.
 - Controller 2.55 passes update messages on to the display from Bluetooth. See [updates.md](../updates.md#display-update).
 
+## Rebuilding
+1.13 can be rebuilt from source to the same bytes: see [rebuilding.md](../rebuilding.md). The header at `0x08004300` must stay at its address.
+
 ## Not covered
 Individual light effects in detail, the audio spectrum maths, PA0-PA2 wiring, and the bootloader.

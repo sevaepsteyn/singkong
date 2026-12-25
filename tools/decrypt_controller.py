@@ -17,6 +17,12 @@ def decrypt(data):
                           input=data, stdout=subprocess.PIPE, check=True).stdout
 
 
+# The reverse: gives KingSong's published file again
+def encrypt(data):
+    return subprocess.run(['openssl', 'enc', '-e', '-aes-256-cbc', '-nopad', '-K', KEY, '-iv', '0' * 32],
+                          input=data, stdout=subprocess.PIPE, check=True).stdout
+
+
 def check(b):
     """Return the checksum result; raise if this does not look like a controller image."""
     sp, reset = struct.unpack_from('<2I', b)

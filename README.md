@@ -109,6 +109,7 @@ Every project, page, datasheet and tool used is listed in [sources.md](docs/sour
 - Whether the Bluetooth connection itself keeps strangers out.
 - Whether KingSong's update tool resets saved battery limits.
 - Whether the battery chips cut off on cell voltage by themselves.
+- Whether a rebuilt or changed program would be accepted and work. Building one gives [KingSong's exact files](docs/rebuilding.md); none was loaded.
 - The exact SPI battery chip and microcontrollers.
 
 Each page lists its own smaller questions.

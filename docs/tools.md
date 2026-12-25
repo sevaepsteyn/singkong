@@ -15,7 +15,7 @@ This downloads the files from KingSong's server (5 MB with the decrypted copies)
 and then checks everything. Decrypting needs the `openssl` command. If KingSong removes a file, it cannot be replaced from here, so keep your copies.
 
 `verify.py` works offline and changes nothing. It checks the files, decryption and documentation links, and re-runs every
-result the emulator scripts give. It takes about 10 seconds. Run it after any change.
+result the emulator scripts give. It takes about 25 seconds, or 10 without the Arm toolchain, when it skips the [rebuilding](#rebuilding) checks. Run it after any change.
 
 Ghidra and Java are only needed to decompile. If `.tools/` is missing, it needs Ghidra 12.2 and JDK 25. On an ARM Mac, Ghidra's decompiler must be built from its bundled source.
 `.venv/` and `.tools/` (1.2 GB) can both be deleted and recreated.
@@ -89,19 +89,22 @@ instructions of a display function:
 | Controller (decrypted) | `0x8008000` |
 
 ## Rebuilding
-What works and what to watch out for is in [rebuilding.md](rebuilding.md). The source is not in git, because it holds KingSong's whole program.
+What works and what to watch out for is in [rebuilding.md](rebuilding.md). `PART` is `display` (1.13), `controller` (2.55) or `bms` (2.19).
+The source is not in git, because it holds KingSong's whole program.
 
 | Task | Command |
 |---|---|
-| Make the source of display 1.13, in `rebuild/display/1.13/display.s` | `.venv/bin/python tools/reassemble.py` |
-| Build it and compare with KingSong's file | `.venv/bin/python tools/build_display.py` |
-| Check that code can be added without breaking the rest (25 seconds) | `.venv/bin/python tools/test_display_rebuild.py` |
+| Make the source, in `rebuild/PART/VERSION/PART.s` | `.venv/bin/python tools/reassemble.py PART` |
+| Build it and compare with KingSong's file | `.venv/bin/python tools/build_firmware.py PART` |
+| Check that code can be added without breaking the rest | `.venv/bin/python tools/test_rebuild.py` |
+| Check the packing of the starting values of RAM, on all files | `.venv/bin/python tools/ram_values.py` |
 
-This needs the [Arm GNU toolchain](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads) 14.2.Rel1 (`arm-none-eabi`), unpacked in
-`.tools/arm-gnu/` (1 GB). Results go to `build/` next to the source.
+Building needs the [Arm GNU toolchain](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads) 14.2.Rel1 (`arm-none-eabi`), unpacked in
+`.tools/arm-gnu/` (1 GB). Results go to `build/` next to the source. The controller is also written in its encrypted form.
 `reassemble.py` does not overwrite a source that exists. To share a change, share the difference (`diff -u`), not the file.
 
 Names in the source keep the original address: `F_08004bd4` is `FUN_08004bd4` in `decompiled.c`. After an edit the real address can differ.
+What the scripts know about each file, such as where its tables are, is in `tools/images.py`. Add an entry there for another version.
 
 ## Where the files came from
 KingSong's own server, `https://www.kingsong.site/index.php/api/`. Its address was found by reading KingSong's SoftTuner Android app: see
