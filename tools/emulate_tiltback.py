@@ -19,7 +19,9 @@ V = {  # function, then variable addresses, read from each version's decompiled 
 }
 
 
+# One controller version in an emulator, with its tilt-back function ready to run
 class Tilt:
+    # Load the program and starting memory. Normal conditions: 80 V, 50 km/h limit, no temperature or sensor reduction.
     def __init__(self, ver):
         import json
         c = V[ver]; d = R / f'analysis/controller/{ver}'
@@ -32,11 +34,13 @@ class Tilt:
         self.set(temp=76000, hall=76000, volts=8000, pwm=0, speed=0, limit=50000)
         if self.c['pwmset']: self.set(pwmset=85)
 
+    # Write or read variables by the names used in V
     def set(self, **k):
         for n, v in k.items(): self.u.mem_write(self.c[n], struct.pack('<i', v))
 
     def get(self, n): return struct.unpack('<i', self.u.mem_read(self.c[n], 4))[0]
 
+    # Run the function n times (100 = 1 second) and return the pedal tilt in degrees
     def step(self, n=1):
         for _ in range(n):
             self.u.reg_write(UC_ARM_REG_SP, 0x2001ff00); self.u.reg_write(UC_ARM_REG_LR, 0x8070001)
@@ -65,6 +69,7 @@ if __name__ == '__main__':
     print('\n2.55: working speed limit for a 50 km/h setting (battery volts: km/h)')
     print('  ' + '  '.join(f'{v}V: {(lambda t: (t.set(volts=v * 100), t.step(), t.get("eff"))[2])(Tilt("2.55")) / 1000:.1f}' for v in (84, 71, 70, 68, 66, 64, 62, 60)))
     print('\nSpeed at which tilt-back starts, to the nearest 0.5 km/h above (limit 200 = turned off, 2.54 and later)')
+    # Lowest speed at which the pedals move, tried in steps of 0.5 km/h
     def start(v, lim, volts):
         for sp in range(20000, 110000, 500):
             t = Tilt(v); t.set(limit=lim * 1000, volts=volts * 100, speed=sp)

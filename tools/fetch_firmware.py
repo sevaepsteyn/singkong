@@ -19,6 +19,7 @@ VISITOR = '5f55e6639dda1'                             # fixed ID the app uses fo
 OTHER_MODEL = {'KS-S16PMT', 'KS-S14DISdb'}            # listed with the S16 Pro's files, but appear to be for other wheels
 
 
+# Get one file, only from KingSong's server over HTTPS
 def download(url):
     p = urllib.parse.urlparse(url)
     if (p.scheme, p.hostname) != ('https', 'www.kingsong.site'): raise ValueError(f'unexpected address {url}')
@@ -41,6 +42,7 @@ def ask(request, **extra):
     return d['data']
 
 
+# Make a name from the server safe to use as a file name
 def safe(text): return re.sub(r'[^A-Za-z0-9+_-]', '_', str(text))
 
 
@@ -118,6 +120,7 @@ def get(row, dst, check):
     return True, 'downloaded'
 
 
+# Go through the chosen parts: look for new versions, or check and download the listed files
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('parts', nargs='*', metavar='part', help='controller, bms or display')

@@ -10,6 +10,7 @@ NAMES = ['KS-S16P', 'KS-S16Pt', 'KS-S16Pdb', 'KS-S16PB', 'KS-S16Pdig', 'KS-S16']
 DEFAULT = pathlib.Path(__file__).resolve().parent.parent / 'firmware/controller/release-notes.json'
 
 
+# Get the notes for one firmware name; raises an error if there are none
 def fetch(name):
     f = dict(firmwareName=name, firmwareVersion='0', apiversions='1.39', lang='en', key='')
     r = urllib.request.Request(URL, urllib.parse.urlencode(f).encode(), {'User-Agent': 'firmware-notes/1.0'})
@@ -22,6 +23,7 @@ def fetch(name):
     return notes
 
 
+# Get all of them first, then replace the saved file in one go
 def main():
     dst = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT
     out = {}

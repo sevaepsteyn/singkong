@@ -4,6 +4,7 @@ d = sys.argv[1]; P = collections.defaultdict(list); missing = False
 for r in json.load(open(d + '/params.json')):
     a = int(r['address'], 16)
     if a not in P[r['name']]: P[r['name']].append(a)          # a name can belong to more than one variable
+# Each line: variable address, kind of use, address of the instruction, function
 R = [l.rstrip('\n').split('\t') for l in open(d + '/ramrefs.tsv')]
 for w in sys.argv[2:]:
     try: found = P[w] if w in P else [int(w, 16)]

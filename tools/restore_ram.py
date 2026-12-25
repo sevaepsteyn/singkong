@@ -29,6 +29,7 @@ def scatter(b):
     return best
 
 
+# Run the program's own start-up copy routines and return the memory they fill in
 def restore(b):
     rows = scatter(b)
     if not rows:

@@ -1,6 +1,7 @@
 """Print decompiled functions: python3 tools/showfn.py <analysis dir> <address or name> ..."""
 import re, sys
 t = open(sys.argv[1] + '/decompiled.c').read()
+# Gives: text before the first function, then address, name and code of each one in turn
 parts = re.split(r'\n/\* ==== (\S+) (\S+) ==== \*/\n', t)
 for w in sys.argv[2:]:
     hit = False

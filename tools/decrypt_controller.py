@@ -11,6 +11,7 @@ KEY = '11965c6c2a7d1a182b4ce22745d948bde2abca7f36e2b24a4bb23a292acf293f'
 BASE = 0x8008000
 
 
+# Decrypt one file with the openssl command
 def decrypt(data):
     return subprocess.run(['openssl', 'enc', '-d', '-aes-256-cbc', '-nopad', '-K', KEY, '-iv', '0' * 32],
                           input=data, stdout=subprocess.PIPE, check=True).stdout
@@ -31,6 +32,7 @@ def check(b):
     return 'matches'
 
 
+# Decrypt and check every .bin file, then write the list of hashes
 def main():
     fw = pathlib.Path(__file__).resolve().parent.parent / 'firmware'
     src = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else fw / 'controller'

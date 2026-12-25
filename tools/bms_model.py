@@ -25,6 +25,7 @@ class OutputSwitch:
     def __init__(self):
         self.wait = 6
 
+    # One pass. Returns 'off' when the output has to be switched off, otherwise None
     def step(self, faults, in_use):
         if in_use > 0 or not must_switch_off_output(faults):
             self.wait = 6
@@ -42,12 +43,14 @@ class CellCheck:
         self.count = dict(high=0, high_warn=0, low=0, low_warn=0)
         self.faults, self.warnings = set(), set()
 
+    # Count a bad reading; set the flag once there have been enough
     def _count(self, name, group, flag):
         if self.count[name] < 80:
             self.count[name] += 2                     # 40 bad readings, about 10 seconds
         else:
             group.add(flag)
 
+    # One pass, with the highest and lowest cell voltage in millivolts
     def step(self, highest, lowest):
         if highest > 4300: self._count('high', self.faults, 'cell_high')
         if highest > 4280: self._count('high_warn', self.warnings, 'cell_high')
@@ -72,6 +75,7 @@ def cells_to_drain(cells, in_use, start=3600.0, difference=20.0):
 
 # ---- KingSong's code --------------------------------------------------------------------------------------------------
 
+# KingSong's BMS 2.19 program in an emulator. The numbers below are addresses in that program.
 class Battery:
     def __init__(self):
         root = pathlib.Path(__file__).resolve().parent.parent
@@ -81,16 +85,20 @@ class Battery:
         u.mem_write(0x20000000, (root / 'analysis/bms/2.19/ram.bin').read_bytes()[:0x20000])
         self.call(0x800CDFC)                          # load the default limits
 
+    # Run the function at address a until it returns. The return address 0x803F000 is an empty spot used as a stop sign.
     def call(self, a):
         self.u.reg_write(UC_ARM_REG_SP, 0x2001FF00); self.u.reg_write(UC_ARM_REG_LR, 0x803F001)
         self.u.emu_start(a | 1, 0x803F000, count=1_000_000)
         assert self.u.reg_read(UC_ARM_REG_PC) == 0x803F000, 'did not return'
         return self.u.reg_read(UC_ARM_REG_R0)
 
+    # Write or read a variable; fmt is a struct code: B = 1 byte, H = 2, I = 4
     def put(self, a, fmt, v): self.u.mem_write(a, struct.pack('<' + fmt, v))
     def get(self, a, fmt): return struct.unpack('<' + fmt, self.u.mem_read(a, struct.calcsize(fmt)))[0]
 
 
+# Give both versions the same random faults, step by step, and count the differences. Same idea in check_cells and
+# check_balancing.
 def check_output_switch(rnd, runs=300, steps=40):
     bad = offs = 0
     for _ in range(runs):
@@ -134,6 +142,7 @@ def check_old_version():
     u = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
     u.mem_map(0x8000000, 0x40000); u.mem_write(0x8003000, (root / 'firmware/bms/KSS16+A_v191_id853.bin').read_bytes())
     u.mem_map(0x20000000, 0x20000); u.mem_write(0x20000000, (root / 'analysis/bms/1.91/ram.bin').read_bytes()[:0x20000])
+    # Called before every instruction: notes which switch is turned off, then skips that routine
     def on_code(uc, address, size, _):
         if address == 0x80115C4:                      # "switch off" routine: 1 = charge, 2 = output
             hits.append(uc.reg_read(UC_ARM_REG_R0)); uc.reg_write(UC_ARM_REG_PC, uc.reg_read(UC_ARM_REG_LR))
@@ -145,6 +154,7 @@ def check_old_version():
     return hits
 
 
+# See check_output_switch. Voltages are chosen around the limits, where mistakes would show.
 def check_cells(rnd, runs=60, steps=260):
     bad = 0
     for _ in range(runs):
@@ -158,6 +168,7 @@ def check_cells(rnd, runs=60, steps=260):
     return runs * steps, bad
 
 
+# See check_output_switch. Compares which cells are drained.
 def check_balancing(rnd, runs=2000):
     b = Battery(); bad = used = 0
     b.put(0x20000650, 'I', 36000); b.put(0x20000654, 'I', 200); b.put(0x200005E0, 'B', 0)

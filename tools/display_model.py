@@ -20,6 +20,7 @@ SCREEN = 0x20001A54                                   # 16 rows of 16 dots
 
 # ---- readable version -------------------------------------------------------------------------------------------------
 
+# Build a message the way the controller does: start mark, 15 data bytes, sum
 def make_frame(data):
     data = bytes(data).ljust(15, b'\0')
     return b'\xa5\x55' + data + struct.pack('<H', sum(data))
@@ -40,6 +41,7 @@ def find_message(raw):
 
 # ---- KingSong's code --------------------------------------------------------------------------------------------------
 
+# KingSong's display 1.13 program in an emulator
 class Display:
     def __init__(self):
         u = self.u = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
@@ -48,16 +50,19 @@ class Display:
         for a, n in ((0x40000000, 0x30000), (0x42000000, 0x600000), (0xE000E000, 0x1000)):
             u.mem_map(a, n)                           # hardware registers: plain memory here
 
+    # Run the function at this address until it returns. The return address 0x803F000 is an empty spot used as a stop sign.
     def call(self, address):
         self.u.reg_write(UC_ARM_REG_SP, 0x2001FF00); self.u.reg_write(UC_ARM_REG_LR, 0x803F001)
         self.u.emu_start(address | 1, 0x803F000, count=5_000_000)
         assert self.u.reg_read(UC_ARM_REG_PC) == 0x803F000, 'did not return'
 
+    # Hand over raw bytes as if they had just arrived. Returns 1 if the program marks a message as ready.
     def receive(self, raw):
         self.u.mem_write(0x40020000, struct.pack('<I', 0x2000))       # "transfer finished"
         self.u.mem_write(READY, b'\0'); self.u.mem_write(RAW, raw.ljust(24, b'\0')); self.call(RECEIVE)
         return self.u.mem_read(READY, 1)[0]
 
+    # Run the main loop, repeating the message every 5 passes, and return the 16 rows of the screen
     def show(self, data, passes=1):
         for i in range(passes):
             if i % 5 == 0:
@@ -66,10 +71,12 @@ class Display:
         return struct.unpack('<16H', self.u.mem_read(SCREEN, 32))
 
 
+# Turn the rows into text: # is a lit dot
 def picture(rows):
     return [''.join('#' if r >> x & 1 else '.' for x in range(16)) for r in rows]
 
 
+# Data bytes of a live status message; see docs/display/reference.md for each byte
 def status(screen=2, speed=0, battery=(80, 80), percent=True, charging=False, page=0, error=0, icons=0, amps=0, volts=0, options=1):
     return [1, screen, speed, battery[0] | percent << 7, battery[1] | charging << 7, page, error, 0, icons, amps, volts, 0, 7, options, 0]
 

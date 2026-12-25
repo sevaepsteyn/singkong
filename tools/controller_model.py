@@ -15,6 +15,7 @@ def div(a, b):
     return abs(a) // b * (1 if a > 0 else -1)
 
 
+# Keep x between -limit and limit
 def clamp(x, limit): return max(-limit, min(limit, x))
 
 
@@ -29,10 +30,12 @@ def push(x):
 
 class Balance:
     """08018bf4: one balance step, run 2,000 times a second."""
+    # Strength settings (named in capitals in docs/controller/overview.md), then values remembered between steps
     def __init__(self, p, d, curve, speed, current, push):
         self.p, self.d, self.curve, self.speed, self.current, self.push = p, d, curve, speed, current, push
         self.history, self.smooth_speed, self.speed_term, self.authority = [0] * 4, 0, 0, 0
 
+    # Work out the motor drive, -30000 to 30000. Odd-looking rounding copies what the compiled code does.
     def step(self, pitch, pitch_rate, wheel_speed, motor_current, target_shift, volts_x5):
         # 1. Lean: how far, how fast
         error = clamp(pitch + target_shift, 15 * DEG)
@@ -85,6 +88,7 @@ def tiltback(speed, eff, drive, load_setting):
     return max(from_load, from_speed)
 
 
+# Run both functions here and in KingSong's code with the same random input, and compare
 def test():
     from emulate_tiltback import R, Tilt
     from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3, UC_ARM_REG_SP

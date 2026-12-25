@@ -6,6 +6,7 @@ A navigation aid: it can miss changes to addresses or data tables, and pairs fun
 import difflib, re, sys
 
 
+# Read all functions from decompiled.c, with addresses and made-up names replaced, so that only real changes remain
 def load(d):
     t = open(d + '/decompiled.c').read(); out = []
     p = re.split(r'\n/\* ==== (\S+) (\S+) ==== \*/\n', t)
@@ -19,6 +20,7 @@ def load(d):
 
 
 a, b = load(sys.argv[1]), load(sys.argv[2])
+# Set aside the functions that are identical in both versions
 ka = {}
 for x, c in a: ka.setdefault('\n'.join(c), []).append(x)
 nb = []
@@ -29,6 +31,7 @@ for x, c in b:
 left = {x for v in ka.values() for x in v}
 na = [(x, c) for x, c in a if x in left]
 print(len(a), len(b), 'functions; unmatched old', len(na), 'new', len(nb))
+# Pair each remaining new function with the most similar old one, and print the difference
 used = set()
 for x, c in nb:
     best = max(((difflib.SequenceMatcher(None, c, d, autojunk=False).ratio(), y, d) for y, d in na if y not in used and .5 < (len(d) + 5) / (len(c) + 5) < 2), default=(0, None, []), key=lambda t: t[0])

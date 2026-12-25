@@ -7,6 +7,8 @@ import difflib, pathlib, re, struct, sys
 from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB, CS_MODE_MCLASS
 
 
+# Return (address, text) for every instruction. Addresses inside the text are replaced by RAM, CODE or nothing, so
+# code that only moved compares as equal. The first 0xC0 bytes are the interrupt table, not code.
 def load(path, base):
     b = pathlib.Path(path).read_bytes(); md = Cs(CS_ARCH_ARM, CS_MODE_THUMB | CS_MODE_MCLASS); md.skipdata = True
     pool, out = set(), []
@@ -25,15 +27,19 @@ def load(path, base):
     return out
 
 
+# Print every place where the two files differ
 def main():
     base = int(sys.argv[3], 16); a, b = load(sys.argv[1], base), load(sys.argv[2], base)
     x, y = [t for _, t in a], [t for _, t in b]; n = 0
     # Split at blocks that occur once in both files; this keeps the comparison fast
     W = 12
+    # Runs of W instructions that occur exactly once, with their position
     def once(s):
         d = {}
         for i in range(len(s) - W): d.setdefault('\n'.join(s[i:i + W]), []).append(i)
         return {k: v[0] for k, v in d.items() if len(v) == 1}
+    # Walk through the runs both files share, in order, and note the stretches between them. The 4000 limit rejects
+    # chance matches far away.
     p, q = once(x), once(y); i = j = 0; spans = []
     for k, u in sorted(p.items(), key=lambda t: t[1]):
         v = q.get(k)
