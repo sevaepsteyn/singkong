@@ -15,7 +15,7 @@ This downloads the files from KingSong's server (5 MB with the decrypted copies)
 and then checks everything. Decrypting needs the `openssl` command. If KingSong removes a file, it cannot be replaced from here, so keep your copies.
 
 `verify.py` works offline and changes nothing. It checks the files, decryption and documentation links, and re-runs every
-result the emulator scripts give. It takes about 25 seconds, or 10 without the Arm toolchain, when it skips the [rebuilding](#rebuilding) checks. Run it after any change.
+result the emulator scripts give. It takes about 25 seconds. Without the Arm toolchain it takes a little less, as it skips the [rebuilding](#rebuilding) checks. Run it after any change.
 
 Ghidra and Java are only needed to decompile. If `.tools/` is missing, it needs Ghidra 12.2 and JDK 25. On an ARM Mac, Ghidra's decompiler must be built from its bundled source.
 `.venv/` and `.tools/` (1.2 GB) can both be deleted and recreated.
@@ -67,8 +67,12 @@ request has worked.
 | Decompile display 1.13 | `tools/ghidra/run.sh firmware/display/KS-S16DIS_v113_id41.bin analysis/display/1.13 0x8004000` |
 | Run the readable battery model and check it | `.venv/bin/python tools/bms_model.py` |
 | Draw the display's screens and check the message reader | `.venv/bin/python tools/display_model.py` |
+| Switch the display on in the emulator and save pictures | `.venv/bin/python tools/boot_display.py` |
 | Compare two versions, function by function | `.venv/bin/python tools/fndiff.py analysis/bms/2.18 analysis/bms/2.19` |
 | Compare two files, instruction by instruction | `.venv/bin/python tools/asmdiff.py OLD.bin NEW.bin 0x8003000` |
+
+`boot_display.py` takes about 15 seconds. It saves `boot.png`, `boot-animation.png` (opens in a web browser) and `font.png` in `rebuild/display/1.13/boot/`,
+or in a folder you name. [What it shows](display/overview.md#a-start-from-power-on).
 
 `analysis/` has all 20 battery builds and all 11 display versions. The `KSS16pA` build listed as 2.18 is `bms/2.18-KSS16pA`, and the first display
 1.08 is `display/1.08-db`. `showfn.py` and `xref.py` work on all of them as above.

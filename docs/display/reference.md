@@ -35,6 +35,41 @@ The sum is the only check. There is no encryption, sequence number or authentica
 Each valid frame resets a 50-pass timer (about 0.5 s). If it runs out, the display clears PB1. In the emulator, only unlocking or a padlock
 request set it again, not normal messages. PB1 likely switches the supply of the screen and lights.
 
+PB1 after power-on, in the emulator (`tools/boot_display.py`, with other messages):
+
+| Messages | PB1 |
+|---|---|
+| Any | On at 0.12 s |
+| None at all | Off at 2.5 s |
+| Startup mode (1) only, not charging | Off at 3.0 s: 300 passes after power-on. Stays on if charging |
+| Messages stop at 2 s | Off at 2.5 s. Stays off when they start again at 3 s |
+
+## Screen and light outputs
+Read in the code, and the pins were decoded this way in the emulator with the right pictures as a result.
+
+The screen is 16 x 16, kept at `0x20001A54` as 16 rows of 16 bits; bit 0 is the left column. Four LED driver chips each show a quarter, over three wires
+(select, clock, data; lowest bit first). Pins are switched by `0x080056C4` (low) and `0x080056C8` (high).
+
+| Quarter | Select | Clock | Data |
+|---|---|---|---|
+| Top left | PA15 | PB3 | PB4 |
+| Top right | PB5 | PB6 | PB7 |
+| Bottom left | PB2 | PB10 | PB11 |
+| Bottom right | PA4 | PA5 | PA6 |
+
+Commands are `40`, then `C0` and 16 bytes, then `88` plus the brightness (0-7). Each byte holds four dots. This fits the TM1640 family of driver
+chips (likely, from general knowledge; the chip was not seen).
+
+| Light strips | Memory, 80 LEDs x 3 bytes | Output |
+|---|---|---|
+| First | `0x2000025C` | PB0 (TIM3 channel 3), built by `0x08009688` |
+| Second to fourth | `0x2000034C`, `0x2000043C`, `0x2000052C` | PA9-PA11 (TIM1 channels 2-4), built by `0x080095B4` |
+
+Each bit is one pulse, highest bit first: long (66) is 1, short (22) is 0. The colour order is likely green, red, blue, as on WS2812 LEDs.
+The idle, riding and warning effects do not write the last 4 LEDs of strips 2-4, which keep the start-up colour. Those strips likely have 76 LEDs or fewer.
+
+The font is at `0x0800ABE6`: 23 signs of 8 bytes, one byte per row, bit 0 on the left. "KS" is at `0x0800ACB2` and "16" at `0x0800ACD2`.
+
 ## Messages (data byte 0 is the type)
 | Type | Meaning | Reply |
 |---|---|---|
@@ -52,7 +87,7 @@ Reply byte 7 is normally a leftover `07`; the code never fills it in.
 ### `01` live status
 | Byte | Meaning | Basis |
 |---|---|---|
-| 1, low 4 bits | Screen mode: 0 battery, 1 startup "KS", 4 locked, 7 off, 9 shutdown "16", others riding | Code paths and bitmaps |
+| 1, low 4 bits | Screen mode: 0 battery, 1 startup "KS 16", 4 locked, 7 off, 9 shutdown "16", others riding | Code paths and bitmaps |
 | 2 | Speed, whole km/h | Controller; multiplied by 62/100 in miles mode |
 | 3, bits 0-6 | Battery 1 percent | Averaged with battery 2 |
 | 3, bit 7 | Battery screen shows percent (1) or volts (0) | |

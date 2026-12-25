@@ -108,7 +108,7 @@ def draw_screen():
     if state == OFF:               off after 3 s
     if state == SHUTTING_DOWN:     scroll "16", then off
 
-    scroll "KS" once                                 # after switching on
+    scroll "KS 16" once                              # after switching on
 
     if state == LOCKED:
         padlock if the controller asks for it, else nothing
@@ -220,7 +220,7 @@ See [updates.md](../updates.md#display-update).
 While a **battery** is being updated, the display shows "buP" and a number, using progress figures sent by the controller.
 
 ## 8. A ride, start to finish
-1. The wheel is switched on. The display starts, and "KS" scrolls past.
+1. The wheel is switched on. The display starts, and "KS 16" scrolls past.
 2. At a standstill the screen shows the battery level, and the strips show the idle effect.
 3. The rider sets off. The screen changes to speed, and the strips to the riding effect.
 4. In a turn, one side blinks amber.
@@ -233,6 +233,22 @@ While a **battery** is being updated, the display shows "buP" and a number, usin
 also compares the message check with a readable Python version: 3,000 transfers, with no differences.
 
     .venv/bin/python tools/display_model.py
+
+### A start from power-on
+[boot_display.py](../../tools/boot_display.py) runs the whole of 1.13 in the emulator from the first instruction, as after switching on. The pictures are
+decoded from the signals on the pins that drive the LEDs, not read from memory. All 1,599 pictures were the same as the program's own copy of the screen.
+
+![Eight moments: "KS 16" scrolls past, 85% battery, riding at 5, 25 and 45 km/h, and "16" while switching off. The four lines under each are the light strips](boot.png)
+
+The numbers are seconds after power-on. The first dots light up after 0.57 s. At 45 km/h the message also said "first alarm speed", so the strips are red.
+
+Not real here:
+- The messages from the controller are made up, and so is their timing. The controller program was not running.
+- The emulated processor is never too busy, and the microphone hears nothing.
+- The screen is drawn in white; its real colour is not known. The strip colours assume the usual order of green, red, blue. The order fits the red warning.
+- Where the strips are on the wheel, and which way they run, is not known.
+
+The font is part of the program: 23 signs, with digits, `-`, a blank, `E r b d u P A`, a percent sign, a lightning bolt, `V` and `I`.
 
 ## Where each part is in the code
 | Section | Address in 1.13 |
@@ -254,6 +270,7 @@ The sending side is `0801648c` in controller 2.55.
 - What the output on pin PA2 does.
 - What the voice chip says for each number.
 - What the bootloader checks before it accepts a new program.
+- The colour of the screen, and the real length and colour order of the light strips.
 
 ## Source
 Our own reading of the files. The method follows nstimofeev's S22 work: [3] in [sources.md](../sources.md#firmware-projects).

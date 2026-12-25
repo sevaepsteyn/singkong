@@ -88,6 +88,11 @@ def run(script, *args):
 
 
 # The source is made afresh, so this does not touch or test an edited copy
+def display_boot():
+    """The display program starts from power-on in the emulator, and its pins show the screen it means to draw."""
+    with tempfile.TemporaryDirectory() as t: return run('boot_display.py', t)
+
+
 def rebuilding():
     """Source made from the display, controller and battery files builds to the same files again."""
     bad = []
@@ -102,7 +107,7 @@ CHECKS = {
     'Python packages': python_packages, 'Firmware files': firmware_files, 'Decryption': decryption,
     'Starting memory rebuilds': starting_memory, 'Documentation links': doc_links,
     'Controller model': lambda: run('controller_model.py'), 'Battery model': lambda: run('bms_model.py'),
-    'Display model': lambda: run('display_model.py'), 'Tilt-back, 20 versions': lambda: run('emulate_tiltback.py'),
+    'Display model': lambda: run('display_model.py'), 'Display from power-on': display_boot, 'Tilt-back, 20 versions': lambda: run('emulate_tiltback.py'),
     'Serial number check': lambda: run('check_serial.py', '--test'), 'Phone, controller and battery': lambda: run('battery_link.py'),
     'Starting values of RAM': lambda: run('ram_values.py'),
 }
