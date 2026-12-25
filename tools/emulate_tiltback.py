@@ -64,3 +64,10 @@ if __name__ == '__main__':
     print('  ' + '  '.join(f'{p}%: {(lambda t: (t.set(speed=40000, pwm=p * 300), t.step(2500))[1])(Tilt("2.55")):.2f}' for p in (80, 85, 88, 90, 95, 100, 105)))
     print('\n2.55: working speed limit for a 50 km/h setting (battery volts: km/h)')
     print('  ' + '  '.join(f'{v}V: {(lambda t: (t.set(volts=v * 100), t.step(), t.get("eff"))[2])(Tilt("2.55")) / 1000:.1f}' for v in (84, 71, 70, 68, 66, 64, 62, 60)))
+    print('\nSpeed at which tilt-back starts, to the nearest 0.5 km/h above (limit 200 = turned off, 2.54 and later)')
+    def start(v, lim, volts):
+        for sp in range(20000, 110000, 500):
+            t = Tilt(v); t.set(limit=lim * 1000, volts=volts * 100, speed=sp)
+            if abs(t.step(400)) > 0.01: return sp / 1000
+    for v, lims in (('2.49', (60, 70)), ('2.54', (75, 200)), ('2.55', (75, 200))):
+        for lim in lims: print(f'  {v}, limit {lim}: ' + '  '.join(f'{x}V: {start(v, lim, x)}' for x in (80, 68, 64, 62)))

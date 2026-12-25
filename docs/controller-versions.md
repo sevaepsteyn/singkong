@@ -1,32 +1,19 @@
 # Main controller: the 20 versions
 
-Covers every file in `firmware/controller/`, 2.37 to 2.55. All were decrypted and decompiled. Tilt-back was compared in all 20;
-only the changes listed below were read in detail. Nothing was tested on a wheel.
+Covers every file in `firmware/controller/`, 2.37 to 2.55. All were decrypted, decompiled and compared. Nothing was tested on a wheel.
 
 ## Which version?
 - **No version here fixes the late speed tilt-back.** All 20 have it: see [tilt-back.md](tilt-back.md).
 - **2.55 adds a 22 km/h limit for some serial numbers.** Check yours first: see [controller.md](controller.md#region-limit).
-- **2.54 is the big feature release:** adjustable pedal modes, acceleration assist and field weakening, according to riders.
-- **Some riders preferred 2.49 to 2.50.** Two reports describe jerky or rattling running on 2.50; others had no problem.
+- **2.54 is the big feature release:** adjustable ride modes, acceleration assist and field weakening. It resets your settings, so the speed
+  limit returns to 20 km/h.
+- **On 2.54 and 2.55, do not turn tilt-back off.** It also removes most of the low-battery slowdown: see
+  [the changelog](controller-changelog.md#254-tilt-back-off).
+- **Some riders preferred 2.49 to 2.50.** Two reports describe jerky or rattling running on 2.50; others had no problem. No ride-control
+  change was found between them.
 
 ## What changed
-Only steps where something was found are listed. No official changelog was obtained.
-
-| Step | Change |
-|---|---|
-| 2.45 to 2.46 | Highest limit used for tilt-back raised from 50 to 60 km/h. Other changes not read |
-| 2.50 to 2.51 | Forced tilt-back after a fault now only starts below 3 km/h. Earlier versions had no such threshold. Other changes not read |
-| 2.51 to 2.52 | One change: alarm and limit settings on a new wheel are capped at 40 km/h for the first 5 km instead of 2 km (likely unit). 101 bytes differ |
-| 2.52 to 2.53 | Reading of battery messages. No ride-control change found |
-| 2.53 to 2.54 | Acceleration assist added. Motor-load tilt-back became adjustable. Highest limit used for tilt-back raised to 75 km/h |
-| 2.54 to 2.55 | See below |
-
-**2.54 to 2.55:**
-- Region limit by serial number.
-- Forced tilt-back after a fault can start below 20 km/h instead of 3 km/h, at smaller angles: 20° and 15° instead of 25° and 18°.
-- Speed alarm code reworked; idle power-off timing and field-weakening ramp adjusted.
-- Current-limit recovery changed (`08017da4`). Its effect was not worked out.
-- Speed tilt-back unchanged.
+See [controller-changelog.md](controller-changelog.md). It lists every version, KingSong's own notes, and what the notes leave out.
 
 ## What riders report
 Individual experiences from forum posts [1], not KingSong statements. Other causes were not ruled out.
@@ -70,12 +57,11 @@ Dates come from the download addresses.
 | 2.55 | `KS-S16Pt` | 2026-07-16 | 94,720 |
 
 - **Two different builds are both called 2.48.**
-- The meanings of `db`, `dig`, `B` and `t` are not known.
+- `dig` was used for a version about display updates, and `B` for one about battery updates. The meanings of `db` and `t` are not known.
 - Sizes are padded to a multiple of 128, so equal sizes do not mean equal contents. All 20 files are different.
 
 ## Not known
-- What most of the older changes do, including why 2.50 felt worse to some riders.
-- KingSong's own notes on these versions.
+- Why 2.50 felt worse to some riders.
 
 ## Source
 All sources are listed in [sources.md](sources.md).

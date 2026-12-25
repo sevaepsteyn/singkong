@@ -39,11 +39,16 @@ over the limit:
 To repeat it, see [tools.md](tools.md#controller). The function is at `080183c0` in 2.55, `0801830c` in 2.54 and `08018394` in 2.49.
 
 ## What differs between versions
-| Versions | Margin above the limit | Highest limit used for tilt-back | Motor-load tilt-back starts at |
+| Versions | Margin above the limit | Latest start of speed tilt-back | Motor-load tilt-back starts at |
 |---|---|---|---|
-| 2.37 to 2.45 | 4 km/h | 50 km/h | 86% |
-| 2.46 to 2.53 | 4 km/h | 60 km/h | 86% |
-| 2.54, 2.55 | 4 km/h | 75 km/h | 30-90%, default 85% |
+| 2.37 to 2.45 | 4 km/h | 54 km/h | 86% |
+| 2.46 to 2.53 | 4 km/h | 59 km/h | 86% |
+| 2.54, 2.55 | 4 km/h | 79 km/h, or 80 if turned off | 30-90%, default 85% |
+
+The latest start applies however high the limit is set. It was run in the emulator for 2.49, 2.54 and 2.55, and read in the others.
+
+**Do not turn tilt-back off on 2.54 or 2.55.** It also removes most of the low-battery slowdown: see
+[the changelog](controller-changelog.md#254-tilt-back-off).
 
 **Motor-load tilt-back is separate.** It starts when the motor is driven above a percentage of its maximum, and reaches 16°
 at 20 points above that. With the 85% default: 1.0° at 90%, 4.0° at 95% and 9.0° at 100%. The larger of the two tilts is used.

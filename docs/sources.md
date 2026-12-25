@@ -18,7 +18,7 @@ are listed at the end, so that nothing is credited by mistake.
 |---|---|---|---|---|
 | [1] | [kingsong-firmware](https://github.com/BenjaminSoelberg/kingsong-firmware) | Benjamin Soelberg | Wilfa E-Way scooter flash dump. Contains the key | None stated |
 | [2] | [kingsong-soft-tuner-hack](https://github.com/BenjaminSoelberg/kingsong-soft-tuner-hack) | Benjamin Soelberg | Original SoftTuner 1.39 app, showing how firmware is requested | None stated |
-| [3] | [euc_firmware_analysis](https://github.com/nstimofeev/euc_firmware_analysis) (Russian; copy used: `2dfaebf`) | nstimofeev | The key, cipher and load address; how the S22 bootloader works; the speed unit (1000 = 1 km/h). A model for the method: rebuild the starting memory, decompile with Ghidra, emulate with Unicorn | None stated |
+| [3] | [euc_firmware_analysis](https://github.com/nstimofeev/euc_firmware_analysis) (Russian; copy used: `2dfaebf`) | nstimofeev | The key, cipher and load address; how the S22 bootloader works; the speed unit (1000 = 1 km/h). A model for the method: rebuild the starting memory, decompile with Ghidra, emulate with Unicorn. Also the request that returns KingSong's release notes | None stated |
 | [4] | [ks-s22-mods](https://github.com/jeremy-prater/ks-s22-mods) | Jeremy Prater | S22 flash dump. Contains the same key | MIT |
 
 "None stated" means GitHub shows no licence. Do not assume the contents may be redistributed.
@@ -47,7 +47,7 @@ Read to see what was already known. No finding here depends on them.
 |---|---|---|
 | [14] | [KingSong app page](https://www.kingsong.com/pages/app) | Checked while looking for the current app |
 | [15] | SoftTuner Android app, `https://www.kingsong.vip/upload/android_version/kingsongSoftTuner.apk` | Address of the current firmware server |
-| [16] | Firmware server, `https://www.kingsong.site/index.php/api/` | All firmware files, lists, dates and KingSong's notes. Requests are in [tools.md](tools.md#where-the-files-came-from) |
+| [16] | Firmware server, `https://www.kingsong.site/index.php/api/` | All firmware files, lists and dates, and KingSong's notes for the battery, display and controller. Requests are in [tools.md](tools.md#where-the-files-came-from) |
 
 The firmware files belong to KingSong.
 

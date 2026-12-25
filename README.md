@@ -11,7 +11,9 @@ emulator, public datasheets and one repair video. "Likely" marks inference.
    versions. At 5 km/h over, the pedals rise only 1.8°. No version here fixes it. See [tilt-back.md](docs/tilt-back.md).
 2. **Check your serial number before installing controller 2.55.** It limits some wheels to 22 km/h. See
    [controller.md](docs/controller.md#region-limit).
-3. **Do not install battery firmware meant for another pack.** The battery accepts it without checking. See the list below.
+3. **Do not turn tilt-back off on 2.54 or 2.55.** It also removes most of the low-battery slowdown. See
+   [controller-changelog.md](docs/controller-changelog.md#254-tilt-back-off).
+4. **Do not install battery firmware meant for another pack.** The battery accepts it without checking. See the list below.
 
 ### Builds to avoid on a normal wheel
 | Build | Reason |
@@ -29,6 +31,7 @@ This list covers problems found so far. Other builds have not been shown to be s
 **Controller**
 - Above 20 km/h, faults such as overheating or a serious battery fault do not force a tilt-back. The rider still gets the other warnings.
 - Below 70 V the speed limit falls with battery voltage, reaching 25 km/h at 60 V.
+- KingSong's release notes are mostly accurate but leave out changes that affect riding, such as later tilt-back in 2.46 and 2.54.
 
 **Battery**
 - Limits loosened over time. From 1.91 to 2.19 the cell cut-off rose from 4.25 V to 4.30 V, the charge limit from 7 A to 11 A,
@@ -47,7 +50,8 @@ This list covers problems found so far. Other builds have not been shown to be s
 | Late speed tilt-back | [tilt-back.md](docs/tilt-back.md) |
 | How updates reach each part, and what is checked | [updates.md](docs/updates.md) |
 | **Controller:** what 2.55 does | [controller.md](docs/controller.md) |
-| The 20 versions, changes and rider reports | [controller-versions.md](docs/controller-versions.md) |
+| **Changelog, 2.37 to 2.55, compared with KingSong's notes** | [controller-changelog.md](docs/controller-changelog.md) |
+| The 20 versions and rider reports | [controller-versions.md](docs/controller-versions.md) |
 | The key, and how it was found | [controller-encryption.md](docs/controller-encryption.md) |
 | **Battery:** the 20 builds and their limits | [bms-versions.md](docs/bms-versions.md) |
 | How 1.91 works | [bms.md](docs/bms.md) |
@@ -84,10 +88,10 @@ Each page lists its own smaller questions.
 | Path | Contents |
 |---|---|
 | `docs/` | The pages above |
-| `firmware/controller/` | 20 controller files as published (encrypted), with a `manifest.csv` |
+| `firmware/controller/` | 20 controller files as published (encrypted), KingSong's release notes, and a `manifest.csv` |
 | `firmware/controller-decrypted/` | Decrypted copies, with a `manifest.csv` |
 | `firmware/bms/` | 20 S16 battery builds and one bootloader, with a `manifest.csv` |
 | `firmware/display/` | 11 display builds, with a `manifest.csv` |
-| `analysis/` | Decompiled code of controller 2.49, 2.54 and 2.55 |
+| `analysis/` | Decompiled code of all 20 controller versions |
 | `tools/` | Scripts to decrypt, decompile, search and emulate: see [tools.md](docs/tools.md) |
 | `.venv/`, `.tools/` | Python environment; Ghidra and Java. Both can be recreated |

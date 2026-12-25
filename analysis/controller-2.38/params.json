@@ -1,0 +1,1312 @@
+[
+ {
+  "record": "0x801caa0",
+  "name": "pidk_acc",
+  "address": "0x200002ac",
+  "width": 2,
+  "meta": "0x202",
+  "flags": "0x108",
+  "writable": true,
+  "startup_value": 260
+ },
+ {
+  "record": "0x801cab0",
+  "name": "pidk_p",
+  "address": "0x200002ae",
+  "width": 2,
+  "meta": "0x202",
+  "flags": "0x106",
+  "writable": true,
+  "startup_value": 60
+ },
+ {
+  "record": "0x801cac0",
+  "name": "pidk_speed",
+  "address": "0x200002b0",
+  "width": 2,
+  "meta": "0x202",
+  "flags": "0x10a",
+  "writable": true,
+  "startup_value": 26
+ },
+ {
+  "record": "0x801cad0",
+  "name": "k_pcurr",
+  "address": "0x200002b2",
+  "width": 2,
+  "meta": "0x202",
+  "flags": "0x107",
+  "writable": true,
+  "startup_value": 2
+ },
+ {
+  "record": "0x801cae0",
+  "name": "pidk_cmbfw",
+  "address": "0x200002b4",
+  "width": 2,
+  "meta": "0x202",
+  "flags": "0x10a",
+  "writable": true,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801caf0",
+  "name": "pidk_cmbtn",
+  "address": "0x200002b6",
+  "width": 2,
+  "meta": "0x202",
+  "flags": "0x10a",
+  "writable": true,
+  "startup_value": 1
+ },
+ {
+  "record": "0x801cb00",
+  "name": "pidk_agfac_v",
+  "address": "0x200002b8",
+  "width": 2,
+  "meta": "0x202",
+  "flags": "0x10c",
+  "writable": true,
+  "startup_value": 1
+ },
+ {
+  "record": "0x801cb10",
+  "name": "pidk_ncurr",
+  "address": "0x200002ba",
+  "width": 2,
+  "meta": "0x202",
+  "flags": "0x10a",
+  "writable": true,
+  "startup_value": 1
+ },
+ {
+  "record": "0x801cb20",
+  "name": "halldebugflg",
+  "address": "0x2000061f",
+  "width": 1,
+  "meta": "0x100",
+  "flags": "0x10c",
+  "writable": true,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cb30",
+  "name": "halloffset",
+  "address": "0x2000029c",
+  "width": 2,
+  "meta": "0x203",
+  "flags": "0x10a",
+  "writable": true,
+  "startup_value": 32767
+ },
+ {
+  "record": "0x801cb40",
+  "name": "cartstep",
+  "address": "0x2000314c",
+  "width": 1,
+  "meta": "0x100",
+  "flags": "0x8",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cb50",
+  "name": "motionstep",
+  "address": "0x2000326c",
+  "width": 1,
+  "meta": "0x100",
+  "flags": "0xa",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cb60",
+  "name": "motorstep",
+  "address": "0x200032d8",
+  "width": 1,
+  "meta": "0x100",
+  "flags": "0x9",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cb70",
+  "name": "HallRSP",
+  "address": "0x200006a0",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x7",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cb80",
+  "name": "VQ",
+  "address": "0x2000758c",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x2",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cb90",
+  "name": "VD",
+  "address": "0x20007590",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x2",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cba0",
+  "name": "IA",
+  "address": "0x20007560",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x2",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cbb0",
+  "name": "IB",
+  "address": "0x20007564",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x2",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cbc0",
+  "name": "IQCurrent",
+  "address": "0x2000757c",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x9",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cbd0",
+  "name": "IDCurrent",
+  "address": "0x20007580",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x9",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cbe0",
+  "name": "acce_x",
+  "address": "0x20007604",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x6",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cbf0",
+  "name": "acce_y",
+  "address": "0x20007608",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x6",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cc00",
+  "name": "acce_z",
+  "address": "0x2000760c",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x6",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cc10",
+  "name": "gyro_x",
+  "address": "0x200075f8",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x6",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cc20",
+  "name": "gyro_y",
+  "address": "0x200075fc",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x6",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cc30",
+  "name": "gyro_z",
+  "address": "0x20007600",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x6",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cc40",
+  "name": "pintch",
+  "address": "0x2000766c",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x6",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cc50",
+  "name": "pintch_in",
+  "address": "0x20007668",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x9",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cc60",
+  "name": "s_acc",
+  "address": "0x20007678",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x5",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cc70",
+  "name": "sta_pitch",
+  "address": "0x2000765c",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x9",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cc80",
+  "name": "fus_roll",
+  "address": "0x20007670",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x8",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cc90",
+  "name": "rollacc",
+  "address": "0x2000767c",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x7",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cca0",
+  "name": "sta_roll",
+  "address": "0x20007660",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x8",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801ccb0",
+  "name": "yaw_acc",
+  "address": "0x20007680",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x7",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801ccc0",
+  "name": "angleoffset_int",
+  "address": "0x2000092c",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0xf",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801ccd0",
+  "name": "LimitSpeed",
+  "address": "0x2000329c",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x10a",
+  "writable": true,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cce0",
+  "name": "g_winespeed_lv",
+  "address": "0x200001ec",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0xe",
+  "writable": false,
+  "startup_value": 20000
+ },
+ {
+  "record": "0x801ccf0",
+  "name": "rollptag_auto",
+  "address": "0x200032c4",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0xd",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cd00",
+  "name": "PhcurrLimit_set",
+  "address": "0x2000027c",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x10f",
+  "writable": true,
+  "startup_value": 10000
+ },
+ {
+  "record": "0x801cd10",
+  "name": "PhcurrLimit",
+  "address": "0x20000280",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0xb",
+  "writable": false,
+  "startup_value": 10000
+ },
+ {
+  "record": "0x801cd20",
+  "name": "VqIqRateCFG",
+  "address": "0x20000262",
+  "width": 2,
+  "meta": "0x203",
+  "flags": "0x10b",
+  "writable": true,
+  "startup_value": 112
+ },
+ {
+  "record": "0x801cd30",
+  "name": "VqIqRateRT",
+  "address": "0x20000268",
+  "width": 2,
+  "meta": "0x203",
+  "flags": "0xa",
+  "writable": false,
+  "startup_value": 112
+ },
+ {
+  "record": "0x801cd40",
+  "name": "PhcurrLimit_Vq_P",
+  "address": "0x20000658",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x10",
+  "writable": false,
+  "startup_value": 28000
+ },
+ {
+  "record": "0x801cd50",
+  "name": "PhcurrLimit_Vq_N",
+  "address": "0x2000065c",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x10",
+  "writable": false,
+  "startup_value": -28000
+ },
+ {
+  "record": "0x801cd60",
+  "name": "BuscurLimit_set",
+  "address": "0x20000278",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x10f",
+  "writable": true,
+  "startup_value": 9000
+ },
+ {
+  "record": "0x801cd70",
+  "name": "BuscurLimit",
+  "address": "0x20000644",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0xb",
+  "writable": false,
+  "startup_value": 800
+ },
+ {
+  "record": "0x801cd80",
+  "name": "IbusRateRT",
+  "address": "0x2000026a",
+  "width": 2,
+  "meta": "0x203",
+  "flags": "0xa",
+  "writable": false,
+  "startup_value": 92
+ },
+ {
+  "record": "0x801cd90",
+  "name": "buscurrcalc",
+  "address": "0x20003294",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0xb",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cda0",
+  "name": "BusCurrent",
+  "address": "0x20003288",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0xa",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cdb0",
+  "name": "buscurlmt_vq",
+  "address": "0x20000654",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0xc",
+  "writable": false,
+  "startup_value": 28000
+ },
+ {
+  "record": "0x801cdc0",
+  "name": "VqSpeedRateCFG",
+  "address": "0x20000260",
+  "width": 2,
+  "meta": "0x203",
+  "flags": "0x10e",
+  "writable": true,
+  "startup_value": 200
+ },
+ {
+  "record": "0x801cdd0",
+  "name": "VqSpeedRateRT",
+  "address": "0x20000266",
+  "width": 2,
+  "meta": "0x203",
+  "flags": "0xd",
+  "writable": false,
+  "startup_value": 200
+ },
+ {
+  "record": "0x801cde0",
+  "name": "RsSpeedVq",
+  "address": "0x200032d0",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x9",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cdf0",
+  "name": "RtIqVq",
+  "address": "0x200032d4",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x6",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801ce00",
+  "name": "Rpm",
+  "address": "0x200032ce",
+  "width": 2,
+  "meta": "0x203",
+  "flags": "0x3",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801ce10",
+  "name": "TotalVoltage",
+  "address": "0x20003074",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0xc",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801ce20",
+  "name": "TotalVol_show",
+  "address": "0x20003078",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0xd",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801ce30",
+  "name": "TotalCurrent",
+  "address": "0x20003084",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0xc",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801ce40",
+  "name": "VehicleSpeed",
+  "address": "0x2000307c",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0xc",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801ce50",
+  "name": "speedAcc",
+  "address": "0x20003080",
+  "width": 2,
+  "meta": "0x203",
+  "flags": "0x8",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801ce60",
+  "name": "VectorVol",
+  "address": "0x20003090",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x9",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801ce70",
+  "name": "MotorTemp",
+  "address": "0x2000309a",
+  "width": 2,
+  "meta": "0x203",
+  "flags": "0x9",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801ce80",
+  "name": "MosTemp",
+  "address": "0x2000309c",
+  "width": 2,
+  "meta": "0x203",
+  "flags": "0x7",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801ce90",
+  "name": "CpuTemp",
+  "address": "0x2000309e",
+  "width": 2,
+  "meta": "0x203",
+  "flags": "0x7",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cea0",
+  "name": "GYTemp",
+  "address": "0x200030a0",
+  "width": 2,
+  "meta": "0x203",
+  "flags": "0x6",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801ceb0",
+  "name": "cpuvol",
+  "address": "0x200030a4",
+  "width": 2,
+  "meta": "0x202",
+  "flags": "0x6",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cec0",
+  "name": "lightad",
+  "address": "0x200030a6",
+  "width": 2,
+  "meta": "0x202",
+  "flags": "0x7",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801ced0",
+  "name": "IQCurrent",
+  "address": "0x2000308c",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x9",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cee0",
+  "name": "HallState",
+  "address": "0x20003088",
+  "width": 1,
+  "meta": "0x100",
+  "flags": "0x9",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cef0",
+  "name": "cpurate",
+  "address": "0x200030a2",
+  "width": 1,
+  "meta": "0x100",
+  "flags": "0x7",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cf00",
+  "name": "readoutmeter",
+  "address": "0x200030c4",
+  "width": 4,
+  "meta": "0x404",
+  "flags": "0xc",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cf10",
+  "name": "kilometer",
+  "address": "0x200030c8",
+  "width": 4,
+  "meta": "0x404",
+  "flags": "0x9",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cf20",
+  "name": "currentmeter",
+  "address": "0x200030cc",
+  "width": 4,
+  "meta": "0x404",
+  "flags": "0xc",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cf30",
+  "name": "commbospeed",
+  "address": "0x20000940",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0xb",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cf40",
+  "name": "manualsetVd",
+  "address": "0x20000630",
+  "width": 2,
+  "meta": "0x203",
+  "flags": "0x10b",
+  "writable": true,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cf50",
+  "name": "g_average_iq",
+  "address": "0x20000660",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0xc",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cf60",
+  "name": "hall_err",
+  "address": "0x20000694",
+  "width": 4,
+  "meta": "0x404",
+  "flags": "0x8",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cf70",
+  "name": "allwarnbit",
+  "address": "0x20003120",
+  "width": 4,
+  "meta": "0x404",
+  "flags": "0xa",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cf80",
+  "name": "AgeModeflg",
+  "address": "0x2000313d",
+  "width": 1,
+  "meta": "0x100",
+  "flags": "0xa",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cf90",
+  "name": "AgeChgflg",
+  "address": "0x2000313e",
+  "width": 1,
+  "meta": "0x100",
+  "flags": "0x9",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cfa0",
+  "name": "AgeStepShow",
+  "address": "0x2000313f",
+  "width": 1,
+  "meta": "0x100",
+  "flags": "0xb",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cfb0",
+  "name": "ChgStepShow",
+  "address": "0x20003140",
+  "width": 1,
+  "meta": "0x100",
+  "flags": "0xb",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cfc0",
+  "name": "ChgCurrShow",
+  "address": "0x20003142",
+  "width": 2,
+  "meta": "0x203",
+  "flags": "0xb",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cfd0",
+  "name": "BatState",
+  "address": "0x20003113",
+  "width": 1,
+  "meta": "0x100",
+  "flags": "0x8",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cfe0",
+  "name": "Ialfa",
+  "address": "0x20007574",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x5",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801cff0",
+  "name": "Ibeta",
+  "address": "0x20007578",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x5",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801d000",
+  "name": "Valfa",
+  "address": "0x20007594",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x5",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801d010",
+  "name": "Vbeta",
+  "address": "0x20007598",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x5",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801d020",
+  "name": "kiloWh",
+  "address": "0x20003100",
+  "width": 4,
+  "meta": "0x404",
+  "flags": "0x6",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801d030",
+  "name": "this_ws",
+  "address": "0x200032a8",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x7",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801d040",
+  "name": "vttest[0]",
+  "address": "0x20003b70",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x109",
+  "writable": true,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801d050",
+  "name": "vttest[1]",
+  "address": "0x20003b74",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x109",
+  "writable": true,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801d060",
+  "name": "vttest[2]",
+  "address": "0x20003b78",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x109",
+  "writable": true,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801d070",
+  "name": "vttest[3]",
+  "address": "0x20003b7c",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x109",
+  "writable": true,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801d080",
+  "name": "wmi_data",
+  "address": "0x200001a0",
+  "width": 1,
+  "meta": "0x100",
+  "flags": "0x8",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801d090",
+  "name": "mpu_accx",
+  "address": "0x200075a8",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x8",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801d0a0",
+  "name": "mpu_accy",
+  "address": "0x200075ac",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x8",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801d0b0",
+  "name": "mpu_accz",
+  "address": "0x200075b0",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x8",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801d0c0",
+  "name": "mpu_gyrox",
+  "address": "0x200075b8",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x9",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801d0d0",
+  "name": "mpu_gyroy",
+  "address": "0x200075bc",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x9",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801d0e0",
+  "name": "mpu_gyroz",
+  "address": "0x200075c0",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x9",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801d0f0",
+  "name": "eangle",
+  "address": "0x20000698",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0x6",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801d100",
+  "name": "lockmovecnt",
+  "address": "0x200032cc",
+  "width": 2,
+  "meta": "0x202",
+  "flags": "0xb",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801d110",
+  "name": "idelpwoffcnt",
+  "address": "0x200030b4",
+  "width": 4,
+  "meta": "0x404",
+  "flags": "0xc",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801d120",
+  "name": "combkflg0",
+  "address": "0x200058f5",
+  "width": 1,
+  "meta": "0x100",
+  "flags": "0x9",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801d130",
+  "name": "combkflg1",
+  "address": "0x20005c25",
+  "width": 1,
+  "meta": "0x100",
+  "flags": "0x9",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801d140",
+  "name": "PIDUPLIMIT3",
+  "address": "0x200002c4",
+  "width": 2,
+  "meta": "0x202",
+  "flags": "0x10b",
+  "writable": true,
+  "startup_value": 20000
+ },
+ {
+  "record": "0x801d150",
+  "name": "PIDUPLIMIT_I2",
+  "address": "0x200002c6",
+  "width": 2,
+  "meta": "0x202",
+  "flags": "0x10d",
+  "writable": true,
+  "startup_value": 1200
+ },
+ {
+  "record": "0x801d160",
+  "name": "PIDUPLIMIT1",
+  "address": "0x200002c8",
+  "width": 2,
+  "meta": "0x202",
+  "flags": "0x10b",
+  "writable": true,
+  "startup_value": 6000
+ },
+ {
+  "record": "0x801d170",
+  "name": "PIDUPLIMIT2",
+  "address": "0x200002ca",
+  "width": 2,
+  "meta": "0x202",
+  "flags": "0x10b",
+  "writable": true,
+  "startup_value": 16000
+ },
+ {
+  "record": "0x801d180",
+  "name": "PIDUPLIMIT_I1",
+  "address": "0x200002cc",
+  "width": 2,
+  "meta": "0x202",
+  "flags": "0x10d",
+  "writable": true,
+  "startup_value": 800
+ },
+ {
+  "record": "0x801d190",
+  "name": "BOOTVERSION",
+  "address": "0x8005308",
+  "width": 4,
+  "meta": "0x404",
+  "flags": "0xb",
+  "writable": false,
+  "startup_value": null
+ },
+ {
+  "record": "0x801d1a0",
+  "name": "APPVERSION",
+  "address": "0x8008308",
+  "width": 4,
+  "meta": "0x404",
+  "flags": "0xa",
+  "writable": false,
+  "startup_value": null
+ },
+ {
+  "record": "0x801d1b0",
+  "name": "RUNOKFLG",
+  "address": "0x8008310",
+  "width": 4,
+  "meta": "0x404",
+  "flags": "0x8",
+  "writable": false,
+  "startup_value": null
+ },
+ {
+  "record": "0x801d1c0",
+  "name": "APPSIZE",
+  "address": "0x8008314",
+  "width": 4,
+  "meta": "0x404",
+  "flags": "0x7",
+  "writable": false,
+  "startup_value": null
+ },
+ {
+  "record": "0x801d1d0",
+  "name": "APPCRCCODE",
+  "address": "0x8008318",
+  "width": 4,
+  "meta": "0x404",
+  "flags": "0xa",
+  "writable": false,
+  "startup_value": null
+ },
+ {
+  "record": "0x801d1e0",
+  "name": "APPCRCCHECK",
+  "address": "0x800831c",
+  "width": 4,
+  "meta": "0x404",
+  "flags": "0xb",
+  "writable": false,
+  "startup_value": null
+ },
+ {
+  "record": "0x801d1f0",
+  "name": "VqSpeedRateCFG",
+  "address": "0x20000260",
+  "width": 2,
+  "meta": "0x203",
+  "flags": "0xe",
+  "writable": false,
+  "startup_value": 200
+ },
+ {
+  "record": "0x801d200",
+  "name": "VqIqRateCFG",
+  "address": "0x20000262",
+  "width": 2,
+  "meta": "0x203",
+  "flags": "0xb",
+  "writable": false,
+  "startup_value": 112
+ },
+ {
+  "record": "0x801d210",
+  "name": "IbusRateCFG",
+  "address": "0x20000264",
+  "width": 2,
+  "meta": "0x203",
+  "flags": "0xb",
+  "writable": false,
+  "startup_value": 92
+ },
+ {
+  "record": "0x801d220",
+  "name": "VqSprate_vpCFG",
+  "address": "0x2000025c",
+  "width": 2,
+  "meta": "0x203",
+  "flags": "0xe",
+  "writable": false,
+  "startup_value": 81
+ },
+ {
+  "record": "0x801d230",
+  "name": "VqIqrate_vpCFG",
+  "address": "0x2000025e",
+  "width": 2,
+  "meta": "0x203",
+  "flags": "0xe",
+  "writable": false,
+  "startup_value": 81
+ },
+ {
+  "record": "0x801d240",
+  "name": "halloffset",
+  "address": "0x2000029c",
+  "width": 2,
+  "meta": "0x203",
+  "flags": "0xa",
+  "writable": false,
+  "startup_value": 32767
+ },
+ {
+  "record": "0x801d250",
+  "name": "motor_spdir",
+  "address": "0x20000298",
+  "width": 2,
+  "meta": "0x203",
+  "flags": "0xb",
+  "writable": false,
+  "startup_value": 1
+ },
+ {
+  "record": "0x801d260",
+  "name": "motor_egdir",
+  "address": "0x2000029a",
+  "width": 2,
+  "meta": "0x203",
+  "flags": "0xb",
+  "writable": false,
+  "startup_value": 1
+ },
+ {
+  "record": "0x801d270",
+  "name": "readoutmeter",
+  "address": "0x200030c4",
+  "width": 4,
+  "meta": "0x404",
+  "flags": "0xc",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801d280",
+  "name": "kilometer",
+  "address": "0x200030c8",
+  "width": 4,
+  "meta": "0x404",
+  "flags": "0x9",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801d290",
+  "name": "currentmeter",
+  "address": "0x200030cc",
+  "width": 4,
+  "meta": "0x404",
+  "flags": "0xc",
+  "writable": false,
+  "startup_value": 0
+ },
+ {
+  "record": "0x801d2a0",
+  "name": "phaseofs_a",
+  "address": "0x20000674",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0xa",
+  "writable": false,
+  "startup_value": 32767
+ },
+ {
+  "record": "0x801d2b0",
+  "name": "phaseofs_b",
+  "address": "0x20000678",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0xa",
+  "writable": false,
+  "startup_value": 32767
+ },
+ {
+  "record": "0x801d2c0",
+  "name": "phaseofs_c",
+  "address": "0x2000067c",
+  "width": 4,
+  "meta": "0x405",
+  "flags": "0xa",
+  "writable": false,
+  "startup_value": 32767
+ }
+]

@@ -19,6 +19,10 @@ If `.tools/` is missing, it needs Ghidra 12.2 and JDK 25. On an ARM Mac, Ghidra'
 | Show a function | `.venv/bin/python tools/showfn.py analysis/controller-2.55 080183c0` |
 | Find uses of a variable | `.venv/bin/python tools/xref.py analysis/controller-2.55 LimitSpeed` |
 | Compare two versions | `.venv/bin/python tools/fndiff.py analysis/controller-2.54 analysis/controller-2.55` |
+| Save KingSong's release notes | `python3 tools/fetch_release_notes.py > firmware/controller/release-notes.json` |
+
+`analysis/` has all 20 versions. The two 2.48 builds are `controller-2.48-db` and `controller-2.48-B`. `fndiff.py` ignores addresses and
+variable names, so it shows where to look, not exact values; open the function with `showfn.py` to read those.
 
 `tools/restore_ram.py` is used by `run.sh`. It rebuilds the starting memory and the table of named parameters. In the decompiled code
 those names start with `p_`.
@@ -46,6 +50,7 @@ KingSong's own server, `https://www.kingsong.site/index.php/api/`. Its address w
 | `swap/update` (name, version) | Download address for one version |
 | `swap/getBMSList` | BMS firmware list |
 | `swap/getInstrumentList` | Display firmware list |
+| `firmware/getVersionInfo` (name) | KingSong's release notes for the controller |
 
 - The older `www.kingsong.vip` API address no longer works.
 - The controller folder has everything on the S16P list except `KS-S16PMT` 2.22, which appears to be for another model.

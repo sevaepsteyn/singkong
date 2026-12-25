@@ -1,7 +1,7 @@
 # Main controller: how 2.55 works
 
 Version 2.55 (`KS-S16Pt`, uploaded 2026-07-16) is the newest controller file on KingSong's list. The newest under the ordinary name
-`KS-S16P` is 2.54. Differences between versions are in [controller-versions.md](controller-versions.md).
+`KS-S16P` is 2.54. Differences between versions are in [controller-changelog.md](controller-changelog.md).
 
 The file was decompiled (555 functions) and the main ones were read. Only tilt-back was run in an emulator. Nothing was
 tested on a wheel. "Likely" marks inference.
@@ -10,7 +10,8 @@ tested on a wheel. "Likely" marks inference.
 - **Speed tilt-back starts 4 km/h above the limit.** See [tilt-back.md](tilt-back.md).
 - **2.55 limits some wheels to 22 km/h**, based on the [serial number](#region-limit).
 - **At speed, serious faults do not force a tilt-back.** An overheated controller or battery fault only does so below 20 km/h.
-- **A low battery lowers the speed limit**, from 70 V down to 25 km/h at 60 V.
+- **A low battery lowers the speed limit**, from 70 V down to 25 km/h at 60 V. Turning tilt-back off
+  [defeats most of this](controller-changelog.md#254-tilt-back-off).
 - **It passes battery and display updates on from Bluetooth** without checking who sent them. See [updates.md](updates.md).
 
 ## Riding
@@ -48,13 +49,14 @@ With a 50 km/h setting, the emulator gives 45 km/h at 68 V, 40 at 66 V, 35 at 64
 | Battery below 60 V for about 4 s while riding | Forced tilt-back |
 | Motor electronics at 80 °C | Forced tilt-back |
 | Serious battery (BMS) fault | Forced tilt-back |
-| Motor driven above the load setting, or above 90% | Alarm |
-| High motor current | Alarm. Current limits also fall under sustained load |
+| Motor driven above the load setting, or above 90% | Alarm. The load-setting beep only sounds above 20 km/h |
+| High current | Alarm above 20 km/h. Current limits also fall under sustained load |
 | Hall sensor fault | Alarm and a lower speed limit (above). Below 6 km/h the motor current limits change too |
 | Above 46 km/h with very high drive but little current, for about 3 s | Motor stops. Likely detects a lifted, free-spinning wheel |
 
 **Forced tilt-back** goes to 20°, or 15° above 12 km/h. **It does not start above 20 km/h.** It waits until the wheel has been
-slower than that for about 0.6 s. The rider still gets the other warnings.
+slower than that for about 0.6 s. The rider still gets the other warnings. New in 2.55, these faults also
+[shake the motor](controller-changelog.md#255) at any speed.
 
 **Low-battery beeps** start 1 km/h below the lowered speed limit.
 
@@ -71,6 +73,7 @@ If all three match, the speed limit is held to 22 km/h and the speed alarms to 2
 installing 2.55.**
 
 - Characters 8 and 9 are likely the year, which would mean wheels made from 2026 on. What `W` means is not known.
+- KingSong's note for 2.55 says only "25km/h limit". It does not mention the serial number.
 - While the limit is active, the limit value reported over Bluetooth is raised by 3 km/h, so 22 is likely shown as 25.
 - A Bluetooth command turns the limit off, but the check runs again when settings are next loaded.
 
@@ -78,11 +81,11 @@ installing 2.55.**
 | Setting | After a reset | Allowed |
 |---|---|---|
 | Speed alarms 1, 2, 3 | 18, 19, 20 km/h | Up to 100 |
-| Speed limit | 20 km/h | Up to 100, but see above |
+| Speed limit | 20 km/h | Up to 100, but see above. 0 turns tilt-back off |
 | Motor-load tilt-back | 85% | 30-90% |
 
 - **A settings reset puts the speed limit back to 20 km/h.**
-- **New wheels:** alarm and limit settings from the app are capped at 40 km/h for the first 5 km (likely unit).
+- **New wheels:** alarm and limit settings from the app are capped at 50 km/h for the first 5 km (likely unit).
 - **Acceleration assist** shifts the target pitch with acceleration, and backs off as tilt-back grows.
 - **Field weakening** adds motor current at high drive to reach more speed.
 - **Ride-mode strength** rises between 8 and 40 km/h.

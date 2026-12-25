@@ -1,0 +1,203 @@
+{
+ "KS-S16P": [
+  {
+   "firmwareName": "KS-S16P",
+   "versionNumber": "254",
+   "file": "2026/02/03/S16P$2026-02-03-02-10-57.bin",
+   "status": "1",
+   "useRange": "1",
+   "createtime": "1768009255",
+   "introduction": "1、全新骑行模式，3种骑行模式可0%-100%调节，适应性更强\n2、翘板速度可关闭\n3、功率报警可调节最高至90%，大于85%自动开启弱磁\n4、新增弱磁提速调节，提高电机速度，高速骑行更加安全\n5、新增辅助加速调节功能，提速更快更轻松\n注：固件升级完成后相关参数会重置，请手动调整对应参数"
+  },
+  {
+   "firmwareName": "KS-S16P",
+   "versionNumber": "252",
+   "file": "2025/10/16/S16P$2025-10-16-10-57-32.bin",
+   "status": "1",
+   "useRange": "1",
+   "createtime": "1760583461",
+   "introduction": "speed unlimit odc 5km"
+  },
+  {
+   "firmwareName": "KS-S16P",
+   "versionNumber": "251",
+   "file": "2025/08/19/S16P$2025-08-19-03-04-42.bin",
+   "status": "1",
+   "useRange": "1",
+   "createtime": "1755587094",
+   "introduction": "findmy"
+  },
+  {
+   "firmwareName": "KS-S16P",
+   "versionNumber": "250",
+   "file": "2025/04/16/S16P$2025-04-16-10-58-18.bin",
+   "status": "1",
+   "useRange": "1",
+   "createtime": "1744772327",
+   "introduction": "调整充电报警信息"
+  },
+  {
+   "firmwareName": "KS-S16P",
+   "versionNumber": "249",
+   "file": "2025/03/07/S16P$2025-03-07-06-00-54.bin",
+   "status": "1",
+   "useRange": "1",
+   "createtime": "1741341679",
+   "introduction": "APP设置 不带bebe响声"
+  },
+  {
+   "firmwareName": "KS-S16P",
+   "versionNumber": "247",
+   "file": "2024/07/26/S16P$2024-07-26-05-26-06.bin",
+   "status": "1",
+   "useRange": "1",
+   "createtime": "1718766016",
+   "introduction": "优化调整双击停机逻辑"
+  },
+  {
+   "firmwareName": "KS-S16P",
+   "versionNumber": "246",
+   "file": "2024/05/27/S16P$2024-05-27-02-50-13.bin",
+   "status": "1",
+   "useRange": "1",
+   "createtime": "1716789735",
+   "introduction": "最高速度显示优化"
+  },
+  {
+   "firmwareName": "KS-S16P",
+   "versionNumber": "245",
+   "file": "2024/05/24/S16P$2024-05-24-03-40-31.bin",
+   "status": "1",
+   "useRange": "1",
+   "createtime": "1716256956",
+   "introduction": "1、S16 充电管理优化；\n2、照明灯APP设置手动、自动切换记忆。"
+  },
+  {
+   "firmwareName": "KS-S16P",
+   "versionNumber": "244",
+   "file": "2024/05/06/S16P$2024-05-06-04-01-19.bin",
+   "status": "1",
+   "useRange": "1",
+   "createtime": "1714982510",
+   "introduction": "解决BMS无法充电问题"
+  },
+  {
+   "firmwareName": "KS-S16P",
+   "versionNumber": "242",
+   "file": "2024/01/16/S16P$2024-01-16-10-10-37.bin",
+   "status": "1",
+   "useRange": "1",
+   "createtime": "1704552675",
+   "introduction": "调整总电流限制，提高越野及爬坡性能，双击停机模式倒地自恢复，频谱开关记忆修正,调整硬模式参数。"
+  },
+  {
+   "firmwareName": "KS-S16P",
+   "versionNumber": "240",
+   "file": "2023/12/23/S16P$2023-12-23-03-09-27.bin",
+   "status": "1",
+   "useRange": "1",
+   "createtime": "1703315423",
+   "introduction": "1、显示屏亮度随开灯降低。\n2、速度显示带电量指示。\n3、锁车支持静默。\n4、骑行及休闲状态LED灯效4支持APP颜色设置\n5、修正BMS备份通讯升级100%显示0的bug  \n6、bms升级测试包调整"
+  },
+  {
+   "firmwareName": "KS-S16P",
+   "versionNumber": "239",
+   "file": "2023/12/19/S16P$2023-12-19-10-43-32.bin",
+   "status": "1",
+   "useRange": "1",
+   "createtime": "1702368734",
+   "introduction": "1、显示屏亮度随开灯降低。2、速度显示带电量指示。3、锁车支持静默。4、骑行及休闲状态LED灯效4支持APP颜色设置\n5、修正BMS备份通讯升级100%显示0的bug"
+  },
+  {
+   "firmwareName": "KS-S16P",
+   "versionNumber": "237",
+   "file": "2023/11/20/KS_S16P_20231120V237_aes$2023-11-20-06-21-21.bin",
+   "status": "1",
+   "useRange": "1",
+   "createtime": "1699696945",
+   "introduction": "BMS 升级支持大包版本"
+  }
+ ],
+ "KS-S16Pt": [
+  {
+   "firmwareName": "KS-S16Pt",
+   "versionNumber": "255",
+   "file": "2026/07/16/S16P$2026-07-16-10-19-10.bin",
+   "status": "1",
+   "useRange": "1",
+   "createtime": "1784087544",
+   "introduction": "25km/h limit  ,shake whith lower voltage warn"
+  },
+  {
+   "firmwareName": "KS-S16Pt",
+   "versionNumber": "253",
+   "file": "2026/01/06/S16P$2026-01-06-03-01-48.bin",
+   "status": "1",
+   "useRange": "1",
+   "createtime": "1767682935",
+   "introduction": "兼容新电池"
+  }
+ ],
+ "KS-S16Pdb": [
+  {
+   "firmwareName": "KS-S16Pdb",
+   "versionNumber": "248",
+   "file": "2024/10/08/S16P$2024-10-08-02-12-40.bin",
+   "status": "1",
+   "useRange": "1",
+   "createtime": "1727679504",
+   "introduction": "上电零电获取延迟"
+  },
+  {
+   "firmwareName": "KS-S16Pdb",
+   "versionNumber": "243",
+   "file": "2024/04/27/S16P$2024-04-27-12-45-58.bin",
+   "status": "1",
+   "useRange": "1",
+   "createtime": "1714193265",
+   "introduction": "修复偶发情况下嗡鸣器没有关闭问题"
+  },
+  {
+   "firmwareName": "KS-S16Pdb",
+   "versionNumber": "238",
+   "file": "2023/12/04/S16P$2023-12-04-02-41-31.bin",
+   "status": "1",
+   "useRange": "1",
+   "createtime": "1701661705",
+   "introduction": "S16 支持BMS大包升级"
+  }
+ ],
+ "KS-S16PB": [
+  {
+   "firmwareName": "KS-S16PB",
+   "versionNumber": "248",
+   "file": "2024/11/02/S16P$2024-11-02-02-42-52.bin",
+   "status": "1",
+   "useRange": "1",
+   "createtime": "1730511136",
+   "introduction": "bms大包升级测试"
+  }
+ ],
+ "KS-S16Pdig": [
+  {
+   "firmwareName": "KS-S16Pdig",
+   "versionNumber": "241",
+   "file": "2024/01/10/S16P$2024-01-10-08-30-41.bin",
+   "status": "1",
+   "useRange": "1",
+   "createtime": "1703658495",
+   "introduction": "主板支持仪表大包升级，要求车辆无动力状态，频谱开关记忆"
+  }
+ ],
+ "KS-S16": [
+  {
+   "firmwareName": "KS-S16",
+   "versionNumber": "242",
+   "file": "2024/01/16/S16P$2024-01-16-10-15-31.bin",
+   "status": "1",
+   "useRange": "1",
+   "createtime": "1704555068",
+   "introduction": "调整总电流限制，提高越野及爬坡性能，双击停机模式倒地自恢复，频谱开关记忆修正,调整硬模式参数。"
+  }
+ ]
+}
