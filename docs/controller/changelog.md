@@ -16,7 +16,7 @@ tested on a wheel. "Likely" marks inference.
 | 2.51 | A serious fault only forces a tilt-back below 3 km/h. Earlier versions did it at any speed |
 | 2.54 | **Turning tilt-back off also removes most of the low-battery slowdown.** See [below](#254-tilt-back-off) |
 | 2.54 | Speed tilt-back can start at up to 79 km/h, or 80 when "off" |
-| 2.54 | The high-current beep no longer sounds below 20 km/h |
+| 2.54 | One of the two high-current beeps no longer sounds below 20 km/h |
 | 2.55 | The "25 km/h limit" depends on the serial number, and the limit inside is 22 km/h |
 | 2.55 | A serious fault can force a tilt-back below 20 km/h again, at smaller angles |
 
@@ -91,7 +91,8 @@ A limit set above 55 km/h therefore still tilts at 59 in 2.46 to 2.53.
 | Settings are reset by the update | Found. **The speed limit returns to 20 km/h and the alarms to 18, 19 and 20** |
 
 **Not in the notes:**
-- The high-current beep, now joined by the new power alarm, only sounds above 20 km/h.
+- One of the two high-current beeps, now joined by the new power alarm, only sounds above 20 km/h. The power alarm also has a second beep of its own,
+  which sounds at any speed. The other high-current beep (55 A) also has no speed limit in 2.55.
 - Settings on a new wheel can go up to 50 km/h instead of 40.
 - The start-up wait added in 2.48 is cut to about 0.4 seconds.
 - The larger battery messages from 2.48 `KS-S16PB` return.

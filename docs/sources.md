@@ -51,6 +51,11 @@ Read to see what was already known. No finding here depends on them.
 
 The firmware files belong to KingSong.
 
+## Error lists
+| | Page | What we used |
+|---|---|---|
+| [27] | [King Song S22 Error Codes](https://alienrides.com/pages/kingsong-s22-error-codes), Alien Rides (shop; no author or date given) | Comparing error numbers with those read in the S16 Pro's program; the name "lift switch" for 232 |
+
 ## Chip documents
 | | Document | What we used |
 |---|---|---|
@@ -82,4 +87,5 @@ and [Easypower](https://www.easypowerinc.com/col22/14).
 |---|---|
 | [KS16 firmware reversing](https://forum.electricunicycle.org/topic/7500-kingsong-ks16-firmware-reversing/) and [The KS16 firmware thread](https://forum.electricunicycle.org/topic/4165-the-ks16-firmware-thread/) | About an older wheel. Automated reading was refused, so they were not read. May be worth a look |
 | [S16 Pro battery imbalance](https://forum.electricunicycle.org/topic/40388-s16-pro-battery-imbalance/), [S16 Pro disassembly](https://forum.electricunicycle.org/topic/41593-s16-pro-dissasembly-concerns-due-to-flat-tire) and [EspritRoue S16 thread, page 151](https://www.espritroue.fr/topic/22419-kingsong-s16/page/151/) | Opened while looking for battery board photos. Nothing used |
+| [S22 error codes for display and BMS](https://forum.electricunicycle.org/topic/32333-s22-error-codes-for-display-and-bms/) | Automated reading was refused, so only a search summary was seen. It gives the same meaning for 217, 222 and 228 as [27] |
 | [kingsong-unlock](https://github.com/Laufbursche42/kingsong-unlock) | Guide looked up while searching for the firmware server. Nothing used |

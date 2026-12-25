@@ -94,12 +94,12 @@ Reply byte 7 is normally a leftover `07`; the code never fills it in.
 | 4, bits 0-6 | Battery 2 percent | |
 | 4, bit 7 | Charging | Controller |
 | 5 | Riding page, modulo 3: speed, volts, amps | "V" and "A" glyphs |
-| 6 | Error code, shown as "Er" plus number, only at a standstill | Controller: internal code minus 200 |
+| 6 | Error code, shown as "Er" plus number, only at a standstill | Controller: internal code minus 200. All numbers: [troubleshooting.md](../troubleshooting.md#error-numbers) |
 | 7, bits 0-6 | Voice message number, sent on PA0 as 3 pulses of number x 2 ms; PA1 is an enable (likely a separate voice chip) | Controller; pulses emulated |
 | 7, bit 7 | Drives PA2; purpose unknown | Controller setting at `0x20003212` |
 | 8, bit 1 | Braking: light effect 7 | Controller: measured slowing down |
 | 8, bits 2, 3 | Turning: light effect 7 on one side; which bit is left is unknown | Controller |
-| 8, bit 4 | Speed at or above alarm 1: light effect 9, red | Controller |
+| 8, bit 4 | Speed at or above alarm 3: light effect 9, red | Controller, run in the emulator: not set at alarms 1 and 2 |
 | 8, bit 5 | Padlock icon, in the locked state only | Controller: moved while locked, or lock refused |
 | 8, bit 6 | Stop mode icon | Controller |
 | 8, bit 7 | Any battery warning, not only low battery: blinks the battery bar | Controller |

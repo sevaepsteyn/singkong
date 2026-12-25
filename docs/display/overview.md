@@ -30,7 +30,7 @@ What this means for a rider:
 - **Speed is shown in whole km/h, as sent.** The display does no rounding or smoothing of its own.
 - **If messages stop, screen and lights likely go dark** after about half a second. In the emulator the output that likely powers them stayed off when
   messages came back. Only a restart, unlocking or a padlock request turned it on again.
-- **The lights are the warning you may not see.** Above the first alarm speed the strips turn red. They do not beep; the controller does that.
+- **The lights are the warning you may not see.** At the third alarm speed the strips turn red (controller 2.55). They do not beep; the controller does that.
 - **Error numbers only show at a standstill.** While the wheel moves, the screen keeps showing the riding page and the lights do not change for an
   error. A blinking battery bar, which means a battery warning, does show while riding.
 - **An error number comes from the controller.** "Er 7" is the controller's own fault code minus 200.
@@ -95,7 +95,7 @@ Live status is the normal message. It holds:
 | Page | Which riding page: speed, volts or amps |
 | Error number | "Er" screen |
 | Braking, turning left, turning right | Overlay on the lights |
-| At or above the first alarm speed | Red warning effect |
+| At or above the third alarm speed | Red warning effect |
 | Battery warning of any kind | Battery bar blinks |
 | Locked; stop mode | Padlock; stop icon |
 | Brightness, lights off, music, miles | Settings |
@@ -224,7 +224,7 @@ While a **battery** is being updated, the display shows "buP" and a number, usin
 2. At a standstill the screen shows the battery level, and the strips show the idle effect.
 3. The rider sets off. The screen changes to speed, and the strips to the riding effect.
 4. In a turn, one side blinks amber.
-5. At the first alarm speed the strips fade in and out in red, while the controller beeps.
+5. At the first and second alarm speed the controller only beeps. At the third the strips also fade in and out in red.
 6. The rider slows down, and brake lights show on both sides.
 7. The wheel is switched off. "16" scrolls past, the messages stop and everything goes dark.
 
@@ -235,12 +235,14 @@ also compares the message check with a readable Python version: 3,000 transfers,
     .venv/bin/python tools/display_model.py
 
 ### A start from power-on
+For a step-by-step description see [boot.md](boot.md), and for every message the [troubleshooting guide](../troubleshooting.md).
+
 [boot_display.py](../../tools/boot_display.py) runs the whole of 1.13 in the emulator from the first instruction, as after switching on. The pictures are
 decoded from the signals on the pins that drive the LEDs, not read from memory. All 1,599 pictures were the same as the program's own copy of the screen.
 
 ![Eight moments: "KS 16" scrolls past, 85% battery, riding at 5, 25 and 45 km/h, and "16" while switching off. The four lines under each are the light strips](boot.png)
 
-The numbers are seconds after power-on. The first dots light up after 0.57 s. At 45 km/h the message also said "first alarm speed", so the strips are red.
+The numbers are seconds after power-on. The first dots light up after 0.74 s. At 45 km/h the message also said "third alarm speed", so the strips are red.
 
 Not real here:
 - The messages from the controller are made up, and so is their timing. The controller program was not running.

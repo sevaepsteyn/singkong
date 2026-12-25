@@ -222,12 +222,14 @@ def panel(canvas, left, top, shot, font):
 # What the controller tells the display after power-on. Made up, from the messages in docs/display/reference.md
 def controller(t):
     o = dict(battery=(86, 84), options=0)
-    if t < .3: return None                             # still starting itself
-    if t < 2.8: return status(screen=1, **o)           # start-up; still in this mode 3 s after power-on, the display switches itself off
+    if t < .3: return None                             # the controller is still starting itself
+    if t < .5: return status(screen=0, **o)            # its first state: the power button is not released yet
+    if t < .52: return status(screen=1, **o)           # start-up: one message, as controller 2.55 leaves this state at once
+    o['screen'] = 3                                    # ready
     if t < 5: return status(**o)                       # standing still
     if t < 9: return status(speed=min(25, int((t - 5) * 12)), **o)
-    if t < 10.5: return status(speed=45, icons=0x10, **o)     # at the first alarm speed
-    return status(screen=9, **o)                       # switching off
+    if t < 10.5: return status(speed=45, icons=0x10, **o)     # at the third alarm speed
+    return status(**(o | dict(screen=9)))                       # switching off
 
 
 def main():

@@ -52,7 +52,8 @@ This list covers problems found so far. Other builds have not been shown to be s
 
 **Display**
 - Error numbers show only at a standstill, in all 11 versions. While riding, the screen keeps showing speed.
-- Turning the lights off also turns off the red light that warns at the first alarm speed.
+- The strips turn red only at the third speed alarm (controller 2.55). Turning the lights off also turns off this warning.
+- Every error number is explained, with causes and what to try, in the [troubleshooting guide](docs/troubleshooting.md).
 
 **Updates**
 - The controller passes battery and display updates on from Bluetooth. No check of who sent them was found there, in the battery, or
@@ -71,6 +72,7 @@ The documentation and decompiled code can be read without this. Details: [tools.
 ## Documentation
 | Subject | Read |
 |---|---|
+| **Troubleshooting: every warning, error number and beep** | [troubleshooting.md](docs/troubleshooting.md) |
 | Late speed tilt-back | [controller/tilt-back.md](docs/controller/tilt-back.md) |
 | How updates reach each part, and what is checked | [updates.md](docs/updates.md) |
 | **Controller:** how it works, with pseudocode | [controller/overview.md](docs/controller/overview.md) |
@@ -85,6 +87,7 @@ The documentation and decompiled code can be read without this. Details: [tools.
 | Which chips the packs use | [bms/chips.md](docs/bms/chips.md) |
 | Bootloader | [bms/bootloader.md](docs/bms/bootloader.md) |
 | **Display:** how it works, with pseudocode | [display/overview.md](docs/display/overview.md) |
+| What the display shows while starting, with pictures | [display/boot.md](docs/display/boot.md) |
 | 1.13 reference: messages, addresses | [display/reference.md](docs/display/reference.md) |
 | **Changelog, 1.04 to 1.13, compared with KingSong's notes** | [display/changelog.md](docs/display/changelog.md) |
 | Rebuilding the firmware from source | [rebuilding.md](docs/rebuilding.md) |

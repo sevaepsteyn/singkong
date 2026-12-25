@@ -45,14 +45,16 @@ and acceleration assist all work by shifting the pitch it aims for.
 With a 50 km/h setting, the emulator gives 45 km/h at 68 V, 40 at 66 V, 35 at 64 V and 30 at 62 V.
 
 ## Faults and warnings
+What a rider sees and hears, with all error numbers: [troubleshooting.md](../troubleshooting.md).
+
 | Condition | Reaction |
 |---|---|
 | Battery above 95 V | Forced tilt-back |
 | Battery below 60 V for about 4 s while riding | Forced tilt-back |
 | Motor electronics at 80 °C | Forced tilt-back |
 | Serious battery (BMS) fault | Forced tilt-back: see [battery faults](#battery-faults) |
-| Motor driven above the load setting, or above 90% | Alarm. The load-setting beep only sounds above 20 km/h |
-| High current | Alarm above 20 km/h. Current limits also fall if the wheel is stuck under load |
+| Motor driven above the load setting, or above 90% | 4 beeps, at any speed (run in the emulator). Above 20 km/h also 3 beeps about every 0.6 s |
+| High current | 3 beeps above 55 A, at any speed (run in the emulator). A second alarm, at about 69 A, only sounds above 20 km/h. Current limits also fall if the wheel is stuck under load |
 | Hall sensor fault | Alarm and a lower speed limit (above). Below 6 km/h the motor current limits change too |
 | Above 46 km/h with very high drive but little current, for about 3 s | Motor stops. Likely detects a lifted, free-spinning wheel |
 
