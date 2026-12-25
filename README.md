@@ -75,7 +75,7 @@ KingSong's firmware is not included. These commands download it from KingSong's 
     python3 tools/decrypt_controller.py
     .venv/bin/python tools/verify.py
 
-The documentation and decompiled code can be read without this. Details: [tools.md](docs/tools.md#setup).
+The documentation and the decompiled code of the battery and display can be read without this. Details: [tools.md](docs/tools.md#setup).
 
 ## Documentation
 | Subject | Read |
@@ -134,7 +134,7 @@ Each page lists its own smaller questions.
 | `docs/<part>/` | `overview.md`, `reference.md` and more detailed pages. Pages about the whole wheel are directly in `docs/` |
 | `firmware/<part>/` | `manifest.csv` with addresses and hashes. The files themselves are not in git; [download them](docs/tools.md#setup): 20 controller files, 20 S16 battery builds and a bootloader, 11 display builds |
 | `firmware/controller/` | Also KingSong's release notes and, once made, the decrypted copies (`*-decrypted.bin`, listed in `manifest-decrypted.csv`) |
-| `analysis/<part>/<version>/` | Decompiled code: all 20 controller versions, 20 battery builds and 11 display versions |
+| `analysis/<part>/<version>/` | Decompiled code: 20 battery builds and 11 display versions. For the 20 controller versions only the lists of functions, parameters and starting memory; make the code with `tools/ghidra/run.sh` |
 | `app/` | `manifest.csv` with the versions of KingSong's app. The files and their decompiled code are not in git |
 | `tools/` | Scripts to download, decrypt, decompile, search and emulate: see [tools.md](docs/tools.md) |
 | `rebuild/` | Made by `tools/disassemble.py`, not in git: source that builds to KingSong's files |

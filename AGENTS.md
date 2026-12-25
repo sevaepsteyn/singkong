@@ -7,6 +7,7 @@ commands and setup are in [docs/tools.md](docs/tools.md).
 - **Never commit KingSong's firmware.** `firmware/**/*.bin` is ignored by git; do not force-add it. Do not delete the local copies either.
   The source in `rebuild/` builds to the same files, so it is ignored too. Share changes to it as a diff.
 - **Do not edit `analysis/` by hand.** `tools/ghidra/run.sh` generates it.
+- **Do not commit the controller's decompiled code** (`decompiled.c` and `listing.asm`). It is ignored by git and is made on each computer.
 - **Run `.venv/bin/python tools/verify.py` after any change.** It takes about 40 seconds, works offline and must pass.
 - These scripts contact KingSong's server: `fetch_firmware.py`, `fetch_release_notes.py` and `fetch_error_codes.py`. Run them only when needed.
   Give a new kind of request its own script, and add it here and to [docs/tools.md](docs/tools.md).

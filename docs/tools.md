@@ -46,7 +46,8 @@ no hashes, so for a new file the manifest records the hash of what was downloade
 | Save KingSong's release notes | `python3 tools/fetch_release_notes.py` |
 | Ask for KingSong's list of error codes, with your own account | `python3 tools/fetch_error_codes.py --login` |
 
-`analysis/controller/` has all 20 versions. The two 2.48 builds are `2.48-db` and `2.48-B`. `fndiff.py` ignores addresses and
+`analysis/controller/` has all 20 versions, but without `decompiled.c` and `listing.asm`: these are not in git, so run `run.sh` for a version before using `showfn.py`
+or `fndiff.py` on it. The two 2.48 builds are `2.48-db` and `2.48-B`. `fndiff.py` ignores addresses and
 variable names, so it shows where to look, not exact values; open the function with `showfn.py` to read those.
 
 `tools/restore_ram.py` is used by `run.sh`. It rebuilds the starting memory and the table of named parameters. In the decompiled controller

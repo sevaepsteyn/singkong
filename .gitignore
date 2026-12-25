@@ -16,3 +16,7 @@ ghidra.log
 /app/*.apk
 /app/decompiled/
 /app/error-codes.json
+
+# The controller's decompiled code is made on each computer: see docs/tools.md
+/analysis/controller/*/decompiled.c
+/analysis/controller/*/listing.asm
