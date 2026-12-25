@@ -5,6 +5,8 @@ The app takes most error texts from a list on KingSong's server, which needs a l
 their own, and for those the text is in the app. Causing the fault shows which error number goes with which text.
 The rules in TEXTS were read in the app (BleDataParse and BleDataFactory). Works without the app, offline and without hardware.
 It also gives the controller the commands with which the app locks and unlocks a wheel.
+Last, each battery fault goes from the battery program (2.19) through the controller to the phone, and is read by the rules of the newer app
+(1.4.173: 9cfaac, 5988bc and 596b20 in libapp.so).
 Exits with 1 if a result differs from docs/app.md.
 """
 import sys
@@ -25,6 +27,21 @@ TEXTS = [
 # Error number: the texts the app shows with it
 EXPECTED = {1: {TEXTS[2][2](1)}, 17: {TEXTS[2][2](1)}, 5: {TEXTS[0][2](1)}, 6: {TEXTS[0][2](1)}, 7: {TEXTS[1][2](1)},
             21: {TEXTS[3][2](16)}, 29: {TEXTS[4][2](2)}, 31: {TEXTS[4][2](3)}}
+
+# The newer app's texts for battery faults: byte (counted from the end of the lists of cells and temperatures), and the text for each bit
+BATTERY_TEXTS = {
+    4: ['Monomer overpressure', 'Monomer overdischarge', 'Total voltage overvoltage', 'Total voltage overdischarge', 'Charge overcurrent',
+        'Discharge OverCurrent', 'Short Cut', 'Hardware Short Circuit'],
+    5: ['High temperature charging', 'Discharge high temperature', 'Low temperature charging', 'Discharge low temperature', 'MOS High Temperature',
+        'Ambient high temperature', 'Ambient low temperature', None],
+    8: ['CFET Error', 'DFET Error', 'NTC Error', 'Working Power Failure', 'Batteries Error', 'Samping Error', 'Low Pressure State', 'Working Power Failure'],
+}
+# Battery fault: the text it gives on the phone. 2.55 removes the first; the app has no text for the last
+BATTERY_EXPECTED = dict(zip(
+    ['cell voltage high', 'cell voltage low', 'pack voltage high', 'pack voltage low', 'charge current', 'discharge current', 'battery chip cut-off 1',
+     'battery chip cut-off 2', 'hot while charging', 'hot while discharging', 'cold while charging', 'cold while discharging', 'switches hot', 'room hot',
+     'room cold', 'supply voltage out of range', 'full'],
+    [None] + BATTERY_TEXTS[4][1:] + BATTERY_TEXTS[5][:7] + ['Working Power Failure', None]))
 
 
 # A controller that also keeps the messages it would send to a phone
@@ -74,6 +91,16 @@ def lock(stopped, unlock=False):
     return bool(w.get(0x2000324C)), bytes(w.u.mem_read(0x2000324E, 4)), w.get(P['cartstep']) == 9
 
 
+# Give the controller a status message from battery 1, and read what it passes on (message F1, page D1) as the newer app does
+def battery_texts(w, report):
+    w.healthy(); w.put(0x200057F7, 0x44); w.u.mem_write(0x2001E000, report); w.call(0x8011A0C, 0x2001E000, len(report))
+    w.put(0x2000058B, 1); w.call(0x8013C78)            # build the second of the four battery messages
+    m = bytes(w.u.mem_read(0x20003DEC, w.get(0x20000504)))
+    assert m[16:18] == b'\xF1\xD1' and len(m) == 71 and m[20:22] == b'\x14\x08'        # 20 cells and 8 temperatures
+    start = 21 + m[20] + m[21]
+    return {t for b, texts in BATTERY_TEXTS.items() for i, t in enumerate(texts) if t and m[start + b] >> i & 1}
+
+
 def main():
     w, ok = PhoneWheel(), True; w.lift = 1
     from battery_link import Battery, FAULTS
@@ -102,6 +129,11 @@ def main():
                              ('standing still, then unlock', (True, True), (True, b'1234', False))):
         got = lock(*args); good = got == want; ok &= good
         print(f'         {name:46}{"locked" if got[0] else "not locked"}, password {got[1].decode("latin1")}, {"switched off" if got[2] else "still on"}{"" if good else "   DIFFERENT"}')
+    print('\n  Battery faults in the newer app:')
+    battery = Battery()
+    for flags, name, want in [((), 'none', None)] + [((k,), n, BATTERY_EXPECTED[n]) for k, n in FAULTS.items()]:
+        got = battery_texts(w, battery.status(*flags)); good = got == ({want} if want else set()); ok &= good
+        print(f'         {name:46}{", ".join(got) or "-"}{"" if good else "   DIFFERENT"}')
     print('\nAs documented' if ok else '\nDIFFERENT from what is documented')
     return not ok
 

@@ -125,7 +125,8 @@ speed. 21 does both only below 6 km/h.\
 checked.
 
 ### 26: battery warning
-**Means:** at least one battery reports a problem. The number does not say which. The app may tell you more.
+**Means:** at least one battery reports a problem. The number does not say which. KingSong's newer app (1.4.173) has a page for each battery that can: see [its texts](app.md#battery-faults-in-the-newer-app). The old 1.3.9
+can say "normal" even when there is a fault.
 
 | Problem in the battery | Limit in battery 2.19 | Pedals tilt back below 20 km/h, motor shakes |
 |---|---|---|

@@ -77,6 +77,7 @@ and [Easypower](https://www.easypowerinc.com/col22/14).
 | [25] | [OpenSSL](https://www.openssl.org/), [uv](https://github.com/astral-sh/uv) | Decryption; managing Python |
 | [26] | [Arm GNU Toolchain](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads) 14.2.Rel1, Arm; GPL and other free licences | Building the source made from KingSong's files. Downloaded 2026-12-25, SHA-256 `c7c78ffa...9e0a3818` as Arm lists it |
 | [28] | [jadx](https://github.com/skylot/jadx) 1.5.7, skylot; Apache-2.0 | Decompiling the SoftTuner app. Downloaded 2026-12-25, SHA-256 `1755e424...ebcbf3`, as GitHub lists it |
+| [29] | [blutter](https://github.com/worawit/blutter), Worawit Wangwarunyoo; MIT. Used in the copy [blutter-termux](https://github.com/dedshit/blutter-termux), commit `7f7fcfd`, which handles Dart 3.14 | Reading the program of the newer SoftTuner app. Downloaded 2026-12-25. Our small addition is in [blutter-dispatch.patch](../tools/blutter-dispatch.patch) |
 
 ## Not from a source
 - The findings about what the firmware does are our own reading of the files, unless a page says otherwise.

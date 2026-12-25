@@ -72,6 +72,7 @@ request has worked.
 | Cause faults and see which error number the display shows | `.venv/bin/python tools/error_codes.py` |
 | Cause faults and see which text KingSong's app has for them | `.venv/bin/python tools/app_texts.py` |
 | List the Bluetooth commands of KingSong's newer app | `.venv/bin/python tools/app_commands.py` |
+| Find a text, a caller or a function in KingSong's newer app | `.venv/bin/python tools/app_code.py show b5db20 3371` |
 | Make the pictures in `docs/display/img` again | `.venv/bin/python tools/display_screens.py` |
 | Compare two versions, function by function | `.venv/bin/python tools/fndiff.py analysis/bms/2.18 analysis/bms/2.19` |
 | Compare two files, instruction by instruction | `.venv/bin/python tools/asmdiff.py OLD.bin NEW.bin 0x8003000` |
@@ -107,6 +108,14 @@ Decompiling needs [jadx](https://github.com/skylot/jadx) 1.5.7, unpacked in `.to
 
 The files and the code made from them belong to KingSong and are not in git. For 1.4.173 this gives little: its own program is in `lib/arm64-v8a/libapp.so`.
 `app_commands.py` reads that file directly. `verify.py` runs it only if the app is in `app/`.
+
+`app_code.py` also needs a list of the program's texts and indirect calls, made with [blutter](https://github.com/dedshit/blutter-termux) (commit `7f7fcfd`) in `.tools/blutter/`.
+Apply [blutter-dispatch.patch](../tools/blutter-dispatch.patch) first (`git apply`): it adds the table of indirect calls. The build needs CMake, Ninja, a C++ compiler, Capstone, `fmt` and ICU, and downloads
+part of Dart. **Start `blutter.py` only inside `.tools/blutter/` and with `--nu`.** Without it, it updates itself with `git reset --hard` in the folder it is started from, which would throw away changes here.
+Once built, this takes two seconds:
+
+    unzip -o app/SoftTuner_1.4.173.apk 'lib/arm64-v8a/*' -d app/decompiled/1.4.173-lib
+    .tools/blutter/bin/blutter_dartvm3.14.3_android_arm64 -i app/decompiled/1.4.173-lib/lib/arm64-v8a/libapp.so -o app/decompiled/1.4.173-dart
 
 `fetch_error_codes.py` asks for the app's list of error codes. A visitor gets "Please login first", also with all the values below. With `--login` it asks for a KingSong
 account in the terminal, sends the password only to KingSong's server over an encrypted connection, and does not save it. The older app's login request (`staff/login`)

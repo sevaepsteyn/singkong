@@ -55,12 +55,13 @@ This list covers problems found so far. Other builds have not been shown to be s
 - The strips turn red only at the third speed alarm (controller 2.55). Turning the lights off also turns off this warning.
 - Every error number is explained, with causes and what to try, in the [troubleshooting guide](docs/troubleshooting.md).
 
-**KingSong's app** (older Android version, 1.3.9)
+**KingSong's app** (Android versions 1.3.9 and 1.4.173)
 - Its own texts for five faults agree with the error numbers here. The other texts are on KingSong's server, behind a login.
-- For the battery, it can say "normal" when controller 2.55 has simply sent it nothing. See [app.md](docs/app.md#texts-an-s16-pro-on-255-does-not-cause).
-- **KingSong's server can tell this app to lock a wheel, set a password on it and switch it off.** The app does so without asking, when it connects. The wheel refuses to
+- **Use the newer version to look at battery faults.** 1.3.9 can say "normal" when controller 2.55 has simply sent it nothing. 1.4.173 has a text for nearly every battery fault, but the
+  controller hides one from any app: a cell with too high a voltage. See [app.md](docs/app.md#battery-faults-in-the-newer-app).
+- **KingSong's server can tell either version to lock a wheel, set a password on it and switch it off.** The app does so without asking, when it connects. The wheel refuses to
   lock or switch off while moving. See [app.md](docs/app.md#kingsong-can-lock-a-wheel-through-the-app).
-- It sends the wheel's serial number, errors and the phone's position to KingSong, and the login password, all without encryption.
+- Both send the wheel's Bluetooth address and serial number and the phone's position to KingSong. 1.3.9 does so without encryption, the login password included.
 
 **Updates**
 - The controller passes battery and display updates on from Bluetooth. No check of who sent them was found there, in the battery, or

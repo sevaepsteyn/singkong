@@ -1,7 +1,6 @@
 # KingSong's phone app: SoftTuner
 
-What KingSong's Android app says to the wheel and to KingSong, and what it makes of the wheel's faults. This is a first look: the older version was read in
-part, the newer one only for the commands it sends.
+What KingSong's Android app says to the wheel and to KingSong, and what it makes of the wheel's faults. This is a first look: both versions were read in part.
 
 **How sure is this?** "Read" means read in the app's decompiled code. "Run" means KingSong's controller program 2.55 was run in an emulator. The app itself was
 not run, and nothing was tested on a wheel.
@@ -10,7 +9,7 @@ not run, and nothing was tested on a wheel.
 | | 1.3.9 | 1.4.173 |
 |---|---|---|
 | Written in | Java | Flutter (Dart), compiled to machine code |
-| Readable after decompiling | Yes, with the original names | Only names and texts. The program is in `libapp.so`, as machine code |
+| Readable after decompiling | Yes, with the original names | As machine code (`libapp.so`) with its texts, but with scrambled names |
 | Server | `http://47.106.14.253/index.php/api/`, not encrypted | `https://www.kingsong.site/index.php/api/` |
 | Source | [2] | [15] |
 
@@ -45,7 +44,8 @@ The battery line of the app has texts too. These follow the voltage, not an erro
 
 ### Texts an S16 Pro on 2.55 does not cause
 - **Battery faults** (short circuit, over-current and others) and the **pressure sensor** texts. 1.3.9 looks for these in messages `C9`, `D9`, `F4` and in bytes of `F5` that 2.55
-  leaves at 0 or never sends. So **"normal" for a battery in 1.3.9 does not mean the battery is fine.** Newer controllers send battery values in `F1` and `F2` in another layout.
+  leaves at 0 or never sends. So **"normal" for a battery in 1.3.9 does not mean the battery is fine.** 2.55 sends the battery values in `F1` and `F2` in another layout, which
+  [the newer app can read](#battery-faults-in-the-newer-app).
 - **A bad serial number** (error 28): 2.55 reports it in `F5`, byte 9, but the app does not read that byte.
 
 ## What the app sends to KingSong
@@ -71,7 +71,7 @@ The answer to `equipment/lockstatus` holds a state, a serial number and a passwo
 - **1.3.9 cannot unlock a wheel with 2.55.** The controller locks on this app's command, but unlocks only with an extra code, which this app does not send (run; the code is
   checked in `08015bdc`). So do not lock the wheel with this old app. [The newer app can unlock it](#the-newer-app).
 - When or why KingSong uses this is not known. It could be meant for stolen wheels.
-- The newer app has the same request, and also names `swap/remoteLock`, `swap/remoteUnLock` and `equipment/lockrecord`. What it does with them was not read.
+- The newer app does the same: see [below](#locking-by-kingsong-in-the-newer-app).
 
 ## Bluetooth messages
 Service `FFE0`, characteristic `FFE1` for both directions. Each message has 20 bytes: `AA 55`, 14 bytes of data, the message number (byte 16), and `14 5A 5A`. Numbers with two bytes have
@@ -87,7 +87,7 @@ the low byte first. The messages with a checksum, used for the battery, end diff
 | `F5` | 6 output short circuit, 7 gyroscope, 8 Hall sensor, 9 serial number (not read by the app), 14 processor load, 15 motor drive in % |
 | `F6` | 2-3 speed limit now, 12-13 total riding time, 14-15 **error number + 200** |
 | `C9` | 15 bit `10`: motor too hot |
-| `F1`, `F2` | Batteries 1 and 2. The app expects an older layout |
+| `F1`, `F2` | Batteries 1 and 2. 1.3.9 expects an older layout. 2.55 sends two longer messages for each battery: page (byte 17) `D0` with measurements, 103 bytes, and `D1` with the status, 71 bytes (`08013c78`) |
 
 The controller adds 0.5 V to the voltage in `A9` and sends no more than 84 V. **The app can therefore not show that the battery is above 84 V**, except with the texts above (read).
 
@@ -138,6 +138,50 @@ The controller adds 0.5 V to the voltage in `A9` and sends no more than 84 V. **
 - It uses `8A` and `8B` for many more settings than 1.3.9. Controller 2.55 ignores `8B`.
 - It does not send `60`, `61`, `65`, `66` or `67` in this way. The calculation of the code is left out here on purpose, so as not to help thieves.
 
+### Error numbers in the newer app
+Read in `9b08e0`, which takes the wheel's messages apart.
+
+- The error number comes from `F6`, bytes 14-15, as in 1.3.9. The app looks it up in a list from KingSong's server and shows the result under "Error" (`9c7534`, `ca3ee8`).
+  It has no list of its own. `equipment/troublecode` is asked for with the session of a login (`c5960c`). There is a second list for the batteries, `equipment/bmstroublecode`.
+- Of the separate fields in `F5` it keeps byte 7 (gyroscope) and byte 8 (Hall sensor). Byte 6 (output short circuit) and byte 9 (serial number) go to an empty function, so they are ignored.
+- The request `equipment/reporttrouble`, with which 1.3.9 reports errors to KingSong, is not named in this version.
+
+### Battery faults in the newer app
+**The newer app can show which fault a battery of an S16 Pro has; 1.3.9 cannot.** The battery's own status goes through the controller to the phone nearly unchanged. Each fault was set in
+battery program 2.19, passed through controller 2.55, and read by the app's rules (run, [app_texts.py](../tools/app_texts.py); the rules are in `9cfaac`, `5988bc` and `596b20`):
+
+| Fault in the battery | Text in the app |
+|---|---|
+| Cell voltage low; high | "Monomer overdischarge"; **nothing** |
+| Whole battery low; high | "Total voltage overdischarge"; "Total voltage overvoltage" |
+| Too much current while charging; discharging | "Charge overcurrent"; "Discharge OverCurrent" |
+| Battery chip cut-off 1; 2 | "Short Cut"; "Hardware Short Circuit" |
+| Hot while charging; discharging | "High temperature charging"; "Discharge high temperature" |
+| Cold while charging; discharging | "Low temperature charging"; "Discharge low temperature" |
+| Switches hot | "MOS High Temperature" |
+| Surroundings hot; cold | "Ambient high temperature"; "Ambient low temperature" |
+| Supply voltage out of range | "Working Power Failure" |
+| Full | **Nothing** |
+
+- **A cell with too high a voltage never reaches the phone as a fault.** Controller 2.55 clears that flag, and the early warning for the same thing, before it passes the status on
+  (read, `0801af94`). So no app can show it. The controller itself still uses the flag: it stops charging and gives error 25.
+- "Monomer" means a single cell, "MOS" the electronic switches of the battery. The app has a page for each battery with "Alarm Status", "Protect State" and "Fault State".
+- The app also has texts for early warnings ("Alarm"), from two more bytes of the same message. These were not compared with the battery one by one.
+- For errors 26 and 27 this page is the place to look. The app can also open a "Fault" window for the left or right battery: "No Data", "Communication Exception", or that a battery update was not finished (`9da608`).
+
+### Locking by KingSong in the newer app
+**The newer app also locks a wheel when KingSong's server says so, without asking.** Read in `cc1fc8`, `b5cdcc` and `b5d0b8`, not run.
+
+- After connecting, it sends the wheel's Bluetooth address (`equipment/lockstatus`), unless a user with role 1 is logged in. Then it sends the serial number and the phone's position
+  (`equipment/reportlocation`), and asks a second time.
+- With state 1 or 3 in the answer it sends, 0.4 seconds apart: log in, clear the old password, set KingSong's password, ask for the lock code, lock,
+  switch off (`b5db20`). These are the steps of 1.3.9. **Only then does it say:** "The vehicle has been locked, please contact the agent or manufacturer".
+- With state 2 it clears the password, unlocks, and says "The vehicle has been unlocked" (`b5d270`). Unlike 1.3.9 it can really unlock controller 2.55.
+- It reports back when it is done (`equipment/lockrecord`: session, serial number, and 1 or 2), after locking only with state 1.
+- **There is a page "Remote unlock/lock car"** (`87cf0c`): it finds a wheel by serial number or Bluetooth address, shows its lock state, the reason and the position, and can ask KingSong's server to lock
+  or unlock it (`swap/remoteLock`, `swap/remoteUnLock`). The states "waiting to lock" and "waiting to unlock" fit the check above: the wheel is locked when its rider's app next connects.
+  These requests carry the session of a login. The page is likely for dealers and KingSong's own people; which accounts get it is decided by the server.
+
 ## How the older program is organised
 All in `com.kingsong.tune`:
 
@@ -155,10 +199,10 @@ All in `com.kingsong.tune`:
 - KingSong's own text for the error numbers. With your own KingSong account, `python3 tools/fetch_error_codes.py --login` may get it. No login has worked yet:
   the server understands the newer app's request (`staff/staffLogin`), but did not know the one account that was tried. The name says "staff", so these may be accounts for dealers and
   KingSong's own people, not for riders.
-- What the newer app shows for the faults and for battery messages `F1` and `F2`, and what makes it lock a
-  wheel for KingSong. That needs a decompiler for Dart 3.14; [blutter](https://github.com/worawit/blutter) is the likely choice, but was not run.
+- When and why KingSong locks a wheel, who may do it, and which reasons the page for it lists.
+- What the newer app shows for the battery texts of 1.3.9 (low battery, over-voltage). It has similar texts, but the conditions were not read.
 - Whether a lock stays after a restart was not checked.
 - Whether the app shows the texts as described. It was not run.
 
 ## Source
-Our own reading of the files. Numbers are those in [sources.md](sources.md): the older app [2], the newer app [15], decompiled with jadx [28].
+Our own reading of the files. Numbers are those in [sources.md](sources.md): the older app [2], the newer app [15], decompiled with jadx [28] and blutter [29].

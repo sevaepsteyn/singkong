@@ -1,0 +1,27 @@
+diff --git a/blutter/src/main.cpp b/blutter/src/main.cpp
+index 2382cb0..e5f37e9 100644
+--- a/blutter/src/main.cpp
++++ b/blutter/src/main.cpp
+@@ -4,6 +4,8 @@
+ #include "FridaWriter.h"
+ #include "args.hxx"
+ #include <filesystem>
++#include <fstream>
++#include <vm/dispatch_table.h>
+ 
+ int main(int argc, char** argv)
+ {
+@@ -39,6 +41,13 @@ int main(int argc, char** argv)
+ 		std::cout << "Dumping Object Pool\n";
+ 		dumper.DumpObjectPool((outDir / "pp.txt").string().c_str());
+ 		dumper.DumpObjects((outDir / "objs.txt").string().c_str());
++		{	// table used by indirect calls: entry (class id - N) for "sub x30, x0, #N"
++			std::ofstream f((outDir / "dispatch.txt").string());
++			auto* t = dart::IsolateGroup::Current()->dispatch_table();
++			const auto n = t->length(), o = dart::DispatchTable::kOriginElement;
++			for (intptr_t i = 0; i < n; i++)
++				f << fmt::format("{} {:#x}\n", i - o, (uintptr_t)t->ArrayOrigin()[i - o] - app.base());
++		}
+ #ifndef NO_CODE_ANALYSIS
+ 		std::cout << "Generating application assemblies\n";
+ #else
