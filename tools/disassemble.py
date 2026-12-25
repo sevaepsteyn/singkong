@@ -1,6 +1,6 @@
 """Turn a firmware file into assembly source that builds back to exactly the same file.
 
-Usage: .venv/bin/python tools/reassemble.py display|controller|bms [output.s]
+Usage: .venv/bin/python tools/disassemble.py display|controller|bms [output.s]
 Default output: rebuild/<part>/<version>/<part>.s. Refuses to overwrite a file, because the source is meant to be edited.
 Build it with tools/build_firmware.py. The versions and what is known about them are in tools/images.py.
 Branches, constants, jump tables and pointers become labels, so code can be added or removed and everything still lines up.
@@ -272,7 +272,7 @@ def main():
     head = [pointer(w32(HEADER + k)) for k in range(0, HEADER_END - HEADER, 4)]
     handlers = [pointer(scatter[k] | 1).replace(' + 1', '') for k in (3, 7)]
 
-    o = [f'@ KingSong S16 Pro {I.part} {I.version}, as source. Made by tools/reassemble.py; build with tools/build_firmware.py.',
+    o = [f'@ KingSong S16 Pro {I.part} {I.version}, as source. Made by tools/disassemble.py; build with tools/build_firmware.py.',
          '@ This is KingSong\'s program in another form: do not publish it.',
          '@ F_ function, L_ jump target, C_ constant, D_ table. The number is the address in the original file.',
          '.syntax unified', f'.cpu {I.cpu}', '.thumb', *MACROS, '.section .text', '.balign 4', '', '@ Interrupt vectors', '.global image_start', 'image_start:']

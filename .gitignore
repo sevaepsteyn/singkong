@@ -9,5 +9,5 @@ ghidra.log
 # KingSong's firmware is not shared here. Get it with tools/fetch_firmware.py, then tools/decrypt_controller.py
 /firmware/**/*.bin
 
-# Source that builds to KingSong's files, so it is their firmware too. Make it with tools/reassemble.py
+# Source that builds to KingSong's files, so it is their firmware too. Make it with tools/disassemble.py
 /rebuild/

@@ -124,5 +124,5 @@ Each page lists its own smaller questions.
 | `firmware/controller/` | Also KingSong's release notes and, once made, the decrypted copies (`*-decrypted.bin`, listed in `manifest-decrypted.csv`) |
 | `analysis/<part>/<version>/` | Decompiled code: all 20 controller versions, 20 battery builds and 11 display versions |
 | `tools/` | Scripts to download, decrypt, decompile, search and emulate: see [tools.md](docs/tools.md) |
-| `rebuild/` | Made by `tools/reassemble.py`, not in git: source that builds to KingSong's files |
+| `rebuild/` | Made by `tools/disassemble.py`, not in git: source that builds to KingSong's files |
 | `.venv/`, `.tools/` | Python environment; Ghidra, Java and the Arm toolchain. All can be recreated |

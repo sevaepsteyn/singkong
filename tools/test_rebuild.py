@@ -189,7 +189,7 @@ def job(part, seed, fresh):
     image = IMAGES[part]
     with tempfile.TemporaryDirectory() as t:
         t = pathlib.Path(t); src = image.source
-        if fresh or not src.exists(): src = t / 'fresh.s'; subprocess.run([sys.executable, R / 'tools/reassemble.py', part, src], check=True, capture_output=True)
+        if fresh or not src.exists(): src = t / 'fresh.s'; subprocess.run([sys.executable, R / 'tools/disassemble.py', part, src], check=True, capture_output=True)
         lines = src.read_text().splitlines(); data, sym, count, _ = variant(image, lines, t, 'unmoved')
         moved, msym, _, added = variant(image, lines, t, 'moved', seed or 1, broken=seed is None)
         shifted = sum(msym[s] != a for s, a in sym.items() if s.startswith('X_'))

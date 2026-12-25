@@ -94,14 +94,14 @@ The source is not in git, because it holds KingSong's whole program.
 
 | Task | Command |
 |---|---|
-| Make the source, in `rebuild/PART/VERSION/PART.s` | `.venv/bin/python tools/reassemble.py PART` |
+| Make the source, in `rebuild/PART/VERSION/PART.s` | `.venv/bin/python tools/disassemble.py PART` |
 | Build it and compare with KingSong's file | `.venv/bin/python tools/build_firmware.py PART` |
 | Check that code can be added without breaking the rest | `.venv/bin/python tools/test_rebuild.py` |
 | Check the packing of the starting values of RAM, on all files | `.venv/bin/python tools/ram_values.py` |
 
 Building needs the [Arm GNU toolchain](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads) 14.2.Rel1 (`arm-none-eabi`), unpacked in
 `.tools/arm-gnu/` (1 GB). Results go to `build/` next to the source. The controller is also written in its encrypted form.
-`reassemble.py` does not overwrite a source that exists. To share a change, share the difference (`diff -u`), not the file.
+`disassemble.py` does not overwrite a source that exists. To share a change, share the difference (`diff -u`), not the file.
 
 Names in the source keep the original address: `F_08004bd4` is `FUN_08004bd4` in `decompiled.c`. After an edit the real address can differ.
 What the scripts know about each file, such as where its tables are, is in `tools/images.py`. Add an entry there for another version.

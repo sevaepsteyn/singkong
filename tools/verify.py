@@ -94,7 +94,7 @@ def rebuilding():
     with tempfile.TemporaryDirectory() as t:
         for part in PARTS:
             src = str(pathlib.Path(t) / f'{part}.s')
-            bad += run('reassemble.py', part, src) or run('build_firmware.py', part, src, str(pathlib.Path(t) / f'{part}.bin'), '--same')
+            bad += run('disassemble.py', part, src) or run('build_firmware.py', part, src, str(pathlib.Path(t) / f'{part}.bin'), '--same')
     return bad
 
 

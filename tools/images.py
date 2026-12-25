@@ -1,4 +1,4 @@
-"""What reassemble.py, build_firmware.py and test_rebuild.py need to know about each file. Not run by itself."""
+"""What disassemble.py, build_firmware.py and test_rebuild.py need to know about each file. Not run by itself."""
 import pathlib
 
 R = pathlib.Path(__file__).resolve().parent.parent
