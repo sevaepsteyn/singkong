@@ -5,3 +5,6 @@
 __pycache__/
 .DS_Store
 ghidra.log
+
+# KingSong's firmware is not shared here. Get it with tools/fetch_firmware.py, then tools/decrypt_controller.py
+/firmware/**/*.bin

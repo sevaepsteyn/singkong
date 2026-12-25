@@ -9,8 +9,8 @@ emulator, public datasheets and one repair video. "Likely" marks inference.
 ## If you ride one
 1. **Slow down at the beep; do not wait for the pedals.** Speed tilt-back starts 4 km/h above the limit in all 20 controller
    versions. At 5 km/h over, the pedals rise only 1.8°. No version here fixes it. See [controller/tilt-back.md](docs/controller/tilt-back.md).
-2. **Check your serial number before installing controller 2.55.** It limits some wheels to 22 km/h. See
-   [controller/reference.md](docs/controller/reference.md#region-limit).
+2. **Check your serial number before installing controller 2.55.** It limits some wheels to 22 km/h.
+   `python3 tools/check_serial.py SERIAL` tells you. See [controller/reference.md](docs/controller/reference.md#region-limit).
 3. **Do not turn tilt-back off on 2.54 or 2.55.** It also removes most of the low-battery slowdown. See
    [controller/changelog.md](docs/controller/changelog.md#254-tilt-back-off).
 4. **Do not install battery firmware meant for another pack.** The battery accepts it without checking. See the list below.
@@ -36,6 +36,10 @@ This list covers problems found so far. Other builds have not been shown to be s
 - Below 70 V the speed limit falls with battery voltage, reaching 25 km/h at 60 V.
 - KingSong's release notes are mostly accurate but leave out changes that affect riding, such as later tilt-back in 2.46 and 2.54.
 
+- Low battery voltage, too much discharge current or a battery chip cut-off gives a tilt-back below 20 km/h. A hot battery only gives a warning.
+- A phone cannot send the battery's power-off command through controller 2.55. It can restart a battery into update mode while the wheel is
+  stopped, using a fixed, public code. See [controller/reference.md](docs/controller/reference.md#commands-passed-on-to-the-battery).
+
 **Battery**
 - Limits loosened over time. From 1.91 to 2.19 the cell cut-off rose from 4.25 V to 4.30 V, the charge limit from 7 A to 11 A,
   and the hot-charging limit from 55 °C to 65 °C.
@@ -53,6 +57,16 @@ This list covers problems found so far. Other builds have not been shown to be s
 **Updates**
 - The controller passes battery and display updates on from Bluetooth. No check of who sent them was found there, in the battery, or
   in the display's main program.
+
+## Getting started
+KingSong's firmware is not included. These commands download it from KingSong's server, decrypt it and check everything:
+
+    uv venv && uv pip install -r requirements.txt
+    python3 tools/fetch_firmware.py
+    python3 tools/decrypt_controller.py
+    .venv/bin/python tools/verify.py
+
+The documentation and decompiled code can be read without this. Details: [tools.md](docs/tools.md#setup).
 
 ## Documentation
 | Subject | Read |
@@ -104,8 +118,8 @@ Each page lists its own smaller questions.
 | Path | Contents |
 |---|---|
 | `docs/<part>/` | `overview.md`, `reference.md` and more detailed pages. Pages about the whole wheel are directly in `docs/` |
-| `firmware/<part>/` | Files as published, with a `manifest.csv`: 20 controller files, 20 S16 battery builds and a bootloader, 11 display builds |
-| `firmware/controller/` | Also the decrypted copies (`*-decrypted.bin`, listed in `manifest-decrypted.csv`) and KingSong's release notes |
+| `firmware/<part>/` | `manifest.csv` with addresses and hashes. The files themselves are not in git; [download them](docs/tools.md#setup): 20 controller files, 20 S16 battery builds and a bootloader, 11 display builds |
+| `firmware/controller/` | Also KingSong's release notes and, once made, the decrypted copies (`*-decrypted.bin`, listed in `manifest-decrypted.csv`) |
 | `analysis/<part>/<version>/` | Decompiled code: all 20 controller versions, 20 battery builds and 11 display versions |
-| `tools/` | Scripts to decrypt, decompile, search and emulate: see [tools.md](docs/tools.md) |
+| `tools/` | Scripts to download, decrypt, decompile, search and emulate: see [tools.md](docs/tools.md) |
 | `.venv/`, `.tools/` | Python environment; Ghidra and Java. Both can be recreated |

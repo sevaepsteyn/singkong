@@ -158,7 +158,8 @@ After switching off, the BMS tries to switch on again after about a minute, when
 most 10 times.
 
 **One command ignores all of this.** Serial command `9B` asks for the output to be switched off at once, without checking whether the wheel is in use.
-No login check was found for it in the BMS. Whether it can be reached over Bluetooth was not checked.
+No login check was found for it in the BMS. A phone cannot send it through controller 2.55: every Bluetooth command was tried in the emulator. See
+[controller/reference.md](../controller/reference.md#commands-passed-on-to-the-battery).
 
 **Other builds.** All 12 builds of the newer program leave low voltage out of the list. In 1.91, the cell-low flag alone made the safety check
 ask for output off (run in the emulator). No "in use" exception was found there. The other old builds contain the same check pattern, but were not read in full.
@@ -249,14 +250,16 @@ Messages are text: `~`, version, address, command, data, checksum. The main comm
 | `D0` to `E7` | Read and change limits |
 | `FF` | Clears faults, or restarts for an update |
 
-No login check was found for any of them. An update sets a flag and restarts; the bootloader does the rest. See [updates.md](../updates.md#battery-update).
+How the controller reacts to each fault: [controller/reference.md](../controller/reference.md#battery-faults).
+No login check was found in the battery for any command; the controller filters what a phone can send. An update sets a flag and restarts; the bootloader does the rest. See [updates.md](../updates.md#battery-update).
 
 ## 10. A ride, start to finish
 1. The wheel is switched on. Its messages wake the BMS, or keep it awake.
 2. The rider sets off. The controller reports "in use", and faults no longer switch the output off.
 3. Under hard acceleration the current passes 40 A for 3 seconds. The BMS reports a fault; the controller warns the rider.
 4. Braking pushes current back in. The charge current check is off, so this is not a fault.
-5. Near empty, a cell falls below 2.8 V, then 2.5 V. The BMS reports it, but power stays on. Slowing down is up to the controller and rider.
+5. Near empty, a cell falls below 2.8 V, then 2.5 V. The BMS reports it, but power stays on. The controller
+   warns, and tilts the pedals back below 20 km/h.
 6. The rider stops and the controller reports idle. From now on faults can switch the output off.
 7. The charger is connected. Old faults are cleared, and output and charging are switched on.
 8. The pack is full, charging stops and the BMS balances the cells. Then it goes to sleep.
@@ -283,7 +286,6 @@ KingSong's code: 12,000, 15,600 and 2,000 cases, with no differences.
 - Whether the battery chip cuts power on low cell voltage by itself.
 - Which way current flows for a third chip limit, 40 A for 5 seconds. If it is discharge, the chip could cut power while riding.
 - How the two switches are wired, and so whether braking current can always get into the pack.
-- How the controller reacts to each separate battery fault.
 
 ## Source
 Our own reading of the files. The method follows nstimofeev's S22 work: [3] in [sources.md](../sources.md#firmware-projects).

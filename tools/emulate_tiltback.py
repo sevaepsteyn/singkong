@@ -1,32 +1,47 @@
-"""Run the controller's own tilt-back function in an emulator and print what it does.
+"""Run the controller's own tilt-back function, from all 20 versions, in an emulator and print what it does.
 
 Usage: .venv/bin/python tools/emulate_tiltback.py
-Needs analysis/controller/<version>/ram.bin (made by tools/ghidra/run.sh). No hardware access.
+Needs the decrypted controller files and analysis/controller/<version>/ram.bin. No hardware access.
 Units: 4096 = 1 degree, 1000 = 1 km/h, 100 = 1 V. The function runs 100 times a second.
+Exits with 1 if a version does not behave as docs/controller/tilt-back.md says.
 """
-import pathlib, struct
+import multiprocessing, pathlib, struct, sys
 from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_MODE_MCLASS
 from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_SP
 
 R = pathlib.Path(__file__).resolve().parent.parent
-V = {  # function, then variable addresses, read from each version's decompiled code
- '2.55': dict(img='KS-S16Pt_v255', fn=0x80183c0, speed=0x200032e0, volts=0x200032ec, limit=0x200032fc, temp=0x20003300,
-              hall=0x20003304, pwm=0x200032f8, pwmset=0x20003308, eff=0x200001f4, offset=0x2000097c),
- '2.54': dict(img='KS-S16P_v254', fn=0x801830c, speed=0x200032dc, volts=0x200032e8, limit='LimitSpeed', temp=0x200032fc,
-              hall=0x20003300, pwm=0x200032f4, pwmset=0x20003304, eff='g_winespeed_lv', offset='angleoffset_int'),
- '2.49': dict(img='KS-S16P_v249', fn=0x8018394, speed=0x200032a8, volts=0x200032b4, limit='LimitSpeed', temp=0x200032c8,
-              hall=0x200032cc, pwm=0x200032c0, pwmset=None, eff='g_winespeed_lv', offset='angleoffset_int'),
+
+# Read from each version's decompiled code: file, address of the function, then the last four digits of the variables'
+# addresses (0x2000....): speed and pedal offset. The other variables sit at fixed distances from the speed.
+FILES = {
+ '2.37': ('KS-S16P_v237', 0x8018e90, 0x3280, 0x092c), '2.38': ('KS-S16Pdb_v238', 0x8018fe0, 0x3280, 0x092c),
+ '2.39': ('KS-S16P_v239', 0x8018fec, 0x3284, 0x092c), '2.40': ('KS-S16P_v240', 0x80181d8, 0x3280, 0x0928),
+ '2.41': ('KS-S16Pdig_v241', 0x8018270, 0x3288, 0x0930), '2.42': ('KS-S16P_v242', 0x8018344, 0x329c, 0x0944),
+ '2.43': ('KS-S16Pdb_v243', 0x801835c, 0x329c, 0x0944), '2.44': ('KS-S16P_v244', 0x80183a8, 0x329c, 0x0944),
+ '2.45': ('KS-S16P_v245', 0x801848c, 0x32a8, 0x0950), '2.46': ('KS-S16P_v246', 0x801848c, 0x32a8, 0x0950),
+ '2.47': ('KS-S16P_v247', 0x8018494, 0x32a8, 0x0950), '2.48-B': ('KS-S16PB_v248', 0x8018490, 0x32a8, 0x0950),
+ '2.48-db': ('KS-S16Pdb_v248', 0x80184b4, 0x32a8, 0x0950), '2.49': ('KS-S16P_v249', 0x8018394, 0x32a8, 0x0950),
+ '2.50': ('KS-S16P_v250', 0x8018354, 0x32a8, 0x0950), '2.51': ('KS-S16P_v251', 0x8018444, 0x32a8, 0x0950),
+ '2.52': ('KS-S16P_v252', 0x8018444, 0x32a8, 0x0950), '2.53': ('KS-S16Pt_v253', 0x8018444, 0x32a8, 0x0950),
+ '2.54': ('KS-S16P_v254', 0x801830c, 0x32dc, 0x0978), '2.55': ('KS-S16Pt_v255', 0x80183c0, 0x32e0, 0x097c),
 }
+NEW = ('2.54', '2.55')                                # these two have a motor-load setting and a different function
+V = {}
+for ver, (img, fn, speed, offset) in FILES.items():
+    s = 0x20000000 + speed
+    V[ver] = dict(img=img, fn=fn, speed=s, volts=s + 0xC, pwm=s + 0x18, limit=s + 0x1C, temp=s + 0x20, hall=s + 0x24,
+                  pwmset=s + 0x28 if ver in NEW else None, eff=0x200001F4 if ver in NEW else 0x200001EC, offset=0x20000000 + offset)
+
+# What docs/controller/tilt-back.md says: speed (km/h) where tilt-back starts with the limit set to 100, and motor load (%)
+EXPECT = {v: (79, 85) if v in NEW else (59, 86) if v >= '2.46' else (54, 86) for v in V}
+OVER = {0: 0, 4: 0, 4.5: 0.44, 5: 1.78, 5.5: 4.0, 6: 7.1, 7: 16.0, 8: 16.0}   # km/h over the limit: final tilt in degrees
 
 
 # One controller version in an emulator, with its tilt-back function ready to run
 class Tilt:
     # Load the program and starting memory. Normal conditions: 80 V, 50 km/h limit, no temperature or sensor reduction.
     def __init__(self, ver):
-        import json
-        c = V[ver]; d = R / f'analysis/controller/{ver}'
-        P = {r['name']: int(r['address'], 16) for r in json.loads((d / 'params.json').read_text())}
-        self.c = {k: (P[v] if isinstance(v, str) and k not in ('img',) else v) for k, v in c.items()}
+        c = self.c = V[ver]; d = R / f'analysis/controller/{ver}'
         u = self.u = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
         u.mem_map(0x8000000, 0x80000)
         u.mem_write(0x8008000, (R / f'firmware/controller/{c["img"]}-decrypted.bin').read_bytes())
@@ -49,14 +64,40 @@ class Tilt:
         return self.get('offset') / 4096
 
 
+# Lowest speed (km/h) at which the pedals move, tried in steps of 0.1 km/h
+def start(v, lim, volts=80):
+    lo, hi = 200, 1100
+    while lo < hi:                                    # halve the range until one value is left
+        mid = (lo + hi) // 2; t = Tilt(v); t.set(limit=lim * 1000, volts=volts * 100, speed=mid * 100)
+        if abs(t.step(400)) > 0.001: hi = mid
+        else: lo = mid + 1
+    return (lo - 1) / 10                              # the last speed without tilt
+
+
+# Highest motor load (%) without tilt, well below the speed limit
+def load_start(v):
+    for p in range(80, 100):
+        t = Tilt(v); t.set(speed=40000, pwm=(p + 1) * 300)
+        if abs(t.step(400)) > 0.001: return p
+
+
+# Everything for one version; versions run at the same time
+def measure(v):
+    tilt = {}
+    for over in OVER:
+        t = Tilt(v); t.set(speed=int(50000 + over * 1000)); tilt[over] = t.step(2500)
+    return v, tilt, start(v, 100), load_start(v)
+
+
 if __name__ == '__main__':
-    print('Final pedal tilt (degrees) by speed over a 50 km/h limit, 80 V, low motor load')
-    print('over  ' + ''.join(f'{v:>8}' for v in V))
-    for over in (0, 3, 4, 4.5, 5, 5.5, 6, 6.5, 7, 8):
-        row = []
-        for v in V:
-            t = Tilt(v); t.set(speed=int(50000 + over * 1000)); row.append(t.step(2500))
-        print(f'{over:>4}  ' + ''.join(f'{x:8.2f}' for x in row))
+    print('Final pedal tilt (degrees) by speed over a 50 km/h limit, 80 V, low motor load. Then: the speed above which speed')
+    print('tilt-back starts with the limit at 100 km/h, and the motor load above which motor-load tilt-back starts')
+    print(f'{"version":8}' + ''.join(f'{f"+{o}":>7}' for o in OVER) + f'{"latest":>9}{"load":>7}')
+    ok = True
+    with multiprocessing.Pool(6) as pool:
+        for v, tilt, latest, load in pool.imap(measure, V):
+            same = all(abs(tilt[o] - OVER[o]) < 0.06 for o in OVER) and (latest, load) == EXPECT[v]; ok &= same
+            print(f'{v:8}' + ''.join(f'{x:7.2f}' for x in tilt.values()) + f'{latest:9.1f}{load:6}%' + ('' if same else '   DIFFERS'))
     print('\n2.55: tilt after a sudden jump in speed (seconds: degrees)')
     for over in (5, 6, 7, 10):
         t = Tilt('2.55'); t.set(speed=50000 + over * 1000); out = []
@@ -68,11 +109,8 @@ if __name__ == '__main__':
     print('  ' + '  '.join(f'{p}%: {(lambda t: (t.set(speed=40000, pwm=p * 300), t.step(2500))[1])(Tilt("2.55")):.2f}' for p in (80, 85, 88, 90, 95, 100, 105)))
     print('\n2.55: working speed limit for a 50 km/h setting (battery volts: km/h)')
     print('  ' + '  '.join(f'{v}V: {(lambda t: (t.set(volts=v * 100), t.step(), t.get("eff"))[2])(Tilt("2.55")) / 1000:.1f}' for v in (84, 71, 70, 68, 66, 64, 62, 60)))
-    print('\nSpeed at which tilt-back starts, to the nearest 0.5 km/h above (limit 200 = turned off, 2.54 and later)')
-    # Lowest speed at which the pedals move, tried in steps of 0.5 km/h
-    def start(v, lim, volts):
-        for sp in range(20000, 110000, 500):
-            t = Tilt(v); t.set(limit=lim * 1000, volts=volts * 100, speed=sp)
-            if abs(t.step(400)) > 0.01: return sp / 1000
-    for v, lims in (('2.49', (60, 70)), ('2.54', (75, 200)), ('2.55', (75, 200))):
+    print('\nSpeed above which tilt-back starts (limit 200 = turned off, 2.54 and later)')
+    for v, lims in (('2.45', (60,)), ('2.49', (60, 70)), ('2.54', (75, 200)), ('2.55', (75, 200))):
         for lim in lims: print(f'  {v}, limit {lim}: ' + '  '.join(f'{x}V: {start(v, lim, x)}' for x in (80, 68, 64, 62)))
+    print('\nAll 20 versions as documented' if ok else '\nDIFFERENT from what is documented')
+    sys.exit(not ok)

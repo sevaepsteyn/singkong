@@ -4,10 +4,20 @@ Run everything from the project folder.
 
 ## Setup
 `uv` manages Python. Ghidra and Java are in `.tools/`; nothing is installed on the system.
+KingSong's firmware is not in this repository. After cloning:
 
-    uv venv && uv pip install capstone unicorn
+    uv venv && uv pip install -r requirements.txt
+    python3 tools/fetch_firmware.py
+    python3 tools/decrypt_controller.py
+    .venv/bin/python tools/verify.py
 
-If `.tools/` is missing, it needs Ghidra 12.2 and JDK 25. On an ARM Mac, Ghidra's decompiler must be built from its bundled source.
+This downloads the files from KingSong's server (5 MB with the decrypted copies), checks them against the listed hashes, decrypts the controller files,
+and then checks everything. Decrypting needs the `openssl` command. If KingSong removes a file, it cannot be replaced from here, so keep your copies.
+
+`verify.py` works offline and changes nothing. It checks the files, decryption and documentation links, and re-runs every
+result the emulator scripts give. It takes about 10 seconds. Run it after any change.
+
+Ghidra and Java are only needed to decompile. If `.tools/` is missing, it needs Ghidra 12.2 and JDK 25. On an ARM Mac, Ghidra's decompiler must be built from its bundled source.
 `.venv/` and `.tools/` (1.2 GB) can both be deleted and recreated.
 
 ## Firmware files
@@ -26,7 +36,9 @@ no hashes, so for a new file the manifest records the hash of what was downloade
 |---|---|
 | Decrypt all files | `python3 tools/decrypt_controller.py` |
 | Decompile one version | `tools/ghidra/run.sh KS-S16Pt_v255 analysis/controller/2.55` |
-| Run the tilt-back code | `.venv/bin/python tools/emulate_tiltback.py` |
+| Does 2.55 limit my wheel? | `python3 tools/check_serial.py SERIAL` |
+| Battery commands a phone can send; reaction to battery faults | `.venv/bin/python tools/battery_link.py` |
+| Run the tilt-back code of all 20 versions | `.venv/bin/python tools/emulate_tiltback.py` |
 | Run the readable Python model and check it | `.venv/bin/python tools/controller_model.py` |
 | Show a function | `.venv/bin/python tools/showfn.py analysis/controller/2.55 080183c0` |
 | Find uses of a variable | `.venv/bin/python tools/xref.py analysis/controller/2.55 LimitSpeed` |
@@ -45,7 +57,7 @@ functions where the decompiler gave up partway. The battery builds have one or t
 Ghidra misreads the jump tables in the controller function that reads battery replies (`0801af94` in 2.55), so `SeedKS.java` corrects them. The `case`
 numbers shown in that function are positions in the table, not battery commands.
 
-The three model scripts exit with 1 if their result differs from KingSong's code. `fetch_release_notes.py` replaces the saved notes only when every
+The model and emulator scripts exit with 1 if a result differs from KingSong's code or from these pages. `fetch_release_notes.py` replaces the saved notes only when every
 request has worked.
 
 ## Battery and display

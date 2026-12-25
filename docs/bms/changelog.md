@@ -253,7 +253,8 @@ Both checks run only on SPI-chip packs.
 - No code was found that stops charging or discharging because of it. The four places that test this byte use
   other bits (`0x10`, `0x20`, `0x50`). It also does not select an LED fault code.
 - It stays set after the voltage recovers. It is cleared by a general fault reset, which has several triggers.
-- What the main controller does with it is unknown. The flag was not traced in controller 2.55.
+- Controller 2.55 only warns: beeps, and error 26 at a standstill. It does not tilt back. See
+  [controller/reference.md](../controller/reference.md#battery-faults). With 3.14 the rider no longer gets either.
 
 **What 3.14 changes**
 

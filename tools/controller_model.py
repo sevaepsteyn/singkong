@@ -4,7 +4,7 @@ Usage: .venv/bin/python tools/controller_model.py     (runs the test; needs anal
 Exits with 1 if anything differs.
 Units: 4096 = 1 degree, 1000 = 1 km/h, 100 = 1 V, 30000 = full motor drive. Explained in docs/controller/overview.md.
 """
-import json, pathlib, random, struct, sys
+import json, multiprocessing, pathlib, random, struct, sys
 
 DEG = 4096
 FILTER = (12976, 19792, 19792, 12976)  # 4-step smoothing filter; the sum is 16 x 4096
@@ -88,41 +88,55 @@ def tiltback(speed, eff, drive, load_setting):
     return max(from_load, from_speed)
 
 
-# Run both functions here and in KingSong's code with the same random input, and compare
-def test():
+# Run the balance step here and in KingSong's code with the same random input. Returns (steps, how many differ).
+def compare_balance(seed):
     from emulate_tiltback import R, Tilt
     from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3, UC_ARM_REG_SP
     P = {r['name']: int(r['address'], 16) for r in json.loads((R / 'analysis/controller/2.55/params.json').read_text())}
     wrong = steps = 0
-    for seed in range(30):
-        r = random.Random(seed); u = Tilt('2.55').u
-        g = dict(p=r.randint(5, 240), d=r.randint(50, 600), curve=r.randint(1, 6000), speed=r.randint(100, 5000), current=r.randint(1, 60), push=r.randint(1, 1000))
-        for name, k in (('pidk_p', 'p'), ('pidk_acc', 'd'), ('pidk_agfac_v', 'curve'), ('pidk_speed', 'speed'), ('k_pcurr', 'current'), ('pidk_cmbfw', 'push')):
-            u.mem_write(P[name], struct.pack('<H', g[k]))
-        volts = r.randint(320, 410); u.mem_write(0x20000998, struct.pack('<i', volts))
-        u.mem_write(0x20000978, struct.pack('<i', 3800))
-        m, wheel, pitch = Balance(**g), 0, 0
-        for i in range(400):
-            if i % 50 == 1: pitch = r.randint(-30000, 30000)
-            wheel = clamp(wheel + r.randint(-400, 420), 12000)
-            rate, amps, shift = r.randint(-4000, 4000), r.randint(-3000, 3000), r.randint(-20000, 20000)
-            u.mem_write(P['angleoffset_int'], struct.pack('<i', shift))
-            for reg, v in ((UC_ARM_REG_R0, pitch), (UC_ARM_REG_R1, rate), (UC_ARM_REG_R2, wheel), (UC_ARM_REG_R3, amps)): u.reg_write(reg, v & 0xffffffff)
-            u.reg_write(UC_ARM_REG_SP, 0x2001ff00); u.reg_write(UC_ARM_REG_LR, 0x8070001)
-            u.emu_start(0x8018bf4 | 1, 0x8070000, count=5000)
-            real = struct.unpack('<i', struct.pack('<I', u.reg_read(UC_ARM_REG_R0)))[0]
-            wrong += abs(real - m.step(pitch, rate, wheel, amps, shift, volts)) > 2; steps += 1
-    print(f'balance: {steps} steps compared, {wrong} differ by more than 2 of 30000')
-    r = random.Random(5); failed = wrong; wrong = 0
+    r = random.Random(seed); u = Tilt('2.55').u
+    g = dict(p=r.randint(5, 240), d=r.randint(50, 600), curve=r.randint(1, 6000), speed=r.randint(100, 5000), current=r.randint(1, 60), push=r.randint(1, 1000))
+    for name, k in (('pidk_p', 'p'), ('pidk_acc', 'd'), ('pidk_agfac_v', 'curve'), ('pidk_speed', 'speed'), ('k_pcurr', 'current'), ('pidk_cmbfw', 'push')):
+        u.mem_write(P[name], struct.pack('<H', g[k]))
+    volts = r.randint(320, 410); u.mem_write(0x20000998, struct.pack('<i', volts))
+    u.mem_write(0x20000978, struct.pack('<i', 3800))
+    m, wheel, pitch = Balance(**g), 0, 0
+    for i in range(400):
+        if i % 50 == 1: pitch = r.randint(-30000, 30000)
+        wheel = clamp(wheel + r.randint(-400, 420), 12000)
+        rate, amps, shift = r.randint(-4000, 4000), r.randint(-3000, 3000), r.randint(-20000, 20000)
+        u.mem_write(P['angleoffset_int'], struct.pack('<i', shift))
+        for reg, v in ((UC_ARM_REG_R0, pitch), (UC_ARM_REG_R1, rate), (UC_ARM_REG_R2, wheel), (UC_ARM_REG_R3, amps)): u.reg_write(reg, v & 0xffffffff)
+        u.reg_write(UC_ARM_REG_SP, 0x2001ff00); u.reg_write(UC_ARM_REG_LR, 0x8070001)
+        u.emu_start(0x8018bf4 | 1, 0x8070000, count=5000)
+        real = struct.unpack('<i', struct.pack('<I', u.reg_read(UC_ARM_REG_R0)))[0]
+        wrong += abs(real - m.step(pitch, rate, wheel, amps, shift, volts)) > 2; steps += 1
+    return steps, wrong
+
+
+# The same for tilt-back: every case whose number leaves this remainder when divided by 4
+def compare_tiltback(part):
+    from emulate_tiltback import Tilt
+    r = random.Random(5); wrong = 0
     for i in range(400):
         limit, volts, load = r.choice([10, 20, 30, 50, 60, 75, 80, 100, 200]) * 1000, r.randint(5500, 8400), r.randint(30, 90)
         cold, hall, drive = (76000, 76000, 0) if i % 2 else (r.randint(30000, 76000), r.randint(3000, 76000), r.randint(0, 32000))
         speed = r.randint(-90000, 90000)
+        if i % 4 != part: continue
         t = Tilt('2.55'); t.set(speed=speed, limit=limit, volts=volts, temp=cold, hall=hall, pwm=drive, pwmset=load); t.step(3500)
         eff = working_limit(limit, volts, cold, hall)
         wrong += t.get('eff') != eff or abs(abs(t.get('offset')) - tiltback(speed, eff, drive, load)) > 160  # it settles within 0.04 degree
-    print(f'tilt-back: 400 cases compared, {wrong} differ')
-    return failed + wrong == 0
+    return wrong
+
+
+# Run both comparisons, several parts at a time
+def test():
+    with multiprocessing.Pool(4) as pool:
+        tilt = pool.map_async(compare_tiltback, range(4)); balance = pool.map(compare_balance, range(30), 1)
+        steps, wrong = (sum(x) for x in zip(*balance)); other = sum(tilt.get())
+    print(f'balance: {steps} steps compared, {wrong} differ by more than 2 of 30000')
+    print(f'tilt-back: 400 cases compared, {other} differ')
+    return wrong + other == 0
 
 
 if __name__ == '__main__': sys.exit(0 if test() else 1)

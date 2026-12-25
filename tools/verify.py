@@ -1,0 +1,114 @@
+"""Check the whole project: files, documentation links, and every result that can be re-run. Takes under a minute.
+
+Usage: .venv/bin/python tools/verify.py
+Works offline and changes nothing in the project. Exits with 1 if any check fails.
+Setup, including how to get the firmware, is in docs/tools.md.
+"""
+import concurrent.futures, csv, filecmp, hashlib, importlib.metadata, pathlib, re, subprocess, sys, tempfile, time
+
+R = pathlib.Path(__file__).resolve().parent.parent
+PARTS = ('controller', 'bms', 'display')
+
+
+# Every check returns a list of problems; an empty list means it passed
+
+def python_packages():
+    """The versions in requirements.txt are installed."""
+    bad = []
+    for line in (R / 'requirements.txt').read_text().split('\n'):
+        name, _, want = line.split('#')[0].strip().partition('==')
+        if not name: continue
+        try: have = importlib.metadata.version(name)
+        except importlib.metadata.PackageNotFoundError: have = 'not installed'
+        if have != want: bad.append(f'{name}: {have}, should be {want}')
+    return bad
+
+
+def firmware_files():
+    """Every file in the manifests is there with the right hash, and there are no others."""
+    bad = []
+    for part in PARTS:
+        d, listed = R / 'firmware' / part, set()
+        for m in d.glob('manifest*.csv'):
+            with open(m, newline='', encoding='utf-8') as f: rows = list(csv.DictReader(f))
+            for r in rows:
+                f = d / r['file']; listed.add(r['file'])
+                if not f.exists(): bad.append(f'missing: {part}/{f.name}')
+                elif hashlib.sha256(f.read_bytes()).hexdigest() != r['sha256']: bad.append(f'wrong hash: {part}/{f.name}')
+        bad += [f'not in a manifest: {part}/{p.name}' for p in d.glob('*.bin') if p.name not in listed]
+    return bad
+
+
+def decryption():
+    """Decrypting the controller files again gives the same files and the same list."""
+    with tempfile.TemporaryDirectory() as t:
+        bad = run('decrypt_controller.py', str(R / 'firmware/controller'), t)
+        if bad: return bad
+        new = sorted(pathlib.Path(t).iterdir())
+        return [f'differs: {p.name}' for p in new if not (q := R / 'firmware/controller' / p.name).exists() or not filecmp.cmp(p, q, False)] \
+            or ([] if new else ['nothing was decrypted'])
+
+
+def starting_memory():
+    """ram.bin and params.json for the 20 controller versions can be rebuilt exactly from the firmware."""
+    from emulate_tiltback import FILES
+    bad = []
+    with tempfile.TemporaryDirectory() as t:
+        for ver, (name, *_) in FILES.items():
+            out = pathlib.Path(t) / ver; out.mkdir()
+            bad += run('restore_ram.py', str(R / f'firmware/controller/{name}-decrypted.bin'), str(out))
+            bad += [f'differs: {ver}/{p.name}' for p in out.iterdir() if not filecmp.cmp(p, R / 'analysis/controller' / ver / p.name, False)]
+            if not (out / 'ram.bin').exists(): bad.append(f'{ver}: no ram.bin made')
+    return bad
+
+
+def doc_links():
+    """Links between the pages, and to headings in them, all lead somewhere."""
+    pages, bad = [R / 'README.md', *(R / 'docs').glob('**/*.md')], []
+    def anchor(h):                                    # GitHub's rule for turning a heading into a link
+        h = re.sub(r'\[([^\]]*)\]\([^)]*\)', r'\1', h.lstrip('#').strip()).replace('`', '').replace('*', '')
+        return re.sub(r'[^\w\- ]', '', h.lower()).strip().replace(' ', '-')
+    anchors = {p.resolve(): {anchor(l) for l in p.read_text().split('\n') if re.match('#+ ', l)} for p in pages}
+    for p in pages:
+        for target in re.findall(r'\]\(([^)\s]+)\)', p.read_text()):
+            if re.match(r'\w+:', target): continue
+            f, _, a = target.partition('#'); q = (p.parent / f).resolve() if f else p.resolve()
+            if not q.exists() or a and a not in anchors.get(q, ()): bad.append(f'{p.relative_to(R)}: {target}')
+    return bad
+
+
+# Run one of the tools; it passes if it exits with 0
+def run(script, *args):
+    r = subprocess.run([sys.executable, str(R / 'tools' / script), *args], capture_output=True, text=True)
+    return [] if r.returncode == 0 else (r.stdout + r.stderr).strip().split('\n')[-6:]
+
+
+CHECKS = {
+    'Python packages': python_packages, 'Firmware files': firmware_files, 'Decryption': decryption,
+    'Starting memory rebuilds': starting_memory, 'Documentation links': doc_links,
+    'Controller model': lambda: run('controller_model.py'), 'Battery model': lambda: run('bms_model.py'),
+    'Display model': lambda: run('display_model.py'), 'Tilt-back, 20 versions': lambda: run('emulate_tiltback.py'),
+    'Serial number check': lambda: run('check_serial.py', '--test'), 'Phone, controller and battery': lambda: run('battery_link.py'),
+}
+
+
+# Time one check and turn a crash into a failure
+def timed(check):
+    t = time.time()
+    try: bad = check()
+    except Exception as e: bad = [repr(e)]
+    return bad, time.time() - t
+
+
+if __name__ == '__main__':
+    failed = 0
+    with concurrent.futures.ThreadPoolExecutor(5) as pool:
+        jobs = {pool.submit(timed, c): n for n, c in CHECKS.items()}
+        for j in concurrent.futures.as_completed(jobs):
+            bad, took = j.result(); failed += bool(bad)
+            print(f'{"FAILED" if bad else "ok":7}{jobs[j]} ({took:.0f} s)', flush=True)
+            for b in bad[:10]: print('         ', b)
+            if len(bad) > 10: print(f'          and {len(bad) - 10} more')
+    if failed: print(f'\n{failed} of {len(CHECKS)} checks failed. If firmware is missing, see "Setup" in docs/tools.md.')
+    else: print(f'\nAll {len(CHECKS)} checks passed')
+    sys.exit(1 if failed else 0)

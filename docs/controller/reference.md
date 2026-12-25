@@ -5,8 +5,8 @@
 Version 2.55 (`KS-S16Pt`, uploaded 2026-07-16) is the newest controller file on KingSong's list. The newest under the ordinary name
 `KS-S16P` is 2.54. Differences between versions are in [controller/changelog.md](changelog.md).
 
-The file was decompiled (555 functions) and the main ones were read. Only balance and tilt-back were run in an
-emulator. Nothing was tested on a wheel. "Likely" marks inference.
+The file was decompiled (555 functions) and the main ones were read. Only balance, tilt-back, the serial number check,
+battery faults and battery commands were run in an emulator. Nothing was tested on a wheel. "Likely" marks inference.
 
 ## Main points
 - **Speed tilt-back starts 4 km/h above the limit.** See [controller/tilt-back.md](tilt-back.md).
@@ -50,7 +50,7 @@ With a 50 km/h setting, the emulator gives 45 km/h at 68 V, 40 at 66 V, 35 at 64
 | Battery above 95 V | Forced tilt-back |
 | Battery below 60 V for about 4 s while riding | Forced tilt-back |
 | Motor electronics at 80 °C | Forced tilt-back |
-| Serious battery (BMS) fault | Forced tilt-back |
+| Serious battery (BMS) fault | Forced tilt-back: see [battery faults](#battery-faults) |
 | Motor driven above the load setting, or above 90% | Alarm. The load-setting beep only sounds above 20 km/h |
 | High current | Alarm above 20 km/h. Current limits also fall if the wheel is stuck under load |
 | Hall sensor fault | Alarm and a lower speed limit (above). Below 6 km/h the motor current limits change too |
@@ -59,6 +59,28 @@ With a 50 km/h setting, the emulator gives 45 km/h at 68 V, 40 at 66 V, 35 at 64
 **Forced tilt-back** goes to 20°, or 15° above 12 km/h. **It does not start above 20 km/h.** It waits until the wheel has been
 slower than that for about 0.6 s. The rider still gets the other warnings. New in 2.55, these faults also
 [shake the motor](changelog.md#255) at any speed.
+
+### Battery faults
+Found by letting BMS 2.19's own code build its status message with one fault set, and running 2.55's own code on it
+([battery_link.py](../../tools/battery_link.py)):
+
+| Fault reported by either battery | Tilt-back below 20 km/h, and motor shake at any speed | Warning |
+|---|---|---|
+| Cell or pack voltage too low | **Yes** | Yes |
+| Discharge current too high | **Yes** | Yes |
+| Battery chip's own cut-off (two flags) | **Yes** | Yes |
+| Pack voltage or charge current too high | No | Yes |
+| Any temperature fault | No | Yes |
+| Electronics' supply voltage out of range (likely) | No | Yes |
+| Cell voltage too high | No | No |
+| Battery full | No | No |
+
+- **A hot battery does not tilt the pedals.** It only warns.
+- **"Warning"** is a repeated beep or voice message, and error 26 on the display at a standstill. The display and beep code was read,
+  except for the number 26, which was run.
+- **No answer from a battery** for about half a minute gives the same beeps and error 27 (read). The time assumes 5 polls a second.
+- The battery's earlier warning level, before a fault, only blinks the battery bar. The exception is one flag whose meaning is not known.
+- Cell voltage too high and hot while charging make the controller stop charging (the flags were run, the charging code read).
 
 **Low-battery beeps** start 1 km/h below the lowered speed limit.
 
@@ -73,6 +95,9 @@ New in 2.55. When settings load, the controller looks at three characters of the
 
 If all three match, the speed limit is held to 22 km/h and the speed alarms to 25 km/h. **Check your serial number before
 installing 2.55.**
+
+To check a serial number: `python3 tools/check_serial.py SERIAL`. It gave the same answer as KingSong's own code for all 2,580 serial
+numbers tried.
 
 - Characters 8 and 9 are likely the year, which would mean wheels made from 2026 on. What `W` means is not known.
 - KingSong's note for 2.55 says only "25km/h limit". It does not mention the serial number.
@@ -96,6 +121,27 @@ installing 2.55.**
 Commands are 20-byte messages starting `AA 55`, with the command number at byte 16, counting from 0. They set limits, alarms, pedal strength,
 lights, lock and idle-off time. A diagnostic mode can read all named internal values and change about 20, including
 balance strength and current limits.
+
+### Commands passed on to the battery
+All 65,536 combinations of command and sub-command were run through 2.55's own Bluetooth code
+([battery_link.py](../../tools/battery_link.py)).
+
+| Bluetooth command (battery 1 / 2) | Battery commands it can send | Only when stopped |
+|---|---|---|
+| `74` / `75` | `A0`, `A4`, `A8`, `AE`, `AF`, `B5`, `B6`, `D0` to `E7` | Yes |
+| `76` / `77` | `A6`, `A7`, `A9`, `AB`, `AC`, `AD`, `BD` | Yes |
+| `E3` / `E4` | `32`, `FF` | Yes |
+| `E3` / `E4` | `35`, `9E`, `9F`, `A1`, `B1` to `B3`, `B7` to `BC`, `BE`, `BF` | No |
+| `E1` / `E2` | `C3` (writes the serial number) | No |
+| `E5` / `E6` | `C1` (version) | No |
+
+- **The battery's power-off command, `9B`, cannot be sent this way.** Nor can `9A`, which switches charging.
+- **`FF` can.** With argument `50` the battery restarts into update mode. This was followed through both programs in the emulator. Whether
+  the output stays on during that restart was not traced.
+- **"Stopped" means under 1 km/h with little motor current for a moment.** It does not check whether someone is standing on the wheel.
+- All but `C1` need an unlock message first. Its code is fixed and public: `654321` [EUC Planet, in [sources.md](../sources.md)]. It only works when stopped,
+  but then lasts until a wrong code is sent or the controller restarts.
+- Update messages take another route: see [updates.md](../updates.md#battery-update).
 
 ## How the program is organised
 ARM Cortex-M3 (likely GD32F30x or STM32F103) at 72 MHz, running several tasks on a small real-time operating system.
@@ -132,9 +178,8 @@ Addresses are for 2.55. Function names are not in the file. In the code, 4096 = 
 | Acceleration assist; ride-mode strength | `0801a38c`; `08018a04` |
 | Slow tasks | `08016158`, `08016c78` |
 | Bluetooth commands; diagnostic mode; status messages | `08010350`; `0801633c`; `0800a0f8` |
-| Battery messages | `0801af94` |
+| Battery messages; polling and fault flags; sending | `0801af94`; `08009030`; `08014800` |
 
 ## Not known
 - Charging, calibration, lights and parts of the battery messages were only skimmed.
 - How the controller accepts its own updates: that is in the bootloader, which has not been seen.
-- How it reacts to the supply-voltage warning that [BMS 3.14 hides](../bms/changelog.md#314-the-hidden-warning).

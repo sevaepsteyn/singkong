@@ -31,12 +31,11 @@ over the limit:
 **The beep has no such delay.** It compares speed directly with the alarm settings.
 
 ## How this was checked
-- KingSong's own compiled code from 2.49, 2.54 and 2.55 was run in an emulator, with a 50 km/h limit, 80 V and low motor
-  load. All three gave the final angles above. The timings are from 2.55.
-- The other 17 versions contain the same 4 km/h margin and the same formula constant. They were read, not run.
+- KingSong's own compiled code from all 20 versions was run in an emulator, with a 50 km/h limit, 80 V and low motor
+  load. All 20 gave the final angles above. The timings are from 2.55.
 - Nothing was tested on a wheel. Posture and motor load also move the pedals.
 
-To repeat it, see [tools.md](../tools.md#controller). The function is at `080183c0` in 2.55, `0801830c` in 2.54 and `08018394` in 2.49.
+To repeat it, see [tools.md](../tools.md#controller). The function is at `080183c0` in 2.55; the script lists its address in the others.
 
 ## What differs between versions
 | Versions | Margin above the limit | Latest start of speed tilt-back | Motor-load tilt-back starts at |
@@ -45,7 +44,7 @@ To repeat it, see [tools.md](../tools.md#controller). The function is at `080183
 | 2.46 to 2.53 | 4 km/h | 59 km/h | 86% |
 | 2.54, 2.55 | 4 km/h | 79 km/h, or 80 if turned off | 30-90%, default 85% |
 
-The latest start applies however high the limit is set. It was run in the emulator for 2.49, 2.54 and 2.55, and read in the others.
+The latest start applies however high the limit is set. This and the motor-load start were run in the emulator for all 20 versions.
 
 **Do not turn tilt-back off on 2.54 or 2.55.** It also removes most of the low-battery slowdown: see
 [the changelog](changelog.md#254-tilt-back-off).

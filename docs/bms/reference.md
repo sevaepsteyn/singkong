@@ -100,5 +100,5 @@ How an update gets here from the phone is in [updates.md](../updates.md#battery-
 
 ## Open questions
 - Exact microcontroller and SPI battery chip (candidates in [bms/chips.md](chips.md)).
-- Full decode of commands `90`-`E7`, and which can be reached from Bluetooth through the main controller.
+- Full decode of commands `90`-`E7`. Which ones a phone can send is in [controller/reference.md](../controller/reference.md#commands-passed-on-to-the-battery).
 - Real time per tick, needed to turn sample counts into delays.
