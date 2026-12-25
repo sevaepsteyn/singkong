@@ -87,6 +87,7 @@ The documentation and decompiled code can be read without this. Details: [tools.
 | **Display:** how it works, with pseudocode | [display/overview.md](docs/display/overview.md) |
 | 1.13 reference: messages, addresses | [display/reference.md](docs/display/reference.md) |
 | **Changelog, 1.04 to 1.13, compared with KingSong's notes** | [display/changelog.md](docs/display/changelog.md) |
+| Rebuilding the firmware from source | [rebuilding.md](docs/rebuilding.md) |
 | **Tools,** and where the files came from | [tools.md](docs/tools.md) |
 | **Sources and credits** | [sources.md](docs/sources.md) |
 
@@ -122,4 +123,5 @@ Each page lists its own smaller questions.
 | `firmware/controller/` | Also KingSong's release notes and, once made, the decrypted copies (`*-decrypted.bin`, listed in `manifest-decrypted.csv`) |
 | `analysis/<part>/<version>/` | Decompiled code: all 20 controller versions, 20 battery builds and 11 display versions |
 | `tools/` | Scripts to download, decrypt, decompile, search and emulate: see [tools.md](docs/tools.md) |
-| `.venv/`, `.tools/` | Python environment; Ghidra and Java. Both can be recreated |
+| `rebuild/` | Made by `tools/reassemble.py`, not in git: source that builds to KingSong's files |
+| `.venv/`, `.tools/` | Python environment; Ghidra, Java and the Arm toolchain. All can be recreated |

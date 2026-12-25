@@ -88,6 +88,21 @@ instructions of a display function:
 | BMS bootloader | `0x8000000` |
 | Controller (decrypted) | `0x8008000` |
 
+## Rebuilding
+What works and what to watch out for is in [rebuilding.md](rebuilding.md). The source is not in git, because it holds KingSong's whole program.
+
+| Task | Command |
+|---|---|
+| Make the source of display 1.13, in `rebuild/display/1.13/display.s` | `.venv/bin/python tools/reassemble.py` |
+| Build it and compare with KingSong's file | `.venv/bin/python tools/build_display.py` |
+| Check that code can be added without breaking the rest (25 seconds) | `.venv/bin/python tools/test_display_rebuild.py` |
+
+This needs the [Arm GNU toolchain](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads) 14.2.Rel1 (`arm-none-eabi`), unpacked in
+`.tools/arm-gnu/` (1 GB). Results go to `build/` next to the source.
+`reassemble.py` does not overwrite a source that exists. To share a change, share the difference (`diff -u`), not the file.
+
+Names in the source keep the original address: `F_08004bd4` is `FUN_08004bd4` in `decompiled.c`. After an edit the real address can differ.
+
 ## Where the files came from
 KingSong's own server, `https://www.kingsong.site/index.php/api/`. Its address was found by reading KingSong's SoftTuner Android app: see
 [sources.md](sources.md#how-we-got-here). It was queried as an anonymous visitor on 2026-12-25.

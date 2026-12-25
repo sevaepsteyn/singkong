@@ -83,6 +83,14 @@ def run(script, *args):
     return [] if r.returncode == 0 else (r.stdout + r.stderr).strip().split('\n')[-6:]
 
 
+# The display source is made afresh, so this does not touch or test an edited copy
+def rebuilding():
+    """Source made from the display file builds to the same file again."""
+    with tempfile.TemporaryDirectory() as t:
+        src = str(pathlib.Path(t) / 'display.s')
+        return run('reassemble.py', src) or run('build_display.py', src, str(pathlib.Path(t) / 'display.bin'), '--same')
+
+
 CHECKS = {
     'Python packages': python_packages, 'Firmware files': firmware_files, 'Decryption': decryption,
     'Starting memory rebuilds': starting_memory, 'Documentation links': doc_links,
@@ -90,6 +98,10 @@ CHECKS = {
     'Display model': lambda: run('display_model.py'), 'Tilt-back, 20 versions': lambda: run('emulate_tiltback.py'),
     'Serial number check': lambda: run('check_serial.py', '--test'), 'Phone, controller and battery': lambda: run('battery_link.py'),
 }
+
+
+# This one needs a 1 GB toolchain that nothing else uses
+if (R / '.tools/arm-gnu/bin').exists(): CHECKS['Rebuilding'] = rebuilding
 
 
 # Time one check and turn a crash into a failure
@@ -111,4 +123,5 @@ if __name__ == '__main__':
             if len(bad) > 10: print(f'          and {len(bad) - 10} more')
     if failed: print(f'\n{failed} of {len(CHECKS)} checks failed. If firmware is missing, see "Setup" in docs/tools.md.')
     else: print(f'\nAll {len(CHECKS)} checks passed')
+    if 'Rebuilding' not in CHECKS: print('Rebuilding was skipped: the Arm toolchain is not in .tools/arm-gnu')
     sys.exit(1 if failed else 0)

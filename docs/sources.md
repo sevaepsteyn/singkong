@@ -70,6 +70,7 @@ and [Easypower](https://www.easypowerinc.com/col22/14).
 | [23] | [Capstone](https://www.capstone-engine.org/) 5.0.9 | Disassembling battery and display files |
 | [24] | [Androguard](https://github.com/androguard/androguard) | Reading the SoftTuner app |
 | [25] | [OpenSSL](https://www.openssl.org/), [uv](https://github.com/astral-sh/uv) | Decryption; managing Python |
+| [26] | [Arm GNU Toolchain](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads) 14.2.Rel1, Arm; GPL and other free licences | Building the source made from KingSong's files. Downloaded 2026-12-25, SHA-256 `c7c78ffa...9e0a3818` as Arm lists it |
 
 ## Not from a source
 - The findings about what the firmware does are our own reading of the files, unless a page says otherwise.
