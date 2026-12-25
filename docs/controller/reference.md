@@ -5,8 +5,8 @@
 Version 2.55 (`KS-S16Pt`, uploaded 2026-07-16) is the newest controller file on KingSong's list. The newest under the ordinary name
 `KS-S16P` is 2.54. Differences between versions are in [controller/changelog.md](changelog.md).
 
-The file was decompiled (555 functions) and the main ones were read. Only tilt-back was run in an emulator. Nothing was
-tested on a wheel. "Likely" marks inference.
+The file was decompiled (555 functions) and the main ones were read. Only balance and tilt-back were run in an
+emulator. Nothing was tested on a wheel. "Likely" marks inference.
 
 ## Main points
 - **Speed tilt-back starts 4 km/h above the limit.** See [controller/tilt-back.md](tilt-back.md).

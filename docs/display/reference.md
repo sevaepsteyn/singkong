@@ -20,7 +20,7 @@ Byte numbers count from 0, starting after the `A5 55` sync.
 
 Chip: STM32F103/GD32F103-style, 256 KB flash or more (likely, from peripheral and flash addresses).
 Plaintext, not encrypted. Small RTOS with a startup task (`0x08004A70`) and three worker tasks:
-`0x08004BA0` (messages and screen), `0x0800702C` (Find My outputs), `0x08009914` `0x08009914` (voice number pulses on PA0/PA1).
+`0x08004BA0` (messages and screen), `0x0800702C` (Find My outputs), `0x08009914` (voice number pulses on PA0/PA1).
 
 ## Link to the controller
 SPI2, display as slave, 8-bit, DMA, 21 bytes per transfer. No UART use was found.

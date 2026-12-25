@@ -2,8 +2,9 @@
 
 Usage: .venv/bin/python tools/display_model.py
 Prints several screens, then checks a readable Python version of the message check against KingSong's code.
+Exits with 1 if anything differs.
 """
-import pathlib, random, struct
+import pathlib, random, struct, sys
 from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_MODE_MCLASS
 from unicorn.arm_const import UC_ARM_REG_SP, UC_ARM_REG_LR, UC_ARM_REG_PC
 
@@ -95,3 +96,4 @@ if __name__ == '__main__':
         theirs = bytes(d.u.mem_read(MESSAGE, 15)) if d.u.mem_read(COUNT, 1)[0] else None
         accepted += theirs is not None; differ += theirs != find_message(raw[:21])
     print(f'message check: 3000 transfers, {accepted} accepted, {differ} differ')
+    sys.exit(1 if differ or not accepted else 0)

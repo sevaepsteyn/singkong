@@ -1,9 +1,10 @@
 """Readable Python versions of two 2.55 controller functions, and a test against KingSong's own compiled code.
 
 Usage: .venv/bin/python tools/controller_model.py     (runs the test; needs analysis/controller/2.55/ram.bin)
+Exits with 1 if anything differs.
 Units: 4096 = 1 degree, 1000 = 1 km/h, 100 = 1 V, 30000 = full motor drive. Explained in docs/controller/overview.md.
 """
-import json, pathlib, random, struct
+import json, pathlib, random, struct, sys
 
 DEG = 4096
 FILTER = (12976, 19792, 19792, 12976)  # 4-step smoothing filter; the sum is 16 x 4096
@@ -108,7 +109,7 @@ def test():
             real = struct.unpack('<i', struct.pack('<I', u.reg_read(UC_ARM_REG_R0)))[0]
             wrong += abs(real - m.step(pitch, rate, wheel, amps, shift, volts)) > 2; steps += 1
     print(f'balance: {steps} steps compared, {wrong} differ by more than 2 of 30000')
-    r = random.Random(5); wrong = 0
+    r = random.Random(5); failed = wrong; wrong = 0
     for i in range(400):
         limit, volts, load = r.choice([10, 20, 30, 50, 60, 75, 80, 100, 200]) * 1000, r.randint(5500, 8400), r.randint(30, 90)
         cold, hall, drive = (76000, 76000, 0) if i % 2 else (r.randint(30000, 76000), r.randint(3000, 76000), r.randint(0, 32000))
@@ -117,6 +118,7 @@ def test():
         eff = working_limit(limit, volts, cold, hall)
         wrong += t.get('eff') != eff or abs(abs(t.get('offset')) - tiltback(speed, eff, drive, load)) > 160  # it settles within 0.04 degree
     print(f'tilt-back: 400 cases compared, {wrong} differ')
+    return failed + wrong == 0
 
 
-if __name__ == '__main__': test()
+if __name__ == '__main__': sys.exit(0 if test() else 1)

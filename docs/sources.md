@@ -65,8 +65,8 @@ and [Easypower](https://www.easypowerinc.com/col22/14).
 ## Tools
 | | Tool | Used for |
 |---|---|---|
-| [21] | [Ghidra](https://github.com/NationalSecurityAgency/ghidra) 12.2, with [Eclipse Temurin](https://adoptium.net/) JDK 25 | Decompiling the controller |
-| [22] | [Unicorn](https://www.unicorn-engine.org/) 2.1.4 | Emulating the tilt-back function |
+| [21] | [Ghidra](https://github.com/NationalSecurityAgency/ghidra) 12.2, with [Eclipse Temurin](https://adoptium.net/) JDK 25 | Decompiling all three parts |
+| [22] | [Unicorn](https://www.unicorn-engine.org/) 2.1.4 | Running parts of the controller, battery and display code |
 | [23] | [Capstone](https://www.capstone-engine.org/) 5.0.9 | Disassembling battery and display files |
 | [24] | [Androguard](https://github.com/androguard/androguard) | Reading the SoftTuner app |
 | [25] | [OpenSSL](https://www.openssl.org/), [uv](https://github.com/astral-sh/uv) | Decryption; managing Python |

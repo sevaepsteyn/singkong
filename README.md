@@ -21,6 +21,9 @@ emulator, public datasheets and one repair video. "Likely" marks inference.
 | BMS 3.16, 3.17, 3.18 | Replace real temperature readings with made-up ones on packs with SPI battery chips; the safety checks then use them |
 | BMS 3.14 | Hides a warning about the battery electronics' own supply voltage (likely meaning) |
 | BMS 2.92 | For single-battery wheels; higher current limits per pack |
+| BMS 1.92 | Higher discharge limits: 70 and 130 A instead of 40 and 100 A |
+| BMS 1.16 (`KSFL6`) | Balancing likely drains some wrong cells |
+| BMS 2.89, 2.90 | No humidity warning; 2.90 also drops the check for a faulty charge switch |
 | BMS 2.18 (`KSS16+A`) | KingSong marks it "Test firmware, upgrade prohibited" |
 | BMS 1.x, 2.03, 2.88-2.92, 3.04 and `KSS16pA`, on a pack with the DVC1124 chip | No code for that battery chip |
 | Controller 2.55, if the serial number matches | 22 km/h limit |

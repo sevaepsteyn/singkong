@@ -95,6 +95,7 @@ A limit set above 55 km/h therefore still tilts at 59 in 2.46 to 2.53.
 - Settings on a new wheel can go up to 50 km/h instead of 40.
 - The start-up wait added in 2.48 is cut to about 0.4 seconds.
 - The larger battery messages from 2.48 `KS-S16PB` return.
+- The battery's answer to command `C1` may now start with `UID=`. The controller then stores a 20-byte ID (likely the pack's own).
 
 #### 2.54: tilt-back off
 On a low battery the firmware lowers the speed at which tilt-back starts. It works that out from the speed limit. "Off" is stored as 200 km/h,

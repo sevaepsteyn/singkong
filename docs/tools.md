@@ -10,6 +10,17 @@ Run everything from the project folder.
 If `.tools/` is missing, it needs Ghidra 12.2 and JDK 25. On an ARM Mac, Ghidra's decompiler must be built from its bundled source.
 `.venv/` and `.tools/` (1.2 GB) can both be deleted and recreated.
 
+## Firmware files
+| Task | Command |
+|---|---|
+| Check the files against the manifests | `python3 tools/fetch_firmware.py --check` |
+| Download any that are missing | `python3 tools/fetch_firmware.py` |
+| Look for new versions | `python3 tools/fetch_firmware.py --new` |
+| Download them and add them to the manifests | `python3 tools/fetch_firmware.py --new --add` |
+
+It uses the addresses and hashes in each `manifest.csv`, and saves a listed file only if its hash matches. The server gives
+no hashes, so for a new file the manifest records the hash of what was downloaded. After downloading controller files, decrypt them as below.
+
 ## Controller
 | Task | Command |
 |---|---|
@@ -20,13 +31,22 @@ If `.tools/` is missing, it needs Ghidra 12.2 and JDK 25. On an ARM Mac, Ghidra'
 | Show a function | `.venv/bin/python tools/showfn.py analysis/controller/2.55 080183c0` |
 | Find uses of a variable | `.venv/bin/python tools/xref.py analysis/controller/2.55 LimitSpeed` |
 | Compare two versions | `.venv/bin/python tools/fndiff.py analysis/controller/2.54 analysis/controller/2.55` |
-| Save KingSong's release notes | `python3 tools/fetch_release_notes.py > firmware/controller/release-notes.json` |
+| Save KingSong's release notes | `python3 tools/fetch_release_notes.py` |
 
 `analysis/controller/` has all 20 versions. The two 2.48 builds are `2.48-db` and `2.48-B`. `fndiff.py` ignores addresses and
 variable names, so it shows where to look, not exact values; open the function with `showfn.py` to read those.
 
 `tools/restore_ram.py` is used by `run.sh`. It rebuilds the starting memory and the table of named parameters. In the decompiled controller
 code those names start with `p_`.
+
+`run.sh` replaces files only if every step worked. If one fails it exits with an error and leaves just `ghidra.log`. "Cut short" in its output counts
+functions where the decompiler gave up partway. The battery builds have one or two each and the display builds one; the controller has none.
+
+Ghidra misreads the jump tables in the controller function that reads battery replies (`0801af94` in 2.55), so `SeedKS.java` corrects them. The `case`
+numbers shown in that function are positions in the table, not battery commands.
+
+The three model scripts exit with 1 if their result differs from KingSong's code. `fetch_release_notes.py` replaces the saved notes only when every
+request has worked.
 
 ## Battery and display
 | Task | Command |
@@ -62,12 +82,23 @@ KingSong's own server, `https://www.kingsong.site/index.php/api/`. Its address w
 
 | Request | Returns |
 |---|---|
-| `swap/updateFail` | Controller firmware list. A later request the same day answered "Please login first" |
-| `swap/update` (name, version) | Download address for one version |
+| `swap/updateFail` | Controller firmware list |
+| `swap/update` (`firmwareName`, `firmwareVersion`) | Download address for one version |
 | `swap/getBMSList` | BMS firmware list |
 | `swap/getInstrumentList` | Display firmware list |
 | `firmware/getVersionInfo` (name) | KingSong's release notes for the controller |
 
+The `swap/` requests are form POSTs, as the app sends them in its visitor mode. `fetch_firmware.py` does this. Each one needs these values:
+
+| Value | Content |
+|---|---|
+| `sid` | `5f55e6639dda1`: a fixed ID in the app, the same for everyone who does not log in |
+| `apiversions`, `lang` | `1.3.9`, `en_US` |
+| `temptime` | Current Unix time in seconds |
+| `key` | Empty |
+| `token` | MD5 of all the other values, sorted by name and joined as `name=value&name=value` |
+
+- An empty request to `swap/updateFail` answers "Please login first". That is because these values are missing: no account is needed.
 - The older `www.kingsong.vip` API address no longer works.
 - The controller folder has everything on the S16P list except `KS-S16PMT` 2.22, which appears to be for another model.
 - Source addresses and hashes are in the `manifest.csv` in each of `firmware/bms/`, `firmware/display/` and

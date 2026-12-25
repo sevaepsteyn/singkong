@@ -23,7 +23,7 @@ To repeat it, run `python3 tools/decrypt_controller.py`. It needs only Python an
 | Parameter names | Readable in all 20, such as `VehicleSpeed` and `LimitSpeed` |
 | Randomness | Falls from 7.998 to about 6.9-7.0 bits per byte |
 | Control: key with one byte changed, on 2.54 | Still random (7.998), no valid startup address |
-| Decompiling | All 20 give working code: 546 to 555 functions each, no failures |
+| Decompiling | All 20 give readable code: 546 to 555 functions each. One function, which reads battery replies, needed its jump tables corrected: see [tools.md](../tools.md#controller) |
 
 ## Where the key came from
 The bootloader that decrypts the updates must contain the key. Reading one chip is therefore enough. No S16 Pro chip was read.
