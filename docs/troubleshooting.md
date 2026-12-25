@@ -335,7 +335,10 @@ Where it is in controller 2.55:
 | Sounds; speed and current alarms; beeper | `0801242c`; `08019d3c`; `0801a0f0` |
 
 ## Not known
-- What the voice messages say.
+- What the voice messages say. The programs only pass a number on: the display sends it as pulses, likely to a separate voice chip that holds the recordings.
+  KingSong's SoftTuner app does not name them either. All text in an older and a newer Android version was searched in English and Chinese [3]. It has only
+  settings: voice on or off, volume (older version) and the language of the voice.
+- A Bluetooth command (`95`) plays a message by its number (read in controller 2.55, not run). Playing 1 to 26 on a real wheel would answer the question.
 - What the app shows for each number.
 - What a rider can see of the battery's fault light with the battery installed.
 - Which real faults riders of the S16 Pro have had with each number.
@@ -345,3 +348,4 @@ Our own reading of the files, unless marked. Page numbers here are not those in 
 
 - [1] [KingSong S16 Pro stuck in bootloader, Electric Unicycle Forum](https://forum.electricunicycle.org/topic/42003-kingsong-s16-pro-stuck-in-bootloader-aup-0-ks-s16p-0100-firmware-transfers-fine-wheel-never-boots/)
 - [2] [King Song S22 Error Codes, Alien Rides](https://alienrides.com/pages/kingsong-s22-error-codes)
+- [3] KingSong's SoftTuner app for Android, two versions: [2] and [15] in [sources.md](sources.md)

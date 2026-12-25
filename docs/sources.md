@@ -46,7 +46,7 @@ Read to see what was already known. No finding here depends on them.
 | | Source | What we used |
 |---|---|---|
 | [14] | [KingSong app page](https://www.kingsong.com/pages/app) | Checked while looking for the current app |
-| [15] | SoftTuner Android app, `https://www.kingsong.vip/upload/android_version/kingsongSoftTuner.apk` | Address of the current firmware server |
+| [15] | SoftTuner Android app, `https://www.kingsong.vip/upload/android_version/kingsongSoftTuner.apk` | Address of the current firmware server. Its text was searched for the names of the voice messages, as was the older version in [2]: none found |
 | [16] | Firmware server, `https://www.kingsong.site/index.php/api/` | All firmware files, lists and dates, and KingSong's notes for the battery, display and controller. Requests are in [tools.md](tools.md#where-the-files-came-from) |
 
 The firmware files belong to KingSong.
