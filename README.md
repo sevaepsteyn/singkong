@@ -49,7 +49,8 @@ This list covers problems found so far. Other builds have not been shown to be s
 |---|---|
 | Late speed tilt-back | [tilt-back.md](docs/tilt-back.md) |
 | How updates reach each part, and what is checked | [updates.md](docs/updates.md) |
-| **Controller:** what 2.55 does | [controller.md](docs/controller.md) |
+| **Controller:** how it works, with pseudocode | [controller-overview.md](docs/controller-overview.md) |
+| 2.55 reference: limits, faults, settings, addresses | [controller.md](docs/controller.md) |
 | **Changelog, 2.37 to 2.55, compared with KingSong's notes** | [controller-changelog.md](docs/controller-changelog.md) |
 | The 20 versions and rider reports | [controller-versions.md](docs/controller-versions.md) |
 | The key, and how it was found | [controller-encryption.md](docs/controller-encryption.md) |

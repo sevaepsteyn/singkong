@@ -1,4 +1,6 @@
-# Main controller: how 2.55 works
+# Main controller 2.55: reference
+
+**New here? Read [controller-overview.md](controller-overview.md) first.** It explains the whole controller, with pseudocode.
 
 Version 2.55 (`KS-S16Pt`, uploaded 2026-07-16) is the newest controller file on KingSong's list. The newest under the ordinary name
 `KS-S16P` is 2.54. Differences between versions are in [controller-changelog.md](controller-changelog.md).
@@ -50,7 +52,7 @@ With a 50 km/h setting, the emulator gives 45 km/h at 68 V, 40 at 66 V, 35 at 64
 | Motor electronics at 80 °C | Forced tilt-back |
 | Serious battery (BMS) fault | Forced tilt-back |
 | Motor driven above the load setting, or above 90% | Alarm. The load-setting beep only sounds above 20 km/h |
-| High current | Alarm above 20 km/h. Current limits also fall under sustained load |
+| High current | Alarm above 20 km/h. Current limits also fall if the wheel is stuck under load |
 | Hall sensor fault | Alarm and a lower speed limit (above). Below 6 km/h the motor current limits change too |
 | Above 46 km/h with very high drive but little current, for about 3 s | Motor stops. Likely detects a lifted, free-spinning wheel |
 
@@ -101,13 +103,13 @@ The motor code runs from the current-sensor interrupt, ahead of all tasks.
 
 | Part | Times a second | Job |
 |---|---|---|
-| Motor control | Every current measurement | Turns requested torque into motor currents (field-oriented control) |
-| Balance | 2,000 | Works out the torque that keeps the wheel upright |
-| Sensors | 500 | Reads the motion sensor; works out pitch and roll |
+| Motor control | Every current measurement | Turns the requested drive into motor voltages (field-oriented control) and caps the current |
+| Balance | 2,000 | Reads the motion sensor; works out pitch and roll, and the drive that keeps the wheel upright |
+| Light strips | 500 | Sends the light patterns |
 | Motion | 100 | Start, ride, tilt-back, fall cut-out |
 | Main | 50 | Power on/off, charging, warnings |
 | Communication | 50, or when data arrives | Bluetooth, battery, display |
-| Slow | 20 | Lights, beeps, battery messages, ride modes |
+| Slow | 20, shared over 4 turns | Lights, battery polling and ride modes, each 5 times a second |
 
 The rates come from the timer setup at `0801ac1c`, assuming the usual clock arrangement for this chip.
 
