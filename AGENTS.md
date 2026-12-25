@@ -8,7 +8,8 @@ commands and setup are in [docs/tools.md](docs/tools.md).
   The source in `rebuild/` builds to the same files, so it is ignored too. Share changes to it as a diff.
 - **Do not edit `analysis/` by hand.** `tools/ghidra/run.sh` generates it.
 - **Run `.venv/bin/python tools/verify.py` after any change.** It takes about 40 seconds, works offline and must pass.
-- Only `fetch_firmware.py` and `fetch_release_notes.py` contact KingSong's server. Run them only when needed.
+- These scripts contact KingSong's server: `fetch_firmware.py`, `fetch_release_notes.py` and `fetch_error_codes.py`. Run them only when needed.
+  Give a new kind of request its own script, and add it here and to [docs/tools.md](docs/tools.md).
 
 ## Document every finding
 Write a finding down in `docs/` as part of the same change. One that exists only in a chat or a commit message is lost.

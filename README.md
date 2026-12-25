@@ -55,6 +55,13 @@ This list covers problems found so far. Other builds have not been shown to be s
 - The strips turn red only at the third speed alarm (controller 2.55). Turning the lights off also turns off this warning.
 - Every error number is explained, with causes and what to try, in the [troubleshooting guide](docs/troubleshooting.md).
 
+**KingSong's app** (older Android version, 1.3.9)
+- Its own texts for five faults agree with the error numbers here. The other texts are on KingSong's server, behind a login.
+- For the battery, it can say "normal" when controller 2.55 has simply sent it nothing. See [app.md](docs/app.md#texts-an-s16-pro-on-255-does-not-cause).
+- **KingSong's server can tell this app to lock a wheel, set a password on it and switch it off.** The app does so without asking, when it connects. The wheel refuses to
+  lock or switch off while moving. See [app.md](docs/app.md#kingsong-can-lock-a-wheel-through-the-app).
+- It sends the wheel's serial number, errors and the phone's position to KingSong, and the login password, all without encryption.
+
 **Updates**
 - The controller passes battery and display updates on from Bluetooth. No check of who sent them was found there, in the battery, or
   in the display's main program.
@@ -90,6 +97,7 @@ The documentation and decompiled code can be read without this. Details: [tools.
 | What the display shows while starting, with pictures | [display/boot.md](docs/display/boot.md) |
 | 1.13 reference: messages, addresses | [display/reference.md](docs/display/reference.md) |
 | **Changelog, 1.04 to 1.13, compared with KingSong's notes** | [display/changelog.md](docs/display/changelog.md) |
+| **KingSong's app:** error texts, Bluetooth messages, what it sends to KingSong | [app.md](docs/app.md) |
 | Rebuilding the firmware from source | [rebuilding.md](docs/rebuilding.md) |
 | **Tools,** and where the files came from | [tools.md](docs/tools.md) |
 | **Sources and credits** | [sources.md](docs/sources.md) |
@@ -126,6 +134,7 @@ Each page lists its own smaller questions.
 | `firmware/<part>/` | `manifest.csv` with addresses and hashes. The files themselves are not in git; [download them](docs/tools.md#setup): 20 controller files, 20 S16 battery builds and a bootloader, 11 display builds |
 | `firmware/controller/` | Also KingSong's release notes and, once made, the decrypted copies (`*-decrypted.bin`, listed in `manifest-decrypted.csv`) |
 | `analysis/<part>/<version>/` | Decompiled code: all 20 controller versions, 20 battery builds and 11 display versions |
+| `app/` | `manifest.csv` with the versions of KingSong's app. The files and their decompiled code are not in git |
 | `tools/` | Scripts to download, decrypt, decompile, search and emulate: see [tools.md](docs/tools.md) |
 | `rebuild/` | Made by `tools/disassemble.py`, not in git: source that builds to KingSong's files |
-| `.venv/`, `.tools/` | Python environment; Ghidra, Java and the Arm toolchain. All can be recreated |
+| `.venv/`, `.tools/` | Python environment; Ghidra, Java, jadx and the Arm toolchain. All can be recreated |

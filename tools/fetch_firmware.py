@@ -14,7 +14,7 @@ import argparse, csv, hashlib, json, os, pathlib, re, sys, time, urllib.parse, u
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent / 'firmware'
 PARTS = ['controller', 'bms', 'display']
-API = 'https://www.kingsong.site/index.php/api/swap/'
+API = 'https://www.kingsong.site/index.php/api/'
 VISITOR = '5f55e6639dda1'                             # fixed ID the app uses for everyone who does not log in
 OTHER_MODEL = {'KS-S16PMT', 'KS-S14DISdb'}            # listed with the S16 Pro's files, but appear to be for other wheels
 
@@ -30,11 +30,12 @@ def download(url):
 
 
 def ask(request, **extra):
-    """Send one request the way the app does: the token is the MD5 of the other values, sorted by name."""
-    p = dict(extra, sid=VISITOR, apiversions='1.3.9', lang='en_US', temptime=str(int(time.time())), key='')
-    p = dict(sorted(p.items()))
+    """Send one request the way the app does: the token is the MD5 of the other values, sorted by name.
+    A request without a group (such as 'update') is in the group 'swap'. sid=None leaves the ID out, as the app does when logging in."""
+    p = dict(sid=VISITOR, apiversions='1.3.9', lang='en_US', temptime=str(int(time.time())), key='') | extra
+    p = {k: v for k, v in sorted(p.items()) if v is not None}
     p['token'] = hashlib.md5('&'.join(f'{k}={v}' for k, v in p.items()).encode()).hexdigest()
-    r = urllib.request.Request(API + request, urllib.parse.urlencode(p).encode(), {'User-Agent': 'firmware-fetch/1.0'})
+    r = urllib.request.Request(API + (request if '/' in request else 'swap/' + request), urllib.parse.urlencode(p).encode(), {'User-Agent': 'firmware-fetch/1.0'})
     with urllib.request.urlopen(r, timeout=40) as h: d = json.load(h)
     time.sleep(.3)
     if not isinstance(d, dict) or str(d.get('status')) != '1' or not d.get('data'):

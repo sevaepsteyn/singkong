@@ -77,9 +77,11 @@ Numbers 4, 9 to 16, 30, 33, 34 and 36 exist in the numbering, but nothing in 2.5
 | 7 | The motion sensor does not answer as it should. Without it the wheel cannot balance |
 | 8 | The controller's stored voltage calibration is damaged. Volts and battery level could be wrong |
 
+KingSong's app calls both 5 and 6 a short circuit in the motor output of the control board, and 7 a gyroscope error [3].
+
 **The wheel:** 5, 6 and 7 give 1 beep every 4 seconds, and the wheel will not start riding. 8 has no beep that we found.\
 **Could be:** water, a crash, a damaged motor cable, or a broken board.\
-**Try:** let a wet wheel dry fully, then restart **once**. If the number returns, **do not ride and do not keep trying**: with 6, a short circuit can do more damage. The wheel
+**Try:** let a wet wheel dry fully, then restart **once**. If the number returns, **do not ride and do not keep trying**: with 5 or 6, a short circuit can do more damage. The wheel
 needs a repair, often a new controller board.
 
 ### 18: too much motor load
@@ -210,7 +212,7 @@ difference between cells of more than 0.5 V. It blinks only at a standstill.\
 ![Padlock](display/img/locked.png)
 
 **Means:** the wheel is locked and was moved, or locking was refused. It shows for a while, with red strips and voice message 25 if the alarm is on. A locked wheel left alone is dark.\
-**Try:** unlock it in the app. If the app cannot connect, restart the wheel and the app's Bluetooth.
+**Try:** unlock it in the newest app. The old version 1.3.9 can lock a wheel with controller 2.55, but not unlock it: see [app.md](app.md#kingsong-can-lock-a-wheel-through-the-app). If the app cannot connect, restart the wheel and the app's Bluetooth.
 
 ### Arch: stop mode
 ![Arch](display/img/stop.png)
@@ -257,10 +259,12 @@ The app has a choice between beeps and voice messages. Some alarms always beep. 
 | 1 beep, once | Switched on or off *, or a button or setting accepted |
 
 What the voice says is stored outside these programs, so only the numbers are known. The app can assign other messages to them.
+Numbers 17 to 20 are likely not speech: the app uses them for volume up, volume down, next track and previous track.
 
 | Voice message | When |
 |---|---|
 | 1; 4 | Switched on; off |
+| 3 | "Beep" pressed in the app |
 | 6; 8 | Charger connected; disconnected |
 | 10 | Hall sensor, battery or charging fault |
 | 11 | Third speed alarm, or low-battery speed limit |
@@ -303,6 +307,11 @@ The shop Alien Rides has a list of S22 errors [2]. Its numbers 217 to 232 agree 
 serial number, low voltage, high voltage and lift switch. So do 202, 203 and 205 to 207. That supports the meanings above; "lift switch" for 32 comes from that list, while the code shows only a switch.
 Its 230 (missing reserve power) is never set in 2.55. It does not list 224 to 227 or 235.
 
+## Compared with KingSong's app
+An older version of KingSong's app has its own text for a few faults [3]. We caused the faults in the controller program and read its messages to the phone by the app's rules.
+The app says "Motor Hall error" with 1 and 17, "output short circuit" with 5 and 6, "Gyroscope error" with 7 and "High motor temperature" with 21. That supports the meanings
+above, except that it does not tell 5 from 6. It also asks you to charge below 62 V, before error 29, and warns above 86.5 V, long before error 31. More: [app.md](app.md).
+
 ## How this was checked
 [error_codes.py](../tools/error_codes.py) runs KingSong's controller and display programs together in the emulator:
 
@@ -338,8 +347,8 @@ Where it is in controller 2.55:
 - What the voice messages say. The programs only pass a number on: the display sends it as pulses, likely to a separate voice chip that holds the recordings.
   KingSong's SoftTuner app does not name them either. All text in an older and a newer Android version was searched in English and Chinese [3]. It has only
   settings: voice on or off, volume (older version) and the language of the voice.
-- A Bluetooth command (`95`) plays a message by its number (read in controller 2.55, not run). Playing 1 to 26 on a real wheel would answer the question.
-- What the app shows for each number.
+- A Bluetooth command (`95`) plays a message by its number (read in controller 2.55, not run). Playing 1 to 16 and 21 to 26 on a real wheel would answer the question.
+- KingSong's own text for most numbers. The app gets them from a list that needs a login: see [app.md](app.md#error-texts-and-error-numbers).
 - What a rider can see of the battery's fault light with the battery installed.
 - Which real faults riders of the S16 Pro have had with each number.
 

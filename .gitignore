@@ -11,3 +11,8 @@ ghidra.log
 
 # Source that builds to KingSong's files, so it is their firmware too. Make it with tools/disassemble.py
 /rebuild/
+
+# KingSong's app is not shared here either: the files, and the source code made from them. See docs/app.md
+/app/*.apk
+/app/decompiled/
+/app/error-codes.json

@@ -39,6 +39,13 @@ def firmware_files():
     return bad
 
 
+def app_files():
+    """Copies of KingSong's app, if there are any, are the versions in the manifest. Nothing else needs them."""
+    with open(R / 'app/manifest.csv', newline='', encoding='utf-8') as f: want = {r['file']: r['sha256'] for r in csv.DictReader(f)}
+    return [f'not in the manifest, or wrong hash: app/{p.name}' for p in (R / 'app').glob('*.apk')
+            if hashlib.sha256(p.read_bytes()).hexdigest() != want.get(p.name)]
+
+
 def decryption():
     """Decrypting the controller files again gives the same files and the same list."""
     with tempfile.TemporaryDirectory() as t:
@@ -109,11 +116,11 @@ def rebuilding():
 
 
 CHECKS = {
-    'Python packages': python_packages, 'Firmware files': firmware_files, 'Decryption': decryption,
+    'Python packages': python_packages, 'Firmware files': firmware_files, 'App files': app_files, 'Decryption': decryption,
     'Starting memory rebuilds': starting_memory, 'Documentation links': doc_links,
     'Controller model': lambda: run('controller_model.py'), 'Battery model': lambda: run('bms_model.py'),
     'Display model': lambda: run('display_model.py'), 'Display from power-on': display_boot,
-    'Pictures of the display': display_pictures, 'Error numbers': lambda: run('error_codes.py'), 'Tilt-back, 20 versions': lambda: run('emulate_tiltback.py'),
+    'Pictures of the display': display_pictures, 'Error numbers': lambda: run('error_codes.py'), 'Texts in the app': lambda: run('app_texts.py'), 'Tilt-back, 20 versions': lambda: run('emulate_tiltback.py'),
     'Serial number check': lambda: run('check_serial.py', '--test'), 'Phone, controller and battery': lambda: run('battery_link.py'),
     'Starting values of RAM': lambda: run('ram_values.py'),
 }

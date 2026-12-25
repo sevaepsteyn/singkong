@@ -123,6 +123,7 @@ numbers tried.
 Commands are 20-byte messages starting `AA 55`, with the command number at byte 16, counting from 0. They set limits, alarms, pedal strength,
 lights, lock and idle-off time. A diagnostic mode can read all named internal values and change about 20, including
 balance strength and current limits.
+The commands KingSong's app uses, and the messages the controller sends back, are listed in [app.md](../app.md#bluetooth-messages).
 
 ### Commands passed on to the battery
 All 65,536 combinations of command and sub-command were run through 2.55's own Bluetooth code

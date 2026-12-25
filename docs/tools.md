@@ -44,6 +44,7 @@ no hashes, so for a new file the manifest records the hash of what was downloade
 | Find uses of a variable | `.venv/bin/python tools/xref.py analysis/controller/2.55 LimitSpeed` |
 | Compare two versions | `.venv/bin/python tools/fndiff.py analysis/controller/2.54 analysis/controller/2.55` |
 | Save KingSong's release notes | `python3 tools/fetch_release_notes.py` |
+| Ask for KingSong's list of error codes, with your own account | `python3 tools/fetch_error_codes.py --login` |
 
 `analysis/controller/` has all 20 versions. The two 2.48 builds are `2.48-db` and `2.48-B`. `fndiff.py` ignores addresses and
 variable names, so it shows where to look, not exact values; open the function with `showfn.py` to read those.
@@ -69,6 +70,7 @@ request has worked.
 | Draw the display's screens and check the message reader | `.venv/bin/python tools/display_model.py` |
 | Switch the display on in the emulator and save pictures | `.venv/bin/python tools/boot_display.py` |
 | Cause faults and see which error number the display shows | `.venv/bin/python tools/error_codes.py` |
+| Cause faults and see which text KingSong's app has for them | `.venv/bin/python tools/app_texts.py` |
 | Make the pictures in `docs/display/img` again | `.venv/bin/python tools/display_screens.py` |
 | Compare two versions, function by function | `.venv/bin/python tools/fndiff.py analysis/bms/2.18 analysis/bms/2.19` |
 | Compare two files, instruction by instruction | `.venv/bin/python tools/asmdiff.py OLD.bin NEW.bin 0x8003000` |
@@ -93,6 +95,20 @@ instructions of a display function:
 | Display | `0x8004000` |
 | BMS bootloader | `0x8000000` |
 | Controller (decrypted) | `0x8008000` |
+
+## KingSong's app
+What was found is in [app.md](app.md). The two versions are listed in `app/manifest.csv` with their address and hash. Save them in `app/` under the names given there;
+no script does this. The address of 1.4.173 is on a server whose certificate does not match its name, and it gives the newest version, so the hash can differ later.
+
+Decompiling needs [jadx](https://github.com/skylot/jadx) 1.5.7, unpacked in `.tools/jadx/`, and the JDK. It takes about 15 seconds for each version:
+
+    JAVA_HOME=.tools/jdk-25.0.5.1+2/Contents/Home .tools/jadx/bin/jadx -q --show-bad-code -d app/decompiled/1.3.9 app/SoftTuner_1.3.9.apk
+
+The files and the code made from them belong to KingSong and are not in git. For 1.4.173 this gives little: its own program is in `lib/arm64-v8a/libapp.so`.
+
+`fetch_error_codes.py` asks for the app's list of error codes. A visitor gets "Please login first", also with all the values below. With `--login` it asks for a KingSong
+account in the terminal, sends the password only to KingSong's server over an encrypted connection, and does not save it. That part has not been used with a real account.
+The list goes to `app/error-codes.json`, which is not in git.
 
 ## Rebuilding
 What works and what to watch out for is in [rebuilding.md](rebuilding.md). `PART` is `display` (1.13), `controller` (2.55) or `bms` (2.19).
@@ -123,6 +139,7 @@ KingSong's own server, `https://www.kingsong.site/index.php/api/`. Its address w
 | `swap/getBMSList` | BMS firmware list |
 | `swap/getInstrumentList` | Display firmware list |
 | `firmware/getVersionInfo` (name) | KingSong's release notes for the controller |
+| `equipment/troublecode` | Error codes with their texts. Refused without a login |
 
 The `swap/` requests are form POSTs, as the app sends them in its visitor mode. `fetch_firmware.py` does this. Each one needs these values:
 
