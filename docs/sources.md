@@ -1,0 +1,84 @@
+# Sources and credits
+
+Everything this study drew on, and what each source gave us. All were read on 2026-12-25 unless noted. Pages that were tried but gave nothing
+are listed at the end, so that nothing is credited by mistake.
+
+## How we got here
+1. **Finding the files.** Benjamin Soelberg's SoftTuner repository [2] has KingSong's Android app, version 1.39. The code showed how the app
+   asks for firmware, but its server address was retired. KingSong's current SoftTuner app [15] had the new one, and that server [16]
+   supplied every firmware file here.
+2. **Reading the battery and display files.** These were not encrypted. Datasheets [17, 19, 20] helped identify the chips.
+3. **Getting the key.** Soelberg's scooter dump [1] contains it, nstimofeev's project [3] identified it, and Jeremy Prater's S22 dump [4]
+   confirmed it. It opened all 20 controller files.
+4. **Reading the controller.** Ghidra [21] decompiled it, and Unicorn [22] ran the tilt-back code. nstimofeev's S22 work [3] was the guide.
+5. **Comparing with riders' experience.** Riders' reports [10, 11] showed what to look for in the tilt-back code.
+
+## Firmware projects
+| | Project | By | What we used | Licence |
+|---|---|---|---|---|
+| [1] | [kingsong-firmware](https://github.com/BenjaminSoelberg/kingsong-firmware) | Benjamin Soelberg | Wilfa E-Way scooter flash dump. Contains the key | None stated |
+| [2] | [kingsong-soft-tuner-hack](https://github.com/BenjaminSoelberg/kingsong-soft-tuner-hack) | Benjamin Soelberg | Original SoftTuner 1.39 app, showing how firmware is requested | None stated |
+| [3] | [euc_firmware_analysis](https://github.com/nstimofeev/euc_firmware_analysis) (Russian; copy used: `2dfaebf`) | nstimofeev | The key, cipher and load address; how the S22 bootloader works; the speed unit (1000 = 1 km/h). A model for the method: rebuild the starting memory, decompile with Ghidra, emulate with Unicorn | None stated |
+| [4] | [ks-s22-mods](https://github.com/jeremy-prater/ks-s22-mods) | Jeremy Prater | S22 flash dump. Contains the same key | MIT |
+
+"None stated" means GitHub shows no licence. Do not assume the contents may be redistributed.
+
+## Related projects
+Read to see what was already known. No finding here depends on them.
+
+| | Project | Covers |
+|---|---|---|
+| [5] | [s16-companion](https://github.com/leandrosly/s16-companion) (Portuguese) | S16 Pro Bluetooth protocol and ride logs from a wheel on 2.54 |
+| [6] | [FreeWheel, S16 Pro page](https://github.com/nathan234/FreeWheel/blob/HEAD/docs/verification-packs/kingsong-s16-pro.md) | KingSong Bluetooth protocol |
+| [7] | [EUC Planet, KingSong protocol](https://github.com/eried/eucplanet/blob/HEAD/docs/protocols/kingsong.md) | KingSong Bluetooth protocol |
+| [8] | [EUC Studio](https://github.com/tarikbc/euc-studio) | Runs real unicycle firmware in a simulator; its example is a Begode wheel |
+| [9] | [kingsong-softtuner-patched](https://github.com/cyanninfo/kingsong-softtuner-patched) | Patched SoftTuner app in English |
+
+## Forums and video
+| | Page | What we used |
+|---|---|---|
+| [10] | [KS S16 Pro Firmwares, Electric Unicycle Forum](https://forum.electricunicycle.org/topic/40696-ks-s16-pro-firmwares/) | Rider reports by controller version |
+| [11] | [KingSong tilt-back defect, EspritRoue](https://www.espritroue.fr/t/kingsong-defaut-de-tilt-back-confirme-sur-les-modeles-pro-14d-s-16s-s16-16x/25512) (French) | Late tilt-back reports and KingSong's position |
+| [12] | [S16 Pro stuck in bootloader, Electric Unicycle Forum](https://forum.electricunicycle.org/topic/42003-kingsong-s16-pro-stuck-in-bootloader-aup-0-ks-s16p-0100-firmware-transfers-fine-wheel-never-boots/) | How the bootloader receives a file |
+| [13] | [KingSong S16 BMS Bricked And Then Fixed](https://www.youtube.com/watch?v=u5duw5mB9XY&t=1387s), Marty Backe, June 2024 | The only view found of an S16 battery board; debug port labels |
+
+## KingSong
+| | Source | What we used |
+|---|---|---|
+| [14] | [KingSong app page](https://www.kingsong.com/pages/app) | Checked while looking for the current app |
+| [15] | SoftTuner Android app, `https://www.kingsong.vip/upload/android_version/kingsongSoftTuner.apk` | Address of the current firmware server |
+| [16] | Firmware server, `https://www.kingsong.site/index.php/api/` | All firmware files, lists, dates and KingSong's notes. Requests are in [tools.md](tools.md#where-the-files-came-from) |
+
+The firmware files belong to KingSong.
+
+## Chip documents
+| | Document | What we used |
+|---|---|---|
+| [17] | [DVC1124 datasheet V0.6](https://bms.pub/uploads/soft/Datasheet/DVC1124%E6%95%B0%E6%8D%AE%E6%89%8B%E5%86%8C_V0.6.pdf) (Chinese) | Matching the battery chip |
+| [18] | [DVC1006 product page, Semiee](https://www.semiee.com/e41ab5b4-da35-4f55-a5d1-eea258b68f56.html) (Chinese) | Candidate for the SPI battery chip: a 3 to 6 cell monitor |
+| [19] | [BAT32G139, Keil](https://www.keil.arm.com/devices/cmsemicon-bat32g139gk80fa) | Battery microcontroller memory sizes |
+| [20] | [BAT32G137, Keil](https://keil.arm.com/devices/cmsemicon-bat32g137-a) | Ruling out a smaller part |
+
+Two more DVC1006 pages were only seen as search summaries, because they did not load: [a distributor](http://motor-drive-ic.szczkjgs.com/products_4974.htm)
+and [Easypower](https://www.easypowerinc.com/col22/14).
+
+## Tools
+| | Tool | Used for |
+|---|---|---|
+| [21] | [Ghidra](https://github.com/NationalSecurityAgency/ghidra) 12.2, with [Eclipse Temurin](https://adoptium.net/) JDK 25 | Decompiling the controller |
+| [22] | [Unicorn](https://www.unicorn-engine.org/) 2.1.4 | Emulating the tilt-back function |
+| [23] | [Capstone](https://www.capstone-engine.org/) 5.0.9 | Disassembling battery and display files |
+| [24] | [Androguard](https://github.com/androguard/androguard) | Reading the SoftTuner app |
+| [25] | [OpenSSL](https://www.openssl.org/), [uv](https://github.com/astral-sh/uv) | Decryption; managing Python |
+
+## Not from a source
+- The findings about what the firmware does are our own reading of the files, unless a page says otherwise.
+- Some background is general knowledge, not taken from a page we can cite. Examples are the Pylontech message format, the PEC15 check
+  used by LTC68xx chips, and how CBC mode works.
+
+## Tried, but not used
+| Page | Why |
+|---|---|
+| [KS16 firmware reversing](https://forum.electricunicycle.org/topic/7500-kingsong-ks16-firmware-reversing/) and [The KS16 firmware thread](https://forum.electricunicycle.org/topic/4165-the-ks16-firmware-thread/) | About an older wheel. Automated reading was refused, so they were not read. May be worth a look |
+| [S16 Pro battery imbalance](https://forum.electricunicycle.org/topic/40388-s16-pro-battery-imbalance/), [S16 Pro disassembly](https://forum.electricunicycle.org/topic/41593-s16-pro-dissasembly-concerns-due-to-flat-tire) and [EspritRoue S16 thread, page 151](https://www.espritroue.fr/topic/22419-kingsong-s16/page/151/) | Opened while looking for battery board photos. Nothing used |
+| [kingsong-unlock](https://github.com/Laufbursche42/kingsong-unlock) | Guide looked up while searching for the firmware server. Nothing used |

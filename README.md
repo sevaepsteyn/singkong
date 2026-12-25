@@ -1,0 +1,93 @@
+# KingSong S16 Pro firmware study
+
+What the S16 Pro's firmware does, learned by reading KingSong's published update files. The wheel has three parts with
+their own firmware: the main controller, the battery (BMS) and the display. All three can now be read.
+
+**Nothing here was tested on a wheel, battery or display.** The findings come from reading code, running one controller function in an
+emulator, public datasheets and one repair video. "Likely" marks inference.
+
+## If you ride one
+1. **Slow down at the beep; do not wait for the pedals.** Speed tilt-back starts 4 km/h above the limit in all 20 controller
+   versions. At 5 km/h over, the pedals rise only 1.8°. No version here fixes it. See [tilt-back.md](docs/tilt-back.md).
+2. **Check your serial number before installing controller 2.55.** It limits some wheels to 22 km/h. See
+   [controller.md](docs/controller.md#region-limit).
+3. **Do not install battery firmware meant for another pack.** The battery accepts it without checking. See the list below.
+
+### Builds to avoid on a normal wheel
+| Build | Reason |
+|---|---|
+| BMS 3.16, 3.17, 3.18 | Replace real temperature readings with made-up ones, which the safety checks then use |
+| BMS 3.14 | Hides a warning about the battery electronics' own supply voltage (likely meaning) |
+| BMS 2.92 | For single-battery wheels; higher current limits per pack |
+| BMS 2.18 (`KSS16+A`) | KingSong marks it "Test firmware, upgrade prohibited" |
+| BMS 1.x, 2.03, 2.88-2.92, 3.04 and `KSS16pA`, on a pack with the DVC1124 chip | No code for that battery chip |
+| Controller 2.55, if the serial number matches | 22 km/h limit |
+
+This list covers problems found so far. Other builds have not been shown to be safe.
+
+## Other findings
+**Controller**
+- Above 20 km/h, faults such as overheating or a serious battery fault do not force a tilt-back. The rider still gets the other warnings.
+- Below 70 V the speed limit falls with battery voltage, reaching 25 km/h at 60 V.
+
+**Battery**
+- Limits loosened over time. From 1.91 to 2.19 the cell cut-off rose from 4.25 V to 4.30 V, the charge limit from 7 A to 11 A,
+  and the hot-charging limit (likely) from 55 °C to 65 °C.
+- A newer version may not change the limits: newer builds keep those already saved in the battery.
+- Packs come in two hardware types. One uses a DVC1124 battery chip (very strong match), the other four SPI chips not yet identified.
+- A video shows what looks like a standard debug port on an S16 battery board. Whether it is locked is unknown.
+
+**Updates**
+- The controller passes battery and display updates on from Bluetooth. No check of who sent them was found there, in the battery, or
+  in the display's main program.
+
+## Documentation
+| Subject | Read |
+|---|---|
+| Late speed tilt-back | [tilt-back.md](docs/tilt-back.md) |
+| How updates reach each part, and what is checked | [updates.md](docs/updates.md) |
+| **Controller:** what 2.55 does | [controller.md](docs/controller.md) |
+| The 20 versions, changes and rider reports | [controller-versions.md](docs/controller-versions.md) |
+| The key, and how it was found | [controller-encryption.md](docs/controller-encryption.md) |
+| **Battery:** the 20 builds and their limits | [bms-versions.md](docs/bms-versions.md) |
+| How 1.91 works | [bms.md](docs/bms.md) |
+| Code changes in 2.17, 2.18 and 3.14 | [bms-changes.md](docs/bms-changes.md) |
+| Which chips the packs use | [bms-chips.md](docs/bms-chips.md) |
+| Bootloader | [bms-bootloader.md](docs/bms-bootloader.md) |
+| **Display:** how 1.13 works | [display.md](docs/display.md) |
+| **Tools,** and where the files came from | [tools.md](docs/tools.md) |
+| **Sources and credits** | [sources.md](docs/sources.md) |
+
+## Credits
+This study builds on other people's work, above all:
+- **Benjamin Soelberg**, whose [scooter flash dump](https://github.com/BenjaminSoelberg/kingsong-firmware) contains the key, and whose
+  [SoftTuner repository](https://github.com/BenjaminSoelberg/kingsong-soft-tuner-hack) showed how KingSong's app requests firmware.
+- **nstimofeev**, whose [S22 and 16X analysis](https://github.com/nstimofeev/euc_firmware_analysis) identified the key and showed the method.
+- **Jeremy Prater**, whose [S22 flash dump](https://github.com/jeremy-prater/ks-s22-mods) confirmed it.
+- **Riders** on the [Electric Unicycle Forum](https://forum.electricunicycle.org/topic/40696-ks-s16-pro-firmwares/) and
+  [EspritRoue](https://www.espritroue.fr/t/kingsong-defaut-de-tilt-back-confirme-sur-les-modeles-pro-14d-s-16s-s16-16x/25512), who reported how their wheels behave,
+  and **Marty Backe**, whose [video](https://www.youtube.com/watch?v=u5duw5mB9XY&t=1387s) shows the battery board.
+
+Every project, page, datasheet and tool used is listed in [sources.md](docs/sources.md).
+
+## Main open questions
+- What KingSong's tilt-back fix will change, and when it will arrive.
+- What the controller and display bootloaders check before accepting an update. Neither has been seen.
+- Whether the Bluetooth connection itself keeps strangers out.
+- Whether KingSong's update tool resets saved battery limits.
+- Whether the battery chips cut off on cell voltage by themselves.
+- The exact SPI battery chip and microcontrollers.
+
+Each page lists its own smaller questions.
+
+## Folder contents
+| Path | Contents |
+|---|---|
+| `docs/` | The pages above |
+| `firmware/controller/` | 20 controller files as published (encrypted), with a `manifest.csv` |
+| `firmware/controller-decrypted/` | Decrypted copies, with a `manifest.csv` |
+| `firmware/bms/` | 20 S16 battery builds and one bootloader, with a `manifest.csv` |
+| `firmware/display/` | 11 display builds, with a `manifest.csv` |
+| `analysis/` | Decompiled code of controller 2.49, 2.54 and 2.55 |
+| `tools/` | Scripts to decrypt, decompile, search and emulate: see [tools.md](docs/tools.md) |
+| `.venv/`, `.tools/` | Python environment; Ghidra and Java. Both can be recreated |

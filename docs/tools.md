@@ -1,0 +1,53 @@
+# Tools, and where the files came from
+
+Run everything from the project folder.
+
+## Setup
+`uv` manages Python. Ghidra and Java are in `.tools/`; nothing is installed on the system.
+
+    uv venv && uv pip install capstone unicorn
+
+If `.tools/` is missing, it needs Ghidra 12.2 and JDK 25. On an ARM Mac, Ghidra's decompiler must be built from its bundled source.
+`.venv/` and `.tools/` (1.2 GB) can both be deleted and recreated.
+
+## Controller
+| Task | Command |
+|---|---|
+| Decrypt all files | `python3 tools/decrypt_controller.py` |
+| Decompile one version | `tools/ghidra/run.sh KS-S16Pt_v255 analysis/controller-2.55` |
+| Run the tilt-back code | `.venv/bin/python tools/emulate_tiltback.py` |
+| Show a function | `.venv/bin/python tools/showfn.py analysis/controller-2.55 080183c0` |
+| Find uses of a variable | `.venv/bin/python tools/xref.py analysis/controller-2.55 LimitSpeed` |
+| Compare two versions | `.venv/bin/python tools/fndiff.py analysis/controller-2.54 analysis/controller-2.55` |
+
+`tools/restore_ram.py` is used by `run.sh`. It rebuilds the starting memory and the table of named parameters. In the decompiled code
+those names start with `p_`.
+
+## Battery and display
+`tools/bdis.py` disassembles a function; it uses `tools/bmsimg.py`. It reads BMS 1.91 unless told otherwise. This shows the first 80
+instructions of a display function:
+
+    IMG=firmware/display/KS-S16DIS_v113_id41.bin BASE=0x8004000 .venv/bin/python tools/bdis.py 8004bd4:80
+
+| Image type | `BASE` |
+|---|---|
+| S16 BMS | `0x8003000` |
+| Display | `0x8004000` |
+| BMS bootloader | `0x8000000` |
+| Controller (decrypted) | `0x8008000` |
+
+## Where the files came from
+KingSong's own server, `https://www.kingsong.site/index.php/api/`. Its address was found by reading KingSong's SoftTuner Android app: see
+[sources.md](sources.md#how-we-got-here). It was queried as an anonymous visitor on 2026-12-25.
+
+| Request | Returns |
+|---|---|
+| `swap/updateFail` | Controller firmware list. A later request the same day answered "Please login first" |
+| `swap/update` (name, version) | Download address for one version |
+| `swap/getBMSList` | BMS firmware list |
+| `swap/getInstrumentList` | Display firmware list |
+
+- The older `www.kingsong.vip` API address no longer works.
+- The controller folder has everything on the S16P list except `KS-S16PMT` 2.22, which appears to be for another model.
+- Source addresses and hashes are in the `manifest.csv` in each of `firmware/bms/`, `firmware/display/` and
+  `firmware/controller/`. The battery and display ones also give dates.

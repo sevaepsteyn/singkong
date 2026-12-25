@@ -1,0 +1,7 @@
+# Recreate with the steps in docs/tools.md
+.venv/
+.tools/
+
+__pycache__/
+.DS_Store
+ghidra.log

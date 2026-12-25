@@ -1,0 +1,135 @@
+# Main controller: how 2.55 works
+
+Version 2.55 (`KS-S16Pt`, uploaded 2026-07-16) is the newest controller file on KingSong's list. The newest under the ordinary name
+`KS-S16P` is 2.54. Differences between versions are in [controller-versions.md](controller-versions.md).
+
+The file was decompiled (555 functions) and the main ones were read. Only tilt-back was run in an emulator. Nothing was
+tested on a wheel. "Likely" marks inference.
+
+## Main points
+- **Speed tilt-back starts 4 km/h above the limit.** See [tilt-back.md](tilt-back.md).
+- **2.55 limits some wheels to 22 km/h**, based on the [serial number](#region-limit).
+- **At speed, serious faults do not force a tilt-back.** An overheated controller or battery fault only does so below 20 km/h.
+- **A low battery lowers the speed limit**, from 70 V down to 25 km/h at 60 V.
+- **It passes battery and display updates on from Bluetooth** without checking who sent them. See [updates.md](updates.md).
+
+## Riding
+| State (`motionstep`) | Meaning |
+|---|---|
+| 0-1 | Starting up |
+| 2 | Ready. Starts balancing when pitch and roll are both within 10° and speed is under 2 km/h |
+| 3 | Engaging, with a soft start |
+| 4 | Riding |
+| 7 | Forced tilt-back after a serious fault |
+| 8-10 | Calibration or upside down (likely) |
+| 11 | Locked |
+
+**Falls:** the motor is cut when pitch reaches 48° or roll reaches 70°. Roll can cut it earlier: from 40° at low speed, with the
+threshold rising as speed increases.
+
+**Balance** combines the pitch error, how fast pitch is changing, wheel speed and motor current. Tilt-back, pedal adjustment
+and acceleration assist all work by shifting the pitch it aims for.
+
+## What lowers the speed limit
+| Cause | Effect |
+|---|---|
+| Setting above 75 km/h | Treated as 75 km/h for tilt-back |
+| Battery below 70 V | Falls in a straight line from the rider's setting to 25 km/h at 60 V |
+| Cold battery (likely) | 30 km/h at 0 °C, rising to no reduction at 8 °C |
+| Motor position (Hall) sensor fault | Drops towards 3 km/h |
+| Region limit | 22 km/h |
+
+With a 50 km/h setting, the emulator gives 45 km/h at 68 V, 40 at 66 V, 35 at 64 V and 30 at 62 V.
+
+## Faults and warnings
+| Condition | Reaction |
+|---|---|
+| Battery above 95 V | Forced tilt-back |
+| Battery below 60 V for about 4 s while riding | Forced tilt-back |
+| Motor electronics at 80 °C | Forced tilt-back |
+| Serious battery (BMS) fault | Forced tilt-back |
+| Motor driven above the load setting, or above 90% | Alarm |
+| High motor current | Alarm. Current limits also fall under sustained load |
+| Hall sensor fault | Alarm and a lower speed limit (above). Below 6 km/h the motor current limits change too |
+| Above 46 km/h with very high drive but little current, for about 3 s | Motor stops. Likely detects a lifted, free-spinning wheel |
+
+**Forced tilt-back** goes to 20°, or 15° above 12 km/h. **It does not start above 20 km/h.** It waits until the wheel has been
+slower than that for about 0.6 s. The rider still gets the other warnings.
+
+**Low-battery beeps** start 1 km/h below the lowered speed limit.
+
+## Region limit
+New in 2.55. When settings load, the controller looks at three characters of the serial number:
+
+| Character | Value |
+|---|---|
+| 8th | `2` |
+| 9th | `6` to `9` |
+| 14th | `W` |
+
+If all three match, the speed limit is held to 22 km/h and the speed alarms to 25 km/h. **Check your serial number before
+installing 2.55.**
+
+- Characters 8 and 9 are likely the year, which would mean wheels made from 2026 on. What `W` means is not known.
+- While the limit is active, the limit value reported over Bluetooth is raised by 3 km/h, so 22 is likely shown as 25.
+- A Bluetooth command turns the limit off, but the check runs again when settings are next loaded.
+
+## Settings
+| Setting | After a reset | Allowed |
+|---|---|---|
+| Speed alarms 1, 2, 3 | 18, 19, 20 km/h | Up to 100 |
+| Speed limit | 20 km/h | Up to 100, but see above |
+| Motor-load tilt-back | 85% | 30-90% |
+
+- **A settings reset puts the speed limit back to 20 km/h.**
+- **New wheels:** alarm and limit settings from the app are capped at 40 km/h for the first 5 km (likely unit).
+- **Acceleration assist** shifts the target pitch with acceleration, and backs off as tilt-back grows.
+- **Field weakening** adds motor current at high drive to reach more speed.
+- **Ride-mode strength** rises between 8 and 40 km/h.
+
+## Bluetooth commands
+Commands are 20-byte messages starting `AA 55`, with the command number at byte 16, counting from 0. They set limits, alarms, pedal strength,
+lights, lock and idle-off time. A diagnostic mode can read all named internal values and change about 20, including
+balance strength and current limits.
+
+## How the program is organised
+ARM Cortex-M3 (likely GD32F30x or STM32F103) at 72 MHz, running several tasks on a small real-time operating system.
+The motor code runs from the current-sensor interrupt, ahead of all tasks.
+
+| Part | Times a second | Job |
+|---|---|---|
+| Motor control | Every current measurement | Turns requested torque into motor currents (field-oriented control) |
+| Balance | 2,000 | Works out the torque that keeps the wheel upright |
+| Sensors | 500 | Reads the motion sensor; works out pitch and roll |
+| Motion | 100 | Start, ride, tilt-back, fall cut-out |
+| Main | 50 | Power on/off, charging, warnings |
+| Communication | 50, or when data arrives | Bluetooth, battery, display |
+| Slow | 20 | Lights, beeps, battery messages, ride modes |
+
+The rates come from the timer setup at `0801ac1c`, assuming the usual clock arrangement for this chip.
+
+## Where to find it in the code
+Addresses are for 2.55. Function names are not in the file. In the code, 4096 = 1°, 1000 = 1 km/h, 100 = 1 V and
+30,000 = full motor drive. The speed unit was first worked out for the S22 by nstimofeev ([sources.md](sources.md#firmware-projects)).
+
+| Subject | Address |
+|---|---|
+| Motor control; bus and phase current limits | `0800b1a0`; `08012bd8` |
+| Balance; its control loop | `08012a3c`; `08018bf4` |
+| Motion sensor; pitch and roll | `0800c260`; `0800e5d0` |
+| Riding states | `0800c580` |
+| Speed and motor-load tilt-back | `080183c0` |
+| Forced tilt-back speed check | `0800d990` |
+| Power and main states; fault checks | `08009cd4`; `0801a754` |
+| Speed beeps | `08019d3c` |
+| Loading settings, region check; clamping; defaults | `08018e88`; `0801af04`; `080188d8` |
+| New-wheel cap | `08019c38` |
+| Acceleration assist; ride-mode strength | `0801a38c`; `08018a04` |
+| Slow tasks | `08016158`, `08016c78` |
+| Bluetooth commands; diagnostic mode; status messages | `08010350`; `0801633c`; `0800a0f8` |
+| Battery messages | `0801af94` |
+
+## Not known
+- Charging, calibration, lights and parts of the battery messages were only skimmed.
+- How the controller accepts its own updates: that is in the bootloader, which has not been seen.
+- How it reacts to the supply-voltage warning that [BMS 3.14 hides](bms-changes.md#314-the-hidden-warning).

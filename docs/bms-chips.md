@@ -1,0 +1,126 @@
+# Battery: which chips it uses
+
+Worked out from how the BMS firmware talks to its chips. No board was opened, so no marking has been read.
+"Likely" marks inference.
+
+## Result
+| Part | S16 Pro packs |
+|---|---|
+| Battery chip | Two hardware types: **DVC1124** (very strong match), or a set of four chained SPI chips (**not identified**) |
+| Microcontroller | CMSemicon BAT32 family (likely); BAT32G139 fits, exact part unconfirmed |
+
+The battery chip measures cells and current and drives the charge and discharge switches.
+
+## Which S16 build supports which battery chip
+| Builds | SPI chips | DVC1124 |
+|---|---|---|
+| Old family (1.72, 1.90-1.92, 2.88-2.90, 2.92) | Yes | No code found |
+| KSFL6 1.16, KSS16pA, 2.03, 3.04 | Yes | No code found |
+| 2.14, 2.17-2.19, 3.14, 3.16-3.18 | Yes | Yes |
+
+Method: the SPI command table was searched for in every image, and so was the check table the DVC1124 driver uses.
+
+- The SPI hardware is therefore the original type. DVC1124 support was added by 2.14, which KingSong describes as "New
+  hardware version". It describes 2.03, which has no DVC1124 code, as "Compatible with the earlier versions of S16".
+- Builds with both read pin P3.4 at start-up into `0x200005E0`: 0 = DVC1124, not 0 = SPI chips.
+- **Likely risk:** a build without DVC1124 code could not read a DVC1124 pack. Going back to 1.91, 2.03 or 3.04
+  on such a pack could leave it without working measurements. The bootloader does not check for this.
+
+## DVC1124
+Made by Nanjing Jiche (Devechip): one chip for 5 to 24 cells. Compared with its datasheet, V0.6 (6 March 2023).
+Firmware addresses are for S16 BMS 2.18.
+
+| Property | Datasheet | Firmware |
+|---|---|---|
+| I2C address | `0x40` write, `0x41` read | Same |
+| Check byte | CRC-8, polynomial `0x07`, start 0, after every data byte | Same (table `0x0801205A`) |
+| Registers | `0x00` to `0x8F` | Highest one read is `0x8F` |
+| Cell voltage | 0.1 mV per step | Same |
+| Current (fast reading) | Signed 16-bit, 5 uV per step | Signed 16-bit, 5 mA per step: fits a 1 milliohm shunt (inferred) |
+| Second overcurrent level | 4 mV and 4 ms steps | Threshold and delay divided by 4 |
+| Short circuit | 10 mV and 7.81 us steps | Threshold divided by 10, delay by 8 |
+
+The smaller DVC1110, DVC1114 and DVC1117 have too few cell inputs for a 20-cell pack (inferred from their names).
+
+**Registers written.** The datasheet has no register list, so these meanings come from the firmware:
+
+| Register | Use |
+|---|---|
+| `0x01` | Mode or setup, `0x0E` / `0x0F` |
+| `0x51` | Charge and discharge switches |
+| `0x5E`-`0x61` | Overcurrent thresholds and delays |
+| `0x62`-`0x63` | Short-circuit threshold and delay |
+| `0x67`-`0x69` | Cells to balance |
+| `0x55`, `0x6A`, `0x70`, `0x76` | Fixed setup values, not decoded |
+
+Register `0x8F` is read as a type or revision number. The datasheet does not explain it, so the variant with value
+`0x18`, which gets the 2.18 current correction, is still unknown.
+
+## The SPI chips
+| Property | Seen in the firmware (2.18) |
+|---|---|
+| Arrangement | Four chips in a chain, 5 cells each, 20 in total; room for 6 cells per chip |
+| Commands | `0100`, `0101`, `0200`-`0203`, `0300`, `0301`, `0400`, `0401`, each with a 2-byte check (table `0x08012032`) |
+| Check | PEC15, the scheme used by Analog Devices LTC68xx chips |
+| Data | 6 bytes plus 2 check bytes per chip |
+| Cell voltage | About 0.183 mV per step (6 V / 32768) |
+| Current, pack voltage | About 9.115 mA and 1.465 mV per step |
+| Temperature | Two inputs per chip |
+| Also does | Balancing, charge/discharge switches, overcurrent and short-circuit cut-off |
+
+**Best candidate: DVC1006**, from the same maker. Search summaries of distributor pages describe 3 to 6 cells, SPI,
+a 15-bit voltage converter, a current converter, six balancing drivers, charge/discharge drivers and hardware
+cut-offs. All of that fits.
+
+Not confirmed: that it can be chained, that it uses PEC15, its commands and its step sizes. The same pages list one
+external temperature input, against two readings here; the second could be internal. No datasheet could be opened.
+
+## Do the chips protect the pack on their own?
+Partly.
+
+- On both hardware types the firmware sets overcurrent and short-circuit limits inside the battery chip. These do not
+  use the cell or temperature readings that some customer builds replace.
+- The DVC1124 can also cut off on cell voltage, but only if a limit is set. Whether this firmware sets one is unknown.
+- The DVC1124 datasheet lists no cut-off for battery temperature, only for the chip itself overheating. On these
+  packs, protection against a hot battery depends on the firmware. A replaced temperature reading weakens it.
+
+## Microcontroller
+Cortex-M0+ class, with BAT32-style peripheral addresses. The old family's initial stack pointer is about
+`0x20007938`, so it uses about 30 KB of RAM. BAT32G139 is listed with 256 KB flash and 32 KB RAM, which fits.
+BAT32G137 (12 KB) and BAT32G135 (8 KB) are too small. Other parts with 32 KB or more were not ruled out.
+
+## Photo search (25 December 2026)
+No photo of an S16 or S16 Pro battery board with its chips visible was found. The chip identification above still
+rests on the firmware alone.
+
+**Best source: a video of an original S16 battery** (Marty Backe, "KingSong S16 BMS Bricked And Then Fixed", June
+2024). The board is shown from 23:07 to about 26:00. A grey insulating sheet covers the chips, so neither battery
+chip type can be confirmed or ruled out. What can be seen:
+
+- Cell pads labelled up to `U19+/U20-`, which fits 20 cells in series.
+- A five-hole header with labels that read as `GND`, `SWCLK` and `SWDIO`, exposed through a window in the sheet.
+  That is a standard ARM debug port. Whether it is locked is unknown.
+- Large power transistors at the cable end, rows of small parts by the cell pads (likely balancing), and an inductor
+  marked `470`.
+
+The BMS stopped working after a firmware update. The video description says it was later brought back to life.
+
+**Not S16 evidence:** Google Images shows a sharp close-up of a green board next to a Facebook post about an S16 with
+error 27. The post contains no such photo, and the board is labelled `U27+/U28-`, too many cells for an S16 pack.
+It is probably from another model, such as the S22.
+
+## How to settle the rest
+A photo of the board with the grey sheet lifted would probably identify the chips. Look for a 48-pin square chip
+(DVC1124), or four identical chips (SPI type). Repair shops are the likeliest source. Opening a pack is hazardous:
+the board stays live at up to 84 V.
+
+## Sources
+What each one was used for is in [sources.md](sources.md#chip-documents).
+
+- [DVC1124 datasheet V0.6](https://bms.pub/uploads/soft/Datasheet/DVC1124%E6%95%B0%E6%8D%AE%E6%89%8B%E5%86%8C_V0.6.pdf)
+- [DVC1006 product page, Semiee](https://www.semiee.com/e41ab5b4-da35-4f55-a5d1-eea258b68f56.html) (3 to 6 cells)
+- DVC1006, search summaries only: [distributor page](http://motor-drive-ic.szczkjgs.com/products_4974.htm),
+  [Easypower](https://www.easypowerinc.com/col22/14)
+- [BAT32G139 on Keil](https://www.keil.arm.com/devices/cmsemicon-bat32g139gk80fa),
+  [BAT32G137 on Keil](https://keil.arm.com/devices/cmsemicon-bat32g137-a)
+- [S16 battery video](https://www.youtube.com/watch?v=u5duw5mB9XY&t=1387s)

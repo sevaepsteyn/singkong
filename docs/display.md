@@ -1,0 +1,125 @@
+# Display: how 1.13 works
+
+Image: `firmware/display/KS-S16DIS_v113_id41.bin` (28,236 bytes), dated 2025-08-19, changelog "findmy".
+1.13 is the newest of the 11 display files. Static analysis only; nothing was tested on hardware. "Likely" marks inference.
+Byte numbers count from 0, starting after the `A5 55` sync.
+
+## Layout
+| Address | Use |
+|---|---|
+| `0x08000000` | Bootloader (separate image, not published, not examined) |
+| `0x08004000` | This application |
+| `0x08004300` | First-run function pointer (`0x08009715`) |
+| `0x08004304` | Chip-ID checksum, blank in the download |
+| `0x08004310` | Four words that must agree with each other (they do); the result is ignored |
+| `0x0803D000` | Update flag page |
+
+Chip: STM32F103/GD32F103-style, 256 KB flash or more (likely, from peripheral and flash addresses).
+Plaintext, not encrypted. Small RTOS with a startup task (`0x08004A70`) and three worker tasks:
+`0x08004BA0` (messages and screen), `0x0800702C` (Find My outputs), `0x08009914` (PA0/PA1 blink pattern).
+
+## Link to the controller
+SPI2, display as slave, 8-bit, DMA, 21 bytes per transfer. No UART use was found.
+The receiver looks for `A5 55` at any bit offset, so it tolerates a misaligned start.
+
+| Direction | Frame |
+|---|---|
+| To display | `A5 55`, 15 data bytes, 16-bit sum of those 15 bytes (low byte first) |
+| From display | `00`, `A5 55`, 10 data bytes, 16-bit sum of those 10 bytes (low byte first), zero padding |
+
+The sum is the only check. There is no encryption, sequence number or authentication.
+Each valid frame resets a 50-tick timer. If it runs out, the display clears PB1 (likely its own power hold).
+
+## Messages (data byte 0 is the type)
+| Type | Meaning | Reply |
+|---|---|---|
+| `01` | Live status, below | `01`, byte 9 = `C8` while music mode is active |
+| `02` | Two numbers and update progress, below | Default pattern `00 01 02 ... 09` |
+| `09` | Light settings, below | `09` |
+| `23` | Version query | `23 02 00 13 01 00 00 07 00 00`: version 1.13 is bytes 3-4 |
+| `5C 46 4D` ("FM") | Find My control, new in 1.13 | `5C` |
+| `B0` | Enter update mode | `C0` plus bytes from the request |
+| `C1`, `C2` | Likely update stages | `C2 64 02 03 04 01 06 07 FF FF` |
+| `D1`, `D2` | Likely update stages, new in 1.11 | `D2`, rest as above |
+
+Reply byte 7 is normally a leftover `07`; the code never fills it in.
+
+### `01` live status
+| Byte | Meaning | Basis |
+|---|---|---|
+| 1, low 4 bits | Screen mode: 0 battery, 1 startup "KS", 4 locked, 7 off, 9 shutdown "16", others riding | Code paths and bitmaps |
+| 2 | Speed, whole km/h (likely) | Multiplied by 62/100 in mph mode |
+| 3, bits 0-6 | Battery 1 percent | Averaged with battery 2 |
+| 3, bit 7 | Battery screen shows percent (1) or volts (0) | |
+| 4, bits 0-6 | Battery 2 percent | |
+| 4, bit 7 | Charging (likely) | Blinks a bolt icon |
+| 5 | Riding page, modulo 3: speed, volts, amps | "V" and "A" glyphs |
+| 6 | Error code, shown as "Er" plus number | |
+| 7, bits 0-6 | Starts a blink pattern on PA0/PA1; purpose unknown | |
+| 7, bit 7 | Drives PA2; purpose unknown | |
+| 8, bits 1-3 | Light effect 7 (likely turning or braking) | |
+| 8, bit 4 | Light effect 9; meaning unknown | |
+| 8, bit 5 | Padlock icon | Bitmap |
+| 8, bit 6 | Another warning icon, not identified | |
+| 8, bit 7 | Blinks the battery icon (likely low battery) | |
+| 9 | Amps | "A" glyph |
+| 10 | Volts | "V" glyph |
+| 11 | Not used | |
+| 12, low 3 bits, inverted | Brightness (likely) | |
+| 13, bit 0 | RGB lights off | Skips all effects |
+| 13, bit 1 | Music spectrum on | |
+| 13, bit 4 | Miles instead of kilometres | |
+
+### `02` numbers and update progress
+| Byte | Meaning |
+|---|---|
+| 3, 4 (low 7 bits) | Two numbers on the top and bottom halves; purpose unknown |
+| 5 | "AuP" screen: bit 7 = active, bits 0-6 = number (likely controller update progress) |
+| 6 | "buP" screen: bits 0-6 = number (likely BMS update progress) |
+
+### `09` light settings (byte 2 selects)
+| Byte 2 | Meaning |
+|---|---|
+| `00` | Bytes 3-12 set the style for effects 1-10 |
+| `01` | Preview effect (byte 3) in style (byte 4) for 250 ticks |
+| `03`, `04` | First and second 8 bytes of the colour settings |
+
+Effects: 1 startup, 2 shutdown, 3 idle, 4 music, 5 charging, 6 riding, 7 likely turn/brake, 8 spectrum
+drawn on the screen, 9 unknown, 10 error or locked.
+
+### `5C 46 4D` Find My
+| Byte 3 | Action |
+|---|---|
+| `01` | PA7: byte 4 (low 4 bits) short pulses, then one pulse of byte 5 x 20 ticks |
+| `02` | PA8 driven low for 100 ticks, then high |
+
+This looks like button and reset lines to a separate tracker module (likely).
+
+## Update entry
+1. A `B0` frame with a valid sum arrives. No other byte is checked.
+2. `0x08008398` erases `0x0803D000` and writes `0x55AAAA55`.
+3. `C0` is queued as the reply.
+4. The startup task polls every 100 ticks, sees the request and resets the chip.
+5. The bootloader presumably reads the flag and receives the new image. That code is not in this file.
+6. On the next normal start, `0x08008374` erases the flag.
+
+This application contains no routine that writes a firmware image, so any image checks are in the bootloader.
+
+## Chip lock
+`0x08009714` computes a 16-bit checksum of the chip's unique ID (add each byte, XOR `0x3692`), stores it at
+`0x08004304`, reads it back, then zeroes the pointer at `0x08004300`. If the readback differs, it hangs.
+Nothing in this application calls it or compares the value later, so the bootloader likely does both.
+The checksum is trivial to recompute. A flash dump from one wheel may therefore not start on another chip.
+
+## Across versions
+- All 11 display files share the `0x08004000` base, the `B0` command and the same update flag.
+- The version reply was found at the same spot in 1.06-1.08 and 1.10-1.13, and matches each file's version.
+
+## What this says about the controller
+- The controller is the SPI master and sends everything the display shows.
+- "AuP" and "buP" suggest it reports its own and the BMS update progress here.
+- No key or controller-decryption code was found in the display.
+- Controller 2.55 passes update messages on to the display from Bluetooth. See [updates.md](updates.md#display-update).
+
+## Not covered
+Individual light effects, the audio spectrum maths, PA0-PA2 wiring, tick length, and the bootloader.
