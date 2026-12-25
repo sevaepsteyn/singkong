@@ -126,6 +126,10 @@ CHECKS = {
 }
 
 
+# This needs a copy of KingSong's app, which is not needed for anything else
+if (R / 'app/SoftTuner_1.4.173.apk').exists(): CHECKS['Commands in the newer app'] = lambda: run('app_commands.py')
+
+
 # These need a 1 GB toolchain that nothing else uses
 if (R / '.tools/arm-gnu/bin').exists():
     CHECKS |= {'Rebuilding': rebuilding, 'Rebuilding with moved code': lambda: run('test_rebuild.py', '--fresh')}

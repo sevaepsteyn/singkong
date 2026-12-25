@@ -1,7 +1,7 @@
 # KingSong's phone app: SoftTuner
 
 What KingSong's Android app says to the wheel and to KingSong, and what it makes of the wheel's faults. This is a first look: the older version was read in
-part, the newer one hardly at all.
+part, the newer one only for the commands it sends.
 
 **How sure is this?** "Read" means read in the app's decompiled code. "Run" means KingSong's controller program 2.55 was run in an emulator. The app itself was
 not run, and nothing was tested on a wheel.
@@ -10,7 +10,7 @@ not run, and nothing was tested on a wheel.
 | | 1.3.9 | 1.4.173 |
 |---|---|---|
 | Written in | Java | Flutter (Dart), compiled to machine code |
-| Readable after decompiling | Yes, with the original names | Only names and texts. The program is in `libapp.so` |
+| Readable after decompiling | Yes, with the original names | Only names and texts. The program is in `libapp.so`, as machine code |
 | Server | `http://47.106.14.253/index.php/api/`, not encrypted | `https://www.kingsong.site/index.php/api/` |
 | Source | [2] | [15] |
 
@@ -69,7 +69,7 @@ The answer to `equipment/lockstatus` holds a state, a serial number and a passwo
 - Controller 2.55 obeyed the password, lock and switch-off commands when they were given to it as the app sends them (run). While moving, it refused to lock or switch off, but did take
   the password. If the wheel already has a password, the app must log in first.
 - **1.3.9 cannot unlock a wheel with 2.55.** The controller locks on this app's command, but unlocks only with an extra code, which this app does not send (run; the code is
-  checked in `08015bdc`). So do not lock the wheel with this old app. Whether the newer app sends the code was not checked.
+  checked in `08015bdc`). So do not lock the wheel with this old app. [The newer app can unlock it](#the-newer-app).
 - When or why KingSong uses this is not known. It could be meant for stolen wheels.
 - The newer app has the same request, and also names `swap/remoteLock`, `swap/remoteUnLock` and `equipment/lockrecord`. What it does with them was not read.
 
@@ -124,6 +124,20 @@ The controller adds 0.5 V to the voltage in `A9` and sends no more than 84 V. **
 ### Updates
 1.3.9 sends a controller file with YMODEM, always under the name `pwm.bin` (read, `BleFirmwareUtil`). See [updates.md](updates.md).
 
+## The newer app
+1.4.173 is compiled to machine code. One function (`9a0388` in `libapp.so`) puts `AA 55` and `14 5A 5A` around a command, so its commands can be listed without decompiling it
+([app_commands.py](../tools/app_commands.py), read). A few other functions build messages by themselves and are not in this list.
+
+- **It can unlock a wheel with controller 2.55.** To unlock, the controller wants a code of six digits, worked out from digits it gives when asked with `5E`. The app works out this code
+  (`a1e2cc`) and puts it where the controller looks for it, in `5D` and `47`. The app's calculation was copied and given to the controller in the emulator 200 times: the wheel
+  unlocked each time, and never with a wrong code (run). The app itself was not run.
+- **The lock is not tied to a secret of yours.** The code depends only on what the wheel tells anyone who is connected. If a connection password is set, the controller ignores these commands
+  until it is given (read). So the lock without a password likely does not stop another person with the app.
+- **It sends these commands that 1.3.9 does not:** `1B`, `1C`, `26`, `71`, `A5`, `E1`, `E2`, `E5`, `E6`, `EB` and `FB`. `E1` to `E6` are for the batteries:
+  see [controller/reference.md](controller/reference.md#commands-passed-on-to-the-battery). The others were not studied.
+- It uses `8A` and `8B` for many more settings than 1.3.9. Controller 2.55 ignores `8B`.
+- It does not send `60`, `61`, `65`, `66` or `67` in this way. The calculation of the code is left out here on purpose, so as not to help thieves.
+
 ## How the older program is organised
 All in `com.kingsong.tune`:
 
@@ -141,7 +155,8 @@ All in `com.kingsong.tune`:
 - KingSong's own text for the error numbers. With your own KingSong account, `python3 tools/fetch_error_codes.py --login` may get it. No login has worked yet:
   the server understands the newer app's request (`staff/staffLogin`), but did not know the one account that was tried. The name says "staff", so these may be accounts for dealers and
   KingSong's own people, not for riders.
-- What the newer app shows for the faults and for battery messages `F1` and `F2`, and what its remote lock does. Its program is not decompiled.
+- What the newer app shows for the faults and for battery messages `F1` and `F2`, and what makes it lock a
+  wheel for KingSong. That needs a decompiler for Dart 3.14; [blutter](https://github.com/worawit/blutter) is the likely choice, but was not run.
 - Whether a lock stays after a restart was not checked.
 - Whether the app shows the texts as described. It was not run.
 

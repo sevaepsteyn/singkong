@@ -212,7 +212,7 @@ difference between cells of more than 0.5 V. It blinks only at a standstill.\
 ![Padlock](display/img/locked.png)
 
 **Means:** the wheel is locked and was moved, or locking was refused. It shows for a while, with red strips and voice message 25 if the alarm is on. A locked wheel left alone is dark.\
-**Try:** unlock it in the newest app. The old version 1.3.9 can lock a wheel with controller 2.55, but not unlock it: see [app.md](app.md#kingsong-can-lock-a-wheel-through-the-app). If the app cannot connect, restart the wheel and the app's Bluetooth.
+**Try:** unlock it in the newer app: 1.4.173 has the code that controller 2.55 asks for. The old version 1.3.9 can lock a wheel with controller 2.55, but not unlock it: see [app.md](app.md#kingsong-can-lock-a-wheel-through-the-app). If the app cannot connect, restart the wheel and the app's Bluetooth.
 
 ### Arch: stop mode
 ![Arch](display/img/stop.png)

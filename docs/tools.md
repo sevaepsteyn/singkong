@@ -71,6 +71,7 @@ request has worked.
 | Switch the display on in the emulator and save pictures | `.venv/bin/python tools/boot_display.py` |
 | Cause faults and see which error number the display shows | `.venv/bin/python tools/error_codes.py` |
 | Cause faults and see which text KingSong's app has for them | `.venv/bin/python tools/app_texts.py` |
+| List the Bluetooth commands of KingSong's newer app | `.venv/bin/python tools/app_commands.py` |
 | Make the pictures in `docs/display/img` again | `.venv/bin/python tools/display_screens.py` |
 | Compare two versions, function by function | `.venv/bin/python tools/fndiff.py analysis/bms/2.18 analysis/bms/2.19` |
 | Compare two files, instruction by instruction | `.venv/bin/python tools/asmdiff.py OLD.bin NEW.bin 0x8003000` |
@@ -105,6 +106,7 @@ Decompiling needs [jadx](https://github.com/skylot/jadx) 1.5.7, unpacked in `.to
     JAVA_HOME=.tools/jdk-25.0.5.1+2/Contents/Home .tools/jadx/bin/jadx -q --show-bad-code -d app/decompiled/1.3.9 app/SoftTuner_1.3.9.apk
 
 The files and the code made from them belong to KingSong and are not in git. For 1.4.173 this gives little: its own program is in `lib/arm64-v8a/libapp.so`.
+`app_commands.py` reads that file directly. `verify.py` runs it only if the app is in `app/`.
 
 `fetch_error_codes.py` asks for the app's list of error codes. A visitor gets "Please login first", also with all the values below. With `--login` it asks for a KingSong
 account in the terminal, sends the password only to KingSong's server over an encrypted connection, and does not save it. The older app's login request (`staff/login`)
