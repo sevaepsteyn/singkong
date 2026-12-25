@@ -109,7 +109,8 @@ The files and the code made from them belong to KingSong and are not in git. For
 `fetch_error_codes.py` asks for the app's list of error codes. A visitor gets "Please login first", also with all the values below. With `--login` it asks for a KingSong
 account in the terminal, sends the password only to KingSong's server over an encrypted connection, and does not save it. The older app's login request (`staff/login`)
 refused a real account with "Please login first" (2026-12-25), while a blank one gives "Parameter error". The script now uses the newer app's `staff/staffLogin`, with the older
-app's field names. That has not been tried with a real account.
+app's field names. The server understands
+it: for an account it does not know, it answers "The account doesn't exist" (code 110016, 2026-12-25). No login has succeeded yet, so the step after it is untested.
 The list goes to `app/error-codes.json`, which is not in git.
 
 ## Rebuilding

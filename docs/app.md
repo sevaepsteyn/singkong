@@ -139,8 +139,8 @@ All in `com.kingsong.tune`:
 
 ## Not known
 - KingSong's own text for the error numbers. With your own KingSong account, `python3 tools/fetch_error_codes.py --login` may get it. No login has worked yet:
-  one account was refused with the older app's request, and the newer app's (`staff/staffLogin`) has not been tried with a real one. Both names say "staff", so a rider's account may
-  not be accepted.
+  the server understands the newer app's request (`staff/staffLogin`), but did not know the one account that was tried. The name says "staff", so these may be accounts for dealers and
+  KingSong's own people, not for riders.
 - What the newer app shows for the faults and for battery messages `F1` and `F2`, and what its remote lock does. Its program is not decompiled.
 - Whether a lock stays after a restart was not checked.
 - Whether the app shows the texts as described. It was not run.

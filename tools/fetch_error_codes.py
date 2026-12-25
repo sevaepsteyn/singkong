@@ -12,7 +12,7 @@ DEFAULT = pathlib.Path(__file__).resolve().parent.parent / 'app/error-codes.json
 
 
 # Log in with the account typed in, and return the ID of the session. The request name is the newer app's (1.4.173). Its field names
-# could not be read there, so they are those of 1.3.9
+# could not be read there, so they are those of 1.3.9. The server understands them: it answers that an unknown account does not exist
 def login():
     if not sys.stdin.isatty(): raise ValueError('--login must be run in a terminal, so that the password can be typed in unseen')
     account = input('KingSong account: ')
