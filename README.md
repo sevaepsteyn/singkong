@@ -18,7 +18,7 @@ emulator, public datasheets and one repair video. "Likely" marks inference.
 ### Builds to avoid on a normal wheel
 | Build | Reason |
 |---|---|
-| BMS 3.16, 3.17, 3.18 | Replace real temperature readings with made-up ones, which the safety checks then use |
+| BMS 3.16, 3.17, 3.18 | Replace real temperature readings with made-up ones on packs with SPI battery chips; the safety checks then use them |
 | BMS 3.14 | Hides a warning about the battery electronics' own supply voltage (likely meaning) |
 | BMS 2.92 | For single-battery wheels; higher current limits per pack |
 | BMS 2.18 (`KSS16+A`) | KingSong marks it "Test firmware, upgrade prohibited" |
@@ -38,12 +38,13 @@ This list covers problems found so far. Other builds have not been shown to be s
   and the hot-charging limit from 55 °C to 65 °C.
 - The newer program does not cut power for low voltage, and not for any fault while the controller reports the wheel in use. The rider must act on the
   warnings. The older 1.91 does ask for the output to be switched off when a cell is too low.
+- KingSong's notes for the battery are short and leave out changes to the protection limits.
 - A newer version may not change the limits: newer builds keep those already saved in the battery.
 - Packs come in two hardware types. One uses a DVC1124 battery chip (very strong match), the other four SPI chips not yet identified.
 - A video shows what looks like a standard debug port on an S16 battery board. Whether it is locked is unknown.
 
 **Display**
-- Error numbers show only at a standstill. While riding, the screen keeps showing speed.
+- Error numbers show only at a standstill, in all 11 versions. While riding, the screen keeps showing speed.
 - Turning the lights off also turns off the red light that warns at the first alarm speed.
 
 **Updates**
@@ -63,11 +64,12 @@ This list covers problems found so far. Other builds have not been shown to be s
 | **Battery:** how it works, with pseudocode | [bms/overview.md](docs/bms/overview.md) |
 | The 20 builds and their limits | [bms/versions.md](docs/bms/versions.md) |
 | 1.91 reference: limits, functions, addresses | [bms/reference.md](docs/bms/reference.md) |
-| Code changes in 2.17, 2.18 and 3.14 | [bms/changelog.md](docs/bms/changelog.md) |
+| **Changelog of all 20 builds, compared with KingSong's notes** | [bms/changelog.md](docs/bms/changelog.md) |
 | Which chips the packs use | [bms/chips.md](docs/bms/chips.md) |
 | Bootloader | [bms/bootloader.md](docs/bms/bootloader.md) |
 | **Display:** how it works, with pseudocode | [display/overview.md](docs/display/overview.md) |
 | 1.13 reference: messages, addresses | [display/reference.md](docs/display/reference.md) |
+| **Changelog, 1.04 to 1.13, compared with KingSong's notes** | [display/changelog.md](docs/display/changelog.md) |
 | **Tools,** and where the files came from | [tools.md](docs/tools.md) |
 | **Sources and credits** | [sources.md](docs/sources.md) |
 
@@ -101,6 +103,6 @@ Each page lists its own smaller questions.
 | `docs/<part>/` | `overview.md`, `reference.md` and more detailed pages. Pages about the whole wheel are directly in `docs/` |
 | `firmware/<part>/` | Files as published, with a `manifest.csv`: 20 controller files, 20 S16 battery builds and a bootloader, 11 display builds |
 | `firmware/controller/` | Also the decrypted copies (`*-decrypted.bin`, listed in `manifest-decrypted.csv`) and KingSong's release notes |
-| `analysis/<part>/<version>/` | Decompiled code: all 20 controller versions, BMS 1.91 and 2.19, display 1.13 |
+| `analysis/<part>/<version>/` | Decompiled code: all 20 controller versions, 20 battery builds and 11 display versions |
 | `tools/` | Scripts to decrypt, decompile, search and emulate: see [tools.md](docs/tools.md) |
 | `.venv/`, `.tools/` | Python environment; Ghidra and Java. Both can be recreated |

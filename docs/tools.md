@@ -35,8 +35,14 @@ code those names start with `p_`.
 | Decompile display 1.13 | `tools/ghidra/run.sh firmware/display/KS-S16DIS_v113_id41.bin analysis/display/1.13 0x8004000` |
 | Run the readable battery model and check it | `.venv/bin/python tools/bms_model.py` |
 | Draw the display's screens and check the message reader | `.venv/bin/python tools/display_model.py` |
+| Compare two versions, function by function | `.venv/bin/python tools/fndiff.py analysis/bms/2.18 analysis/bms/2.19` |
+| Compare two files, instruction by instruction | `.venv/bin/python tools/asmdiff.py OLD.bin NEW.bin 0x8003000` |
 
-`analysis/` has `bms/1.91`, `bms/2.19` and `display/1.13`. `showfn.py` and `xref.py` work on them as above. In 1.91, 6 functions failed to decompile.
+`analysis/` has all 20 battery builds and all 11 display versions. The `KSS16pA` build listed as 2.18 is `bms/2.18-KSS16pA`, and the first display
+1.08 is `display/1.08-db`. `showfn.py` and `xref.py` work on all of them as above.
+
+In the older battery program (1.x, 2.88-2.92) 5 to 8 functions per file failed to decompile. `asmdiff.py` covers those too, but only works well on
+versions that are nearly the same.
 
 `tools/bdis.py` disassembles a function; it uses `tools/bmsimg.py`. It reads BMS 1.91 unless told otherwise. This shows the first 80
 instructions of a display function:

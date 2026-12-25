@@ -11,6 +11,7 @@ def load(d):
     p = re.split(r'\n/\* ==== (\S+) (\S+) ==== \*/\n', t)
     for a, n, c in zip(p[1::3], p[2::3], p[3::3]):
         c = re.sub(r'\b(thunk_)?(FUN|DAT|LAB|UNK|PTR|switchD|caseD|vec\d*|joined_r0x|s)_[\w:]+', r'\2', c)
+        c = re.sub(r'\bswitchD\(', 'FUN(', c)                       # calls into functions the decompiler named after a switch
         c = re.sub(r'_?DAT_\w+|0x(?:20|08|8)[0-9a-f]{5,6}\b', 'ADDR', c)
         c = re.sub(r'[a-zA-Z]*Var\d+|extraout_\w+|local_\w+|[a-z]*Stack_\w+|param_\d+', 'v', c)
         out.append((a, [l.strip() for l in c.split('\n') if l.strip() and not re.match(r'\s*(\w+ )+\**v( ?\[.*\])?;', l) and not l.startswith('/*')]))

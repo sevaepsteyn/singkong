@@ -45,7 +45,7 @@ request set it again, not normal messages. PB1 likely switches the supply of the
 | `5C 46 4D` ("FM") | Find My control, new in 1.13 | `5C` |
 | `B0` | Enter update mode | `C0` plus bytes from the request |
 | `C1`, `C2` | Likely update stages | `C2 64 02 03 04 01 06 07 FF FF` |
-| `D1`, `D2` | Likely update stages, new in 1.11 | `D2`, rest as above |
+| `D1`, `D2` | Likely production screen test, new in 1.11 | `D2`, rest as above |
 
 Reply byte 7 is normally a leftover `07`; the code never fills it in.
 
@@ -119,6 +119,7 @@ The checksum is trivial to recompute. A flash dump from one wheel may therefore 
 
 ## Across versions
 - All 11 display files share the `0x08004000` base, the `B0` command and the same update flag.
+- What changed in each version is in [display/changelog.md](changelog.md).
 - The version reply was found at the same spot in 1.06-1.08 and 1.10-1.13, and matches each file's version.
 
 ## What this says about the controller

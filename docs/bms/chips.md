@@ -82,7 +82,8 @@ Partly.
   use the cell or temperature readings that some customer builds replace.
 - The DVC1124 can also cut off on cell voltage, but only if a limit is set. Whether this firmware sets one is unknown.
 - The DVC1124 datasheet lists no cut-off for battery temperature, only for the chip itself overheating. On these
-  packs, protection against a hot battery depends on the firmware. A replaced temperature reading weakens it.
+  packs, protection against a hot battery depends on the firmware. The builds that replace temperature readings do so
+  only on SPI-chip packs.
 
 ## Microcontroller
 Cortex-M0+ class, with BAT32-style peripheral addresses. The old family's initial stack pointer is about

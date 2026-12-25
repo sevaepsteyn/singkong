@@ -10,7 +10,7 @@ Limits are per battery pack. They are factory defaults: see [Saved settings](#sa
 - **A newer build may not change the limits.** The newer program keeps limits already saved in the battery.
 - **Check the pack's hardware type first.** Many builds have no code for DVC1124 packs. See [bms/chips.md](chips.md).
 - How the newer program works is in [bms/overview.md](overview.md).
-- Code changes in 2.17, 2.18 and 3.14 are in [bms/changelog.md](changelog.md).
+- What changed in each build, next to KingSong's notes, is in [bms/changelog.md](changelog.md).
 
 ## Two programs
 The S16 builds come from two different programs.
@@ -66,8 +66,9 @@ All eight share the same limits except:
 | 2.19 | 4.300 V | 11 | 40 | 65 / -5 C | 65 C |
 
 Also: KSFL6 and KSS16pA use a 60.00 V pack-low and 85 C MOSFET cut-off.
-2.19 is 2.18 with a higher charge limit and two changed values passed to the battery chip setup.
-2.14 checks only two temperature sensors on SPI-chip packs; 3.14 and 2.17 onward check three.
+2.19 is 2.18 with a higher charge limit and two changed battery chip current limits for sleep.
+On DVC1124 packs, 2.14 checks only two of the three temperature sensors; 3.14, 3.16 and all later builds that support them check three.
+On SPI-chip packs all four are checked.
 
 Balancing settings: start at 3.600 V per cell with a 20 mV difference (30 mV in 3.04, and on SPI-chip packs
 from 2.17 onward); 3.800 V and 50 mV in KSFL6 and KSS16pA.
@@ -81,7 +82,7 @@ These builds overwrite one or two battery temperature readings with an average o
 | 3.17 `B_Temp2` | "Optimize temperature collection 2" | Sensor 2 = average of 1, 3, 4 |
 | 3.18 `B_Temp1_2` | "Temp1_2" | Sensors 1 and 2 = average of 3 and 4 |
 
-The substitution runs on the four-sensor hardware type (DVC1124 packs). It is not only a display change: the over- and
+The substitution runs on the four-sensor hardware type (SPI-chip packs). DVC1124 packs are read normally. It is not only a display change: the over- and
 under-temperature checks read the same values. A hot spot at a replaced sensor would not be seen.
 There is no test for whether the sensor has actually failed.
 
@@ -90,7 +91,7 @@ There is no test for whether the sensor has actually failed.
 These four are not general updates. They should not go on a healthy battery. The three temperature builds look like
 workarounds for packs with a failed sensor (likely, from the names); the safe fix for such a pack is repair.
 
-No S16 build was found that replaces a cell voltage, but only the differences between neighbouring builds were reviewed.
+No S16 build was found that replaces a cell voltage. This was looked for only in the differences between related builds.
 
 ## Saved settings
 The new family keeps its limits in flash and loads them at start. Defaults are written only if the saved copy
@@ -106,12 +107,12 @@ capacity-setting routine. Whether KingSong's update tool uses them was not check
 | 1.72 | `KSS16BA` | 2024-03-26 | No | 1. Optimized low-power wake-up. 2. Switch power judgment. |  |
 | 2.88 | `KSS16+A_NotPower` | 2024-05-30 | No | Optimize power failure firmware. |  |
 | 1.90 | `KSS16+BateA` | 2024-06-20 | No | Optimize MOS faults |  |
-| 2.89 | `KSS16+B` | 2024-07-19 | No | No humidity alarm  | By its note, removes an alarm (not checked) |
-| 2.90 | `KSS16+B` | 2024-07-24 | No | Cancel MOS fault alarm.  | By its note, removes an alarm (not checked) |
+| 2.89 | `KSS16+B` | 2024-07-19 | No | No humidity alarm  | Removes the humidity warning |
+| 2.90 | `KSS16+B` | 2024-07-24 | No | Cancel MOS fault alarm.  | Removes the humidity warning and the faulty charge switch check |
 | 1.91 | `KSS16+A` | 2024-08-31 | No | Wake up 10A overcurrent judgment |  |
 | 2.92 | `KSS16+a1` | 2024-09-13 | No | Single battery version, overcurrent parameter adjustment. | Single-battery wheels only |
-| 1.92 | `KSS16+Adb` | 2024-09-25 | No | Optimize parallel battery differential charging and discharging protection. |  |
-| 1.16 | `KSFL6` | 2024-10-28 | No | s16 new soft |  |
+| 1.92 | `KSS16+Adb` | 2024-09-25 | No | Optimize parallel battery differential charging and discharging protection. | Higher discharge limits |
+| 1.16 | `KSFL6` | 2024-10-28 | No | s16 new soft | Balancing likely drains some wrong cells |
 | 2.18 | `KSS16pA` | 2024-10-30 | No | Test |  |
 | 2.03 | `KSS16+A_special` | 2025-06-27 | No | Compatible with the earlier versions of S16 |  |
 | 2.14 | `KSS16+A_afe` | 2025-11-19 | Yes | New hardware version |  |
