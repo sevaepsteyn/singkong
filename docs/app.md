@@ -138,8 +138,9 @@ All in `com.kingsong.tune`:
 | `deviceinfo`, `set`, `main`, `login`, `deviceupdate` | The screens |
 
 ## Not known
-- KingSong's own text for the error numbers. With your own KingSong account, `python3 tools/fetch_error_codes.py --login` may get it. The login part was
-  only tried against a stand-in for the server, and it follows the older app; the newer one uses another request (`staff/staffLogin`). Both names say "staff", so a rider's account may not be accepted.
+- KingSong's own text for the error numbers. With your own KingSong account, `python3 tools/fetch_error_codes.py --login` may get it. No login has worked yet:
+  one account was refused with the older app's request, and the newer app's (`staff/staffLogin`) has not been tried with a real one. Both names say "staff", so a rider's account may
+  not be accepted.
 - What the newer app shows for the faults and for battery messages `F1` and `F2`, and what its remote lock does. Its program is not decompiled.
 - Whether a lock stays after a restart was not checked.
 - Whether the app shows the texts as described. It was not run.

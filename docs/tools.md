@@ -107,7 +107,9 @@ Decompiling needs [jadx](https://github.com/skylot/jadx) 1.5.7, unpacked in `.to
 The files and the code made from them belong to KingSong and are not in git. For 1.4.173 this gives little: its own program is in `lib/arm64-v8a/libapp.so`.
 
 `fetch_error_codes.py` asks for the app's list of error codes. A visitor gets "Please login first", also with all the values below. With `--login` it asks for a KingSong
-account in the terminal, sends the password only to KingSong's server over an encrypted connection, and does not save it. That part has not been used with a real account.
+account in the terminal, sends the password only to KingSong's server over an encrypted connection, and does not save it. The older app's login request (`staff/login`)
+refused a real account with "Please login first" (2026-12-25), while a blank one gives "Parameter error". The script now uses the newer app's `staff/staffLogin`, with the older
+app's field names. That has not been tried with a real account.
 The list goes to `app/error-codes.json`, which is not in git.
 
 ## Rebuilding
