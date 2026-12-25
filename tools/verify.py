@@ -64,7 +64,7 @@ def starting_memory():
 
 def doc_links():
     """Links between the pages, and to headings in them, all lead somewhere."""
-    pages, bad = [R / 'README.md', *(R / 'docs').glob('**/*.md')], []
+    pages, bad = [R / 'README.md', R / 'AGENTS.md', *(R / 'docs').glob('**/*.md')], []
     def anchor(h):                                    # GitHub's rule for turning a heading into a link
         h = re.sub(r'\[([^\]]*)\]\([^)]*\)', r'\1', h.lstrip('#').strip()).replace('`', '').replace('*', '')
         return re.sub(r'[^\w\- ]', '', h.lower()).strip().replace(' ', '-')
