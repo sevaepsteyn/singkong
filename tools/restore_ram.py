@@ -1,6 +1,6 @@
-"""Rebuild the RAM a controller image sets up at startup, and list its named parameters.
+"""Rebuild the RAM an image sets up at startup, and list its named parameters (controller only).
 
-Usage: .venv/bin/python tools/restore_ram.py <decrypted.bin> <output_dir>
+Usage: .venv/bin/python tools/restore_ram.py <image.bin> <output_dir> [base address, default 0x8008000]
 Runs only the image's own data-copy routines in an emulator (unicorn). No hardware access.
 Writes ram.bin and params.json.
 """
@@ -8,7 +8,7 @@ import json, pathlib, re, struct, sys
 from unicorn import Uc, UcError, UC_ARCH_ARM, UC_MODE_THUMB, UC_MODE_MCLASS
 from unicorn.arm_const import *
 
-BASE = 0x8008000
+BASE = int(sys.argv[3], 16) if len(sys.argv) > 3 else 0x8008000
 RAM, RAMSZ = 0x20000000, 0x20000
 
 
@@ -21,7 +21,7 @@ def scatter(b):
         while p + 16 <= len(b):
             s, d, n, f = struct.unpack_from('<4I', b, p)
             if not (BASE <= s <= BASE + len(b) and RAM <= d < RAM + RAMSZ and 0 < n < RAMSZ
-                    and BASE <= f < BASE + 0x400):
+                    and BASE <= f < BASE + 0x2000):
                 break
             rows.append((s, d, n, f)); p += 16
         if len(rows) > len(best):

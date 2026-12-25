@@ -1,7 +1,11 @@
-# Display: how 1.13 works
+# Display 1.13: reference
+
+**New here? Read [display-overview.md](display-overview.md) first.** This page has the message tables and code addresses.
 
 Image: `firmware/display/KS-S16DIS_v113_id41.bin` (28,236 bytes), dated 2025-08-19, changelog "findmy".
-1.13 is the newest of the 11 display files. Static analysis only; nothing was tested on hardware. "Likely" marks inference.
+1.13 is the newest of the 11 display files. Nothing was tested on hardware; some
+functions were run in an emulator. "Likely" marks inference. Message meanings marked "controller" come from the code that builds the message in
+controller 2.55 (`0x0801648C`). Timers count passes of the main loop, about 100 a second, unless given in ticks (10 ms).
 Byte numbers count from 0, starting after the `A5 55` sync.
 
 ## Layout
@@ -16,7 +20,7 @@ Byte numbers count from 0, starting after the `A5 55` sync.
 
 Chip: STM32F103/GD32F103-style, 256 KB flash or more (likely, from peripheral and flash addresses).
 Plaintext, not encrypted. Small RTOS with a startup task (`0x08004A70`) and three worker tasks:
-`0x08004BA0` (messages and screen), `0x0800702C` (Find My outputs), `0x08009914` (PA0/PA1 blink pattern).
+`0x08004BA0` (messages and screen), `0x0800702C` (Find My outputs), `0x08009914` `0x08009914` (voice number pulses on PA0/PA1).
 
 ## Link to the controller
 SPI2, display as slave, 8-bit, DMA, 21 bytes per transfer. No UART use was found.
@@ -28,7 +32,8 @@ The receiver looks for `A5 55` at any bit offset, so it tolerates a misaligned s
 | From display | `00`, `A5 55`, 10 data bytes, 16-bit sum of those 10 bytes (low byte first), zero padding |
 
 The sum is the only check. There is no encryption, sequence number or authentication.
-Each valid frame resets a 50-tick timer. If it runs out, the display clears PB1 (likely its own power hold).
+Each valid frame resets a 50-pass timer (about 0.5 s). If it runs out, the display clears PB1. In the emulator, only unlocking or a padlock
+request set it again, not normal messages. PB1 likely switches the supply of the screen and lights.
 
 ## Messages (data byte 0 is the type)
 | Type | Meaning | Reply |
@@ -48,22 +53,23 @@ Reply byte 7 is normally a leftover `07`; the code never fills it in.
 | Byte | Meaning | Basis |
 |---|---|---|
 | 1, low 4 bits | Screen mode: 0 battery, 1 startup "KS", 4 locked, 7 off, 9 shutdown "16", others riding | Code paths and bitmaps |
-| 2 | Speed, whole km/h (likely) | Multiplied by 62/100 in mph mode |
+| 2 | Speed, whole km/h | Controller; multiplied by 62/100 in miles mode |
 | 3, bits 0-6 | Battery 1 percent | Averaged with battery 2 |
 | 3, bit 7 | Battery screen shows percent (1) or volts (0) | |
 | 4, bits 0-6 | Battery 2 percent | |
-| 4, bit 7 | Charging (likely) | Blinks a bolt icon |
+| 4, bit 7 | Charging | Controller |
 | 5 | Riding page, modulo 3: speed, volts, amps | "V" and "A" glyphs |
-| 6 | Error code, shown as "Er" plus number | |
-| 7, bits 0-6 | Starts a blink pattern on PA0/PA1; purpose unknown | |
-| 7, bit 7 | Drives PA2; purpose unknown | |
-| 8, bits 1-3 | Light effect 7 (likely turning or braking) | |
-| 8, bit 4 | Light effect 9; meaning unknown | |
-| 8, bit 5 | Padlock icon | Bitmap |
-| 8, bit 6 | Another warning icon, not identified | |
-| 8, bit 7 | Blinks the battery icon (likely low battery) | |
-| 9 | Amps | "A" glyph |
-| 10 | Volts | "V" glyph |
+| 6 | Error code, shown as "Er" plus number, only at a standstill | Controller: internal code minus 200 |
+| 7, bits 0-6 | Voice message number, sent on PA0 as 3 pulses of number x 2 ms; PA1 is an enable (likely a separate voice chip) | Controller; pulses emulated |
+| 7, bit 7 | Drives PA2; purpose unknown | Controller setting at `0x20003212` |
+| 8, bit 1 | Braking: light effect 7 | Controller: measured slowing down |
+| 8, bits 2, 3 | Turning: light effect 7 on one side; which bit is left is unknown | Controller |
+| 8, bit 4 | Speed at or above alarm 1: light effect 9, red | Controller |
+| 8, bit 5 | Padlock icon, in the locked state only | Controller: moved while locked, or lock refused |
+| 8, bit 6 | Stop mode icon | Controller |
+| 8, bit 7 | Any battery warning, not only low battery: blinks the battery bar | Controller |
+| 9 | Amps, total of both batteries, without sign | Controller |
+| 10 | Volts | Controller |
 | 11 | Not used | |
 | 12, low 3 bits, inverted | Brightness (likely) | |
 | 13, bit 0 | RGB lights off | Skips all effects |
@@ -73,19 +79,19 @@ Reply byte 7 is normally a leftover `07`; the code never fills it in.
 ### `02` numbers and update progress
 | Byte | Meaning |
 |---|---|
-| 3, 4 (low 7 bits) | Two numbers on the top and bottom halves; purpose unknown |
+| 3, 4 (low 7 bits) | Update progress of battery 1 and 2, on the top and bottom halves (controller) |
 | 5 | "AuP" screen: bit 7 = active, bits 0-6 = number (likely controller update progress) |
-| 6 | "buP" screen: bits 0-6 = number (likely BMS update progress) |
+| 6 | "buP" screen: bits 0-6 = number (battery update progress, from the controller) |
 
 ### `09` light settings (byte 2 selects)
 | Byte 2 | Meaning |
 |---|---|
 | `00` | Bytes 3-12 set the style for effects 1-10 |
-| `01` | Preview effect (byte 3) in style (byte 4) for 250 ticks |
+| `01` | Preview effect (byte 3) in style (byte 4) for 250 passes |
 | `03`, `04` | First and second 8 bytes of the colour settings |
 
-Effects: 1 startup, 2 shutdown, 3 idle, 4 music, 5 charging, 6 riding, 7 likely turn/brake, 8 spectrum
-drawn on the screen, 9 unknown, 10 error or locked.
+Effects: 1 startup, 2 shutdown, 3 idle, 4 music, 5 charging, 6 riding, 7 turn and brake, 8 spectrum
+drawn on the screen, 9 speed warning, 10 error or locked.
 
 ### `5C 46 4D` Find My
 | Byte 3 | Action |
@@ -117,9 +123,9 @@ The checksum is trivial to recompute. A flash dump from one wheel may therefore 
 
 ## What this says about the controller
 - The controller is the SPI master and sends everything the display shows.
-- "AuP" and "buP" suggest it reports its own and the BMS update progress here.
+- "AuP" and "buP" suggest it reports its own (likely) and the battery update progress here.
 - No key or controller-decryption code was found in the display.
 - Controller 2.55 passes update messages on to the display from Bluetooth. See [updates.md](updates.md#display-update).
 
 ## Not covered
-Individual light effects, the audio spectrum maths, PA0-PA2 wiring, tick length, and the bootloader.
+Individual light effects in detail, the audio spectrum maths, PA0-PA2 wiring, and the bootloader.

@@ -25,10 +25,19 @@ If `.tools/` is missing, it needs Ghidra 12.2 and JDK 25. On an ARM Mac, Ghidra'
 `analysis/` has all 20 versions. The two 2.48 builds are `controller-2.48-db` and `controller-2.48-B`. `fndiff.py` ignores addresses and
 variable names, so it shows where to look, not exact values; open the function with `showfn.py` to read those.
 
-`tools/restore_ram.py` is used by `run.sh`. It rebuilds the starting memory and the table of named parameters. In the decompiled code
-those names start with `p_`.
+`tools/restore_ram.py` is used by `run.sh`. It rebuilds the starting memory and the table of named parameters. In the decompiled controller
+code those names start with `p_`.
 
 ## Battery and display
+| Task | Command |
+|---|---|
+| Decompile BMS 2.19 | `tools/ghidra/run.sh firmware/bms/KSS16+A_v219_id1049.bin analysis/bms-2.19 0x8003000` |
+| Decompile display 1.13 | `tools/ghidra/run.sh firmware/display/KS-S16DIS_v113_id41.bin analysis/display-1.13 0x8004000` |
+| Run the readable battery model and check it | `.venv/bin/python tools/bms_model.py` |
+| Draw the display's screens and check the message reader | `.venv/bin/python tools/display_model.py` |
+
+`analysis/` has `bms-1.91`, `bms-2.19` and `display-1.13`. `showfn.py` and `xref.py` work on them as above. In 1.91, 6 functions failed to decompile.
+
 `tools/bdis.py` disassembles a function; it uses `tools/bmsimg.py`. It reads BMS 1.91 unless told otherwise. This shows the first 80
 instructions of a display function:
 

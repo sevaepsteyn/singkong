@@ -14,5 +14,18 @@ public class SeedKS extends GhidraScript {
    if(disassemble(t)&&createFunction(t,null)!=null)c++;
   }
   println("seeded "+c); analyzeChanges(currentProgram);
+  java.nio.file.Path sw=getScriptArgs().length>0?java.nio.file.Path.of(getScriptArgs()[0]).resolve("switches.txt"):null;
+  if(sw==null||!java.nio.file.Files.exists(sw))return;
+  java.util.List<String> L=java.nio.file.Files.readAllLines(sw);
+  for(int pass=0;pass<4;pass++){ // tables can be nested, so new code may uncover more
+   for(String l:L){ String[] w=l.split(" "); Address a=toAddr(w[0]); var i=getInstructionAt(a); if(i==null)continue;
+    java.util.ArrayList<Address> t=new java.util.ArrayList<>();
+    for(int k=1;k<w.length;k++){Address x=toAddr(w[k]);t.add(x);if(getInstructionAt(x)==null)disassemble(x);i.addOperandReference(0,x,ghidra.program.model.symbol.RefType.COMPUTED_JUMP,ghidra.program.model.symbol.SourceType.USER_DEFINED);}
+    var fn=getFunctionContaining(a); if(fn==null)continue;
+    ghidra.app.cmd.function.CreateFunctionCmd.fixupFunctionBody(currentProgram,fn,monitor);
+    new ghidra.program.model.pcode.JumpTable(a,t,true,0).writeOverride(fn);
+   }
+   analyzeChanges(currentProgram);
+  }
  }
 }

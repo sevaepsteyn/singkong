@@ -3,7 +3,7 @@
 What the S16 Pro's firmware does, learned by reading KingSong's published update files. The wheel has three parts with
 their own firmware: the main controller, the battery (BMS) and the display. All three can now be read.
 
-**Nothing here was tested on a wheel, battery or display.** The findings come from reading code, running one controller function in an
+**Nothing here was tested on a wheel, battery or display.** The findings come from reading code, running parts of it in an
 emulator, public datasheets and one repair video. "Likely" marks inference.
 
 ## If you ride one
@@ -35,10 +35,16 @@ This list covers problems found so far. Other builds have not been shown to be s
 
 **Battery**
 - Limits loosened over time. From 1.91 to 2.19 the cell cut-off rose from 4.25 V to 4.30 V, the charge limit from 7 A to 11 A,
-  and the hot-charging limit (likely) from 55 °C to 65 °C.
+  and the hot-charging limit from 55 °C to 65 °C.
+- The newer program does not cut power for low voltage, and not for any fault while the controller reports the wheel in use. The rider must act on the
+  warnings. The older 1.91 does ask for the output to be switched off when a cell is too low.
 - A newer version may not change the limits: newer builds keep those already saved in the battery.
 - Packs come in two hardware types. One uses a DVC1124 battery chip (very strong match), the other four SPI chips not yet identified.
 - A video shows what looks like a standard debug port on an S16 battery board. Whether it is locked is unknown.
+
+**Display**
+- Error numbers show only at a standstill. While riding, the screen keeps showing speed.
+- Turning the lights off also turns off the red light that warns at the first alarm speed.
 
 **Updates**
 - The controller passes battery and display updates on from Bluetooth. No check of who sent them was found there, in the battery, or
@@ -54,12 +60,14 @@ This list covers problems found so far. Other builds have not been shown to be s
 | **Changelog, 2.37 to 2.55, compared with KingSong's notes** | [controller-changelog.md](docs/controller-changelog.md) |
 | The 20 versions and rider reports | [controller-versions.md](docs/controller-versions.md) |
 | The key, and how it was found | [controller-encryption.md](docs/controller-encryption.md) |
-| **Battery:** the 20 builds and their limits | [bms-versions.md](docs/bms-versions.md) |
-| How 1.91 works | [bms.md](docs/bms.md) |
+| **Battery:** how it works, with pseudocode | [bms-overview.md](docs/bms-overview.md) |
+| The 20 builds and their limits | [bms-versions.md](docs/bms-versions.md) |
+| 1.91 reference: limits, functions, addresses | [bms.md](docs/bms.md) |
 | Code changes in 2.17, 2.18 and 3.14 | [bms-changes.md](docs/bms-changes.md) |
 | Which chips the packs use | [bms-chips.md](docs/bms-chips.md) |
 | Bootloader | [bms-bootloader.md](docs/bms-bootloader.md) |
-| **Display:** how 1.13 works | [display.md](docs/display.md) |
+| **Display:** how it works, with pseudocode | [display-overview.md](docs/display-overview.md) |
+| 1.13 reference: messages, addresses | [display.md](docs/display.md) |
 | **Tools,** and where the files came from | [tools.md](docs/tools.md) |
 | **Sources and credits** | [sources.md](docs/sources.md) |
 
@@ -93,6 +101,6 @@ Each page lists its own smaller questions.
 | `firmware/controller-decrypted/` | Decrypted copies, with a `manifest.csv` |
 | `firmware/bms/` | 20 S16 battery builds and one bootloader, with a `manifest.csv` |
 | `firmware/display/` | 11 display builds, with a `manifest.csv` |
-| `analysis/` | Decompiled code of all 20 controller versions |
+| `analysis/` | Decompiled code of all 20 controller versions, BMS 1.91 and 2.19, and display 1.13 |
 | `tools/` | Scripts to decrypt, decompile, search and emulate: see [tools.md](docs/tools.md) |
 | `.venv/`, `.tools/` | Python environment; Ghidra and Java. Both can be recreated |

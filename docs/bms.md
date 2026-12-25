@@ -1,8 +1,12 @@
-# Battery (BMS): how 1.91 works
+# Battery (BMS) 1.91: reference
+
+**New here? Read [bms-overview.md](bms-overview.md) first.** It explains the newer program (2.19). This page has the limits, functions and addresses of
+the older one.
 
 Image: `firmware/bms/KSS16+A_v191_id853.bin` (74,052 bytes), internal name `KSS16+A-3038-1.91`.
 1.91 is the newest standard build of the older program. How later builds differ is in [bms-versions.md](bms-versions.md) and
-[bms-changes.md](bms-changes.md). Static analysis only; nothing was tested on hardware. "Likely" marks inference.
+[bms-changes.md](bms-changes.md). Nothing was tested on hardware; one function was
+run in an emulator. "Likely" marks inference.
 
 ## Layout
 | Region | Use |
@@ -69,6 +73,10 @@ inside that range is therefore kept.
 | `0x080061F0` / `0x08006300` | Charge temperature high / low |
 | `0x08007230` / `0x080072F0` | Discharge temperature high / low |
 | `0x080115C4` / `0x080115D0` | MOSFET off / on (1 = charge, 2 = discharge) |
+
+**What a fault does.** `0x08008718` turns the output off for a low cell or pack voltage, among other faults. Run in an emulator with only the
+cell-low flag set, it asked for the output switch off. The newer program does not: see
+[bms-overview.md](bms-overview.md#4-switching-the-output-off).
 
 ## Serial protocol
 Pylontech-style ASCII-hex frames:

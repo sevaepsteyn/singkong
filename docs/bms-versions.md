@@ -9,6 +9,7 @@ Limits are per battery pack. They are factory defaults: see [Saved settings](#sa
 - **Limits loosened over time.** From 1.91 to 2.19 the cell cut-off rose from 4.25 V to 4.30 V and the charge limit from 7 A to 11 A.
 - **A newer build may not change the limits.** The newer program keeps limits already saved in the battery.
 - **Check the pack's hardware type first.** Many builds have no code for DVC1124 packs. See [bms-chips.md](bms-chips.md).
+- How the newer program works is in [bms-overview.md](bms-overview.md).
 - Code changes in 2.17, 2.18 and 3.14 are in [bms-changes.md](bms-changes.md).
 
 ## Two programs
@@ -32,14 +33,17 @@ Version numbers do not run in date order across the families: 2.88-2.92 (2024) a
 | Charge current | 7 A | **11 A** |
 | Discharge current | 40 A | 40 A |
 | Discharge, second level | 100 A | 100 A |
-| Charge temperature high | 55 C | **65 C** (likely, see below) |
-| Discharge temperature high | 60 C | **65 C** (likely) |
-| Charge temperature low | -1 C | **-5 C** (likely) |
-| Discharge temperature low | -20 C | -20 C (likely) |
+| Charge temperature high | 55 C | **65 C** |
+| Discharge temperature high | 60 C | **65 C** |
+| Charge temperature low | -1 C | **-5 C** |
+| Discharge temperature low | -20 C | -20 C |
 | MOSFET temperature high | 75 C | 75 C |
 
-The charge/discharge labels on the new temperature rows are inferred: the checking code picks one of two groups,
-and the group with the -5 C low limit matches charging. The cut-off checks for these rows were found in 2.19.
+The 2.19 temperature code picks one of two groups. The charging group applies when more than 0.2 A flows in for a few seconds and the wheel is
+not in use.
+
+**A limit does not always cut power.** In the newer family, low cell or pack voltage does not switch the output off, and no fault does while the
+controller reports the wheel in use. In 1.91, low voltage does ask for output off. See [bms-overview.md](bms-overview.md#4-switching-the-output-off).
 
 ## Differences inside the old family
 All eight share the same limits except:

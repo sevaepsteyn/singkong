@@ -1,7 +1,8 @@
 # Battery: code changes in 2.17, 2.18 and 3.14
 
 Code-level comparison of 2.14 to 2.17, 2.17 to 2.18, and 2.14 to 3.14. Protection limits for every build are in
-[bms-versions.md](bms-versions.md). Static analysis only; nothing was tested on hardware.
+[bms-versions.md](bms-versions.md). Read from code; nothing was tested on hardware.
+How the whole program works: [bms-overview.md](bms-overview.md).
 "Likely" marks inference. There are two hardware types, set by `0x200005E0` (read from pin P3.4 at start-up):
 0 = DVC1124 packs, not 0 = SPI-chip packs. See [bms-chips.md](bms-chips.md).
 
@@ -38,7 +39,7 @@ The fault checks for turning either switch on or off did not change.
 
 ### Balancing
 The method is the same as in 2.14. It runs when the highest cell is above the start voltage, the spread is above the
-set difference, and a current check passes. It then drains cells above the midpoint of the average and the highest.
+set difference, and the wheel is not in use. It then drains cells above the midpoint of the average and the highest.
 
 | Setting | 2.14 | 2.17 | Code |
 |---|---|---|---|
@@ -77,7 +78,7 @@ The code is at `0x0800B006`. SPI-chip packs use their own formula, which did not
 
 The current limits use the corrected value. On these chips the 7 A charge limit now trips at an old reading of about
 7.12 A, and the 40 A discharge limit at about 40.35 A. If the correction is right, protection becomes more accurate.
-The uncorrected value is still kept at `0x200005DC` and passed to another routine (`0x080065C8`, not decoded).
+The uncorrected value is still kept at `0x200005DC` and passed to the charge level routine (`0x080065C8`).
 
 ### Pin P3.3
 2.18 configures P3.3 next to the hardware-detect pin P3.4 at start-up and changes its mode for sleep. No code was
