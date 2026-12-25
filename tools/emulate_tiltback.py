@@ -1,7 +1,7 @@
 """Run the controller's own tilt-back function in an emulator and print what it does.
 
 Usage: .venv/bin/python tools/emulate_tiltback.py
-Needs analysis/controller-<version>/ram.bin (made by tools/ghidra/run.sh). No hardware access.
+Needs analysis/controller/<version>/ram.bin (made by tools/ghidra/run.sh). No hardware access.
 Units: 4096 = 1 degree, 1000 = 1 km/h, 100 = 1 V. The function runs 100 times a second.
 """
 import pathlib, struct
@@ -22,12 +22,12 @@ V = {  # function, then variable addresses, read from each version's decompiled 
 class Tilt:
     def __init__(self, ver):
         import json
-        c = V[ver]; d = R / f'analysis/controller-{ver}'
+        c = V[ver]; d = R / f'analysis/controller/{ver}'
         P = {r['name']: int(r['address'], 16) for r in json.loads((d / 'params.json').read_text())}
         self.c = {k: (P[v] if isinstance(v, str) and k not in ('img',) else v) for k, v in c.items()}
         u = self.u = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
         u.mem_map(0x8000000, 0x80000)
-        u.mem_write(0x8008000, (R / f'firmware/controller-decrypted/{c["img"]}-decrypted.bin').read_bytes())
+        u.mem_write(0x8008000, (R / f'firmware/controller/{c["img"]}-decrypted.bin').read_bytes())
         u.mem_map(0x20000000, 0x20000); u.mem_write(0x20000000, (d / 'ram.bin').read_bytes())
         self.set(temp=76000, hall=76000, volts=8000, pwm=0, speed=0, limit=50000)
         if self.c['pwmset']: self.set(pwmset=85)

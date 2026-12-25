@@ -77,7 +77,7 @@ class Battery:
         u = self.u = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
         u.mem_map(0x8000000, 0x40000); u.mem_write(0x8003000, (root / 'firmware/bms/KSS16+A_v219_id1049.bin').read_bytes())
         u.mem_map(0x8500000, 0x1000); u.mem_map(0x20000000, 0x20000); u.mem_map(0x40000000, 0x50000)
-        u.mem_write(0x20000000, (root / 'analysis/bms-2.19/ram.bin').read_bytes()[:0x20000])
+        u.mem_write(0x20000000, (root / 'analysis/bms/2.19/ram.bin').read_bytes()[:0x20000])
         self.call(0x800CDFC)                          # load the default limits
 
     def call(self, a):
@@ -132,7 +132,7 @@ def check_old_version():
     root = pathlib.Path(__file__).resolve().parent.parent; hits = []
     u = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
     u.mem_map(0x8000000, 0x40000); u.mem_write(0x8003000, (root / 'firmware/bms/KSS16+A_v191_id853.bin').read_bytes())
-    u.mem_map(0x20000000, 0x20000); u.mem_write(0x20000000, (root / 'analysis/bms-1.91/ram.bin').read_bytes()[:0x20000])
+    u.mem_map(0x20000000, 0x20000); u.mem_write(0x20000000, (root / 'analysis/bms/1.91/ram.bin').read_bytes()[:0x20000])
     def on_code(uc, address, size, _):
         if address == 0x80115C4:                      # "switch off" routine: 1 = charge, 2 = output
             hits.append(uc.reg_read(UC_ARM_REG_R0)); uc.reg_write(UC_ARM_REG_PC, uc.reg_read(UC_ARM_REG_LR))

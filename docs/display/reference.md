@@ -1,6 +1,6 @@
 # Display 1.13: reference
 
-**New here? Read [display-overview.md](display-overview.md) first.** This page has the message tables and code addresses.
+**New here? Read [display/overview.md](overview.md) first.** This page has the message tables and code addresses.
 
 Image: `firmware/display/KS-S16DIS_v113_id41.bin` (28,236 bytes), dated 2025-08-19, changelog "findmy".
 1.13 is the newest of the 11 display files. Nothing was tested on hardware; some
@@ -125,7 +125,7 @@ The checksum is trivial to recompute. A flash dump from one wheel may therefore 
 - The controller is the SPI master and sends everything the display shows.
 - "AuP" and "buP" suggest it reports its own (likely) and the battery update progress here.
 - No key or controller-decryption code was found in the display.
-- Controller 2.55 passes update messages on to the display from Bluetooth. See [updates.md](updates.md#display-update).
+- Controller 2.55 passes update messages on to the display from Bluetooth. See [updates.md](../updates.md#display-update).
 
 ## Not covered
 Individual light effects in detail, the audio spectrum maths, PA0-PA2 wiring, and the bootloader.

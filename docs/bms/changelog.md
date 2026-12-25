@@ -1,10 +1,10 @@
 # Battery: code changes in 2.17, 2.18 and 3.14
 
 Code-level comparison of 2.14 to 2.17, 2.17 to 2.18, and 2.14 to 3.14. Protection limits for every build are in
-[bms-versions.md](bms-versions.md). Read from code; nothing was tested on hardware.
-How the whole program works: [bms-overview.md](bms-overview.md).
+[bms/versions.md](versions.md). Read from code; nothing was tested on hardware.
+How the whole program works: [bms/overview.md](overview.md).
 "Likely" marks inference. There are two hardware types, set by `0x200005E0` (read from pin P3.4 at start-up):
-0 = DVC1124 packs, not 0 = SPI-chip packs. See [bms-chips.md](bms-chips.md).
+0 = DVC1124 packs, not 0 = SPI-chip packs. See [bms/chips.md](chips.md).
 
 ## Summary
 | Build | Main change | Affects |
@@ -126,7 +126,7 @@ A pack with a failing supply would no longer report it. If this supply also driv
 confirmed), a low voltage could make them overheat or switch badly.
 
 The same two checks, with the flag still working, are in every other build of the newer program. No build of the older
-program has them. (The two programs are explained in [bms-versions.md](bms-versions.md#two-programs).)
+program has them. (The two programs are explained in [bms/versions.md](versions.md#two-programs).)
 
 ## Which builds have these changes
 | Change | 2.14, 3.14 | 3.16 | 2.17, 3.17 | 2.18, 2.19, 3.18 |

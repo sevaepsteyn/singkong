@@ -115,7 +115,7 @@ A photo of the board with the grey sheet lifted would probably identify the chip
 the board stays live at up to 84 V.
 
 ## Sources
-What each one was used for is in [sources.md](sources.md#chip-documents).
+What each one was used for is in [sources.md](../sources.md#chip-documents).
 
 - [DVC1124 datasheet V0.6](https://bms.pub/uploads/soft/Datasheet/DVC1124%E6%95%B0%E6%8D%AE%E6%89%8B%E5%86%8C_V0.6.pdf)
 - [DVC1006 product page, Semiee](https://www.semiee.com/e41ab5b4-da35-4f55-a5d1-eea258b68f56.html) (3 to 6 cells)

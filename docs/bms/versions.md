@@ -8,9 +8,9 @@ Limits are per battery pack. They are factory defaults: see [Saved settings](#sa
 - **Do not put 3.14, 3.16, 3.17 or 3.18 on a healthy battery.** They hide a warning or replace real temperature readings.
 - **Limits loosened over time.** From 1.91 to 2.19 the cell cut-off rose from 4.25 V to 4.30 V and the charge limit from 7 A to 11 A.
 - **A newer build may not change the limits.** The newer program keeps limits already saved in the battery.
-- **Check the pack's hardware type first.** Many builds have no code for DVC1124 packs. See [bms-chips.md](bms-chips.md).
-- How the newer program works is in [bms-overview.md](bms-overview.md).
-- Code changes in 2.17, 2.18 and 3.14 are in [bms-changes.md](bms-changes.md).
+- **Check the pack's hardware type first.** Many builds have no code for DVC1124 packs. See [bms/chips.md](chips.md).
+- How the newer program works is in [bms/overview.md](overview.md).
+- Code changes in 2.17, 2.18 and 3.14 are in [bms/changelog.md](changelog.md).
 
 ## Two programs
 The S16 builds come from two different programs.
@@ -43,7 +43,7 @@ The 2.19 temperature code picks one of two groups. The charging group applies wh
 not in use.
 
 **A limit does not always cut power.** In the newer family, low cell or pack voltage does not switch the output off, and no fault does while the
-controller reports the wheel in use. In 1.91, low voltage does ask for output off. See [bms-overview.md](bms-overview.md#4-switching-the-output-off).
+controller reports the wheel in use. In 1.91, low voltage does ask for output off. See [bms/overview.md](overview.md#4-switching-the-output-off).
 
 ## Differences inside the old family
 All eight share the same limits except:
@@ -85,7 +85,7 @@ The substitution runs on the four-sensor hardware type (DVC1124 packs). It is no
 under-temperature checks read the same values. A hot spot at a replaced sensor would not be seen.
 There is no test for whether the sensor has actually failed.
 
-**3.14 `Working_powe`** turns off the warning for a faulty internal supply voltage. See [bms-changes.md](bms-changes.md#314-the-hidden-warning).
+**3.14 `Working_powe`** turns off the warning for a faulty internal supply voltage. See [bms/changelog.md](changelog.md#314-the-hidden-warning).
 
 These four are not general updates. They should not go on a healthy battery. The three temperature builds look like
 workarounds for packs with a failed sensor (likely, from the names); the safe fix for such a pack is repair.

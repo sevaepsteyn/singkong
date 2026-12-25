@@ -16,7 +16,7 @@ Whether the Bluetooth connection itself keeps strangers out was not tested.
 
 ## Controller's own update
 This is inferred; the S16 Pro's bootloader has not been seen. The S22's 2022 bootloader works this way, according to nstimofeev
-([controller-encryption.md](controller-encryption.md#sources)).
+([controller/encryption.md](controller/encryption.md#sources)).
 
 1. The app downloads the encrypted file and sends it over Bluetooth. It does not need the key.
 2. The controller restarts into its bootloader, which receives the file in small packets.
@@ -40,14 +40,14 @@ current, not the ready or locked state.
 
 The battery then restarts into its bootloader and writes the image. **It has no signature, model or version check**, so it
 would accept firmware for the wrong pack. An interrupted update leaves it in the bootloader. Details:
-[bms-bootloader.md](bms-bootloader.md).
+[bms/bootloader.md](bms/bootloader.md).
 
 ## Display update
 1. The controller passes each message on to the display. The wheel must be ready or locked, under 1 km/h and with low motor current.
 2. A `B0` message puts the display into update mode. It checks only the message's sum.
 3. The display restarts into its bootloader, which presumably receives the image. That code is not published.
 
-Details: [display.md](display.md#update-entry).
+Details: [display/reference.md](display/reference.md#update-entry).
 
 ## Source
 All sources are listed in [sources.md](sources.md).

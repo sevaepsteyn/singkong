@@ -1,20 +1,20 @@
 # Main controller 2.55: reference
 
-**New here? Read [controller-overview.md](controller-overview.md) first.** It explains the whole controller, with pseudocode.
+**New here? Read [controller/overview.md](overview.md) first.** It explains the whole controller, with pseudocode.
 
 Version 2.55 (`KS-S16Pt`, uploaded 2026-07-16) is the newest controller file on KingSong's list. The newest under the ordinary name
-`KS-S16P` is 2.54. Differences between versions are in [controller-changelog.md](controller-changelog.md).
+`KS-S16P` is 2.54. Differences between versions are in [controller/changelog.md](changelog.md).
 
 The file was decompiled (555 functions) and the main ones were read. Only tilt-back was run in an emulator. Nothing was
 tested on a wheel. "Likely" marks inference.
 
 ## Main points
-- **Speed tilt-back starts 4 km/h above the limit.** See [tilt-back.md](tilt-back.md).
+- **Speed tilt-back starts 4 km/h above the limit.** See [controller/tilt-back.md](tilt-back.md).
 - **2.55 limits some wheels to 22 km/h**, based on the [serial number](#region-limit).
 - **At speed, serious faults do not force a tilt-back.** An overheated controller or battery fault only does so below 20 km/h.
 - **A low battery lowers the speed limit**, from 70 V down to 25 km/h at 60 V. Turning tilt-back off
-  [defeats most of this](controller-changelog.md#254-tilt-back-off).
-- **It passes battery and display updates on from Bluetooth** without checking who sent them. See [updates.md](updates.md).
+  [defeats most of this](changelog.md#254-tilt-back-off).
+- **It passes battery and display updates on from Bluetooth** without checking who sent them. See [updates.md](../updates.md).
 
 ## Riding
 | State (`motionstep`) | Meaning |
@@ -58,7 +58,7 @@ With a 50 km/h setting, the emulator gives 45 km/h at 68 V, 40 at 66 V, 35 at 64
 
 **Forced tilt-back** goes to 20°, or 15° above 12 km/h. **It does not start above 20 km/h.** It waits until the wheel has been
 slower than that for about 0.6 s. The rider still gets the other warnings. New in 2.55, these faults also
-[shake the motor](controller-changelog.md#255) at any speed.
+[shake the motor](changelog.md#255) at any speed.
 
 **Low-battery beeps** start 1 km/h below the lowered speed limit.
 
@@ -115,7 +115,7 @@ The rates come from the timer setup at `0801ac1c`, assuming the usual clock arra
 
 ## Where to find it in the code
 Addresses are for 2.55. Function names are not in the file. In the code, 4096 = 1°, 1000 = 1 km/h, 100 = 1 V and
-30,000 = full motor drive. The speed unit was first worked out for the S22 by nstimofeev ([sources.md](sources.md#firmware-projects)).
+30,000 = full motor drive. The speed unit was first worked out for the S22 by nstimofeev ([sources.md](../sources.md#firmware-projects)).
 
 | Subject | Address |
 |---|---|
@@ -137,4 +137,4 @@ Addresses are for 2.55. Function names are not in the file. In the code, 4096 = 
 ## Not known
 - Charging, calibration, lights and parts of the battery messages were only skimmed.
 - How the controller accepts its own updates: that is in the bootloader, which has not been seen.
-- How it reacts to the supply-voltage warning that [BMS 3.14 hides](bms-changes.md#314-the-hidden-warning).
+- How it reacts to the supply-voltage warning that [BMS 3.14 hides](../bms/changelog.md#314-the-hidden-warning).

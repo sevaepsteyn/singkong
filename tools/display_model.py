@@ -9,7 +9,7 @@ from unicorn.arm_const import UC_ARM_REG_SP, UC_ARM_REG_LR, UC_ARM_REG_PC
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 IMAGE = ROOT / 'firmware/display/KS-S16DIS_v113_id41.bin'
-RAM = ROOT / 'analysis/display-1.13/ram.bin'          # starting memory, made by tools/ghidra/run.sh
+RAM = ROOT / 'analysis/display/1.13/ram.bin'          # starting memory, made by tools/ghidra/run.sh
 
 RECEIVE, MAIN_PASS = 0x800518C, 0x8004BD4             # interrupt handler; one pass of the main loop
 RAW, MESSAGE, READY = 0x20001AA9, 0x20001A94, 0x2000009C

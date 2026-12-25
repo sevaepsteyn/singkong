@@ -1,11 +1,11 @@
 # Battery (BMS) 1.91: reference
 
-**New here? Read [bms-overview.md](bms-overview.md) first.** It explains the newer program (2.19). This page has the limits, functions and addresses of
+**New here? Read [bms/overview.md](overview.md) first.** It explains the newer program (2.19). This page has the limits, functions and addresses of
 the older one.
 
 Image: `firmware/bms/KSS16+A_v191_id853.bin` (74,052 bytes), internal name `KSS16+A-3038-1.91`.
-1.91 is the newest standard build of the older program. How later builds differ is in [bms-versions.md](bms-versions.md) and
-[bms-changes.md](bms-changes.md). Nothing was tested on hardware; one function was
+1.91 is the newest standard build of the older program. How later builds differ is in [bms/versions.md](versions.md) and
+[bms/changelog.md](changelog.md). Nothing was tested on hardware; one function was
 run in an emulator. "Likely" marks inference.
 
 ## Layout
@@ -19,7 +19,7 @@ run in an emulator. "Likely" marks inference.
 
 ARM Thumb code, Cortex-M0+ class (likely). The peripheral addresses resemble CMSemicon CMS32/BAT32
 parts; the BAT32G139 fits, exact chip unconfirmed. RTOS: FreeRTOS.
-This build supports only the SPI type of battery chip: see [bms-chips.md](bms-chips.md).
+This build supports only the SPI type of battery chip: see [bms/chips.md](chips.md).
 
 ## Tasks
 | Task | Entry | Role |
@@ -76,7 +76,7 @@ inside that range is therefore kept.
 
 **What a fault does.** `0x08008718` turns the output off for a low cell or pack voltage, among other faults. Run in an emulator with only the
 cell-low flag set, it asked for the output switch off. The newer program does not: see
-[bms-overview.md](bms-overview.md#4-switching-the-output-off).
+[bms/overview.md](overview.md#4-switching-the-output-off).
 
 ## Serial protocol
 Pylontech-style ASCII-hex frames:
@@ -95,10 +95,10 @@ blocks. The application can read its own flash in these blocks, likely to update
 ## Update sequence
 `FF` with argument `50`: interrupts off, MOSFET shutdown, save state, write `AA AA AA AA` to `0x08500BF1`,
 reset. The bootloader (`KSS16+Boot`) should then take over. No signature check in either image;
-see [bms-bootloader.md](bms-bootloader.md).
-How an update gets here from the phone is in [updates.md](updates.md#battery-update).
+see [bms/bootloader.md](bootloader.md).
+How an update gets here from the phone is in [updates.md](../updates.md#battery-update).
 
 ## Open questions
-- Exact microcontroller and SPI battery chip (candidates in [bms-chips.md](bms-chips.md)).
+- Exact microcontroller and SPI battery chip (candidates in [bms/chips.md](chips.md)).
 - Full decode of commands `90`-`E7`, and which can be reached from Bluetooth through the main controller.
 - Real time per tick, needed to turn sample counts into delays.

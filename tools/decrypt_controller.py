@@ -1,8 +1,9 @@
 """Decrypt KingSong controller update files (AES-256-CBC, zero IV, no padding removed).
 
 Usage: python3 decrypt_controller.py [input_dir] [output_dir]
-Defaults: ../firmware/controller -> ../firmware/controller-decrypted
-Needs the `openssl` command. Inputs are only read. See docs/controller-encryption.md.
+Default: firmware/controller, with output next to the input. Files already ending in -decrypted.bin are skipped.
+Needs the `openssl` command. Inputs are only read.
+Writes <name>-decrypted.bin and manifest-decrypted.csv. See docs/controller/encryption.md.
 """
 import csv, hashlib, pathlib, struct, subprocess, sys
 
@@ -33,11 +34,11 @@ def check(b):
 def main():
     fw = pathlib.Path(__file__).resolve().parent.parent / 'firmware'
     src = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else fw / 'controller'
-    dst = pathlib.Path(sys.argv[2]) if len(sys.argv) > 2 else fw / 'controller-decrypted'
-    if src.resolve() == dst.resolve():
-        sys.exit('output folder must differ from input folder')
+    dst = pathlib.Path(sys.argv[2]) if len(sys.argv) > 2 else src
     rows = []
     for p in sorted(src.glob('*.bin')):
+        if p.stem.endswith('-decrypted'):
+            continue
         enc = p.read_bytes(); b = decrypt(enc); result = check(b)
         rows.append([p.stem + '-decrypted.bin', len(b), hashlib.sha256(b).hexdigest(), p.name,
                      hashlib.sha256(enc).hexdigest(), result])
@@ -46,7 +47,7 @@ def main():
         print(p.name, 'ok, checksum', result)
     if not rows:
         sys.exit('no .bin files found')
-    with open(dst / 'manifest.csv', 'w', newline='') as f:
+    with open(dst / 'manifest-decrypted.csv', 'w', newline='') as f:
         csv.writer(f).writerows([['file', 'bytes', 'sha256', 'source_file', 'source_sha256', 'checksum']] + rows)
 
 

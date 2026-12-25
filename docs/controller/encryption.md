@@ -67,7 +67,7 @@ searched, and only a few Electric Unicycle Forum threads were read.
 - S22 and 16X addresses and settings must not be assumed to apply to the S16 Pro.
 
 ## Sources
-Read on 2026-12-25. The full list for the whole study is in [sources.md](sources.md).
+Read on 2026-12-25. The full list for the whole study is in [sources.md](../sources.md).
 
 - [1] [BenjaminSoelberg/kingsong-firmware](https://github.com/BenjaminSoelberg/kingsong-firmware)
 - [2] [nstimofeev/euc_firmware_analysis](https://github.com/nstimofeev/euc_firmware_analysis)

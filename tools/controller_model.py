@@ -1,7 +1,7 @@
 """Readable Python versions of two 2.55 controller functions, and a test against KingSong's own compiled code.
 
-Usage: .venv/bin/python tools/controller_model.py     (runs the test; needs analysis/controller-2.55/ram.bin)
-Units: 4096 = 1 degree, 1000 = 1 km/h, 100 = 1 V, 30000 = full motor drive. Explained in docs/controller-overview.md.
+Usage: .venv/bin/python tools/controller_model.py     (runs the test; needs analysis/controller/2.55/ram.bin)
+Units: 4096 = 1 degree, 1000 = 1 km/h, 100 = 1 V, 30000 = full motor drive. Explained in docs/controller/overview.md.
 """
 import json, pathlib, random, struct
 
@@ -87,7 +87,7 @@ def tiltback(speed, eff, drive, load_setting):
 def test():
     from emulate_tiltback import R, Tilt
     from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3, UC_ARM_REG_SP
-    P = {r['name']: int(r['address'], 16) for r in json.loads((R / 'analysis/controller-2.55/params.json').read_text())}
+    P = {r['name']: int(r['address'], 16) for r in json.loads((R / 'analysis/controller/2.55/params.json').read_text())}
     wrong = steps = 0
     for seed in range(30):
         r = random.Random(seed); u = Tilt('2.55').u

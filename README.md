@@ -8,11 +8,11 @@ emulator, public datasheets and one repair video. "Likely" marks inference.
 
 ## If you ride one
 1. **Slow down at the beep; do not wait for the pedals.** Speed tilt-back starts 4 km/h above the limit in all 20 controller
-   versions. At 5 km/h over, the pedals rise only 1.8°. No version here fixes it. See [tilt-back.md](docs/tilt-back.md).
+   versions. At 5 km/h over, the pedals rise only 1.8°. No version here fixes it. See [controller/tilt-back.md](docs/controller/tilt-back.md).
 2. **Check your serial number before installing controller 2.55.** It limits some wheels to 22 km/h. See
-   [controller.md](docs/controller.md#region-limit).
+   [controller/reference.md](docs/controller/reference.md#region-limit).
 3. **Do not turn tilt-back off on 2.54 or 2.55.** It also removes most of the low-battery slowdown. See
-   [controller-changelog.md](docs/controller-changelog.md#254-tilt-back-off).
+   [controller/changelog.md](docs/controller/changelog.md#254-tilt-back-off).
 4. **Do not install battery firmware meant for another pack.** The battery accepts it without checking. See the list below.
 
 ### Builds to avoid on a normal wheel
@@ -53,21 +53,21 @@ This list covers problems found so far. Other builds have not been shown to be s
 ## Documentation
 | Subject | Read |
 |---|---|
-| Late speed tilt-back | [tilt-back.md](docs/tilt-back.md) |
+| Late speed tilt-back | [controller/tilt-back.md](docs/controller/tilt-back.md) |
 | How updates reach each part, and what is checked | [updates.md](docs/updates.md) |
-| **Controller:** how it works, with pseudocode | [controller-overview.md](docs/controller-overview.md) |
-| 2.55 reference: limits, faults, settings, addresses | [controller.md](docs/controller.md) |
-| **Changelog, 2.37 to 2.55, compared with KingSong's notes** | [controller-changelog.md](docs/controller-changelog.md) |
-| The 20 versions and rider reports | [controller-versions.md](docs/controller-versions.md) |
-| The key, and how it was found | [controller-encryption.md](docs/controller-encryption.md) |
-| **Battery:** how it works, with pseudocode | [bms-overview.md](docs/bms-overview.md) |
-| The 20 builds and their limits | [bms-versions.md](docs/bms-versions.md) |
-| 1.91 reference: limits, functions, addresses | [bms.md](docs/bms.md) |
-| Code changes in 2.17, 2.18 and 3.14 | [bms-changes.md](docs/bms-changes.md) |
-| Which chips the packs use | [bms-chips.md](docs/bms-chips.md) |
-| Bootloader | [bms-bootloader.md](docs/bms-bootloader.md) |
-| **Display:** how it works, with pseudocode | [display-overview.md](docs/display-overview.md) |
-| 1.13 reference: messages, addresses | [display.md](docs/display.md) |
+| **Controller:** how it works, with pseudocode | [controller/overview.md](docs/controller/overview.md) |
+| 2.55 reference: limits, faults, settings, addresses | [controller/reference.md](docs/controller/reference.md) |
+| **Changelog, 2.37 to 2.55, compared with KingSong's notes** | [controller/changelog.md](docs/controller/changelog.md) |
+| The 20 versions and rider reports | [controller/versions.md](docs/controller/versions.md) |
+| The key, and how it was found | [controller/encryption.md](docs/controller/encryption.md) |
+| **Battery:** how it works, with pseudocode | [bms/overview.md](docs/bms/overview.md) |
+| The 20 builds and their limits | [bms/versions.md](docs/bms/versions.md) |
+| 1.91 reference: limits, functions, addresses | [bms/reference.md](docs/bms/reference.md) |
+| Code changes in 2.17, 2.18 and 3.14 | [bms/changelog.md](docs/bms/changelog.md) |
+| Which chips the packs use | [bms/chips.md](docs/bms/chips.md) |
+| Bootloader | [bms/bootloader.md](docs/bms/bootloader.md) |
+| **Display:** how it works, with pseudocode | [display/overview.md](docs/display/overview.md) |
+| 1.13 reference: messages, addresses | [display/reference.md](docs/display/reference.md) |
 | **Tools,** and where the files came from | [tools.md](docs/tools.md) |
 | **Sources and credits** | [sources.md](docs/sources.md) |
 
@@ -94,13 +94,13 @@ Every project, page, datasheet and tool used is listed in [sources.md](docs/sour
 Each page lists its own smaller questions.
 
 ## Folder contents
+`docs/`, `firmware/` and `analysis/` each have the same three folders: `controller/`, `bms/` (battery) and `display/`.
+
 | Path | Contents |
 |---|---|
-| `docs/` | The pages above |
-| `firmware/controller/` | 20 controller files as published (encrypted), KingSong's release notes, and a `manifest.csv` |
-| `firmware/controller-decrypted/` | Decrypted copies, with a `manifest.csv` |
-| `firmware/bms/` | 20 S16 battery builds and one bootloader, with a `manifest.csv` |
-| `firmware/display/` | 11 display builds, with a `manifest.csv` |
-| `analysis/` | Decompiled code of all 20 controller versions, BMS 1.91 and 2.19, and display 1.13 |
+| `docs/<part>/` | `overview.md`, `reference.md` and more detailed pages. Pages about the whole wheel are directly in `docs/` |
+| `firmware/<part>/` | Files as published, with a `manifest.csv`: 20 controller files, 20 S16 battery builds and a bootloader, 11 display builds |
+| `firmware/controller/` | Also the decrypted copies (`*-decrypted.bin`, listed in `manifest-decrypted.csv`) and KingSong's release notes |
+| `analysis/<part>/<version>/` | Decompiled code: all 20 controller versions, BMS 1.91 and 2.19, display 1.13 |
 | `tools/` | Scripts to decrypt, decompile, search and emulate: see [tools.md](docs/tools.md) |
 | `.venv/`, `.tools/` | Python environment; Ghidra and Java. Both can be recreated |

@@ -14,15 +14,15 @@ If `.tools/` is missing, it needs Ghidra 12.2 and JDK 25. On an ARM Mac, Ghidra'
 | Task | Command |
 |---|---|
 | Decrypt all files | `python3 tools/decrypt_controller.py` |
-| Decompile one version | `tools/ghidra/run.sh KS-S16Pt_v255 analysis/controller-2.55` |
+| Decompile one version | `tools/ghidra/run.sh KS-S16Pt_v255 analysis/controller/2.55` |
 | Run the tilt-back code | `.venv/bin/python tools/emulate_tiltback.py` |
 | Run the readable Python model and check it | `.venv/bin/python tools/controller_model.py` |
-| Show a function | `.venv/bin/python tools/showfn.py analysis/controller-2.55 080183c0` |
-| Find uses of a variable | `.venv/bin/python tools/xref.py analysis/controller-2.55 LimitSpeed` |
-| Compare two versions | `.venv/bin/python tools/fndiff.py analysis/controller-2.54 analysis/controller-2.55` |
+| Show a function | `.venv/bin/python tools/showfn.py analysis/controller/2.55 080183c0` |
+| Find uses of a variable | `.venv/bin/python tools/xref.py analysis/controller/2.55 LimitSpeed` |
+| Compare two versions | `.venv/bin/python tools/fndiff.py analysis/controller/2.54 analysis/controller/2.55` |
 | Save KingSong's release notes | `python3 tools/fetch_release_notes.py > firmware/controller/release-notes.json` |
 
-`analysis/` has all 20 versions. The two 2.48 builds are `controller-2.48-db` and `controller-2.48-B`. `fndiff.py` ignores addresses and
+`analysis/controller/` has all 20 versions. The two 2.48 builds are `2.48-db` and `2.48-B`. `fndiff.py` ignores addresses and
 variable names, so it shows where to look, not exact values; open the function with `showfn.py` to read those.
 
 `tools/restore_ram.py` is used by `run.sh`. It rebuilds the starting memory and the table of named parameters. In the decompiled controller
@@ -31,12 +31,12 @@ code those names start with `p_`.
 ## Battery and display
 | Task | Command |
 |---|---|
-| Decompile BMS 2.19 | `tools/ghidra/run.sh firmware/bms/KSS16+A_v219_id1049.bin analysis/bms-2.19 0x8003000` |
-| Decompile display 1.13 | `tools/ghidra/run.sh firmware/display/KS-S16DIS_v113_id41.bin analysis/display-1.13 0x8004000` |
+| Decompile BMS 2.19 | `tools/ghidra/run.sh firmware/bms/KSS16+A_v219_id1049.bin analysis/bms/2.19 0x8003000` |
+| Decompile display 1.13 | `tools/ghidra/run.sh firmware/display/KS-S16DIS_v113_id41.bin analysis/display/1.13 0x8004000` |
 | Run the readable battery model and check it | `.venv/bin/python tools/bms_model.py` |
 | Draw the display's screens and check the message reader | `.venv/bin/python tools/display_model.py` |
 
-`analysis/` has `bms-1.91`, `bms-2.19` and `display-1.13`. `showfn.py` and `xref.py` work on them as above. In 1.91, 6 functions failed to decompile.
+`analysis/` has `bms/1.91`, `bms/2.19` and `display/1.13`. `showfn.py` and `xref.py` work on them as above. In 1.91, 6 functions failed to decompile.
 
 `tools/bdis.py` disassembles a function; it uses `tools/bmsimg.py`. It reads BMS 1.91 unless told otherwise. This shows the first 80
 instructions of a display function:
@@ -66,3 +66,4 @@ KingSong's own server, `https://www.kingsong.site/index.php/api/`. Its address w
 - The controller folder has everything on the S16P list except `KS-S16PMT` 2.22, which appears to be for another model.
 - Source addresses and hashes are in the `manifest.csv` in each of `firmware/bms/`, `firmware/display/` and
   `firmware/controller/`. The battery and display ones also give dates.
+- Decrypted controller files are next to the originals, with `-decrypted` in the name. Their hashes are in `manifest-decrypted.csv`.

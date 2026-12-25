@@ -3,17 +3,17 @@
 Covers every file in `firmware/controller/`, 2.37 to 2.55. All were decrypted, decompiled and compared. Nothing was tested on a wheel.
 
 ## Which version?
-- **No version here fixes the late speed tilt-back.** All 20 have it: see [tilt-back.md](tilt-back.md).
-- **2.55 adds a 22 km/h limit for some serial numbers.** Check yours first: see [controller.md](controller.md#region-limit).
+- **No version here fixes the late speed tilt-back.** All 20 have it: see [controller/tilt-back.md](tilt-back.md).
+- **2.55 adds a 22 km/h limit for some serial numbers.** Check yours first: see [controller/reference.md](reference.md#region-limit).
 - **2.54 is the big feature release:** adjustable ride modes, acceleration assist and field weakening. It resets your settings, so the speed
   limit returns to 20 km/h.
 - **On 2.54 and 2.55, do not turn tilt-back off.** It also removes most of the low-battery slowdown: see
-  [the changelog](controller-changelog.md#254-tilt-back-off).
+  [the changelog](changelog.md#254-tilt-back-off).
 - **Some riders preferred 2.49 to 2.50.** Two reports describe jerky or rattling running on 2.50; others had no problem. No ride-control
   change was found between them.
 
 ## What changed
-See [controller-changelog.md](controller-changelog.md). It lists every version, KingSong's own notes, and what the notes leave out.
+See [controller/changelog.md](changelog.md). It lists every version, KingSong's own notes, and what the notes leave out.
 
 ## What riders report
 Individual experiences from forum posts [1], not KingSong statements. Other causes were not ruled out.
@@ -64,6 +64,6 @@ Dates come from the download addresses.
 - Why 2.50 felt worse to some riders.
 
 ## Source
-All sources are listed in [sources.md](sources.md).
+All sources are listed in [sources.md](../sources.md).
 
 - [1] [KS S16 Pro Firmwares, Electric Unicycle Forum](https://forum.electricunicycle.org/topic/40696-ks-s16-pro-firmwares/), read 2026-12-25

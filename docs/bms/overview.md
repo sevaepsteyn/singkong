@@ -1,7 +1,7 @@
 # How the battery electronics (BMS) work
 
 A short overview, then a detailed walk through version 2.19 in Python-like pseudocode. For the limits in every build, see
-[bms-versions.md](bms-versions.md). For the older program (1.91), see [bms.md](bms.md).
+[bms/versions.md](versions.md). For the older program (1.91), see [bms/reference.md](reference.md).
 
 **How sure is this?** It comes from reading decompiled code; nothing was tested on a battery. Three parts were also written as working Python and
 compared with KingSong's compiled code in an emulator, with no differences found: [switching the output off](#4-switching-the-output-off),
@@ -79,7 +79,7 @@ def talk_to_battery_chip():           # 4 times a second
     chip.set_switches(requests)
 ```
 
-Packs come with one of two kinds of battery chip. One input pin tells the program which; see [bms-chips.md](bms-chips.md).
+Packs come with one of two kinds of battery chip. One input pin tells the program which; see [bms/chips.md](chips.md).
 
 ## 3. Checks and faults
 All checks work the same way. This is the cell voltage check:
@@ -249,7 +249,7 @@ Messages are text: `~`, version, address, command, data, checksum. The main comm
 | `D0` to `E7` | Read and change limits |
 | `FF` | Clears faults, or restarts for an update |
 
-No login check was found for any of them. An update sets a flag and restarts; the bootloader does the rest. See [updates.md](updates.md#battery-update).
+No login check was found for any of them. An update sets a flag and restarts; the bootloader does the rest. See [updates.md](../updates.md#battery-update).
 
 ## 10. A ride, start to finish
 1. The wheel is switched on. Its messages wake the BMS, or keep it awake.
@@ -262,7 +262,7 @@ No login check was found for any of them. An update sets a flag and restarts; th
 8. The pack is full, charging stops and the BMS balances the cells. Then it goes to sleep.
 
 ## Try the code yourself
-[bms_model.py](../tools/bms_model.py) has working Python for the output switch, cell check and balancing. Running it compares them with
+[bms_model.py](../../tools/bms_model.py) has working Python for the output switch, cell check and balancing. Running it compares them with
 KingSong's code: 12,000, 15,600 and 2,000 cases, with no differences.
 
     .venv/bin/python tools/bms_model.py
@@ -286,4 +286,4 @@ KingSong's code: 12,000, 15,600 and 2,000 cases, with no differences.
 - How the controller reacts to each separate battery fault.
 
 ## Source
-Our own reading of the files. The method follows nstimofeev's S22 work: [3] in [sources.md](sources.md#firmware-projects).
+Our own reading of the files. The method follows nstimofeev's S22 work: [3] in [sources.md](../sources.md#firmware-projects).

@@ -1,7 +1,7 @@
 # How the display works
 
 A short overview, then a detailed walk through version 1.13 in Python-like pseudocode. For the full message tables and code addresses, see
-[display.md](display.md).
+[display/reference.md](reference.md).
 
 **How sure is this?** It comes from reading decompiled code; nothing was tested on a wheel. The [screens below](#4-what-the-screen-shows) are real
 output of KingSong's code, run in an emulator. The [message check](#2-receiving-a-message) was also written as working Python and compared with
@@ -215,7 +215,7 @@ def startup_task():
 ```
 
 Any `B0` message with a correct sum starts this. The new program is received and checked, if at all, by the bootloader, which has not been seen.
-See [updates.md](updates.md#display-update).
+See [updates.md](../updates.md#display-update).
 
 While a **battery** is being updated, the display shows "buP" and a number, using progress figures sent by the controller.
 
@@ -229,7 +229,7 @@ While a **battery** is being updated, the display shows "buP" and a number, usin
 7. The wheel is switched off. "16" scrolls past, the messages stop and everything goes dark.
 
 ## Try the code yourself
-[display_model.py](../tools/display_model.py) sends messages to KingSong's code and prints the screens above. Change the values in it to see others. It
+[display_model.py](../../tools/display_model.py) sends messages to KingSong's code and prints the screens above. Change the values in it to see others. It
 also compares the message check with a readable Python version: 3,000 transfers, with no differences.
 
     .venv/bin/python tools/display_model.py
@@ -256,4 +256,4 @@ The sending side is `0801648c` in controller 2.55.
 - What the bootloader checks before it accepts a new program.
 
 ## Source
-Our own reading of the files. The method follows nstimofeev's S22 work: [3] in [sources.md](sources.md#firmware-projects).
+Our own reading of the files. The method follows nstimofeev's S22 work: [3] in [sources.md](../sources.md#firmware-projects).

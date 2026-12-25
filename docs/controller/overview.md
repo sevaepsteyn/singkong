@@ -1,7 +1,7 @@
 # How the main controller works
 
 A short overview, then a detailed walk through version 2.55 in Python-like pseudocode. For settings, fault tables and code
-addresses, see [controller.md](controller.md).
+addresses, see [controller/reference.md](reference.md).
 
 **How sure is this?** It comes from reading decompiled code; nothing was tested on a wheel. The [balance](#4-balance) step and the target tilt
 in [tilt-back](#5-tilt-back-and-acceleration-assist) were also written as working Python and compared with KingSong's compiled code in an
@@ -226,7 +226,7 @@ def update_target_angle():                           # 100 times a second
     target_angle = clamp(tiltback + assist, -16, 16)
 ```
 
-The 4 km/h margin and slow movement are why speed tilt-back arrives late. See [tilt-back.md](tilt-back.md).
+The 4 km/h margin and slow movement are why speed tilt-back arrives late. See [controller/tilt-back.md](tilt-back.md).
 
 ## 6. Current limits
 ```python
@@ -304,7 +304,7 @@ def beep_if_needed():
 8. After the idle time without riding, it switches off.
 
 ## Try the code yourself
-[controller_model.py](../tools/controller_model.py) has working Python for the balance step and the target tilt. Running it compares them
+[controller_model.py](../../tools/controller_model.py) has working Python for the balance step and the target tilt. Running it compares them
 with KingSong's code: 12,000 balance steps and 400 tilt-back cases, with no difference beyond rounding.
 
     .venv/bin/python tools/controller_model.py
@@ -327,4 +327,4 @@ with KingSong's code: 12,000 balance steps and 400 tilt-back cases, with no diff
 - Charging, calibration and lights, which were only skimmed.
 
 ## Source
-Our own reading of the files. The method follows nstimofeev's S22 work: [3] in [sources.md](sources.md#firmware-projects).
+Our own reading of the files. The method follows nstimofeev's S22 work: [3] in [sources.md](../sources.md#firmware-projects).

@@ -20,11 +20,11 @@ tested on a wheel. "Likely" marks inference.
 | 2.55 | The "25 km/h limit" depends on the serial number, and the limit inside is 22 km/h |
 | 2.55 | A serious fault can force a tilt-back below 20 km/h again, at smaller angles |
 
-- **No note mentions that tilt-back starts 4 km/h late.** No version changes that: see [tilt-back.md](tilt-back.md).
+- **No note mentions that tilt-back starts 4 km/h late.** No version changes that: see [controller/tilt-back.md](tilt-back.md).
 
 ## Version by version
 KingSong's notes are translated from Chinese where needed. The originals are in `firmware/controller/release-notes.json`.
-Upload dates are in [controller-versions.md](controller-versions.md#all-versions-in-upload-order).
+Upload dates are in [controller/versions.md](versions.md#all-versions-in-upload-order).
 
 | Version | KingSong says | The code shows | Match |
 |---|---|---|---|
@@ -112,7 +112,7 @@ so it comes late too. Motor-load tilt-back still works.
 
 ### 2.55
 **"25km/h limit":** only for certain serial numbers. Speed is held to 22 km/h and alarms to 25. See
-[controller.md](controller.md#region-limit).
+[controller/reference.md](reference.md#region-limit).
 
 **"Shake with lower voltage warn":**
 - After the warning, the motor is pulsed for about 1 second in every 2, at about 50 Hz and 1% of full drive.
@@ -126,7 +126,7 @@ so it comes late too. Motor-load tilt-back still works.
 - Idle power-off time, field-weakening build-up and recovery from current limiting were adjusted.
 
 ## Riders' complaints about 2.50
-Two riders reported jerky or rattling running on 2.50 ([reports](controller-versions.md#what-riders-report)). **No balance or motor change was
+Two riders reported jerky or rattling running on 2.50 ([reports](versions.md#what-riders-report)). **No balance or motor change was
 found between 2.49 and 2.50.** The cause may lie elsewhere, for example in the battery firmware one of them changed at the same time.
 
 ## How far to trust this
@@ -135,8 +135,8 @@ found between 2.49 and 2.50.** The cause may lie elsewhere, for example in the b
 - "Yes" means a matching change exists, not that it works as intended.
 - Decompiled code differs in small ways even when nothing changed, so tiny real changes could be missed.
 
-To repeat it, see [tools.md](tools.md#controller).
+To repeat it, see [tools.md](../tools.md#controller).
 
 ## Source
-KingSong's notes come from its firmware server: [16] in [sources.md](sources.md#kingsong), read 2026-12-25. Four web searches in English,
+KingSong's notes come from its firmware server: [16] in [sources.md](../sources.md#kingsong), read 2026-12-25. Four web searches in English,
 Chinese and Russian found no other published changelog for this wheel.

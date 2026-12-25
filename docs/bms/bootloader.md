@@ -60,7 +60,7 @@ The block size reported for `72` is 448 bytes. Declared length must be below 101
 These checks catch accidental corruption only. They do not show who made an image or whether it suits the pack.
 
 ## How updates reach it
-The main controller passes them on from Bluetooth, without checking who sent them. See [updates.md](updates.md#battery-update).
+The main controller passes them on from Bluetooth, without checking who sent them. See [updates.md](../updates.md#battery-update).
 
 ## Open questions
 - Which physical connector carries these serial ports, and what port 0 pin 3 is wired to.

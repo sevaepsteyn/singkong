@@ -10,7 +10,7 @@ Speed tilt-back does not start at the speed limit. It starts 4 km/h above it, an
     tilt = 16° x (km/h beyond that point)² / 9,   at most 16°
 
 The "working limit" is the rider's limit after any reductions, such as for a low battery. See
-[controller.md](controller.md#what-lowers-the-speed-limit).
+[controller/reference.md](reference.md#what-lowers-the-speed-limit).
 
 | Speed above limit | Final tilt |
 |---|---|
@@ -36,7 +36,7 @@ over the limit:
 - The other 17 versions contain the same 4 km/h margin and the same formula constant. They were read, not run.
 - Nothing was tested on a wheel. Posture and motor load also move the pedals.
 
-To repeat it, see [tools.md](tools.md#controller). The function is at `080183c0` in 2.55, `0801830c` in 2.54 and `08018394` in 2.49.
+To repeat it, see [tools.md](../tools.md#controller). The function is at `080183c0` in 2.55, `0801830c` in 2.54 and `08018394` in 2.49.
 
 ## What differs between versions
 | Versions | Margin above the limit | Latest start of speed tilt-back | Motor-load tilt-back starts at |
@@ -48,7 +48,7 @@ To repeat it, see [tools.md](tools.md#controller). The function is at `080183c0`
 The latest start applies however high the limit is set. It was run in the emulator for 2.49, 2.54 and 2.55, and read in the others.
 
 **Do not turn tilt-back off on 2.54 or 2.55.** It also removes most of the low-battery slowdown: see
-[the changelog](controller-changelog.md#254-tilt-back-off).
+[the changelog](changelog.md#254-tilt-back-off).
 
 **Motor-load tilt-back is separate.** It starts when the motor is driven above a percentage of its maximum, and reaches 16°
 at 20 points above that. With the 85% default: 1.0° at 90%, 4.0° at 95% and 9.0° at 100%. The larger of the two tilts is used.
@@ -78,6 +78,6 @@ limit. Those version numbers do not apply to the S16 Pro.
 - What KingSong's fix will change.
 
 ## Source
-All sources are listed in [sources.md](sources.md).
+All sources are listed in [sources.md](../sources.md).
 
 - [1] [KingSong tilt-back defect, EspritRoue (French)](https://www.espritroue.fr/t/kingsong-defaut-de-tilt-back-confirme-sur-les-modeles-pro-14d-s-16s-s16-16x/25512), read 2026-12-25
