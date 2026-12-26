@@ -6,7 +6,8 @@ import { box, cylinder, ring, limb, ball } from '../shapes.js'
 import { apply, chain, translate, turnX, turnY, turnZ, multiply, identity, lookAt, perspective } from '../matrix.js'
 import { pose, RADIUS } from '../model.js'
 import { wheelParts } from '../wheel.js'
-import { riderParts } from '../rider.js'
+import { riderParts, crown } from '../rider.js'
+import { RIDERS } from '../../engine/rider.js'
 import { gltf } from '../gltf.js'
 
 const parts = () => [...wheelParts(), ...riderParts()]
@@ -70,12 +71,32 @@ test('the wheel and the rider are two lists: no part of one is in the other, and
   assert.equal(gltf().nodes.length, 0)
 })
 
-test('standing still and upright the tyre touches the ground and the top of the rider\'s helmet is about 1.9 m up', () => {
+test('standing still and upright the tyre touches the ground, and the rider stands on the pedals, head in the middle', () => {
   const at = pose(), list = parts()
   nearAll(apply(at.wheel, [0, -RADIUS, 0]), [0, 0, 0])
-  const head = list.find(p => p.name === 'helmet'), top = apply(multiply(at.rider, head.place), [0, 0.118, 0])
-  assert.ok(top[1] > 1.85 && top[1] < 1.95, `the top of the helmet is ${top[1]} m up`)
-  near(top[2], 0)
+  const head = list.find(p => p.name === 'head'), middle = apply(multiply(at.rider, head.place), [0, 0, 0]); near(middle[2], 0)
+  // the rider's group starts on top of the pedals, and the shoes are over the pedals' middles
+  const pedal = wheelParts().find(p => p.name === 'right pedal'), [, top] = bounds(pedal.shape)
+  near(apply(multiply(at.shell, pedal.place), [0, top[1], 0])[1], apply(at.rider, [0, 0, 0])[1], 1e-9)
+  const shoe = list.find(p => p.name === 'right shoe'); near(apply(shoe.place, [0, 0, 0])[2], apply(pedal.place, [0, 0, 0])[2], 0.011)
+})
+
+test('a rider is as tall as asked: the top of the head is the height above the pedals, for 1.758 m and for 1.854 m', () => {
+  for (const rider of RIDERS) {
+    const head = riderParts(rider).find(p => p.name === 'head'), [, high] = bounds(head.shape)
+    near(apply(head.place, [0, high[1], 0])[1], rider.height, 1e-6); near(crown(rider), rider.height, 1e-9)
+    const shoe = riderParts(rider).find(p => p.name === 'left shoe'), [low] = bounds(shoe.shape)
+    assert.ok(apply(shoe.place, [0, low[1], 0])[1] >= 0 && apply(shoe.place, [0, low[1], 0])[1] < 0.02, 'soles on the pedal')
+  }
+  assert.deepEqual(riderParts().map(p => p.name), riderParts(RIDERS[1]).map(p => p.name))
+})
+
+test('thickness goes with the square root of the weight for each metre of height: 4 times the weight, twice as thick, no taller', () => {
+  const chest = rider => bounds(riderParts(rider).find(p => p.name === 'chest').shape), thin = { height: 1.8, mass: 45 }, thick = { height: 1.8, mass: 180 }
+  near(chest(thick)[1][0] / chest(thin)[1][0], 2, 1e-5); near(chest(thick)[1][1] - chest(thin)[1][1], 0.125 * (Math.sqrt(100 / (80 / 1.75)) - Math.sqrt(25 / (80 / 1.75))), 1e-5)
+  near(crown(thick), crown(thin), 1e-12)
+  // the first figure drawn is the one for 1.72 m and 80 kg at 1.75 m: its chest is 0.125 m in radius
+  near(chest({ height: 1.75, mass: 80 })[1][0], 0.125, 1e-6)
 })
 
 test('a pose moves the right things: the place moves all, the spin only the wheel, the pitch the shell and rider, the lean only the rider', () => {

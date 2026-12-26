@@ -24,14 +24,14 @@ Small committed steps, test first where there is a clear right answer.
 | Step | What | State |
 |---|---|---|
 | A | Wheel and rider apart: two part lists; pose, view and saved file take either or both | Done: `model.js` (shared), `wheel.js`, `rider.js`; the two lists together were compared with the old list, number for number |
-| B | Riders from a height and a weight (made-up scaling); one engine function gives `Wheel`'s values and the suspension's carried mass. `RIDDEN`, `SPRUNG` and the rides on the 20 versions stay as they are | Being done |
+| B | Riders from a height and a weight (made-up scaling); one engine function gives `Wheel`'s values and the suspension's carried mass. `RIDDEN`, `SPRUNG` and the rides on the 20 versions stay as they are | Done: `sim/engine/rider.js` with `test/rider.test.js` (hand-worked figures, and one ride of each rider on 2.55); the figure in `sim/web/rider.js` |
 | C | Page: a choice of rider, a view of the wheel alone, a suspension widget | Next |
-| D | A wheel model closer to the S16 Pro, as our own glTF file made by a script in the repository, read by our own loader | Next |
+| D | A wheel model closer to the S16 Pro, as our own glTF file made by a script in the repository, read by our own loader | Being done |
 | E | Recorded rides off in the page; with no firmware the page says so and offers the file chooser | Next |
 | F | Documents: `docs/simulator.md`, sources, README, a "Future" list | Next |
 
 ## Being done now
-**2026-12-26 14:50** Step B: riders from a height and a weight, in the engine (`sim/engine/rider.js`) and in the drawing (`sim/web/rider.js`).
+**2026-12-26 15:15** Step D: new shapes, the S16 Pro-like wheel in `sim/web/wheel.js`, the model file and its loader.
 
 ## Done
 - 2026-12-26: main merged into this branch (`b14379e`). The owner answered the eight questions.
