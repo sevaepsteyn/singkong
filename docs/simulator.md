@@ -277,7 +277,7 @@ Not every sentence of those chapters was compared, and the chip is only likely t
 asking for a transfer, and the timer's burst address. Each has tests with hand-worked values from the manual [31], and
 `test/display-parts.test.js` joins them with the settings the display program writes: 21 bytes each way on the link, and
 three strips' colours from memory to compare values and back through the strip decoder. `leds.js` is what hangs on the display's
-pins: the LED driver chips (after the TM1629A datasheet [42]) and the strips (after the WS2812B datasheet [43]); `test/leds.test.js`
+pins: the LED driver chips (after the TM1629A datasheet [58]) and the strips (after the WS2812B datasheet [59]); `test/leds.test.js`
 checks it against the recording above, where the pins must give the program's own copy of the screen and the compare values
 its own strip colours. These additions were broken on purpose in 62 places; the tests caught 51 at first, and tests were added
 until all were caught.
@@ -622,7 +622,7 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 - When the real display puts its answer on the bus. Ours sends it in the next transfer.
 
 ## Source
-Our own code and runs. The chip parts follow ST's manual RM0008: [31] in [sources.md](sources.md#chip-documents). The LED decoders follow the TM1629A and WS2812B datasheets: [42] and [43] there. The motion sensor follows its datasheet [39]. The idea of running whole firmware against a simulated wheel, a log for registers that are not modelled, and the
+Our own code and runs. The chip parts follow ST's manual RM0008: [31] in [sources.md](sources.md#chip-documents). The LED decoders follow the TM1629A and WS2812B datasheets: [58] and [59] there. The motion sensor follows its datasheet [39]. The idea of running whole firmware against a simulated wheel, a log for registers that are not modelled, and the
 choice of 2 cycles an instruction follow EUC Studio: [30] in [sources.md](sources.md#related-projects). Its documents were read; no code was copied.
 The second opinion on the interrupt rules is rp2040js: [33] in [sources.md](sources.md#tools). It was run, and what it did is saved; no code was copied.
 The other emulators are [34] to [38] in [sources.md](sources.md#related-projects).

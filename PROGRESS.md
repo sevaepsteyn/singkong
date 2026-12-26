@@ -17,7 +17,7 @@ The owner answered the plan's eight questions (they are in the plan with the ans
   strip decoder, against the datasheets and the recording.
 - **Done, chip parts for D2:** SPI as a slave (`spi.js`), compare matches that ask for transfers and the burst address
   (`timer.js`), joined in `test/display-parts.test.js`. Timer 6 needed nothing new.
-- **Done, B0's reading:** chip documents opened and recorded in `docs/sources.md` [41] to [46]; the files are in `scratch/`,
+- **Done, B0's reading:** chip documents opened and recorded in `docs/sources.md` [57] to [62]; the files are in `scratch/`,
   which git ignores. The battery's chip is likely a BAT32G157, not a BAT32G139 (`docs/bms/chips.md`). The LED driver fits the
   TM1629A, not the TM1640. The strips' times fit the WS2812B datasheet only in part.
 - **Being done now:** nothing. The work has stopped here and waits, as the next line says.

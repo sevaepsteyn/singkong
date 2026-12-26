@@ -71,13 +71,13 @@ the strips. The messages are made up, not the controller's.
 ### Battery
 | Thing | What is known | How |
 |---|---|---|
-| Chip | CMSemicon **BAT32G157** (likely): program memory at `0x08000000`, data memory at `0x08500200`, 32 KB RAM, and the port registers the program names. **Not a BAT32G139,** whose memory starts at `0x00000000` | From the maker's files [44], read: [bms/chips.md](bms/chips.md#microcontroller) |
+| Chip | CMSemicon **BAT32G157** (likely): program memory at `0x08000000`, data memory at `0x08500200`, 32 KB RAM, and the port registers the program names. **Not a BAT32G139,** whose memory starts at `0x00000000` | From the maker's files [60], read: [bms/chips.md](bms/chips.md#microcontroller) |
 | Core | Cortex-M0+ class. 48 handler entries (16 + 32). 2.19 has almost no instructions beyond the small set: 13 that fit "read or write a special register", and one "wait for interrupt" | Likely; counted |
 | Program | Loads at `0x08003000`. 2.19: first instruction `0x08003188`, stack top `0x20003F48`. 1.91: stack top `0x20007938` | Read; counted |
 | Bootloader | `KSS16+Boot` v28 at `0x08000000`, 10,104 bytes, in `firmware/bms/`. Waits on port 0 pin 3, reads the flag at `0x08500BF1`, jumps to the program | Read: [bms/bootloader.md](bms/bootloader.md) |
 | Files | Plain, not encrypted | Read: [updates.md](updates.md) |
 | Saved settings | A second flash area from `0x08500000` (`0x08500200` settings, `0x08500BE7`, `0x08500BF1`) | Read |
-| Register addresses | Pages most named in 2.19: `0x40006000` (interrupt flags and masks), `0x40020000` (flash and clocks), `0x40040000` (ports), `0x40041000` (serial units and timer), `0x40045000` (converter), by the BAT32G157's register list. `0x40021000` and `0x40082000` are not in that list | Counted; names from [44] |
+| Register addresses | Pages most named in 2.19: `0x40006000` (interrupt flags and masks), `0x40020000` (flash and clocks), `0x40040000` (ports), `0x40041000` (serial units and timer), `0x40045000` (converter), by the BAT32G157's register list. `0x40021000` and `0x40082000` are not in that list | Counted; names from [60] |
 | Battery chip, newer packs | DVC1124 on I2C, address `0x40`, CRC-8 after each byte; registers and scales in [bms/chips.md](bms/chips.md#dvc1124). Pin P3.4 low at start means this type (`0x200005E0`) | Read, against the datasheet [17] |
 | Battery chip, older packs | Four chained SPI chips, PEC15 check, not identified | Read |
 | Other devices | A humidity and temperature sensor (task `AHT_Scan`), a clock, a separate memory chip for 500 log entries, a fault light, a charger input, a load input, a button | Read: [bms/overview.md](bms/overview.md), [bms/reference.md](bms/reference.md#tasks) |
@@ -92,7 +92,7 @@ restart routines replaced. **No battery program has been started from power-on.*
 those calls sent: four replies with every reading zero, and the status with each of 17 fault flags.
 
 ### Not known
-- **No user manual for the battery chip was found.** What was opened ([44], [45]): the maker's pack for the BAT32G157 with its
+- **No user manual for the battery chip was found.** What was opened ([60], [61]): the maker's pack for the BAT32G157 with its
   register list (462 registers with their bits), header and driver code, and the datasheet. The register list says where each
   register is and what its bits are called; the maker's driver code shows how they are meant to be used; neither says how the
   parts behave in time. So B2 would be written from names and example code, and checked only against what KingSong's program
@@ -100,15 +100,15 @@ those calls sent: four replies with every reading zero, and the status with each
 - Whether the chip really is a BAT32G157: it is the only one of six CMSemicon chips looked at whose addresses fit, but no board
   was seen. Which package, and whether the plain or the "-S" kind. What `0x40082120` and its neighbours are.
 - How the firmware's pin numbers, such as P3.4, map to the BAT32G157's ports A to D and H.
-- The speed the battery program sets. The chip can run at up to 64 MHz ([44], [45]).
+- The speed the battery program sets. The chip can run at up to 64 MHz ([60], [61]).
 - The DVC1124's register list. The datasheet [17] has none; the meanings in [bms/chips.md](bms/chips.md#dvc1124) come from the firmware.
   A model made from them answers what the program expects, which is not proof of what the chip does.
 - What the SPI battery chips are. The DVC1006 is a candidate; no datasheet could be opened.
 - Which humidity sensor, clock and memory chip the pack has, and on which pins. "AHT" in the task name suggests a kind; not checked.
 - The baud rate and wiring between the controller and the two packs (above), and how a pack learns its number.
-- The LED driver chip's marking. The signals are those of the TM1629A datasheet [42], three wires; it is not the two-wire
-  TM1640 [41] that this plan first named. [display/reference.md](display/reference.md#screen-and-light-outputs)
-- The light strips' LED type. The scheme and colour order are the WS2812B's [43], but three of the program's four times are at or
+- The LED driver chip's marking. The signals are those of the TM1629A datasheet [58], three wires; it is not the two-wire
+  TM1640 [57] that this plan first named. [display/reference.md](display/reference.md#screen-and-light-outputs)
+- The light strips' LED type. The scheme and colour order are the WS2812B's [59], but three of the program's four times are at or
   outside that datasheet's limits, and its pause is a hair under the 280 µs asked for. The decoder's pause is therefore our own setting.
 - Whether the display's idle task can be skipped safely (it has no "wait for interrupt": counted).
 - When the real display puts its answer on the bus. Stage D4 should answer this.
@@ -266,4 +266,4 @@ B1 small, B2 large, B3 large, B4 medium, B5 medium, B6 small, B7 large. The disp
 
 ## Source
 Our own pages and scripts, named above. The counts were made in the files of battery 2.19, 1.91, the bootloader v28 and display
-1.13. Chip documents: [17], [19], [31] and [41] to [46] in [sources.md](sources.md#chip-documents).
+1.13. Chip documents: [17], [19], [31] and [57] to [62] in [sources.md](sources.md#chip-documents).

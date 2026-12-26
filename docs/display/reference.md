@@ -241,7 +241,7 @@ Individual light effects in detail, the audio spectrum maths, PA0-PA2 wiring, an
   `0x200000F8` (1.13), which the handler fills after each message. Not run with a real controller's clock yet.
 
 ## Source
-Our own reading and runs. Chip documents, numbered here; the same in [sources.md](../sources.md#chip-documents) as [41], [42], [43], [31]:
+Our own reading and runs. Chip documents, numbered here; the same in [sources.md](../sources.md#chip-documents) as [57], [58], [59], [31]:
 - [1] TM1640 datasheet V1.6, Titan Micro: the two-wire relative, to rule it out.
 - [2] TM1629A datasheet V1.1, Titan Micro: the three-wire protocol, memory layout and brightness steps.
 - [3] WS2812B datasheet V5, Worldsemi: pulse times, colour order, pause.

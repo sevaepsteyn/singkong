@@ -143,5 +143,5 @@ What each one was used for is in [sources.md](../sources.md#chip-documents).
   [Easypower](https://www.easypowerinc.com/col22/14)
 - [BAT32G139 on Keil](https://www.keil.arm.com/devices/cmsemicon-bat32g139gk80fa),
   [BAT32G137 on Keil](https://keil.arm.com/devices/cmsemicon-bat32g137-a)
-- CMSemicon's device packs, BAT32G157 datasheet Rev 1.7 and SEGGER's page: [44], [45], [46] in [sources.md](../sources.md#chip-documents)
+- CMSemicon's device packs, BAT32G157 datasheet Rev 1.7 and SEGGER's page: [60], [61], [62] in [sources.md](../sources.md#chip-documents)
 - [S16 battery video](https://www.youtube.com/watch?v=u5duw5mB9XY&t=1387s)
