@@ -32,8 +32,8 @@ All six steps are done and committed. Nothing is pushed or merged.
 | F | Documents | Done: `docs/simulator.md` ("Wheel and rider", "Recordings and the 3D view", "Future", "Not known"), `docs/sources.md` [54] to [56], README, `docs/tools.md` |
 
 ## Being done now
-**2026-12-26 14:49** Nothing. The riders were changed as the owner asked (below) and committed; waiting for the coordinator: the
-merge of main, then the full verify.
+**2026-12-26 15:38** Nothing. Main (`08ec0fa`, with `web-performance` and `sim-performance`) is merged in, the full verify
+passed, and the branch is ready for the coordinator to merge into main.
 
 ## Done since the six steps
 - **2026-12-26 14:49: the riders changed.** Default: man, 6 ft 1 in, 195 lb (88.5 kg, 1.854 m). Second: average woman, 20–29
@@ -42,38 +42,38 @@ merge of main, then the full verify.
   54 to 53 mm for the new default's sag, and the model file was rebuilt. 2.55 carries both: figures in `docs/simulator.md`.
   Looked at in Chrome: her figure at her height, standing on the pedals, and riding forward on a lean.
 
-## Next
-1. **Merge main into this branch when the coordinator says so** (do not rebase). Expect conflicts in `sim/web/scene.js`,
-   `app.js`, `worker.js` and `style.css`. What this branch changed there:
-   - `scene.js`: parts are no longer made in the constructor; `show(list)` loads them. `aim` replaces the fixed 0.95 m the
-     camera looks at. A headlight is any part whose name ends in "headlight".
-   - `app.js`: recorded rides taken out (`open`, `listRides`, the bar's handlers, the `recording` branch of `frame`);
-     the model file is loaded at the top; a second `Scene` for the Wheel panel; the rider section; `showTravel`.
-   - `worker.js`: the wheel and the suspension's load come from `ridden(data.rider)` when a ride starts.
-   - `style.css`: the rules for the ride list and the bottom bar are gone; rules for the wheel view and the travel bar added.
-2. **Run the full verify:** `.venv/bin/python tools/verify.py`. **It is owed.** It was not run on this branch.
-3. The owner looks at the wheel in a browser and says what to change.
+## Done since the six steps: the merge of main
+- **2026-12-26 15:38: main merged in** (`f42717f`). Conflicts only in `docs/simulator.md` and `docs/tools.md`: both sides kept,
+  recorded rides stay off in the page. The code merged by itself. **One thing broke:** `sim/web/test/scene.test.js`, new on
+  main, took a scene to make its own parts; a scene is now empty until `show(list)` gives it some. The test's scene is
+  given the wheel and the rider, and a test of `show()` was added (the wheel alone, the old parts' buffers let go, four
+  headlights). A style rule for the bar at the bottom, which is gone, was taken out.
+- Sources renumbered [54] to [56].
 
-## Rules for this branch, from the coordinator
-- Keep changes to `scene.js` and `app.js` small and local. Merge main in when told to; do not rebase.
-- **Full runs are on hold:** not `tools/verify.py`, not the whole `sim/engine/test/` folder.
+## Next
+1. The coordinator merges this branch into main.
+2. The owner looks at the wheel in a browser and says what to change.
 
 ## Checked, and how
-- `node --test sim/web/test/`: 39 tests pass (2026-12-26 14:49, after the change of riders).
+- **`.venv/bin/python tools/verify.py --jobs 8`: all 69 checks passed** on 2026-12-26 at `f42717f`, in 6.7 min: 23 run, 46
+  passed before with the same files. Run again after the last notes: see the bottom of this page.
+- `node --test sim/web/test/`: 45 tests pass.
 - One file at a time in `sim/engine/test/`: `rider.test.js` (new: 7 tests, about 30 s, with 2.55), `ride.test.js` (the
   20 versions, whose job now takes other wheel values only when given them), `wheel`, `suspension`, `recording`: all pass.
 - Step A: the two new lists together were compared with the old `parts()` list, number for number, before any shape changed.
-- In Chrome (served to this computer only) with 2.55: the page loads the model file; the wheel was looked at in the Wheel
+- In Chrome after the merge, with 2.55: both views, both riders riding, the bar moving over the bumps, no errors. The
+  computer was busy with the verify run, so the ride was in slow motion (0.1 to 0.6 of real time): its speed was not judged.
+- In Chrome before the merge (served to this computer only) with 2.55: the page loads the model file; the wheel was looked at in the Wheel
   panel from four sides; both riders rode; the suspension bar moved over the bumps; a change of rider waits for the next
   ride; with no firmware in reach the page says so and offers the file chooser. No errors in the console.
 
 ## Not checked
-- **`tools/verify.py` and the whole engine test folder.** On hold; owed.
+- How fast the merged page rides in a browser on a quiet computer.
 - **How good the likeness to the S16 Pro is.** It is about 45 simple shapes, sized by eye from KingSong's pictures. For the
   owner's eyes.
 - The other 19 controller versions with the new riders: only 2.55 was tried.
 - Saving the glTF file from the page, and opening any of our glTF files in another 3D program.
-- Firefox, Safari, a phone. The page in a browser after the coming merge of main.
+- Firefox, Safari, a phone.
 
 ## Open: for the owner
 1. **Which "average 20-29 female"?** Taken: United States, women aged 20 to 29, 2015 to 2018 (CDC): 74.9 kg, 162.6 cm.
@@ -113,5 +113,4 @@ Commands, from the top folder:
     node sim/web/models/build.mjs                                    # after changing sim/web/wheel.js
     python3 -m http.server 8000 --bind 127.0.0.1                     # then open http://localhost:8000/sim/web/
 
-**Last `verify.py` result on this branch:** none: it is owed. On main, all 22 checks passed on 2026-12-26 at `e026321`, as main's
-`PROGRESS.md` says.
+**Last `verify.py` result on this branch:** all 69 checks passed, 2026-12-26 15:38, after the merge of main and these notes.

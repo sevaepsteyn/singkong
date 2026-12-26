@@ -566,7 +566,9 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   programs, the renderer's calls (against a stand-in for WebGL) and the helpers of `pace.js` without a browser. On
   2026-12-26 the page with the new models was looked at in Chrome with 2.55: the wheel
   in the Wheel panel from four sides and in the main view, both riders riding, the bar moving over the bumps, and the
-  page with no firmware in reach, with no errors in the console. Saving the glTF file from the page was not tried. **How good the likeness is, is for the owner to judge.**
+  page with no firmware in reach, with no errors in the console. After the faster engine and the page's saved work were merged in, it was looked at
+  again the same way: both views drawn by the renderer that hands a shape over once, both riders riding, the bar moving,
+  no errors. Saving the glTF file from the page was not tried. **How good the likeness is, is for the owner to judge.**
   Earlier, before these changes, the live mode was run in Chrome with 2.55: riding about 25 s after the file was chosen, the arrow keys leaned
   the rider and the wheel sped up, with no errors. **It ran in slow motion, at 0.2 to 0.4 of real speed;** the page now says so
   when it cannot keep up. A plain loop took 4.2 times as long in a worker of that Chrome window as in Node on the same
