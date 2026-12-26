@@ -285,7 +285,8 @@ function frame(now) {
     $('scrub').value = time / recording.duration * 1000; $('clock').textContent = `${time.toFixed(1)} s`
     if (!$('charts').hidden) drawChart()
   }
-  $('play').textContent = live ? '●' : playing ? '❚❚' : '▶'
+  document.querySelector('footer').hidden = !recording             // the bar is for recorded rides only
+  $('play').textContent = playing ? '❚❚' : '▶'
   frames.add(now / 1000, ++pictures)
   // the display and the lights follow the controller's last message; the headlight is the page's own switch
   const shown = live ? state.shown ?? null : null, rows = dots(shown, scene.time), strips = lights(shown, scene.time)
