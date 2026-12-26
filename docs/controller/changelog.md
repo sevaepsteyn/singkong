@@ -69,6 +69,7 @@ Upload dates are in [controller/versions.md](versions.md#all-versions-in-upload-
 | Hard-mode parameters adjusted | In the stiffest mode, balance strength is reduced while waiting to start and returns gradually when riding |
 
 **Not in the notes:** the motor switching period went from 3,000 to 2,250 clock ticks. At the likely 72 MHz clock that is 12 to 16 kHz.
+Starting each version in the [boot probe](../simulator.md#boot-probe) shows the same: 3,000 up to 2.41, 2,250 from 2.42 on.
 Higher switching usually means less audible whine and slightly more heat in the motor electronics. All later versions keep it.
 
 ### 2.46

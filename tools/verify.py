@@ -94,6 +94,12 @@ def run(script, *args):
     return [] if r.returncode == 0 else (r.stdout + r.stderr).strip().split('\n')[-6:]
 
 
+def boot_probe():
+    """The probe's own tests pass, and all 20 controller programs start in it as docs/controller/reference.md says."""
+    r = subprocess.run([sys.executable, '-m', 'unittest', 'discover', '-s', 'sim/tests', '-t', '.'], capture_output=True, text=True, cwd=R)
+    return [] if r.returncode == 0 else r.stderr.strip().split('\n')[-12:]
+
+
 # The source is made afresh, so this does not touch or test an edited copy
 def display_boot():
     """The display program starts from power-on in the emulator, and its pins show the screen it means to draw."""
@@ -122,7 +128,7 @@ CHECKS = {
     'Display model': lambda: run('display_model.py'), 'Display from power-on': display_boot,
     'Pictures of the display': display_pictures, 'Error numbers': lambda: run('error_codes.py'), 'Texts in the app': lambda: run('app_texts.py'), 'Tilt-back, 20 versions': lambda: run('emulate_tiltback.py'),
     'Serial number check': lambda: run('check_serial.py', '--test'), 'Phone, controller and battery': lambda: run('battery_link.py'),
-    'Starting values of RAM': lambda: run('ram_values.py'),
+    'Starting values of RAM': lambda: run('ram_values.py'), 'Controller from power-on, 20 versions': boot_probe,
 }
 
 

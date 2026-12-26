@@ -33,6 +33,7 @@ Read to see what was already known. No finding here depends on them.
 | [7] | [EUC Planet, KingSong protocol](https://github.com/eried/eucplanet/blob/HEAD/docs/protocols/kingsong.md) | KingSong Bluetooth protocol |
 | [8] | [EUC Studio](https://github.com/tarikbc/euc-studio) | Runs real unicycle firmware in a simulator; its example is a Begode wheel |
 | [9] | [kingsong-softtuner-patched](https://github.com/cyanninfo/kingsong-softtuner-patched) | Patched SoftTuner app in English |
+| [30] | [EUC Studio](https://github.com/tarikbc/euc-studio), Tarik Caramanico; commit `a9e4b6d`; PolyForm Noncommercial 1.0.0 | Runs a Begode Extreme's firmware against a simulated wheel and rider. Its README, architecture page, guide for adding a wheel and Begode board file were read as a model for our [simulator](simulator.md). No code or data was copied, and it has nothing about the S16 Pro's controller |
 
 ## Forums and video
 | | Page | What we used |
@@ -81,6 +82,9 @@ and [Easypower](https://www.easypowerinc.com/col22/14).
 
 ## Not from a source
 - The findings about what the firmware does are our own reading of the files, unless a page says otherwise.
+- What the registers of the controller's chip mean, in the [board wiring](controller/reference.md#board-wiring), is general knowledge of the
+  STM32F103 family. Its reference manual (ST's RM0008) was not opened. The same goes for the motion sensor chips named there:
+  their datasheets were not opened.
 - Some background is general knowledge, not taken from a page we can cite. Examples are the Pylontech message format, the PEC15 check
   used by LTC68xx chips, and how CBC mode works.
 

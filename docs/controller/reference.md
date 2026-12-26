@@ -6,7 +6,7 @@ Version 2.55 (`KS-S16Pt`, uploaded 2026-07-16) is the newest controller file on 
 `KS-S16P` is 2.54. Differences between versions are in [controller/changelog.md](changelog.md).
 
 The file was decompiled (555 functions) and the main ones were read. Only balance, tilt-back, the serial number check,
-battery faults and battery commands were run in an emulator. Nothing was tested on a wheel. "Likely" marks inference.
+battery faults, battery commands and the first half second after power-on were run in an emulator. Nothing was tested on a wheel. "Likely" marks inference.
 
 ## Main points
 - **Speed tilt-back starts 4 km/h above the limit.** See [controller/tilt-back.md](tilt-back.md).
@@ -148,11 +148,12 @@ All 65,536 combinations of command and sub-command were run through 2.55's own B
 
 ## How the program is organised
 ARM Cortex-M3 (likely GD32F30x or STM32F103) at 72 MHz, running several tasks on a small real-time operating system.
-The motor code runs from the current-sensor interrupt, ahead of all tasks.
+The motor code runs from the current-sensor interrupt, ahead of all tasks. The pins and the chip's set-up are under
+[Board wiring](#board-wiring).
 
 | Part | Times a second | Job |
 |---|---|---|
-| Motor control | Every current measurement | Turns the requested drive into motor voltages (field-oriented control) and caps the current |
+| Motor control | Every current measurement: 16,000 at 72 MHz (12,000 before 2.42) | Turns the requested drive into motor voltages (field-oriented control) and caps the current |
 | Balance | 2,000 | Reads the motion sensor; works out pitch and roll, and the drive that keeps the wheel upright |
 | Light strips | 500 | Sends the light patterns |
 | Motion | 100 | Start, ride, tilt-back, fall cut-out |
@@ -161,6 +162,46 @@ The motor code runs from the current-sensor interrupt, ahead of all tasks.
 | Slow | 20, shared over 4 turns | Lights, battery polling and ride modes, each 5 times a second |
 
 The rates come from the timer setup at `0801ac1c`, assuming the usual clock arrangement for this chip.
+
+## Board wiring
+What the program sets up in its first half second, in all 20 versions. **How it is known:** each program was started from its reset
+address in an emulator that logs every hardware register it uses (`sim/probe.py`, the [boot probe](../simulator.md#boot-probe)).
+The register values are what the program wrote. What a value means is from general knowledge of the STM32F103 family; the chip's
+manual was not opened for this, so read every "use" below as likely. No board was looked at.
+
+| Chip part | Pins | Set up as | Use |
+|---|---|---|---|
+| Clock | | External crystal, multiplied by 9. One bus at half speed | 72 MHz if the crystal is 8 MHz. The serial speeds then come out as exactly 115,200 and 9,600 baud, which supports it |
+| Timer 1 | PA8, PA9, PA10 | PWM, counting up and down to 2,250 (3,000 before 2.42): 16,000 periods a second (12,000). The pin settings are locked | The three motor phases |
+| | PB13, PB14, PB15 | Plain outputs, low at start, locked. The timer could drive these pins itself, but that is not switched on | Likely the enable inputs of the three motor driver stages |
+| | PB12 | Input, pulled down. It is the timer's emergency-stop pin, but that function is off at start | Not known |
+| Converter 2 | PA3, then PA2 | Measured once in every PWM period, started by timer 1. When done, the interrupt runs the Hall code `0800b79c` and the motor code `0800b1a0` (handler `0800863c`) | Likely the two phase currents |
+| Converter 1 | PB1, PB0, PA0, PC5, PC1, PC3, the chip's reference voltage, PC0, the chip's temperature | Measured over and over in this order and copied to `20003350` without the program's help | Which input is which was not worked out |
+| Timer 3 | PC6, PC7, PC8 | Hall-sensor mode: the three inputs are combined and the counter restarts at every change. It counts 72 MHz / 401 | Hall sensors |
+| SPI 1 | PA5, PA6, PA7; select on PA4 | Master, 4.5 MHz at first, 18 MHz later | Motion sensor |
+| Serial 1 | PB6 out, PB7 in | 115,200 baud | Bluetooth: its send routine `08009744` is called by the status-message code `0800a0f8` |
+| Serial 3 | PB10 out, PB11 in | 9,600 baud | One battery pack: send routine `0800979c`, called by the battery code `08014800` |
+| Serial 4 | PC10 out, PC11 in | 9,600 baud | The other pack: send routine `080097fc`, same caller. Which pack is on which line is not known |
+| Outputs | PA12, PB8, PD2 | PD2 is set high | Not known |
+| Input | PC13 | Pulled down | Not known |
+| Watchdog | | Restarts the chip if not served for about 4.4 s | |
+| Flash | | Six 2 KB pages from `0803B000` to `0803FFFF` are erased when the chip is new | Saved settings. So the chip has at least 256 KB of flash |
+
+- **Motion sensor.** The program reads the sensor's ID from register `75`. For ID `47` it sets registers `11`, `4E`, `50` and `4F`; for any other
+  ID it sets `6B`, `19`, `1A`, `1C`, `1B` and `38`. It then checks that the ID reads the same again and is not zero (`0800c160`).
+  Likely an ICM-42688-P (ID `47`) or a chip of the MPU-6000/6500 kind, set to ±500°/s and ±2 g. This is from memory of those chips'
+  register lists; their datasheets were not opened.
+- **Interrupts on after half a second:** converter (18), timer 1 update (25), the three serial lines (37, 39, 52) and their send
+  transfers (12, 14, 59). The system tick comes 100 times a second.
+- **Handlers that exist but were not switched on in the first 4 seconds:** RTC, timer 5, timer 1 emergency stop, and four more transfers.
+- **PD2 is used,** so the chip has 64 pins or more.
+- **The chip-ID check does not stop the start.** With blank memory at `08008304`, the first-run function stores its sum there and clears
+  its own pointer at `08008300`, as the [header](#header) table says. Run in the probe with a chip ID of all zeros.
+- **Before 2.42 the PWM count is 3,000.** Nothing else in this table differs between the 20 versions.
+
+The probe leaves a great deal out: see [what is made up](../simulator.md#what-is-made-up). Above all, no interrupt except the tick
+is delivered and the motion sensor never answers, so the program does not get further than waiting for its sensor.
+`tools/verify.py` repeats the probe run for all 20 versions and checks the values in this table.
 
 ## Where to find it in the code
 Addresses are for 2.55. Function names are not in the file. In the code, 4096 = 1°, 1000 = 1 km/h, 100 = 1 V and
@@ -203,3 +244,8 @@ The starting values of RAM hold 7 pointers into the program: see [rebuilding.md]
 - Whether the bootloader uses the size and checksum in the header.
 - Charging, calibration, lights and parts of the battery messages were only skimmed.
 - How the controller accepts its own updates: that is in the bootloader, which has not been seen.
+- How the controller reaches the display. In the first 4 seconds in the probe it sets up no port for it.
+- What each input of converter 1 measures, and what PA12, PB8, PB12, PC13 and PD2 are for.
+- Which battery pack is on which serial line. Also, both lines start at 9,600 baud, while the battery's
+  [changelog](../bms/changelog.md) says packs from 2.88 on talk at 115,200. Whether the controller changes the speed later was not traced.
+- The crystal's frequency: 8 MHz is assumed.

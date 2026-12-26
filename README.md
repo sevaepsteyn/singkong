@@ -100,6 +100,7 @@ The documentation and the decompiled code of the battery and display can be read
 | **Changelog, 1.04 to 1.13, compared with KingSong's notes** | [display/changelog.md](docs/display/changelog.md) |
 | **KingSong's app:** error texts, Bluetooth messages, what it sends to KingSong | [app.md](docs/app.md) |
 | Rebuilding the firmware from source | [rebuilding.md](docs/rebuilding.md) |
+| Simulator: the plan, and the controller's first half second after power-on | [simulator.md](docs/simulator.md) |
 | **Tools,** and where the files came from | [tools.md](docs/tools.md) |
 | **Sources and credits** | [sources.md](docs/sources.md) |
 
@@ -136,6 +137,7 @@ Each page lists its own smaller questions.
 | `firmware/controller/` | Also KingSong's release notes and, once made, the decrypted copies (`*-decrypted.bin`, listed in `manifest-decrypted.csv`) |
 | `analysis/<part>/<version>/` | Decompiled code: 20 battery builds and 11 display versions. For the 20 controller versions only the lists of functions, parameters and starting memory; make the code with `tools/ghidra/run.sh` |
 | `app/` | `manifest.csv` with the versions of KingSong's app. The files and their decompiled code are not in git |
+| `sim/` | The start of a simulator: see [simulator.md](docs/simulator.md) |
 | `tools/` | Scripts to download, decrypt, decompile, search and emulate: see [tools.md](docs/tools.md) |
 | `rebuild/` | Made by `tools/disassemble.py`, not in git: source that builds to KingSong's files |
 | `.venv/`, `.tools/` | Python environment; Ghidra, Java, jadx and the Arm toolchain. All can be recreated |

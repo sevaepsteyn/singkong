@@ -40,6 +40,8 @@ no hashes, so for a new file the manifest records the hash of what was downloade
 | Battery commands a phone can send; reaction to battery faults | `.venv/bin/python tools/battery_link.py` |
 | Run the tilt-back code of all 20 versions | `.venv/bin/python tools/emulate_tiltback.py` |
 | Run the readable Python model and check it | `.venv/bin/python tools/controller_model.py` |
+| Start a version from power-on and list the hardware registers it uses | `.venv/bin/python -m sim.probe 2.55 20000000` |
+| Run the tests of that probe | `.venv/bin/python -m unittest discover -s sim/tests -t .` |
 | Show a function | `.venv/bin/python tools/showfn.py analysis/controller/2.55 080183c0` |
 | Find uses of a variable | `.venv/bin/python tools/xref.py analysis/controller/2.55 LimitSpeed` |
 | Compare two versions | `.venv/bin/python tools/fndiff.py analysis/controller/2.54 analysis/controller/2.55` |
@@ -49,6 +51,8 @@ no hashes, so for a new file the manifest records the hash of what was downloade
 `analysis/controller/` has all 20 versions, but without `decompiled.c` and `listing.asm`: these are not in git, so run `run.sh` for a version before using `showfn.py`
 or `fndiff.py` on it. The two 2.48 builds are `2.48-db` and `2.48-B`. `fndiff.py` ignores addresses and
 variable names, so it shows where to look, not exact values; open the function with `showfn.py` to read those.
+
+The probe is the first step of a [simulator](simulator.md). That page says what it makes up. Run both commands from the top folder.
 
 `tools/restore_ram.py` is used by `run.sh`. It rebuilds the starting memory and the table of named parameters. In the decompiled controller
 code those names start with `p_`.
