@@ -193,6 +193,11 @@ manual was not opened for this, so read every "use" below as likely. No board wa
   register lists; their datasheets were not opened.
 - **Interrupts on after half a second:** converter (18), timer 1 update (25), the three serial lines (37, 39, 52) and their send
   transfers (12, 14, 59). The system tick comes 100 times a second.
+- **Which interrupt goes first.** The program gives each a priority from 0 (most urgent) to 15, and lets any more urgent one break
+  into a handler that is running. Timer 1 update: 0. Converter, serial 3 and serial 4: 1. Serial 1 and its send transfer (14): 2.
+  The send transfers of serial 3 and 4 (12, 59): 5. The task switch: 15, so it waits for all of them. The tick and the supervisor
+  call hold 0, the value after reset. Read from the interrupt controller's registers after half a second on the
+  [machine](../simulator.md#machine); the same in all 20 versions. The converter's handler is the one that runs the motor code.
 - **Handlers that exist but were not switched on in the first 4 seconds:** RTC, timer 5, timer 1 emergency stop, and four more transfers.
 - **PD2 is used,** so the chip has 64 pins or more.
 - **The chip-ID check does not stop the start.** With blank memory at `08008304`, the first-run function stores its sum there and clears
@@ -201,7 +206,8 @@ manual was not opened for this, so read every "use" below as likely. No board wa
 
 The probe leaves a great deal out: see [what is made up](../simulator.md#what-is-made-up). Above all, no interrupt except the tick
 is delivered and the motion sensor never answers, so the program does not get further than waiting for its sensor.
-`tools/verify.py` repeats the probe run for all 20 versions and checks the values in this table.
+`tools/verify.py` repeats the probe run for all 20 versions and checks the values in this table. It then starts all 20 on the
+simulator's own machine, written separately in JavaScript, which must give the same values.
 
 ## Where to find it in the code
 Addresses are for 2.55. Function names are not in the file. In the code, 4096 = 1°, 1000 = 1 km/h, 100 = 1 V and
@@ -249,3 +255,4 @@ The starting values of RAM hold 7 pointers into the program: see [rebuilding.md]
 - Which battery pack is on which serial line. Also, both lines start at 9,600 baud, while the battery's
   [changelog](../bms/changelog.md) says packs from 2.88 on talk at 115,200. Whether the controller changes the speed later was not traced.
 - The crystal's frequency: 8 MHz is assumed.
+- Whether the tick keeps priority 0, the most urgent. The program had not changed it after half a second on the simulator's machine.

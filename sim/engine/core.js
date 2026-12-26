@@ -6,6 +6,8 @@
 // Memory: flash and RAM live here. Every other address goes to the bus: bus.read(address, size) and bus.write(address, size, value),
 // with size 1, 2 or 4 bytes. Flash can be written like RAM; the chip's flash rules belong to the flash controller, not the core.
 // Interrupts: the core does not decide when one comes. Something outside calls enter(number) between two instructions.
+// To let that happen at the right moment, run() stops early when `attention` is set. The core sets it itself when the
+// program changes an interrupt mask, and tells `watch` about every handler that starts or ends.
 
 const FLASH = 0x08000000, FLASH_SIZE = 0x80000, RAM = 0x20000000, RAM_SIZE = 0x20000
 
@@ -20,6 +22,8 @@ export class Core {
   steps = 0                      // instructions run so far
   #other = 0                     // the stack pointer that is not in use: process stack while on the main stack, and the reverse
   #carry = 0                     // carry out of the last shift
+  attention = false              // set by anyone who changes what interrupt may come next: run() then stops after the instruction
+  watch = null                   // told when a handler starts and ends: watch.entered(number) and watch.returned(number)
   #marked = -1                   // address marked by an exclusive load, or -1: an exclusive store works only on a marked address
 
   constructor(bus) {
@@ -119,11 +123,12 @@ export class Core {
     this.#useProcessStack(0)
     this.ipsr = number; this.it = 0; this.#marked = -1
     r[15] = this.read32(this.vtor + 4 * number) & ~1
+    this.watch?.entered(number)
   }
 
   // Return from a handler: the special value names the stack, and the eight registers come back from it
   #leave(value) {
-    const r = this.r
+    const r = this.r, number = this.ipsr
     this.#useProcessStack(value & 4 ? 1 : 0)
     const sp = r[13]
     for (let i = 0; i < 4; i++) r[i] = this.read32(sp + 4 * i)
@@ -131,6 +136,7 @@ export class Core {
     const flags = this.read32(sp + 28)
     r[13] = sp + 32 + (flags >>> 9 & 1) * 4
     this.xpsr = flags
+    this.watch?.returned(number)
   }
 
   #setFlags(x) { this.n = x >>> 31; this.z = x >>> 30 & 1; this.c = x >>> 29 & 1; this.v = x >>> 28 & 1; this.q = x >>> 27 & 1 }
@@ -256,8 +262,12 @@ export class Core {
 
   // ---- one instruction ----------------------------------------------------------------------------------------------
 
-  // Run this many instructions
-  run(count) { for (let i = 0; i < count; i++) this.step() }
+  // Run this many instructions, or fewer if something asks for attention. Returns how many were run
+  run(count) {
+    let i = 0
+    while (i < count) { this.step(); i++; if (this.attention) break }
+    return i
+  }
 
   // Run one instruction
   step() {
@@ -409,6 +419,7 @@ export class Core {
         if ((hw & 0xFFE8) !== 0xB660) break
         if (hw & 2) this.primask = hw >> 4 & 1
         if (hw & 1) this.faultmask = hw >> 4 & 1
+        this.attention = true
         return
       case 10: {
         const m = r[hw >> 3 & 7], d = hw & 7
@@ -638,6 +649,7 @@ export class Core {
       else if (which === 19) this.faultmask = x & 1
       else if (which === 20) { if (this.ipsr === 0) this.#useProcessStack(x >> 1 & 1); this.control = this.control & 2 | x & 1 }
       else this.#unknown(pc, hw1, hw2)
+      if (which >= 16) this.attention = true
       return
     }
     if (hw1 === 0xF3EF) {                             // read a special register

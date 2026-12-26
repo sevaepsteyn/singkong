@@ -125,3 +125,35 @@ test('an address with nothing behind it is passed to the bus', () => {
   core.run(3)
   assert.deepEqual(log, [['r', 0x60000000, 4, 0]])
 })
+
+// Interrupts off, count to 50, interrupts on (sim/tests/test_exceptions.py has its assembly)
+const MASKED = hex(TABLE('00000000', '5b800008', '00000000') + '72b607484ff080510024002501600134322cfcd162b60134fde725467047000004ed00e0')
+
+test('a run stops early when something asks for attention, and says how far it got', () => {
+  const { core } = load(ALL)
+  core.bus.write = () => { core.attention = true }
+  assert.equal(core.run(100), 7)                            // the seventh instruction writes a register
+  assert.equal(core.steps, 7)
+  core.attention = false
+  assert.equal(core.run(3), 3)
+})
+
+test('changing an interrupt mask asks for attention: a waiting interrupt may now be due', () => {
+  const { core } = load(MASKED)
+  assert.equal(core.run(100), 1)                            // "interrupts off" is the first instruction
+  assert.equal(core.primask, 1)
+  core.attention = false
+  core.r[0] = 0x40; core.r[15] = BASE + 0x80; core.load(BASE + 0x80, hex('80f31188'))    // msr basepri, r0
+  assert.equal(core.run(100), 1)
+  assert.equal(core.basepri, 0x40)
+})
+
+test('the core tells its watcher when a handler starts and when it ends', () => {
+  const { core } = load(ALL)
+  const seen = []
+  core.watch = { entered: n => seen.push(['in', n, core.ipsr]), returned: n => seen.push(['out', n]) }
+  core.run(13)
+  assert.deepEqual(seen, [['in', 11, 11], ['out', 11]])
+  core.enter(15); core.run(2)
+  assert.deepEqual(seen.slice(2), [['in', 15, 15], ['out', 15]])
+})

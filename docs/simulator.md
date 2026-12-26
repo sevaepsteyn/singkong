@@ -3,11 +3,11 @@
 A plan, and its first step. The aim is to run KingSong's whole controller program in an emulator, against a simulated motor, battery,
 wheel and rider, so that findings such as [late tilt-back](controller/tilt-back.md) can be watched and tested as rides.
 
-**Only the first steps exist: the boot probe, the clock and the processor core.** There is no motor, battery, wheel or rider yet, and
-nothing here says how a real wheel behaves.
+**Only the first steps exist: the boot probe, the clock, the processor core and the machine that joins them.** The chip's parts are
+not modelled, and there is no motor, battery, wheel or rider yet. Nothing here says how a real wheel behaves.
 
 The simulator itself is written in JavaScript, in `sim/engine/`, so that it can run in a browser. It needs no packages; the tests run
-in Node.js 22 or newer. The probe stays in Python: it is the reference that the JavaScript processor core will be checked against.
+in Node.js 22 or newer. The probe stays in Python: it is the reference that the JavaScript code is checked against.
 
 ## Boot probe
 `sim/probe.py` starts a controller program from its reset address, as at power-on, and logs every hardware register it uses.
@@ -67,8 +67,8 @@ of the wheel with 20 timers at the motor interrupt's rate (3.2 million events) t
 
 ## Processor core
 `sim/engine/core.js` runs the program's instructions: an ARM Cortex-M3, one instruction at a time, with flash and RAM. Every other
-address goes to a "bus" that the chip's parts will sit behind. It starts and returns from interrupt handlers, but does not decide
-when an interrupt comes: that is the next piece. It has no floating point and no faults, and stops on an instruction it does not know.
+address goes to a "bus" that the chip's parts sit behind. It starts and returns from interrupt handlers, but does not decide
+when an interrupt comes: the [machine](#machine) does. It has no floating point and no faults, and stops on an instruction it does not know.
 
 It was written from memory of ARM's manual, so it is trusted only as far as it is checked. Unicorn is the reference, in two ways:
 
@@ -90,6 +90,41 @@ and idle code. The motor interrupt and the chip's parts will cost more, so it do
 Two more things about Unicorn 2.1.4 turned up. It keeps its translation of an instruction when the bytes are replaced, until told
 to forget it. And its instruction count does not count the "IT" instruction that starts a conditional group.
 
+## Machine
+`sim/engine/machine.js` joins the core to the clock, a bus and the interrupt controller. This is what the chip's parts will plug into:
+a part takes a range of addresses on the bus, sets events on the clock, and asks for its interrupt.
+
+| File | What it is |
+|---|---|
+| `system.js` | The interrupt controller and the tick timer. It decides which interrupt comes next by ARM's rules: asked for, switched on, not masked, and more urgent than every handler now running |
+| `bus.js` | Passes each address to the part that owns it. Also the Cortex-M3's bit-band addresses, and plain registers for parts not yet modelled |
+| `machine.js` | Runs the processor up to the next clock event, or until something changes which interrupt is due |
+| `controller.js` | KingSong's program on the machine, with the same six made-up answers as the probe |
+
+**What it does that the probe does not:** all interrupts, with priorities. A more urgent interrupt breaks into a handler; a less
+urgent one waits. The three mask registers and priority grouping work. An interrupt starts right after the instruction that asked
+for it or allowed it. The probe only looked at each branch.
+
+**How it is checked**
+- The interrupt rules have 15 tests of their own, written from memory of ARM's manual. Unicorn does not model these rules, so
+  there is no second opinion on them yet.
+- Small programs with known results, the same ones the probe is tested with, and one more where three interrupts of different
+  urgency meet.
+- KingSong's start-up. All 20 versions run 20 million instructions and leave the board set up as the probe found: pins, serial
+  speeds, timers, interrupts, the first bytes to the motion sensor. For 2.55, every one of the chip's registers ends with the same
+  value as in the probe. The two were written apart, in different languages, on different processor cores.
+- The new code was broken on purpose in 14 places. Tests caught 12. One of the other two showed a gap in the bit-band test, now
+  closed; the last changes no result and only makes the run a little slower.
+
+**What is still made up:** everything in the probe's list above, except that interrupts are now served properly. None of the chip's
+parts asks for one yet, so still only the tick, the task switch and the supervisor call happen. Also: starting and leaving a
+handler take no time (12 cycles each on the chip); the processor never sleeps; a fault or a restart request stops nothing.
+
+**Speed:** 70 to 110 million instructions a second for the whole machine on a laptop, depending on what else it is doing: two to
+three times the real chip. The test counts processor time and takes the quickest of the 20 runs, so that a busy computer does not fail it. Start-up and idle code only: the motor interrupt, 16,000 times a second, and the chip's parts are still to come.
+
+**Found on the way:** [which interrupt goes first](controller/reference.md#board-wiring) in KingSong's program.
+
 ## Plan
 Each step starts with a failing test. Expected values come from a formula, a datasheet, or KingSong's own code as these pages describe it.
 
@@ -97,7 +132,7 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 |---|---|---|
 | 0 | Boot probe: start the program, log its registers, find the board wiring | Done |
 | 1 | One clock counted in processor cycles; events in order; the same run twice gives the same result | Done |
-| 2 | The chip's core in JavaScript: every instruction, checked against Unicorn; then all interrupts with priorities, and the core, clock and bus joined into one machine | The instructions are done. Interrupts and the machine are next |
+| 2 | The chip's core in JavaScript: every instruction, checked against Unicorn; then all interrupts with priorities, and the core, clock and bus joined into one machine | Done |
 | 3 | The chip parts the probe showed are used: PWM timer, converters, transfers, serial lines, SPI, flash, watchdog | |
 | 4 | Motion sensor, batteries, display and phone as simple devices; the program reaches "ready" | |
 | 5 | Motor and battery, checked against formulas | |
@@ -107,8 +142,10 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 | 9 | Turning and falling sideways | |
 
 ## Not known
-- Whether plain JavaScript is fast enough for a ride. The core alone is about 2.5 times faster than the chip on start-up code. If the
-  whole machine is not, the processor core moves to WebAssembly and nothing else changes.
+- Whether plain JavaScript is fast enough for a ride. The machine is two to three times as fast as the chip on start-up code, with no chip
+  parts and no motor interrupt. If it is too slow with them, the processor core moves to WebAssembly and nothing else changes.
+- Whether the interrupt rules are right where KingSong's start-up does not use them. Nothing but our own tests checks them.
+- Why the program leaves the tick at the most urgent priority. It may set it later than the first half second.
 - The motor's and the current sensors' real values. Until they are measured, a simulated ride can show what the program does with
   made-up inputs, not what a wheel does.
 

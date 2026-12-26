@@ -44,6 +44,7 @@ no hashes, so for a new file the manifest records the hash of what was downloade
 | Start a version from power-on and list the hardware registers it uses | `.venv/bin/python -m sim.probe 2.55 20000000` |
 | Run the tests of that probe | `.venv/bin/python -m unittest discover -s sim/tests -t .` |
 | Run the tests of the simulator's JavaScript engine (needs Node.js 22 or newer) | `node --test sim/engine/test/` |
+| Only start all 20 versions on the JavaScript machine and compare with the probe | `node --test sim/engine/test/controller.test.js` |
 | Record a version's start for the JavaScript core to repeat, then repeat it | `.venv/bin/python -m sim.trace 2.55 20000000 /tmp/t.jsonl`, then `node sim/engine/lockstep.js firmware/controller/KS-S16Pt_v255-decrypted.bin /tmp/t.jsonl` |
 | Make single-instruction cases with Unicorn, then run them in the JavaScript core | `.venv/bin/python -m sim.fuzz 300 1 /tmp/cases.jsonl`, then `node sim/engine/fuzz.js /tmp/cases.jsonl` |
 | Show a function | `.venv/bin/python tools/showfn.py analysis/controller/2.55 080183c0` |
