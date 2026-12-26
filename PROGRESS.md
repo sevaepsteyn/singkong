@@ -14,13 +14,17 @@ A feasibility study, not an implementation: could the simulated wheel speak real
 4. Timing: what a simulator slower than real time does to a live link.
 5. A recommendation, the smallest experiment, what needs the owner's approval, what is not known.
 
-## Being done now (2026-12-26 13:57)
-Step 1: reading KingSong's two app versions (decompiled, in the main folder, read only) for the service, the name filter,
-the packet size and what the app does on connecting. Steps 2 and 3 (the web) come next.
+## Being done now (2026-12-26 14:06)
+Writing `docs/bluetooth-feasibility.md` from the notes below, then the sources, the README link and the link check.
 
 ## Done
-- Read `docs/app.md`, `docs/updates.md`, the Bluetooth parts of `docs/controller/reference.md` and `docs/simulator.md`,
-  and `sim/engine/serial.js` and `board.js`.
+- Step 1. Read this repository's pages and both versions of KingSong's app (service `FFE0`, characteristic `FFE1`, the name
+  filter, what is sent on connecting). Ran controller 2.55 in the simulator in Node and watched serial line 1: the controller
+  asks a separate Bluetooth module for its name and sets it to `KSN-S16P-`; status messages start only after a phone's command;
+  about 375 bytes a second; a command must arrive whole.
+- Steps 2 and 3. Opened the Web Bluetooth specification, MDN, Chrome's page, Apple's CoreBluetooth pages, WheelLog's source,
+  bless, bleno, Bumble, NimBLE. A web page cannot be a Bluetooth device; a helper program or a radio board is needed.
+  WheelLog wants an exact list of services, which a Mac may not be able to show.
 
 ## Next
 Steps 2 to 5, then the page, the sources, a link from the README, and the document-link check.
