@@ -6,8 +6,11 @@ This file is about the branch `bluetooth` only (worktree `worktrees/bluetooth`).
 A feasibility study, not an implementation: could the simulated wheel speak real Bluetooth, so that a real phone app
 (KingSong's own, or WheelLog, EUC World, DarknessBot) connects to it as if it were a wheel?
 
-## Being done now (2026-12-26 14:23)
-Nothing. The study is finished and waits for the owner to read it and decide on the experiment.
+## Being done now (2026-12-26 14:31)
+The owner approved the first experiment ("start the swift helper") and has an iPhone to test from. Building it in
+`sim/bluetooth/`: a recording of the wheel's messages made by the simulator, the replay logic with its test (no radio needed),
+then the Swift helper that advertises `KSN-S16P-SIM` with `FFE0`/`FFE1`. Then: build it, start it once to see that it
+advertises, stop it, and write the owner's steps for an iPhone.
 
 ## Done
 - The page: [docs/bluetooth-feasibility.md](docs/bluetooth-feasibility.md), commit `14f717d`. Answer: feasible, but not from the
