@@ -16,6 +16,7 @@ export class Pins extends Part {
   #lock = 0
   #outside = new Array(16).fill(null)                    // what the board drives each pin to: 0, 1 or null for nothing
   #watchers = new Map()          // pin -> { run, level }
+  #listeners = new Map()         // pin -> run: told when the board changes the pin
 
   // low, high: the two setting registers after reset, if not all floating inputs
   constructor({ low = 0x44444444, high = 0x44444444 } = {}) { super(); this.#low = low >>> 0; this.#high = high >>> 0 }
@@ -35,7 +36,14 @@ export class Pins extends Part {
   }
 
   // The board drives a pin to 0 or 1, or lets go of it with null
-  drive(pin, level) { this.#outside[pin] = level }
+  drive(pin, level) {
+    const before = this.level(pin)
+    this.#outside[pin] = level
+    if (this.level(pin) !== before) this.#listeners.get(pin)?.(this.level(pin))
+  }
+
+  // Call run(level) whenever the board changes the level on this pin: the wiring to a part of the chip that uses the pin
+  sense(pin, run) { this.#listeners.set(pin, run) }
 
   // Call run(level) whenever the program changes the level of this pin as an output
   watch(pin, run) { this.#watchers.set(pin, { run, level: this.#driven(pin) ? this.level(pin) : null }) }

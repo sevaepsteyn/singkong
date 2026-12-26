@@ -190,3 +190,43 @@ test('counting up only, mode 2 rises when the count reaches the compare value', 
   t.clock.advance(2500)
   assert.deepEqual(edges, [250, 1250, 2250])
 })
+
+// As KingSong sets up timer 3 for the Hall sensors: the three inputs combined, every change restarts the count, and the count
+// before the restart is kept (manual, 14.3.18). One count is 401 cycles
+function hall(t) {
+  t.set(PSC, 400); t.set(ARR, 0xF500); t.set(CR2, 0x80); t.set(0x08, 0x44); t.set(CCMR1, 0xF3); t.set(CCER, 3); t.set(EGR, 1); t.set(SR, 0)
+  t.set(CR1, 5)
+}
+
+test('Hall mode: a change on the inputs keeps the count so far and starts the count again', () => {
+  const t = setup()
+  hall(t)
+  t.clock.advance(401 * 1000 + 50); t.timer.edge()
+  assert.deepEqual([t.get(CNT), t.get(SR)], [0, 2])         // "captured" is set; no update flag, as the program chose
+  assert.equal(t.get(CCR1), 1000)
+  assert.equal(t.get(SR), 0)                                // reading the kept count clears "captured"
+  t.clock.advance(401 * 1000 + 50 + 401 * 250); t.timer.edge()
+  assert.equal(t.get(CCR1), 250)
+  assert.deepEqual(t.asked, [])
+})
+
+test('Hall mode: a count that was not read before the next change sets "missed"', () => {
+  const t = setup()
+  hall(t)
+  t.clock.advance(5000); t.timer.edge(); t.clock.advance(9010); t.timer.edge()
+  assert.equal(t.get(SR), 0x202)
+  assert.equal(t.get(CCR1), 10)
+})
+
+test('Hall mode: with no change the count runs to the top and sets the update flag', () => {
+  const t = setup()
+  hall(t)
+  t.clock.advance(401 * 0xF501)
+  assert.deepEqual([t.get(SR), t.get(CNT)], [1, 0])
+})
+
+test('a change on the inputs does nothing to a timer that is not set to follow them', () => {
+  const t = setup()
+  motor(t); t.clock.advance(100); t.timer.edge()
+  assert.deepEqual([t.get(CNT), t.get(SR)], [100, 0])
+})

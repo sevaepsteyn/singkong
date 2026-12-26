@@ -9,7 +9,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { controller, PLAIN_ANSWERS as ANSWERS, EFFECTS, BASE } from '../controller.js'
+import { controller, PLAIN_ANSWERS as ANSWERS, PLAIN_EFFECTS as EFFECTS, BASE } from '../controller.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..'), FIRMWARE = join(ROOT, 'firmware/controller'), PYTHON = join(ROOT, '.venv/bin/python')
 const files = existsSync(FIRMWARE) ? readdirSync(FIRMWARE).filter(f => f.endsWith('-decrypted.bin')).sort() : []

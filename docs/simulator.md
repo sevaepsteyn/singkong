@@ -3,8 +3,8 @@
 A plan, and its first step. The aim is to run KingSong's whole controller program in an emulator, against a simulated motor, battery,
 wheel and rider, so that findings such as [late tilt-back](controller/tilt-back.md) can be watched and tested as rides.
 
-**Only the first steps exist: the boot probe, the clock, the processor core, the machine that joins them, and the first parts of
-the chip.** There is no motor, battery, wheel or rider yet. Nothing here says how a real wheel behaves.
+**Only the first steps exist: the boot probe, the clock, the processor core, the machine that joins them, and the parts of the
+chip that KingSong's program uses.** There is no motor, battery, wheel or rider yet. Nothing here says how a real wheel behaves.
 
 The simulator itself is written in JavaScript, in `sim/engine/`, so that it can run in a browser. It needs no packages; the tests run
 in Node.js 22 or newer. The probe stays in Python: it is the reference that the JavaScript code is checked against.
@@ -138,6 +138,8 @@ stand in for the rest. Done so far:
 | `serial.js` | Serial lines 1, 3 and 4 | Bytes out and in at the set speed, through transfers or one at a time, with "line idle" after a message |
 | `spi.js` | SPI bus 1 | A byte out and a byte back, at the set clock |
 | `watchdog.js` | The watchdog | Counts down on its own clock once started, and stops the machine when it runs out: restarting is not modelled |
+| `flash.js` | The flash controller | Unlocking with the two keys, writing half-words to blank places, erasing a page, each with its time and flags. A write that breaks the rules is refused and counted |
+| `timer.js` again | Timer 3, the Hall timer | A change on a Hall pin keeps the count so far and starts the count again |
 
 With these, KingSong's program gets what it set up: [one current measurement in every PWM period](controller/reference.md#board-wiring),
 with the interrupt that runs its motor code, and converter 1's nine inputs in its table in memory. The inputs are numbers that a
@@ -150,14 +152,16 @@ program sends can be seen, and nothing answers.
   1,600 timer interrupts (1,200 before 2.42), the two current results must be inputs 3 and 2, and the nine levels given to
   converter 1 must be in the program's table, in the order the program asked for.
 - The same 20 runs check the newer parts: the pins end up set as the probe found, the motion sensor gets the same first bytes,
-  each pair with its select pin low, and both battery lines send the same 60 bytes at 9,600 baud.
-- The parts were broken on purpose in 46 places. Tests caught 45. The one miss showed that no test used a transfer with
+  each pair with its select pin low, and both battery lines send the same 60 bytes at 9,600 baud. On a blank chip the program
+  erases its six settings pages and writes its first settings with no write refused. A change on a Hall pin is seen by timer 3.
+- The parts were broken on purpose in 60 places. Tests caught 59. The one miss showed that no test used a transfer with
   different sizes on its two sides; one was added.
 
 **Where the knowledge comes from:** the chip's manual, ST's RM0008 ([31] in [sources.md](sources.md#chip-documents)). The parts
 were first written from memory and then checked against it: the converter's timing, lists, triggers and result formats, the
 transfer controller's registers and which part uses which channel, and the timer's counting and PWM modes. All held. The pins,
-the serial lines, SPI and the watchdog were written with the manual open. The manual
+the serial lines, SPI, the watchdog and the Hall mode were written with the manual open, and flash with ST's flash programming
+manual ([32]). The manual
 also settled where the timer's update falls, and why: see the [controller reference](controller/reference.md#board-wiring).
 Not every sentence of those chapters was compared, and the chip is only likely to be of this family.
 
@@ -165,9 +169,12 @@ Not every sentence of those chapters was compared, and the chip is only likely t
 - The levels of the analogue inputs: all at half unless a test sets them.
 - Calibrating a converter takes no time. A transfer takes no time.
 - With no device on the SPI bus every byte reads 0, so the program still waits for its motion sensor. It never serves the
-  watchdog while it waits, so the machine stops after 4.9 s of the wheel's time. The watchdog's clock is exact here; on the chip
+  watchdog while it waits, so the machine stops after about 5 s of the wheel's time. The watchdog's clock is exact here; on the chip
   it is a rough one.
 - The serial lines have no parity, noise or framing errors.
+- How long flash takes: 55 millionths of a second for a half-word and 30 thousandths for a page, picked inside the range
+  remembered from the chip's datasheet, which was not opened. Flash starts blank, as on a chip that has never run.
+- Nothing drives the Hall pins yet.
 - A part asks for its interrupt once. On the chip the request stays until the program clears the part's flag, so a handler that
   forgot to clear it would run again at once. KingSong's handlers clear their flags.
 - The timer's outputs are not drawn as edges: the part of the time an output is high is worked out when asked for.
@@ -177,8 +184,8 @@ Not every sentence of those chapters was compared, and the chip is only likely t
 **Speed:** about 100 million instructions a second with 16,000 current measurements and 16,000 timer interrupts a second, close to
 three times the real chip. The motor code that runs in the interrupt is the code for a wheel standing still with its motor off.
 
-**Still plain registers:** flash, the Hall timer and the clock set-up, with three made-up answers left: the clocks are ready at
-once, the chosen clock is in use, and flash is never busy and erases a page when asked.
+**Still plain registers:** the clock set-up, with the two made-up answers that are left: the clocks are ready at once, and the
+chosen clock is in use. Also the few registers the program only touches once: pin remapping, power control and the backup area.
 
 ## Plan
 Each step starts with a failing test. Expected values come from a formula, a datasheet, or KingSong's own code as these pages describe it.
@@ -188,7 +195,7 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 | 0 | Boot probe: start the program, log its registers, find the board wiring | Done |
 | 1 | One clock counted in processor cycles; events in order; the same run twice gives the same result | Done |
 | 2 | The chip's core in JavaScript: every instruction, checked against Unicorn; then all interrupts with priorities, and the core, clock and bus joined into one machine | Done |
-| 3 | The chip parts the probe showed are used: PWM timer, converters, transfers, serial lines, SPI, flash, watchdog | Done: timer 1, the converters, the transfers, the pins, the serial lines, SPI and the watchdog. Next: flash and the Hall timer |
+| 3 | The chip parts the probe showed are used: PWM timer, converters, transfers, serial lines, SPI, flash, watchdog | Done |
 | 4 | Motion sensor, batteries, display and phone as simple devices; the program reaches "ready" | |
 | 5 | Motor and battery, checked against formulas | |
 | 6 | Wheel and rider, forwards and backwards only; the program balances a rider | |

@@ -1,5 +1,5 @@
 // KingSong's controller programs on the machine with the modelled parts of the chip: the motor timer, the two converters, the
-// transfer controllers, the pins, the serial lines, the SPI bus and the watchdog. What must come out is known from the program's
+// transfer controllers, the pins, the serial lines, the SPI bus, the watchdog, flash and the Hall timer. What must come out is known from the program's
 // own settings (docs/controller/reference.md, "Board wiring"): one current measurement and one timer interrupt in every PWM
 // period, converter 1's nine inputs copied to memory, and the same pins and first bytes to the motion sensor as in the probe.
 // Needs the decrypted controller files.
@@ -14,7 +14,7 @@ import { controller, ANSWERS, EFFECTS, BASE } from '../controller.js'
 const FIRMWARE = join(dirname(fileURLToPath(import.meta.url)), '../../../firmware/controller')
 const files = existsSync(FIRMWARE) ? readdirSync(FIRMWARE).filter(f => f.endsWith('-decrypted.bin')).sort() : []
 const skip = files.length !== 20 && 'needs the controller files'
-const STEPS = 20_000_000, MORE = 3_600_000                  // 0.56 s to start, then exactly 0.1 s more
+const STEPS = 30_000_000, MORE = 3_600_000                  // 0.83 s to start, then exactly 0.1 s more
 const CONVERTER = 16 + 18, TIMER = 16 + 25                  // the two interrupts, as the machine counts them
 const INPUTS = [9, 8, 0, 15, 11, 13, 17, 10, 16]            // converter 1's list
 const level = n => 0.03 + n * 0.05                          // a different level for every input
@@ -23,7 +23,7 @@ const level = n => 0.03 + n * 0.05                          // a different level
 function boot(file) {
   const machine = controller(readFileSync(join(FIRMWARE, file)))
   for (let n = 0; n < 18; n++) machine.analog[n] = level(n)
-  const { timer1, converter2, transfers1, pinsA, pinsB, pinsC, pinsD, serial1, serial3, serial4, spi1, watchdog } = machine.parts
+  const { timer1, timer3, converter2, transfers1, pinsA, pinsB, pinsC, pinsD, serial1, serial3, serial4, spi1, watchdog, flash } = machine.parts
   const at = (part, offset) => part.read(part.base + offset, 4), hex = value => value.toString(16).padStart(8, '0')
   const lines = { bluetooth: [], pack3: [], pack4: [] }, sensor = [], select = []
   serial1.sent = byte => lines.bluetooth.push([machine.clock.now, byte])
@@ -31,6 +31,9 @@ function boot(file) {
   serial4.sent = byte => lines.pack4.push([machine.clock.now, byte])
   spi1.exchange = byte => { sensor.push([byte, pinsA.level(4)]); return 0 }
   pinsA.watch(4, level => select.push(level))
+  const erased = [], written = [], program = flash.program.bind(flash), order = flash.write.bind(flash)
+  flash.program = (address, size, value) => { written.push(address); program(address, size, value) }
+  flash.write = (address, size, value) => { if ((address & 0xFF) === 0x10 && value & 0x40) erased.push(at(flash, 0x14)); order(address, size, value) }
   const started = process.cpuUsage().user
   machine.run(STEPS)
   const before = [machine.taken[CONVERTER], machine.taken[TIMER]]
@@ -41,7 +44,8 @@ function boot(file) {
     converter: machine.taken[CONVERTER] - before[0], timer: machine.taken[TIMER] - before[1], total: [machine.taken[CONVERTER], machine.taken[TIMER]],
     top: at(timer1, 0x2C), currents: [at(converter2, 0x3C), at(converter2, 0x40)],
     copied: INPUTS.map((_, k) => machine.core.read16(table + 2 * k)),
-    lines, sensor, select, served: watchdog.served, stopped: machine.stopped,
+    lines, sensor, select, served: watchdog.served, stopped: machine.stopped, erased, written, refused: flash.refused, flashLocked: at(flash, 0x10),
+    hall: (() => { const before = at(timer3, 0x24); pinsC.drive(6, 1); return [before > 0, at(timer3, 0x10) & 2, at(timer3, 0x34) === before, at(timer3, 0x24) <= 1] })(),
     pins: { 'A low': hex(at(pinsA, 0)), 'A high': hex(at(pinsA, 4)), 'B low': hex(at(pinsB, 0)), 'B high': hex(at(pinsB, 4)), 'C low': hex(at(pinsC, 0)), 'C high': hex(at(pinsC, 4)), 'D low': hex(at(pinsD, 0)) },
     used: [...machine.registers.used].sort(), handler: machine.core.read32(BASE + 4 * CONVERTER) & ~1,
   }
@@ -108,6 +112,18 @@ test('with no motion sensor the program never serves the watchdog, which would r
   assert.equal(fresh.stopped, 'watchdog')
   assert.ok(started > 0 && Math.abs(fresh.clock.now - started - 2778 * 64 * 1800) <= 2, `started ${started}, stopped ${fresh.clock.now}`)
   assert.equal(dog.served, 1)
+})
+
+test('on a blank chip the program erases its six settings pages and writes a few half-words, all by the rules', { skip }, () => {
+  for (const b of all()) {
+    assert.deepEqual([b.version, b.erased], [b.version, [0x0803B000, 0x0803B800, 0x0803E000, 0x0803E800, 0x0803F000, 0x0803F800]])
+    assert.deepEqual([b.version, b.refused, b.flashLocked], [b.version, 0, 0x80])                // nothing refused, and locked again when done
+    assert.ok(b.written.length > 10 && b.written.every(a => (a >= 0x0803B000 && a < 0x08040000) || (a >= 0x08008300 && a < 0x08008308)), `${b.version}: ${b.written.map(a => a.toString(16))}`)
+  }
+})
+
+test('a change on a Hall pin keeps timer 3\'s count and starts it again', { skip }, () => {
+  for (const b of all()) assert.deepEqual([b.version, b.hall], [b.version, [true, 2, true, true]])
 })
 
 test('with the motor interrupts running the machine is still faster than the real chip', { skip }, () => {

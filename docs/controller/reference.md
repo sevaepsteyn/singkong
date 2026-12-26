@@ -185,7 +185,7 @@ manual was opened later, for the parts the simulator models; read every "use" be
 | Outputs | PA12, PB8, PD2 | PD2 is set high | Not known |
 | Input | PC13 | Pulled down | Not known |
 | Watchdog | | Restarts the chip if not served for about 4.4 s. Its clock is a rough one: the chip's manual allows 3 to 6 s for this setting | |
-| Flash | | Six 2 KB pages from `0803B000` to `0803FFFF` are erased when the chip is new | Saved settings. So the chip has at least 256 KB of flash |
+| Flash | | Six 2 KB pages are erased when the chip is new: `0803B000`, `0803B800` and the four from `0803E000` to `0803FFFF`. The program then writes a few half-words (27 in 2.55), follows the chip's rules for flash, and locks flash again | Saved settings. So the chip has at least 256 KB of flash |
 
 - **Motion sensor.** The program reads the sensor's ID from register `75`. For ID `47` it sets registers `11`, `4E`, `50` and `4F`; for any other
   ID it sets `6B`, `19`, `1A`, `1C`, `1B` and `38`. It then checks that the ID reads the same again and is not zero (`0800c160`).
@@ -196,10 +196,10 @@ manual was opened later, for the parts the simulator models; read every "use" be
 - **If the motion sensor does not answer, the chip likely restarts every few seconds.** The program waits for the sensor and
   never serves the watchdog while it waits: the only reload is the one before the watchdog is started. Run on the simulator's
   machine with no sensor on the bus: the watchdog ran out 4.44 s after it was started, in 2.55; the other 19 versions also did
-  not serve it in their first 0.66 s. What the wheel shows while this happens was not looked at.
-- **Each battery line sends 60 bytes 0.43 s after power-on:** three times eleven `FF` then nine `00`, at 9,600 baud, 62 ms in
-  all. The same in all 20 versions, on both lines at once. Likely a signal to wake the packs; the battery's code was not
-  checked for it. The Bluetooth line sends nothing in the first 0.66 s.
+  not serve it in their first 0.9 s. What the wheel shows while this happens was not looked at.
+- **Each battery line sends 60 bytes about 0.6 s after power-on:** three times eleven `FF` then nine `00`, at 9,600 baud, 62 ms in
+  all. The 0.6 s is for a new chip, which first spends about 0.2 s erasing its settings pages; that time is an estimate. The same in all 20 versions, on both lines at once. Likely a signal to wake the packs; the battery's code was not
+  checked for it. The Bluetooth line sends nothing in the first 0.9 s.
 - **When the currents are measured.** Timer 1's fourth output is set to compare at 2,249, one count below the top, and its rising
   edge starts converter 2. With the PWM mode the program chooses, the three phase outputs are low around the top of the count, so
   the currents are measured in the middle of that low time. Each of the two inputs takes 26 periods of the converter's 12 MHz

@@ -4,7 +4,8 @@
 // no floating point, no DSP instructions, no faults. An instruction it does not know stops the run with an error.
 //
 // Memory: flash and RAM live here. Every other address goes to the bus: bus.read(address, size) and bus.write(address, size, value),
-// with size 1, 2 or 4 bytes. Flash can be written like RAM; the chip's flash rules belong to the flash controller, not the core.
+// with size 1, 2 or 4 bytes. Flash can be written like RAM, unless a flash guard is set: the chip's flash rules belong to the
+// flash controller, not the core.
 // Interrupts: the core does not decide when one comes. Something outside calls enter(number) between two instructions.
 // To let that happen at the right moment, run() stops early when `attention` is set. The core sets it itself when the
 // program changes an interrupt mask, and tells `watch` about every handler that starts or ends.
@@ -23,6 +24,7 @@ export class Core {
   #other = 0                     // the stack pointer that is not in use: process stack while on the main stack, and the reverse
   #carry = 0                     // carry out of the last shift
   attention = false              // set by anyone who changes what interrupt may come next: run() then stops after the instruction
+  flashGuard = null              // if set, every write to flash by the program goes to flashGuard(address, size, value) instead
   watch = null                   // told when a handler starts and ends: watch.entered(number) and watch.returned(number)
   #marked = -1                   // address marked by an exclusive load, or -1: an exclusive store works only on a marked address
 
@@ -32,8 +34,13 @@ export class Core {
     new Uint8Array(this.flash.buffer).fill(0xFF)
   }
 
-  // Copy bytes into flash or RAM
-  load(address, bytes) { for (let i = 0; i < bytes.length; i++) this.write8(address + i, bytes[i]) }
+  // Copy bytes into flash or RAM from outside the program: no flash guard is asked
+  load(address, bytes) {
+    const guard = this.flashGuard
+    this.flashGuard = null
+    for (let i = 0; i < bytes.length; i++) this.write8(address + i, bytes[i])
+    this.flashGuard = guard
+  }
 
   // Start as after power-on, with the program whose table of handlers is at this address
   reset(table) {
@@ -68,21 +75,21 @@ export class Core {
   write8(a, v) {
     a >>>= 0
     let o = (a - RAM) >>> 0; if (o < RAM_SIZE) return this.ram.setUint8(o, v)
-    o = (a - FLASH) >>> 0; if (o < FLASH_SIZE) return this.flash.setUint8(o, v)
+    o = (a - FLASH) >>> 0; if (o < FLASH_SIZE) return this.flashGuard ? this.flashGuard(a, 1, v & 0xFF) : this.flash.setUint8(o, v)
     this.bus.write(a, 1, v & 0xFF)
   }
 
   write16(a, v) {
     a >>>= 0
     let o = (a - RAM) >>> 0; if (o < RAM_SIZE - 1) return this.ram.setUint16(o, v, true)
-    o = (a - FLASH) >>> 0; if (o < FLASH_SIZE - 1) return this.flash.setUint16(o, v, true)
+    o = (a - FLASH) >>> 0; if (o < FLASH_SIZE - 1) return this.flashGuard ? this.flashGuard(a, 2, v & 0xFFFF) : this.flash.setUint16(o, v, true)
     this.bus.write(a, 2, v & 0xFFFF)
   }
 
   write32(a, v) {
     a >>>= 0
     let o = (a - RAM) >>> 0; if (o < RAM_SIZE - 3) return this.ram.setUint32(o, v, true)
-    o = (a - FLASH) >>> 0; if (o < FLASH_SIZE - 3) return this.flash.setUint32(o, v, true)
+    o = (a - FLASH) >>> 0; if (o < FLASH_SIZE - 3) return this.flashGuard ? this.flashGuard(a, 4, v >>> 0) : this.flash.setUint32(o, v, true)
     this.bus.write(a, 4, v >>> 0)
   }
 

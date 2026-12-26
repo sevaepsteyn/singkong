@@ -1,6 +1,6 @@
 // The S16 Pro controller on the machine: KingSong's program, and what it needs from its chip in order to start.
 // The chip's parts that are modelled sit at their addresses: the motor timer, the two converters, the two transfer
-// controllers, the pins, the three serial lines, the SPI bus and the watchdog. Plain registers stand in for the rest, with the made-up answers of ANSWERS, each with the reason it is needed.
+// controllers, the pins, the three serial lines, the SPI bus, the watchdog, flash and the Hall timer. Plain registers stand in for the rest, with the made-up answers of ANSWERS, each with the reason it is needed.
 // They go away one by one as parts are modelled. sim/controller.py has the same answers for the probe, which models no part.
 
 import { Machine } from './machine.js'
@@ -12,6 +12,7 @@ import { Pins } from './pins.js'
 import { Serial } from './serial.js'
 import { Spi } from './spi.js'
 import { Watchdog } from './watchdog.js'
+import { Flash } from './flash.js'
 
 export const BASE = 0x8008000                        // where the controller program sits in the chip
 const FLASH_ADDRESS = 0x40022014, PAGE = 0x800
@@ -37,10 +38,11 @@ const flashErase = (value, machine) => {
 // SPI status: always ready to send (bit 1) and always holding a received byte (bit 0). The byte itself reads as 0: no sensor is modelled
 const spiReady = value => value | 3
 
-export const ANSWERS = { 0x40021000: clocksReady, 0x40021004: clockChosen, 0x4002200C: flashIdle }
-// Needed as well when the converters and the SPI bus are plain registers too
-export const PLAIN_ANSWERS = { ...ANSWERS, 0x40012408: calibrated, 0x40012808: calibrated, 0x40013008: spiReady }
-export const EFFECTS = { 0x40022010: flashErase }
+export const ANSWERS = { 0x40021000: clocksReady, 0x40021004: clockChosen }
+// Needed as well when flash, the converters and the SPI bus are plain registers too
+export const PLAIN_ANSWERS = { ...ANSWERS, 0x4002200C: flashIdle, 0x40012408: calibrated, 0x40012808: calibrated, 0x40013008: spiReady }
+export const EFFECTS = {}
+export const PLAIN_EFFECTS = { 0x40022010: flashErase }
 
 // Values after reset, from the chip's manual (RM0008): every pin is a floating input (4), except the debug pins PA13-15 and PB3-4.
 // With these the pin settings can be read back: a pin the program never sets up keeps its 4
@@ -58,7 +60,7 @@ const HZ = 72_000_000                                // processor cycles a secon
 // machine.analog[n] is the level of converter input n, from 0 (0 V) to 1 (the reference voltage): all start at half
 export function controller(image, more = {}) {
   const machine = new Machine(), { bus, clock, system } = machine
-  const registers = machine.registers = new Registers({ answers: { ...(more.plain ? PLAIN_ANSWERS : ANSWERS), ...more.answers }, effects: { ...EFFECTS, ...more.effects }, start: START })
+  const registers = machine.registers = new Registers({ answers: { ...(more.plain ? PLAIN_ANSWERS : ANSWERS), ...more.answers }, effects: { ...(more.plain ? PLAIN_EFFECTS : EFFECTS), ...more.effects }, start: START })
   registers.machine = machine
   bus.rest(0x40000000, 0x30000, registers)
   bus.add(0x1FFFF000, 0x1000, new Registers())                   // the chip's identity and flash size: all 0 here
@@ -95,7 +97,15 @@ export function controller(image, more = {}) {
     const watchdog = new Watchdog({ clock, hz: HZ })
     bus.add(0x40003000, 0x400, watchdog)
     watchdog.expired = () => machine.stop('watchdog')
-    machine.parts = { timer1, converter1, converter2, transfers1, transfers2, pinsA, pinsB, pinsC, pinsD, serial1, serial3, serial4, spi1, watchdog }
+    // Flash: the core hands its writes to flash addresses to the controller
+    const flash = new Flash({ clock, memory: machine.core, hz: HZ })
+    bus.add(0x40022000, 0x400, flash)
+    machine.core.flashGuard = (address, size, value) => flash.program(address, size, value)
+    // Timer 3 follows the Hall sensors on pins C6, C7 and C8: any change on one of them is a change on its trigger input
+    const timer3 = new Timer({ clock, system, update: 29, plain: true })
+    bus.add(0x40000400, 0x400, timer3)
+    for (const pin of [6, 7, 8]) pinsC.sense(pin, () => timer3.edge())
+    machine.parts = { timer1, timer3, converter1, converter2, transfers1, transfers2, pinsA, pinsB, pinsC, pinsD, serial1, serial3, serial4, spi1, watchdog, flash }
   }
   machine.load(BASE, image); machine.reset(BASE)
   return machine

@@ -4,7 +4,9 @@
 // every timer when the buses are set as KingSong sets them.
 //
 // The count is not stepped. It is worked out from the time when asked for, and one clock event is set for the next turn-round.
-// A part can watch an output for its rising edge. Not here: counting down only, input capture, compare interrupts, one-pulse mode, the emergency-stop input, and following
+// A part can watch an output for its rising edge. For Hall sensors there is edge(): with the timer set to restart on its
+// trigger input and to keep the count on channel 1, as KingSong sets timer 3, each change of the sensors keeps the count so
+// far and starts the count again (manual, 14.3.18). Not here: counting down only, other input capture, compare interrupts, one-pulse mode, the emergency-stop input, and following
 // another timer or the Hall inputs. The divider and the top value take effect when written, not at the next update.
 // The outputs are not drawn as edges. duty(n) gives the part of the time output n is high, which is what a motor model needs.
 // The repeat count is buffered: the counter behind it starts at 0 and takes the written value only at an update. So with a
@@ -14,7 +16,7 @@
 
 import { Part } from './bus.js'
 
-const CR1 = 0x00, CR2 = 0x04, DIER = 0x0C, SR = 0x10, EGR = 0x14, CCMR1 = 0x18, CCMR2 = 0x1C, CCER = 0x20, CNT = 0x24, PSC = 0x28, ARR = 0x2C, RCR = 0x30, CCR1 = 0x34, CCR4 = 0x40, BDTR = 0x44
+const CR1 = 0x00, CR2 = 0x04, SMCR = 0x08, DIER = 0x0C, SR = 0x10, EGR = 0x14, CCMR1 = 0x18, CCMR2 = 0x1C, CCER = 0x20, CNT = 0x24, PSC = 0x28, ARR = 0x2C, RCR = 0x30, CCR1 = 0x34, CCR4 = 0x40, BDTR = 0x44
 
 export class Timer extends Part {
   trigger = null                 // called when the trigger output fires: the wiring to another part
@@ -95,6 +97,20 @@ export class Timer extends Part {
     watched.event = this.clock.at(this.#since + counts * this.#tick(), () => { watched.event = null; watched.run(); this.#settle(); this.#planEdge(n) })
   }
 
+  // A change on the timer's trigger input: for timer 3 that is any change on its three Hall inputs. It counts only when
+  // the timer is set to restart on its trigger (mode 4) with the combined, both-edges input as the trigger (source 4)
+  edge() {
+    const r = this.#r
+    if ((r[SMCR >> 2] & 0x77) !== 0x44) return
+    if ((r[CCMR1 >> 2] & 3) === 3 && r[CCER >> 2] & 1) {     // channel 1 keeps the count
+      r[SR >> 2] |= r[SR >> 2] & 2 ? 0x200 : 2               // "captured", or "missed" if the last one was not read
+      r[CCR1 >> 2] = this.#count()
+    }
+    this.#phase = 0; this.#since = this.clock.now
+    if (!(r[CR1 >> 2] & 4)) r[SR >> 2] |= 1                   // the restart is an update, but its flag can be switched off
+    this.#plan()
+  }
+
   // The update event: buffered values take effect, the flag is set, and the interrupt and the trigger go out if chosen
   #update() {
     const r = this.#r
@@ -123,6 +139,7 @@ export class Timer extends Part {
 
   get(offset) {
     if (offset === CNT) return this.#count()
+    if (offset === CCR1 && this.#r[CCMR1 >> 2] & 3) this.#r[SR >> 2] &= ~2          // reading a kept count clears "captured"
     return this.#r[offset >> 2] ?? 0
   }
 

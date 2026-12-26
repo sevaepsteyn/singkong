@@ -157,3 +157,14 @@ test('the core tells its watcher when a handler starts and when it ends', () => 
   core.enter(15); core.run(2)
   assert.deepEqual(seen.slice(2), [['in', 15, 15], ['out', 15]])
 })
+
+test('a write to flash goes to the flash guard, if there is one; loading a program does not', () => {
+  const { core } = load(hex('0010002009800008' + '0148' + '0080' + 'fee7' + 'fee7' + '00f00308'))    // r0 = 0x0803F000; strh r0, [r0]; b .
+  const seen = []
+  core.flashGuard = (address, size, value) => seen.push([address, size, value])
+  core.run(3)
+  assert.deepEqual(seen, [[0x0803F000, 2, 0xF000]])
+  assert.equal(core.read16(0x0803F000), 0xFFFF)
+  core.load(0x0803F000, [0x34, 0x12])
+  assert.equal(core.read16(0x0803F000), 0x1234)
+})

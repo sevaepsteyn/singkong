@@ -48,3 +48,10 @@ test('the setting of a pin can be read, and the lock register keeps what was wri
   t.set(CRH, 0x4444444B); t.set(LCKR, 0x10700)
   assert.deepEqual([t.pins.mode(8), t.pins.mode(9), t.get(LCKR)], [0xB, 4, 0x10700])
 })
+
+test('a listener is told when the board changes the level on a pin', () => {
+  const t = setup(), seen = []
+  t.pins.sense(6, level => seen.push(level))
+  t.pins.drive(6, 1); t.pins.drive(6, 1); t.pins.drive(6, 0); t.pins.drive(7, 1); t.pins.drive(6, null)
+  assert.deepEqual(seen, [1, 0])
+})
