@@ -376,8 +376,14 @@ Step 8 of the plan. `sim/record.mjs` runs rides and writes them to `sim/web/ride
   amber when turning). The rules are the ones read in the display program ([overview](display/overview.md)); the digits,
   the padlock and the riding and standing colours are our own, and music mode and the moving effects are left out. Which
   turning bit is the left side is not known; the first is drawn on the left. A recorded ride does not hold these messages.
-- **Headlight:** a switch of the page (on, off, or on when the sky is dark), with a pool of light on the road. It is not
-  the controller's doing: which pin drives the real headlight is not known.
+- **Headlight:** the controller's own doing. The page shows the brightness the program gives timer 4's fourth output
+  ([reference](controller/reference.md#the-headlight)), with a pool of light on the road. A short press of the power button
+  steps through on, half, off. The light sensor follows the time of day with two made-up levels, dark and bright, so in
+  the automatic mode the light comes on at night.
+- **Chart:** a recorded ride whole, or the last minute of a live one, from the same readings.
+- **Sound:** off until the Sound button is pressed. A beep for each time the beeper's pin goes high, and the browser's own
+  voice for a voice message. Both are stand-ins: the beeper's pitch is not known, and the wheel's speech is not in
+  KingSong's programs, so the voice says the message's number and what it is for.
 - **Suspension:** `engine/suspension.js` is one spring and one damper between the wheel and everything on it, with hard
   stops: stiffness, preload, and separate damping going in and coming out, each with a slider, and a smooth, bumpy or rough
   road. `test/suspension.test.js` checks it against hand-worked results (the sag, the period of the bounce, the stops).

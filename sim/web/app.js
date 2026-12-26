@@ -6,6 +6,8 @@ import { available, bytes, parts } from './firmware.js'
 import { dots, lights } from './screen.js'
 import { sky } from './sky.js'
 import { Meter } from './meter.js'
+import { History } from './history.js'
+import { spoken, Heard, Speaker } from './sound.js'
 import { Suspension, SPRUNG } from '../engine/suspension.js'
 
 const $ = id => document.getElementById(id)
@@ -137,7 +139,7 @@ function showDisplay(shown, rows, strips) {
   $('shown-text').textContent = !live ? 'A recorded ride does not hold what the display was told. Start a ride to see it.'
     : !shown ? (state.powered === false ? 'Switched off.' : 'No message from the controller yet.')
     : `Screen: ${SCREENS[shown.screen] ?? 'riding'}. ${shown.kmh} km/h, ${shown.volts} V, ${shown.amps} A, batteries ${shown.battery.join(' and ')} %.` +
-      (shown.voice ? ` Voice message ${shown.voice}.` : '') + (shown.error ? ` Error ${shown.error}.` : '') + (flags.length ? ` Flags: ${flags.join(', ')}.` : '')
+      (shown.voice ? ` Voice: ${spoken(shown.voice)}` : '') + (shown.error ? ` Error ${shown.error}.` : '') + (flags.length ? ` Flags: ${flags.join(', ')}.` : '')
 }
 
 // ---- the suspension --------------------------------------------------------------------------------------------------------
@@ -159,29 +161,38 @@ const showSprings = readout('spring-list', [
 
 // ---- the scene -------------------------------------------------------------------------------------------------------------
 
+// What the wheel's light sensor is given for the time of day, as a part of its full reading. Made-up levels: the program
+// lights the headlight in its automatic mode below about 0.27 and puts it out above about 0.32
+const daylight = () => sky(Number($('hour').value)).dark ? 0.05 : 0.6
 const setHour = () => { scene.hour = Number($('hour').value); const h = Math.floor(scene.hour) % 24, m = Math.round(scene.hour % 1 * 60)
   $('hour-value').textContent = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
-  document.querySelector('.dusk').style.opacity = 1 - 0.7 * sky(scene.hour).light }
+  document.querySelector('.dusk').style.opacity = 1 - 0.7 * sky(scene.hour).light
+  live?.worker.postMessage({ daylight: daylight() }) }
 $('hour').addEventListener('input', setHour); setHour()
 
 const CHARTS = [['kmh', 'Speed, km/h', '#ffb86b', 1], ['pitch', 'Pedals tilted, °', '#8ad7ff', DEGREES], ['amps', 'Battery current, A', '#ff7a8a', 1]]
 
-// Three small line charts of the ride, one above the other, with a line at the moment being shown
+const history = new History(60)                   // the last minute of a live ride, for the chart
+
+// Three small line charts of the ride, one above the other, with a line at the moment being shown: a recorded ride whole,
+// or the last minute of a live one
 function drawChart() {
+  const series = live ? history : recording, now = live ? history.start + history.duration : time
   const canvas = $('chart'), c = canvas.getContext('2d'), wide = canvas.width, high = canvas.height / CHARTS.length
   c.clearRect(0, 0, canvas.width, canvas.height)
-  if (!recording) return
+  if (!series || series.length < 2) return
+  const start = series.start ?? 0
   c.font = '22px system-ui, sans-serif'
   CHARTS.forEach(([field, title, colour, factor], k) => {
-    let [low, top] = recording.range(field).map(x => x * factor); low = Math.min(low, 0); top = Math.max(top, 0); if (top - low < 1e-9) top = low + 1
-    const x = t => 10 + t / recording.duration * (wide - 20), y = value => k * high + high - 14 - (value * factor - low) / (top - low) * (high - 50)
+    let [low, top] = series.range(field).map(x => x * factor); low = Math.min(low, 0); top = Math.max(top, 0); if (top - low < 1e-9) top = low + 1
+    const x = t => 10 + (t - start) / series.duration * (wide - 20), y = value => k * high + high - 14 - (value * factor - low) / (top - low) * (high - 50)
     c.strokeStyle = '#ffffff30'; c.lineWidth = 1; c.beginPath(); c.moveTo(10, y(0)); c.lineTo(wide - 10, y(0)); c.stroke()
     c.strokeStyle = colour; c.lineWidth = 3; c.beginPath()
-    for (let i = 0; i < recording.length; i++) { const row = recording.row(i); i ? c.lineTo(x(row.time), y(row[field])) : c.moveTo(x(row.time), y(row[field])) }
+    for (let i = 0; i < series.length; i++) { const row = series.row(i); i ? c.lineTo(x(row.time), y(row[field])) : c.moveTo(x(row.time), y(row[field])) }
     c.stroke()
     c.fillStyle = '#fff9f0c0'; c.fillText(`${title}   ${low.toFixed(0)} to ${top.toFixed(0)}`, 12, k * high + 26)
   })
-  c.strokeStyle = '#fff9f0'; c.lineWidth = 2; c.beginPath(); const at = 10 + time / recording.duration * (wide - 20); c.moveTo(at, 0); c.lineTo(at, canvas.height); c.stroke()
+  c.strokeStyle = '#fff9f0'; c.lineWidth = 2; c.beginPath(); const at = 10 + (now - start) / series.duration * (wide - 20); c.moveTo(at, 0); c.lineTo(at, canvas.height); c.stroke()
 }
 
 // ---- the bar at the bottom ---------------------------------------------------------------------------------------------
@@ -215,17 +226,19 @@ function startLive(name, firmware) {
   for (const button of document.querySelectorAll('#ride-list button')) button.classList.remove('on')
   $('scrub').value = 0; $('clock').textContent = ''
   const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
-  live = { worker, lean: 0, tip: 0 }; pace.clear(); for (const id of ['power', 'lift']) $(id).classList.remove('held')
+  live = { worker, lean: 0, tip: 0 }; pace.clear(); history.clear(); for (const id of ['power', 'lift']) $(id).classList.remove('held')
   $('subtitle').textContent = `Live · ${name}`
   worker.onmessage = ({ data }) => {
     if (data.say) { $('live-state').textContent = data.say; banner(data.busy ? data.say : null) }
     if (data.state) {
       state = data.state
-      pace.add(performance.now() / 1000, state.time)
+      pace.add(performance.now() / 1000, state.time); history.add(state)
+      const fresh = heard.take({ beeps: state.beeps, voice: state.shown?.voice })
+      if (speaker) { if (fresh.beeps) speaker.beep(fresh.beeps); if (fresh.voice) speaker.say(fresh.voice) }
     }
   }
   worker.onerror = error => { $('live-state').textContent = `It stopped: ${error.message}`; banner(null) }
-  worker.postMessage({ firmware, parts: chosenParts(), suspension: Object.fromEntries(SETTINGS.map(([name]) => [name, sprung[name]])), road: $('road').value })
+  worker.postMessage({ firmware, parts: chosenParts(), suspension: Object.fromEntries(SETTINGS.map(([name]) => [name, sprung[name]])), road: $('road').value, daylight: daylight() })
 }
 $('firmware').addEventListener('change', async e => { const file = e.target.files[0]; if (file) startLive(file.name, new Uint8Array(await file.arrayBuffer())) })
 $('ride').addEventListener('click', async () => { const option = $('version').selectedOptions[0]; if (option) startLive(option.textContent, await bytes(option.value)) })
@@ -253,12 +266,16 @@ function hold(id, message) {
 }
 const press = hold('power', 'button'), lift = hold('lift', 'lifted')
 $('stand').addEventListener('click', () => { if (live) { live.lean = 0; live.tip = 0; live.worker.postMessage({ stand: true }) } })
-const HEADLIGHTS = ['auto', 'on', 'off']
+
+// Sound: off until the button is pressed, as browsers ask. Beeps for the beeper's pin, the browser's voice for the messages
+let speaker = null
+const heard = new Heard()
+$('sound').addEventListener('click', () => { if (speaker) { speaker.close(); speaker = null } else { speaker = new Speaker(); speaker.beep() } $('sound').classList.toggle('on', Boolean(speaker)) })
 
 addEventListener('keydown', e => {
   if (!live || e.target.closest?.('input, select')) return
   const key = e.key.toLowerCase()
-  if (!e.repeat) { keys.add(key); if (key === 'p') press(true); if (key === 'l') lift(true); if (key === 'h') $('headlight').value = HEADLIGHTS[(HEADLIGHTS.indexOf($('headlight').value) + 1) % 3] }
+  if (!e.repeat) { keys.add(key); if (key === 'p') press(true); if (key === 'l') lift(true) }
   if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) e.preventDefault()
 })
 addEventListener('keyup', e => { const key = e.key.toLowerCase(); keys.delete(key); if (key === 'p') press(false); if (key === 'l') lift(false) })
@@ -285,16 +302,16 @@ function frame(now) {
     if (playing) { time += seconds * rate; if (time >= recording.duration) { time = recording.duration; playing = false } }
     state = { rise: sprung.travel - sprung.sag, ...recording.at(time) }
     $('scrub').value = time / recording.duration * 1000; $('clock').textContent = `${time.toFixed(1)} s`
-    if (!$('charts').hidden) drawChart()
   }
   document.querySelector('footer').hidden = !recording             // the bar is for recorded rides only
   $('play').textContent = playing ? '❚❚' : '▶'
   frames.add(now / 1000, ++pictures)
-  // the display and the lights follow the controller's last message; the headlight is the page's own switch
+  // the display and the lights follow the controller's last message, the headlight its timer output
   const shown = live ? state.shown ?? null : null, rows = dots(shown, scene.time), strips = lights(shown, scene.time)
   scene.shown = rows; scene.lights = strips; scene.braking = Boolean(shown?.braking)
-  scene.headlight = (!live || state.powered === true) && ($('headlight').value === 'on' || $('headlight').value === 'auto' && sky(scene.hour).dark)
+  scene.headlight = live ? state.headlight ?? 0 : 0
   showReadings(); showPace()
+  if (!$('charts').hidden) drawChart()
   if (!$('speed').hidden) showSpeed()
   if (!$('springs').hidden) showSprings()
   if (!$('shown').hidden) showDisplay(shown, rows, strips)

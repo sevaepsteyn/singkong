@@ -5,6 +5,8 @@ import assert from 'node:assert/strict'
 import { dots, text, lights } from '../screen.js'
 import { sky } from '../sky.js'
 import { Meter } from '../meter.js'
+import { History } from '../history.js'
+import { spoken, Heard } from '../sound.js'
 import { parts, pose, RADIUS } from '../model.js'
 import { apply, multiply } from '../matrix.js'
 
@@ -127,4 +129,29 @@ test('the model has light strips on both sides, a display on top, and the slider
   assert.ok(apply(find('left strip').place, [0, 0, 0])[2] < -0.1 && apply(find('right strip').place, [0, 0, 0])[2] > 0.1)
   // the slider still reaches into the shell with the suspension fully out
   const reach = apply(multiply(pose().fork, find('left slider').place), [0, 0.3, 0])[1]; assert.ok(reach > RADIUS + 0.25)
+})
+
+test('the history keeps the last minute of a live ride for the chart, and gives rows and ranges as a recording does', () => {
+  const history = new History(60)
+  assert.deepEqual([history.length, history.duration, history.range('kmh')], [0, 0, [0, 0]])
+  for (let t = 0; t <= 100; t += 0.5) history.add({ time: t, kmh: t / 10, pitch: -t })
+  assert.deepEqual([history.start, history.duration, history.length], [40, 60, 121])
+  assert.deepEqual(history.row(0), { time: 40, kmh: 4, pitch: -40 }); assert.deepEqual(history.range('kmh'), [4, 10]); assert.deepEqual(history.range('pitch'), [-100, -40])
+  history.add({ time: 100.01, kmh: 99 }); assert.equal(history.length, 121)                 // too soon after the last row: left out
+  history.clear(); assert.equal(history.length, 0)
+})
+
+test('a voice message is spoken as its number and what it is for, and an unknown one as its number alone', () => {
+  assert.match(spoken(11), /^Message 11\. .*speed/); assert.match(spoken(23), /light/i); assert.equal(spoken(99), 'Message 99.')
+})
+
+test('new beeps and voice messages are told apart from old ones', () => {
+  const heard = new Heard()
+  assert.deepEqual(heard.take({ beeps: 0, voice: 0 }), { beeps: 0, voice: 0 })
+  assert.deepEqual(heard.take({ beeps: 2, voice: 11 }), { beeps: 2, voice: 11 })
+  assert.deepEqual(heard.take({ beeps: 2, voice: 11 }), { beeps: 0, voice: 0 })             // the same message still showing
+  assert.deepEqual(heard.take({ beeps: 3, voice: 0 }), { beeps: 1, voice: 0 })
+  assert.deepEqual(heard.take({ beeps: 3, voice: 11 }), { beeps: 0, voice: 11 })            // the same number again after a gap
+  assert.deepEqual(heard.take({ beeps: 0, voice: 0 }), { beeps: 0, voice: 0 })              // a new power-on counts from 0
+  assert.deepEqual(heard.take({ beeps: 1 }), { beeps: 1, voice: 0 })
 })
