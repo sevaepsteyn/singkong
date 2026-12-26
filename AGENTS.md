@@ -54,6 +54,16 @@ All sources are in [docs/sources.md](docs/sources.md), numbered.
 - Controller units: 4096 = 1°, 1000 = 1 km/h, 100 = 1 V, 30,000 = full motor drive.
 - `emulate_tiltback.py` and `battery_link.py` show how to run a single function in the emulator. `sim/probe.py` runs a whole controller program from power-on: see [docs/simulator.md](docs/simulator.md).
 
+## Test first
+Prefer to write the test before the code, in every language here.
+
+- Write a test that fails for the right reason, then the least code that makes it pass, then tidy up with the test still passing.
+- Take expected values from somewhere other than the code under test: a formula worked by hand, a datasheet, KingSong's program run
+  in the emulator, or a recorded run. Say in the test where the value comes from.
+- For a fix, first write the test that shows the fault.
+- A change that should not alter behaviour, such as a speed-up, needs no new test, but the existing ones must pass unchanged.
+- If something cannot be tested here, such as how the page looks in a browser, say so where you report the work.
+
 ## Style
 - Python: standard library plus the packages pinned in `requirements.txt`. Explain each function with a short comment.
 - JavaScript (`sim/engine/`): no packages, so that it runs in a browser as it is. Tests use Node's own runner. Write the failing test first.
