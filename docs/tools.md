@@ -90,6 +90,21 @@ The simulator's engine tests take about 4,400 s of processor time and the Python
 20-version rides. The old script ran five checks at once, and its engine check ran three test files at once with nine worker threads each,
 so one run could have more than 30 threads busy on 10 processors, and three runs at once about 100.
 
+**How long a run takes now.** Measured on the same computer and day, with other agents at work (load 5 to 26):
+
+| Run | Time |
+|---|---|
+| Every check, nothing remembered, 5 of 10 processors (the default) | 19.6 minutes |
+| Every check, nothing remembered, `--jobs 8` | 13.1 minutes |
+| Every check again, nothing changed | 1 to 3 seconds |
+| `--changed` after a change to pages only | 1 to 2 seconds |
+| One engine test of all 20 versions, such as `verify.py turning` | 1.5 to 2.4 minutes |
+| The old script, every check, about 30 threads busy | about 8 minutes |
+
+A run with nothing remembered is slower than the old script was, because it keeps fewer processors busy: the work is the same,
+about 4,500 s of processor time. The gain is that such a run is now rare, and that two of them never run at once. On a quiet
+computer, `--jobs 8` brings it close to the old time.
+
 ## Firmware files
 | Task | Command |
 |---|---|

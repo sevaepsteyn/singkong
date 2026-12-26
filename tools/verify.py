@@ -16,7 +16,7 @@ the firmware, the analysis files, and the versions of Python, its packages and N
 verify-cache/ in git's own folder, which all worktrees share. The quick checks (files, links, packages) always run.
 
 Only one run with heavy checks goes on at a time on this computer, in any worktree: the others wait for it, and say whose
-run they wait for. With nothing remembered, a full run takes about 20 minutes on 5 of 10 processors; see docs/tools.md.
+run they wait for. With nothing remembered, a full run takes about 20 minutes on 5 of 10 processors and 13 on 8; see docs/tools.md.
 
 Works offline and changes nothing in the project. Exits with 1 if any check fails.
 Setup, including how to get the firmware, is in docs/tools.md.
