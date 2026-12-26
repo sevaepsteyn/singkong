@@ -34,7 +34,7 @@ test('an instruction the core does not know is reported, not thrown', () => {
   assert.match(check([['made up', 'ffffffff', 1, before, after, []]])[0], /not known/)
 })
 
-test('every kind of Cortex-M3 instruction gives the same result as Unicorn', { skip: !existsSync(PYTHON) && 'needs .venv' }, () => {
+test('every kind of Cortex-M3 instruction gives the same result as Unicorn, in step() and translated', { skip: !existsSync(PYTHON) && 'needs .venv' }, () => {
   const folder = mkdtempSync(join(tmpdir(), 'fuzz-')), file = join(folder, 'cases.jsonl')
   try {
     execFileSync(PYTHON, ['-m', 'sim.fuzz', '300', '1', file], { cwd: ROOT })
@@ -42,5 +42,9 @@ test('every kind of Cortex-M3 instruction gives the same result as Unicorn', { s
     const kinds = new Set(cases.map(c => c[0].replace(/^it; /, '').split(' ')[0].replace(/\.w$/, '')))
     assert.ok(cases.length > 29_000 && kinds.size >= 110, `${cases.length} cases of ${kinds.size} kinds`)
     assert.deepEqual(check(cases).slice(0, 5), [])
+    // and the same cases through the functions that translate.js makes of them
+    const made = { count: 0 }
+    assert.deepEqual(check(cases, true, made).slice(0, 5), [])
+    assert.ok(made.count > 20_000, `only ${made.count} cases were translated`)
   } finally { rmSync(folder, { recursive: true }) }
 })

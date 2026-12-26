@@ -37,8 +37,10 @@ export class Clock {
 
   // The time of the next event, or Infinity. The processor may run up to here without missing anything
   next() {
-    this.#drop()
-    return this.#heap.length ? this.#heap[0].time : Infinity
+    const heap = this.#heap
+    if (heap.length === 0) return Infinity
+    if (heap[0].cancelled) { this.#drop(); return heap.length ? heap[0].time : Infinity }
+    return heap[0].time
   }
 
   // Move the clock to this time, firing every event due on the way. During an event, now is that event's time
