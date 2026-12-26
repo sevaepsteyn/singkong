@@ -148,10 +148,25 @@ class Passes(Case):
         again = L.Passes(self.root / 'cache')
         self.assertIsNotNone(again.passed('a', 'k1')); self.assertIsNotNone(again.passed('b', 'k2'))
 
-    def test_a_damaged_file_is_treated_as_empty(self):
-        (self.root / 'cache').mkdir(); (self.root / 'cache/passed.json').write_text('{not json')
-        store = L.Passes(self.root / 'cache'); self.assertIsNone(store.passed('check', 'k1'))
+    def test_a_damaged_file_is_treated_as_no_pass(self):
+        store = L.Passes(self.root / 'cache'); store.record('check', 'k1', 1)
+        for f in (self.root / 'cache').iterdir(): f.write_text('{not json')
+        self.assertIsNone(L.Passes(self.root / 'cache').passed('check', 'k1')); self.assertEqual(store.seconds('check'), 0)
         store.record('check', 'k1', 1); self.assertIsNotNone(L.Passes(self.root / 'cache').passed('check', 'k1'))
+
+    def test_each_check_has_its_own_file_whatever_its_name(self):
+        store = L.Passes(self.root / 'cache'); store.record('a/b: c', 'k1', 1); store.record('a/b: d', 'k2', 1)
+        self.assertEqual(len(list((self.root / 'cache').iterdir())), 2)
+        self.assertIsNotNone(store.passed('a/b: c', 'k1')); self.assertIsNone(store.passed('a/b: c', 'k2'))
+
+
+class Sources(unittest.TestCase):
+    def test_the_mark_of_a_function_changes_with_its_text_only(self):
+        def one(): return 1
+        def two(): return 2
+        self.assertEqual(L.source_mark([one, two]), L.source_mark([one, two]))
+        self.assertNotEqual(L.source_mark([one]), L.source_mark([two]))
+        self.assertNotEqual(L.source_mark([one]), L.source_mark([one, two]))
 
 
 class Turns(unittest.TestCase):

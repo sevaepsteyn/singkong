@@ -41,12 +41,14 @@ can be read, that the JavaScript no test loads can be read, and the tests of `ve
 a second. If a changed file is on no check's list, such as `.gitignore`, every check runs.
 
 **Passes are remembered.** A check that passed is not run again while everything on its list has the same bytes, and Python,
-its packages, Node.js and the assembler are the same. The list of passes is in `.verify-cache/`, which git ignores; each worktree
-has its own. Delete the folder, or give `--no-cache`, to run everything again. Failures are never remembered. To share the passes
-between worktrees, set `KS_VERIFY_CACHE` to one folder for all of them.
+its packages, Node.js and the assembler are the same. Of `verify.py` itself only the functions that carry out the check count,
+so a change elsewhere in it does not start everything again. The passes are in `verify-cache/` in git's own folder (`.git/` of the
+main folder), which all worktrees share and which is never committed: a check that passed on a branch is not repeated on main
+after the merge if the files are the same. Give `--no-cache` to run everything again. Failures are never remembered.
+`KS_VERIFY_CACHE` names another folder.
 
 **One heavy run at a time.** A full run, and any run with a check that starts several processes, first takes a lock that all
-worktrees on the computer share (`verify.lock` in the shared git folder). If another run holds it, the new one says whose it is
+worktrees on the computer share (`verify.lock`, also in git's own folder). If another run holds it, the new one says whose it is
 and waits. The system frees the lock when the run ends, however it ends. A run with only quick or single-process checks does not wait.
 Start the long engine tests through `verify.py`, for example `verify.py limits`, so that they take their turn.
 

@@ -23,6 +23,3 @@ ghidra.log
 
 # Other projects cloned for study. Not shared here: each keeps its own licence
 /3rdparty/
-
-# Passes that tools/verify.py remembers, so that it need not repeat them
-/.verify-cache/

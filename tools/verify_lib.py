@@ -2,13 +2,13 @@
 
 - which files a check needs: a script and every script it imports or names (python_needs, js_needs, expand, covers)
 - which checks a change calls for (changed, select)
-- when an earlier pass may be used again: a key made from the bytes of everything the check needs (Hashes, Passes)
+- when an earlier pass may be used again: a key made from the bytes of everything the check needs (Hashes, source_mark, Passes)
 - how many checks run at once (limit, width, fitting)
 - the lock that keeps two heavy runs on one computer apart (Lock)
 
 Paths are given from the top of the project, with '/'. A path that ends in '/' means every file in that folder.
 """
-import ast, fcntl, hashlib, json, os, pathlib, re, subprocess, time
+import ast, fcntl, hashlib, inspect, json, os, pathlib, re, subprocess, time
 
 SKIP = {'__pycache__', '.DS_Store'}
 
@@ -124,34 +124,43 @@ class Hashes:
         return h.hexdigest()
 
 
-# The checks that passed, each with the key it passed with, kept in passed.json in a folder git ignores
+# The text of some functions as one short mark. It is part of a check's key, so that a change to the function that runs
+# a check makes the check run again, while a change elsewhere in the same script does not
+def source_mark(functions):
+    return hashlib.sha256(json.dumps([inspect.getsource(f) for f in functions]).encode()).hexdigest()[:16]
+
+
+# The checks that passed, each with the key it passed with: one small file for each check, in a folder that git does not
+# track. Runs in different worktrees may share the folder: a key is made from the bytes of files, not from where they are
 class Passes:
     def __init__(self, folder):
-        self.file = pathlib.Path(folder) / 'passed.json'; self.all = self.read()
+        self.folder = pathlib.Path(folder)
 
-    # What the file holds now; nothing if it is missing or damaged
-    def read(self):
-        try: found = json.loads(self.file.read_text())
-        except (OSError, ValueError): return {}
-        return found if isinstance(found, dict) else {}
+    # The file for one check, named by a hash of the check's name, which may hold any characters
+    def file(self, name):
+        return self.folder / (hashlib.sha256(name.encode()).hexdigest()[:20] + '.json')
+
+    # What is remembered of a check: {'name', 'key', 'seconds', 'when'}, or None if nothing, or if the file is damaged
+    def read(self, name):
+        try: r = json.loads(self.file(name).read_text())
+        except (OSError, ValueError): return None
+        return r if isinstance(r, dict) and r.get('name') == name else None
 
     # The record of the pass with this key, or None
     def passed(self, name, key):
-        r = self.all.get(name)
-        return r if isinstance(r, dict) and r.get('key') == key else None
+        r = self.read(name)
+        return r if r and r.get('key') == key else None
 
     # How long the check took when it last passed [s], 0 if it never did
     def seconds(self, name):
-        r = self.all.get(name)
-        return r.get('seconds', 0) if isinstance(r, dict) else 0
+        return (self.read(name) or {}).get('seconds', 0)
 
     # Remember a pass. The file is written whole and then moved into place, so that a run that is stopped cannot leave half of it
     def record(self, name, key, seconds):
-        self.all = {**self.all, **self.read()}        # another run may have added passes since this one read the file
-        self.all[name] = {'key': key, 'seconds': round(seconds, 1), 'when': time.strftime('%Y-%m-%d %H:%M')}
-        self.file.parent.mkdir(parents=True, exist_ok=True)
-        part = self.file.with_name(f'passed.{os.getpid()}.part')
-        part.write_text(json.dumps(self.all, indent=1, sort_keys=True)); os.replace(part, self.file)
+        self.folder.mkdir(parents=True, exist_ok=True)
+        part = self.file(name).with_suffix(f'.{os.getpid()}.part')
+        part.write_text(json.dumps({'name': name, 'key': key, 'seconds': round(seconds, 1), 'when': time.strftime('%Y-%m-%d %H:%M')}))
+        os.replace(part, self.file(name))
 
 
 # How many processors a run may keep busy: the option, else the KS_VERIFY_JOBS setting, else half of them. At least 1

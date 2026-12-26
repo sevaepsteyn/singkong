@@ -13,10 +13,10 @@ Options: --since BRANCH   with --changed: compare with this branch or commit and
 
 A check that passed is not run again while everything it reads is the same: its own script and the scripts that one uses,
 the firmware, the analysis files, and the versions of Python, its packages and Node.js. The passes are kept in
-.verify-cache/, which git ignores. The quick checks (files, links, packages) always run.
+verify-cache/ in git's own folder, which all worktrees share. The quick checks (files, links, packages) always run.
 
 Only one run with heavy checks goes on at a time on this computer, in any worktree: the others wait for it, and say whose
-run they wait for. A full run of everything takes about four minutes on a quiet computer; see docs/tools.md.
+run they wait for. With nothing remembered, a full run takes about 20 minutes on 5 of 10 processors; see docs/tools.md.
 
 Works offline and changes nothing in the project. Exits with 1 if any check fails.
 Setup, including how to get the firmware, is in docs/tools.md.
@@ -169,15 +169,21 @@ def rebuilding():
 
 # One check: its name, the function that runs it, the files it reads (see verify_lib.py), how many processes or threads it
 # starts, and whether it is one of the quick ones. Quick checks always run, are never taken from an earlier pass, and
-# need no lock. `about` names the programs the check runs with, which are part of its key
+# need no lock. A check's key is made from the files it reads, from `about`, which names the programs it runs with and what
+# it is called with, and from the text of the functions in `code`, which are the ones in this script that carry it out.
+# This script is on every check's list, so that `--changed` runs everything after a change to it; but only those functions
+# are part of the key, so that a change elsewhere in this script does not make every check run again
 class Check:
-    def __init__(self, name, run, needs, starts=1, quick=False, about=''):
-        self.name, self.run, self.needs, self.starts, self.quick, self.about = name, run, sorted(set(needs)), starts, quick, about
+    def __init__(self, name, run, needs, starts=1, quick=False, about='', code=()):
+        self.name, self.run, self.needs, self.starts, self.quick = name, run, sorted(set(needs)), starts, quick
+        self.about = f'{about} {L.source_mark(code)} {PARTS} {APP} {DATA}'
+        self.keyed = [n for n in self.needs if n not in OWN]
 
 
 # What every check's result may depend on: this script, the pinned packages, and for all but the quick checks the firmware
 # and the analysis files. That is more than most checks read; these files change seldom, and too much is the safe side
-COMMON = ['tools/verify.py', 'tools/verify_lib.py', 'requirements.txt']
+OWN = ['tools/verify.py', 'tools/verify_lib.py']
+COMMON = [*OWN, 'requirements.txt']
 DATA = ['firmware/', 'analysis/']
 
 
@@ -201,9 +207,9 @@ def checks(jobs):
     py = python_about()
     # a check that runs one of the tools: it reads that script, every script that one uses, and the firmware and analysis
     def tool(name, script, *args, starts=1, more=(), about=''):
-        return Check(name, lambda: run(script, *args), [*L.python_needs(R, [f'tools/{script}']), *DATA, *COMMON, *more], starts, about=py + about)
+        return Check(name, lambda: run(script, *args), [*L.python_needs(R, [f'tools/{script}']), *DATA, *COMMON, *more], starts, about=f'{py}{about} {script} {args}', code=[run])
     def made(name, fn, entries, starts=1, more=(), about=''):
-        return Check(name, fn, [*L.python_needs(R, entries), *DATA, *COMMON, *more], starts, about=py + about)
+        return Check(name, fn, [*L.python_needs(R, entries), *DATA, *COMMON, *more], starts, about=py + about, code=[fn, run])
     scripts = sorted(p.relative_to(R).as_posix() for d in ('tools', 'sim') for p in (R / d).glob('**/*.py'))
     pages = sorted(p.name for p in R.glob('*.md'))
     all_ = [
@@ -252,7 +258,7 @@ def engine_checks(jobs, py, scripts):
             if prefix: needs += other('sim/web')
             if '.venv' in text: needs += probe
             starts = jobs if re.search(r"import \{[^}]*\beach\b[^}]*\} from '\./versions\.js'", text) else 6 if 'sim.trace' in text else 1
-            found.append(Check(f'Simulator engine: {prefix}{p.name.removesuffix(".test.js")}', lambda file=file: engine(file, jobs), needs, starts, about=f'{py} node {node}'))
+            found.append(Check(f'Simulator engine: {prefix}{p.name.removesuffix(".test.js")}', lambda file=file: engine(file, jobs), needs, starts, about=f'{py} node {node} {file}', code=[engine]))
     # the files that no test loads, such as the page's own script, get the one check that can be made without a browser
     loaded = {n for c in found for n in c.needs}
     rest = sorted(q.relative_to(R).as_posix() for q in (R / 'sim').glob('**/*') if q.suffix in ('.js', '.mjs') and q.relative_to(R).as_posix() not in loaded)
@@ -282,10 +288,11 @@ def run_checks(todo, jobs, last, done):
                 done(running.pop(j), *j.result())
 
 
-# The lock file: in the folder that all of this project's worktrees share, or the temporary folder if git cannot say
-def lock_path():
+# The folder for the lock and the remembered passes: git's own folder, which all of this project's worktrees share and
+# which is never committed. If git cannot say where it is, a folder in the computer's temporary folder
+def shared():
     r = subprocess.run(['git', 'rev-parse', '--git-common-dir'], cwd=R, capture_output=True, text=True)
-    return (R / r.stdout.strip()).resolve() / 'verify.lock' if r.returncode == 0 else pathlib.Path(tempfile.gettempdir()) / 'kingsong-verify.lock'
+    return (R / r.stdout.strip()).resolve() if r.returncode == 0 else pathlib.Path(tempfile.gettempdir()) / 'kingsong-verify'
 
 
 # The checks to run for the command's words: (the chosen checks, a line that says why)
@@ -325,8 +332,8 @@ def main():
     chosen, why = choose(all_, args)
 
     # the checks that passed before with the same files are not run again
-    passes, hashes = L.Passes(os.environ.get('KS_VERIFY_CACHE') or R / '.verify-cache'), L.Hashes(R)
-    keys = {c.name: hashes.key(c.name, c.needs, c.about) for c in chosen if not c.quick}
+    passes, hashes = L.Passes(os.environ.get('KS_VERIFY_CACHE') or shared() / 'verify-cache'), L.Hashes(R)
+    keys = {c.name: hashes.key(c.name, c.keyed, c.about) for c in chosen if not c.quick}
     kept = {} if args.no_cache else {n: r for n, k in keys.items() if (r := passes.passed(n, k))}
     todo = [c for c in chosen if c.name not in kept]
 
@@ -340,7 +347,7 @@ def main():
     # a full run, and any run with a check that starts several processes, waits for its turn on this computer
     heavy, lock = [c for c in todo if not c.quick], None
     if heavy and (not (args.names or args.changed) or any(c.starts > 1 for c in heavy)):
-        lock = L.Lock(lock_path(), R)
+        shared().mkdir(parents=True, exist_ok=True); lock = L.Lock(shared() / 'verify.lock', R)
         if not lock.take(wait=False):
             if args.no_wait: print(f'{lock.describe()}. Not waiting, as --no-wait was given: nothing was checked.'); return 2
             waited = time.time()
