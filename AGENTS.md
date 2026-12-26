@@ -20,6 +20,9 @@ Several agents work on this project at once, and the main folder is shared betwe
   and link `.venv`, `.tools` and the files in `app/` to the ones there.
 - **Keep a `PROGRESS.md` at the top of each worktree**, committed on its branch. It gives the goal, the plan or a link to it, what is done,
   what is being done, what is next, what is open or not checked, and where things are: files, commands, the last `verify.py` result.
+- **A new worktree starts with a copy of main's `PROGRESS.md`. Replace it first thing,** before any other work, with notes on this
+  branch's own work only, and commit that. A branch's `PROGRESS.md` is about what that branch is doing, not about the project or the
+  other branches.
 - **The main branch has one too.** It lists the branches in progress, one line each, and any work being done on main itself.
 - **Read `PROGRESS.md` before starting.** It should be enough to pick the work up without the chat it came from.
 - **Bring `PROGRESS.md` up to date at each milestone, not only at the end,** and commit it: when a step is finished, when the plan
