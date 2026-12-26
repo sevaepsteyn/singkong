@@ -131,7 +131,8 @@ no hashes, so for a new file the manifest records the hash of what was downloade
 | Only the rides: balancing a rider, the findings, the limits and warnings, turning and falling | `node --test sim/engine/test/ride.test.js sim/engine/test/findings.test.js sim/engine/test/limits.test.js sim/engine/test/turning.test.js` |
 | Only the battery packs and the display with all 20 versions | `node --test sim/engine/test/packs.test.js sim/engine/test/shown.test.js` |
 | Take the stand-in battery pack's and display's reference replies from KingSong's battery and display programs again (only if those tools change; `--check` compares without writing) | `.venv/bin/python -m sim.pack_frames`, `.venv/bin/python -m sim.display_frames` |
-| Record rides for the 3D view (three rides of 2.55 are kept in `sim/web/rides/`) | `node sim/record.mjs 255` |
+| Record rides (three rides of 2.55 are kept in `sim/web/rides/`; the page does not play them for now) | `node sim/record.mjs 255` |
+| Write the wheel's model file from its drawing, after changing `sim/web/wheel.js` | `node sim/web/models/build.mjs` |
 | Measure how fast the simulator runs a ride: the wheel's seconds for each second of the computer's, in Node. Add `cpu` to count processor time | `node sim/bench.mjs 255 20` |
 | The same in a browser, in a worker as the 3D view runs it | Serve the top folder as for the 3D view, then open `http://localhost:8000/sim/web/bench.html?version=255&seconds=20` |
 | Only the check of the simulator's translated code against its one-instruction-at-a-time core, all 20 versions | `node --test sim/engine/test/translate.test.js` |

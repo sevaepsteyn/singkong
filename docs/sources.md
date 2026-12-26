@@ -84,6 +84,16 @@ Also only as search summaries of App Store pages: [nRF Connect for Mobile](https
 
 The firmware files belong to KingSong.
 
+## The wheel's look and the riders
+For the simulator's [3D models and riders](simulator.md#recordings-and-the-3d-view). The numbers start at 54 because another
+branch was using 41 to 53 when these were added.
+
+| | Source | What we used |
+|---|---|---|
+| [54] | [Kingsong S16 Pro, product page](https://www.kingsong.com/products/kingsong-s16-pro), KingSong. Opened in a browser on 2026-12-26. The pictures and text are KingSong's; no licence stated | Its six product pictures were looked at to draw our own model of the wheel: nothing was traced, saved or copied. Its figures: 16 × 3.0 tyre, 88 mm of suspension travel, "X-type" linkage, 750 lb spring, slide rail, "32 × 32 Ride Display", 120 kg load. It gives no weight or size |
+| [55] | Fryar CD, Carroll MD, Gu Q, Afful J, Ogden CL. [Anthropometric reference data for children and adults: United States, 2015–2018](https://www.cdc.gov/nchs/data/series/sr_03/sr03-046-508.pdf). National Center for Health Statistics, Vital and Health Statistics 3(46), 2021. Read 2026-12-26. Public domain, as the report says | Tables 3 and 9: women aged 20 to 29 weigh 74.9 kg (827 measured) and stand 162.6 cm (892 measured) on average. The page's second rider. Tables 5 and 11, men aged 20 to 29 (85.5 kg, 175.8 cm), were used for a rider that has since been taken out |
+| [56] | [Best 16-inch Wheel Yet: KingSong S16](https://freshlycharged.com/the-new-kingsong-s16/), Freshly Charged, 6 January 2024; no author named; no licence stated. Read on 2026-12-26 through a tool that fetches a page and answers questions about it, so not word for word | The S16 (not the Pro): 73 lb, an 88 mm coil suspension, a dot-matrix display, a trolley handle. Used only to say that our 30 kg is not KingSong's figure |
+
 ## Error lists
 | | Page | What we used |
 |---|---|---|
@@ -132,4 +142,5 @@ and [Easypower](https://www.easypowerinc.com/col22/14).
 | [S16 Pro battery imbalance](https://forum.electricunicycle.org/topic/40388-s16-pro-battery-imbalance/), [S16 Pro disassembly](https://forum.electricunicycle.org/topic/41593-s16-pro-dissasembly-concerns-due-to-flat-tire) and [EspritRoue S16 thread, page 151](https://www.espritroue.fr/topic/22419-kingsong-s16/page/151/) | Opened while looking for battery board photos. Nothing used |
 | [S22 error codes for display and BMS](https://forum.electricunicycle.org/topic/32333-s22-error-codes-for-display-and-bms/) | Automated reading was refused, so only a search summary was seen. It gives the same meaning for 217, 222 and 228 as [27] |
 | [STM32-emulator](https://github.com/danish9661/STM32-emulator) (danish9661, MIT), [pinforge12](https://github.com/ChetanVarunKanipakam/pinforge12) (no licence stated), [stm32-emulator](https://github.com/nviennot/stm32-emulator) (Nicolas Viennot, GPL-3.0), [Velxio](https://github.com/davidmonterocrespo24/velxio) (AGPL-3.0), [qemu-wasm](https://github.com/ktock/qemu-wasm), [micropython-unicorn](https://github.com/micropython/micropython-unicorn) | Read on 2026-12-26 while looking for an open Cortex-M3 emulator for the browser. In turn: for another chip (STM32F407) and built on [34]; a one-commit demo; not for the browser and no priorities; runs STM32 on a server, not in the browser; no Cortex-M machine shown; a processor without the chip. Wokwi's own STM32 simulation was only seen in a search summary, which said it is closed |
+| [King Song S16 Pro, frontdeskreview.com](https://frontdeskreview.com/product/electric-unicycles/king-song-s16-pro/), [KS S16 spec, kingsong.com](https://kingsong.com/pages/s16-spec) and an ewheels.com page a search gave for the S16 Pro | Tried on 2026-12-26 for the wheel's weight and size. The first repeats two shops' weights for the S16 Pro (72.7 lb and about 68 lb), and the shops' pages were not opened; the second refused the request; the third was about another wheel. Nothing used |
 | [kingsong-unlock](https://github.com/Laufbursche42/kingsong-unlock) | Guide looked up while searching for the firmware server. Nothing used |

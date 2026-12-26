@@ -1,10 +1,12 @@
 // Runs a controller program in the browser, off the page's own thread: the chip, the board, the motor, the battery, a
 // battery pack on each line, the display, the wheel, a rider and the suspension. The page sends the controller file once,
-// then the rider's lean, the buttons and the settings; this sends back the state of the ride.
+// then the rider's lean, the buttons and the settings; this sends back the state of the ride. The rider's weight and
+// height come with the controller file: the wheel and the suspension's load are made for that rider when a ride starts.
 import { Board, factory } from '../engine/board.js'
 import { Motor, Battery, S16 } from '../engine/motor.js'
 import { Drive } from '../engine/drive.js'
-import { Wheel, RIDDEN } from '../engine/wheel.js'
+import { Wheel } from '../engine/wheel.js'
+import { ridden as carrying, RIDERS } from '../engine/rider.js'
 import { Display, connect as show } from '../engine/display.js'
 import { Pack, connect as plug } from '../engine/pack.js'
 import { Suspension, SPRUNG, ROADS } from '../engine/suspension.js'
@@ -76,7 +78,9 @@ self.onmessage = ({ data }) => {
     postMessage({ say: 'A new chip: the program calibrates its motion sensor and switches itself off. About ten seconds…', busy: true })
     const made = factory(data.firmware)
     postMessage({ say: 'Switching on…', busy: true })
-    wheel = new Wheel(RIDDEN); motor = new Motor(S16.motor); battery = new Battery(S16.battery)
+    const rider = carrying(data.rider ?? RIDERS[0])
+    wheel = new Wheel(rider.wheel); motor = new Motor(S16.motor); battery = new Battery(S16.battery)
+    Object.assign(suspension, data.suspension, { mass: rider.carried, hits: 0 }); suspension.settle()
     power(made.flash)
     wheel.held = true; board.button(true); board.run(1.5); board.button(false); board.run(2.5); wheel.held = false; ridden = 4
     ride()
