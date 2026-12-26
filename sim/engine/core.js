@@ -9,8 +9,27 @@
 // Interrupts: the core does not decide when one comes. Something outside calls enter(number) between two instructions.
 // To let that happen at the right moment, run() stops early when `attention` is set. The core sets it itself when the
 // program changes an interrupt mask, and tells `watch` about every handler that starts or ends.
+// Speed: step() runs one instruction and is the description of the processor. run() does the same work faster where it can:
+// code in flash that has been run a few times is turned into JavaScript functions, each for a run of instructions
+// (translate.js), and those are called instead. Both ways give the same result; `translating = false` leaves only step().
+
+import { translate } from './translate.js'
 
 const FLASH = 0x08000000, FLASH_SIZE = 0x80000, RAM = 0x20000000, RAM_SIZE = 0x20000
+const HALVES = FLASH_SIZE >> 1                       // places in flash where an instruction can start
+const HOT = Number(globalThis.process?.env.HOT ?? 250)                                        // an address is translated when run() comes to it this many times
+const NEVER = 65535                                    // the count of an address whose instruction is left to step()
+const made = new Map()                               // text of a function -> the function: cores with the same program share them
+
+// Make the function for a translated run of instructions, or null where the browser does not allow making functions from text
+function build(source) {
+  let built = made.get(source)
+  if (built === undefined) {
+    try { built = new Function('c', 'r', 'ram', 'flash', 'limit', source) } catch (e) { if (e instanceof SyntaxError) throw e; built = null }
+    made.set(source, built)
+  }
+  return built
+}
 
 export class Core {
   r = new Uint32Array(16)        // r0-r12, stack pointer (the one in use), link register, address of the next instruction
@@ -26,7 +45,14 @@ export class Core {
   attention = false              // set by anyone who changes what interrupt may come next: run() then stops after the instruction
   flashGuard = null              // if set, every write to flash by the program goes to flashGuard(address, size, value) instead
   watch = null                   // told when a handler starts and ends: watch.entered(number) and watch.returned(number)
+  masked = null                  // asked when the program has changed an interrupt mask: true if run() must stop for it. Not set: it must
   #marked = -1                   // address marked by an exclusive load, or -1: an exclusive store works only on a marked address
+  translating = true             // run() may use translated functions; false makes it use step() only
+  translated = 0                 // how many functions were made or found for this core's program
+  #blocks = new Array(HALVES).fill(null)             // the function that starts at each place in flash
+  #sizes = new Uint8Array(HALVES)                    // the fewest instructions that function must be allowed; 0 where there is none
+  #heat = new Uint16Array(HALVES)                     // how often run() came to each place that has no function yet
+  #covered = new Uint8Array(FLASH_SIZE >> 8)         // 256-byte pieces of flash that a function or a refusal was made from
 
   constructor(bus) {
     this.bus = bus
@@ -47,6 +73,21 @@ export class Core {
     this.r.fill(0); this.n = this.z = this.c = this.v = this.q = this.it = this.ipsr = this.primask = this.faultmask = this.basepri = this.control = 0
     this.#other = 0; this.#marked = -1; this.steps = 0; this.vtor = table
     this.r[13] = this.read32(table); this.r[15] = this.read32(table + 4) & ~1
+  }
+
+  // Everything the processor holds, RAM included but not flash, as a copy: for restore()
+  state() {
+    return { r: this.r.slice(), ram: new Uint8Array(this.ram.buffer).slice(), other: this.#other, marked: this.#marked,
+      flags: [this.n, this.z, this.c, this.v, this.q], it: this.it, ipsr: this.ipsr, masks: [this.primask, this.faultmask, this.basepri],
+      control: this.control, vtor: this.vtor, steps: this.steps, attention: this.attention }
+  }
+
+  // Put back what state() gave
+  restore(state) {
+    this.r.set(state.r); new Uint8Array(this.ram.buffer).set(state.ram)
+    this.#other = state.other; this.#marked = state.marked;
+    [this.n, this.z, this.c, this.v, this.q] = state.flags; [this.primask, this.faultmask, this.basepri] = state.masks
+    this.it = state.it; this.ipsr = state.ipsr; this.control = state.control; this.vtor = state.vtor; this.steps = state.steps; this.attention = state.attention
   }
 
   // ---- memory -------------------------------------------------------------------------------------------------------
@@ -75,22 +116,31 @@ export class Core {
   write8(a, v) {
     a >>>= 0
     let o = (a - RAM) >>> 0; if (o < RAM_SIZE) return this.ram.setUint8(o, v)
-    o = (a - FLASH) >>> 0; if (o < FLASH_SIZE) return this.flashGuard ? this.flashGuard(a, 1, v & 0xFF) : this.flash.setUint8(o, v)
+    o = (a - FLASH) >>> 0
+    if (o < FLASH_SIZE) { if (this.flashGuard) return this.flashGuard(a, 1, v & 0xFF); this.flash.setUint8(o, v); return this.#changed(o, o) }
     this.bus.write(a, 1, v & 0xFF)
   }
 
   write16(a, v) {
     a >>>= 0
     let o = (a - RAM) >>> 0; if (o < RAM_SIZE - 1) return this.ram.setUint16(o, v, true)
-    o = (a - FLASH) >>> 0; if (o < FLASH_SIZE - 1) return this.flashGuard ? this.flashGuard(a, 2, v & 0xFFFF) : this.flash.setUint16(o, v, true)
+    o = (a - FLASH) >>> 0
+    if (o < FLASH_SIZE - 1) { if (this.flashGuard) return this.flashGuard(a, 2, v & 0xFFFF); this.flash.setUint16(o, v, true); return this.#changed(o, o + 1) }
     this.bus.write(a, 2, v & 0xFFFF)
   }
 
   write32(a, v) {
     a >>>= 0
     let o = (a - RAM) >>> 0; if (o < RAM_SIZE - 3) return this.ram.setUint32(o, v, true)
-    o = (a - FLASH) >>> 0; if (o < FLASH_SIZE - 3) return this.flashGuard ? this.flashGuard(a, 4, v >>> 0) : this.flash.setUint32(o, v, true)
+    o = (a - FLASH) >>> 0
+    if (o < FLASH_SIZE - 3) { if (this.flashGuard) return this.flashGuard(a, 4, v >>> 0); this.flash.setUint32(o, v, true); return this.#changed(o, o + 3) }
     this.bus.write(a, 4, v >>> 0)
+  }
+
+  // Flash was written from offset `first` to `last`: if anything was translated from there, forget every translation
+  #changed(first, last) {
+    if (!this.#covered[first >>> 8] && !this.#covered[last >>> 8]) return
+    this.#sizes.fill(0); this.#heat.fill(0); this.#covered.fill(0); this.#blocks.fill(null)
   }
 
   // ---- status, stacks, interrupts -----------------------------------------------------------------------------------
@@ -153,6 +203,12 @@ export class Core {
     if (this.ipsr !== 0 && value >>> 28 === 0xF) this.#leave(value)
     else this.r[15] = value & ~1
   }
+
+  // The same, for translated functions
+  jump(value) { this.#jump(value) }
+
+  // The program changed an interrupt mask: ask for attention, unless whoever decides about interrupts says there is no need
+  #masks() { if (this.masked === null || this.masked()) this.attention = true }
 
   // ---- arithmetic ---------------------------------------------------------------------------------------------------
 
@@ -272,8 +328,38 @@ export class Core {
   // Run this many instructions, or fewer if something asks for attention. Returns how many were run
   run(count) {
     let i = 0
-    while (i < count) { this.step(); i++; if (this.attention) break }
+    if (!this.translating || this.attention) {
+      while (i < count) { this.step(); i++; if (this.attention) break }
+      return i
+    }
+    const r = this.r, sizes = this.#sizes, blocks = this.#blocks, ram = this.ram, flash = this.flash
+    while (i < count) {
+      if (this.it === 0) {                            // a translated function starts outside a conditional group
+        const place = (r[15] - FLASH) >>> 1
+        if (place < HALVES) {
+          const size = sizes[place]
+          if (size !== 0) {
+            if (size <= count - i) { i += blocks[place](this, r, ram, flash, count - i); if (this.attention) break; continue }
+          } else if (this.#warm(place)) continue
+        }
+      }
+      this.step(); i++
+      if (this.attention) break
+    }
     return i
+  }
+
+  // run() came to a place in flash that has no function. After a few times, make one. Returns true if there is one now
+  #warm(place) {
+    const heat = this.#heat[place]
+    if (heat === NEVER) return false
+    if (heat + 1 < HOT) { this.#heat[place] = heat + 1; return false }
+    const found = translate(this.flash, FLASH + place * 2), built = found && build(found.source)
+    this.#covered[place >>> 7] = 1; this.#covered[(place * 2 + 3) >>> 8] = 1
+    if (!built) { this.#heat[place] = NEVER; return false }
+    for (const address of found.used) { this.#covered[(address - FLASH) >>> 8] = 1; this.#covered[(address - FLASH + 3) >>> 8] = 1 }
+    this.#blocks[place] = built; this.#sizes[place] = found.fits; this.translated++
+    return true
   }
 
   // Run one instruction
@@ -426,7 +512,7 @@ export class Core {
         if ((hw & 0xFFE8) !== 0xB660) break
         if (hw & 2) this.primask = hw >> 4 & 1
         if (hw & 1) this.faultmask = hw >> 4 & 1
-        this.attention = true
+        this.#masks()
         return
       case 10: {
         const m = r[hw >> 3 & 7], d = hw & 7
@@ -656,7 +742,7 @@ export class Core {
       else if (which === 19) this.faultmask = x & 1
       else if (which === 20) { if (this.ipsr === 0) this.#useProcessStack(x >> 1 & 1); this.control = this.control & 2 | x & 1 }
       else this.#unknown(pc, hw1, hw2)
-      if (which >= 16) this.attention = true
+      if (which >= 16) this.#masks()
       return
     }
     if (hw1 === 0xF3EF) {                             // read a special register

@@ -57,6 +57,7 @@ export class System {
 
   // The interrupt the processor must take now, or 0 if none may interrupt what is running
   next() {
+    if (this.#waiting === 0) return 0                // nothing is asked for: the usual case, and no need to work anything out
     const core = this.core, best = this.#best()
     if (best === 0 || core.primask || core.faultmask) return 0
     let running = this.#running
