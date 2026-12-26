@@ -20,3 +20,6 @@ ghidra.log
 # The controller's decompiled code is made on each computer: see docs/tools.md
 /analysis/controller/*/decompiled.c
 /analysis/controller/*/listing.asm
+
+# Other projects cloned for study. Not shared here: each keeps its own licence
+/3rdparty/
