@@ -28,6 +28,7 @@ import verify_lib as L
 
 R = pathlib.Path(__file__).resolve().parent.parent
 PARTS = ('controller', 'bms', 'display')
+APP = 'app'                                           # the folder for copies of KingSong's app
 
 
 # Every check returns a list of problems; an empty list means it passed
@@ -208,7 +209,7 @@ def checks(jobs):
     all_ = [
         Check('Python packages', python_packages, COMMON, quick=True),
         Check('Firmware files', firmware_files, ['firmware/', *COMMON], quick=True),
-        Check('App files', app_files, ['app/', *COMMON], quick=True),
+        Check('App files', app_files, [f'{APP}/', *COMMON], quick=True),
         Check('Documentation links', doc_links, [*pages, 'docs/', *COMMON], quick=True),
         Check('Python scripts', python_scripts, [*scripts, *COMMON], quick=True),
         Check('Choosing the checks', lambda: run('verify_tests.py'), ['tools/verify_tests.py', *COMMON], quick=True),
@@ -224,8 +225,8 @@ def checks(jobs):
              more=[p.relative_to(R).as_posix() for p in (R / 'sim/engine/test').glob('*.json')]),
     ]
     # This needs a copy of KingSong's app, which is not needed for anything else
-    if (R / 'app/SoftTuner_1.4.173.apk').exists():
-        all_.append(tool('Commands in the newer app', 'app_commands.py', more=['app/SoftTuner_1.4.173.apk', 'app/manifest.csv']))
+    if (R / APP / 'SoftTuner_1.4.173.apk').exists():
+        all_.append(tool('Commands in the newer app', 'app_commands.py', more=[f'{APP}/SoftTuner_1.4.173.apk', f'{APP}/manifest.csv']))
     # These need a 1 GB toolchain that nothing else uses
     if (R / '.tools/arm-gnu/bin').exists():
         arm = ' ' + program_about(R / '.tools/arm-gnu/bin/arm-none-eabi-as')

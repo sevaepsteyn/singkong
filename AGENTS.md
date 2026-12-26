@@ -8,7 +8,13 @@ commands and setup are in [docs/tools.md](docs/tools.md).
   The source in `rebuild/` builds to the same files, so it is ignored too. Share changes to it as a diff.
 - **Do not edit `analysis/` by hand.** `tools/ghidra/run.sh` generates it.
 - **Do not commit the controller's decompiled code** (`decompiled.c` and `listing.asm`). It is ignored by git and is made on each computer.
-- **Run `.venv/bin/python tools/verify.py` after any change.** It takes about eight minutes, works offline and must pass.
+- **Check every change with `tools/verify.py`.** It works offline and must pass. See [Checking](docs/tools.md#checking).
+  - After a change: `.venv/bin/python tools/verify.py --changed`. It runs the checks that the changed files call for.
+    For a change to pages only, that takes about a second.
+  - Before a branch is merged into main, and on main after the merge: `.venv/bin/python tools/verify.py`, which is every check.
+    A check that passed before with the same files is not repeated, so this is short when little has changed.
+  - Only one heavy run goes on at a time on this computer: a second one waits for the first. Start long test runs through
+    `verify.py`, such as `verify.py limits` for one engine test, and not with `node --test` on the whole folder, so that they take their turn.
 - These scripts contact KingSong's server: `fetch_firmware.py`, `fetch_release_notes.py` and `fetch_error_codes.py`. Run them only when needed.
   Give a new kind of request its own script, and add it here and to [docs/tools.md](docs/tools.md).
 
