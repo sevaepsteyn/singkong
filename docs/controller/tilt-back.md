@@ -30,6 +30,10 @@ over the limit:
 
 **The beep has no such delay.** It compares speed directly with the alarm settings.
 
+**On simulated rides:** with the voice on no version beeped before the pedals moved, and the
+voice message came at 20 km/h; with the voice off the beeps began at the first alarm, or 1 km/h late in 2.37 to 2.41
+([reference.md](reference.md#what-simulated-rides-showed)).
+
 ## How this was checked
 - KingSong's own compiled code from all 20 versions was run in an emulator, with a 50 km/h limit, 80 V and low motor
   load. All 20 gave the final angles above. The timings are from 2.55.
