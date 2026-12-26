@@ -54,17 +54,18 @@ All sources are in [docs/sources.md](docs/sources.md), numbered.
 - Controller units: 4096 = 1°, 1000 = 1 km/h, 100 = 1 V, 30,000 = full motor drive.
 - `emulate_tiltback.py` and `battery_link.py` show how to run a single function in the emulator. `sim/probe.py` runs a whole controller program from power-on: see [docs/simulator.md](docs/simulator.md).
 
-## Test first
-Prefer to write the test before the code, in every language here.
+## Test first, where it makes sense
+Writing the test before the code is the preferred way here when it fits the work. Use judgement; it is not a rule for every change.
 
-- Write a test that fails for the right reason, then the least code that makes it pass, then tidy up with the test still passing.
-- Take expected values from somewhere other than the code under test: a formula worked by hand, a datasheet, KingSong's program run
-  in the emulator, or a recorded run. Say in the test where the value comes from.
-- For a fix, first write the test that shows the fault.
-- A change that should not alter behaviour, such as a speed-up, needs no new test, but the existing ones must pass unchanged.
-- If something cannot be tested here, such as how the page looks in a browser, say so where you report the work.
+- **It fits** new logic with a clear right answer, and fixes: write a test that fails for the right reason (for a fix, one that shows
+  the fault), then the code that makes it pass.
+- **It does not fit** everything: exploring what KingSong's code does, documentation, how a page looks, small changes to wiring or
+  layout. There, check the work some other way and say how.
+- Take expected values from somewhere other than the code under test where you can: a formula worked by hand, a datasheet, KingSong's
+  program run in the emulator, or a recorded run.
+- A change that should not alter behaviour, such as a speed-up, needs no new test; the existing ones must still pass.
 
 ## Style
 - Python: standard library plus the packages pinned in `requirements.txt`. Explain each function with a short comment.
-- JavaScript (`sim/engine/`): no packages, so that it runs in a browser as it is. Tests use Node's own runner. Write the failing test first.
+- JavaScript (`sim/engine/`): no packages, so that it runs in a browser as it is. Tests use Node's own runner.
 - Docs: short, plain words, for riders as well as engineers. Put addresses in the reference pages.
