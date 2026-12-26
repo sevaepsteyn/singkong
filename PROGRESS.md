@@ -1,29 +1,32 @@
-# Progress: main
+# Progress: architecture
 
-Larger work is done on branches, each in its own worktree with its own `PROGRESS.md`: see [AGENTS.md](AGENTS.md#worktrees-and-progress).
+Branch `architecture`, worktree `worktrees/architecture`, made from main at `e835a38` on 2026-12-26.
 
-## Branches in progress
-| Branch | Worktree | What it is for | State on 2026-12-26 |
-|---|---|---|---|
-| `rename-app` | `worktrees/rename-app` | Move `app/` to `software/android/softtuner/` | Done and up to date with main at `dd8cec2`. **Parked by the owner**: not important now. Its full verify is owed (a complete run, as the move changes every check's record). After a merge, move the ignored files in the main folder by hand (see its `PROGRESS.md`) |
-| `real-parts` | `worktrees/real-parts` | Running KingSong's battery and display programs in the simulator | Display in the boot probe, decoders and chip parts done. The stages that change the engine's core can start now that main carries `sim-performance` |
-| `firmware-bugs` | `worktrees/firmware-bugs` | Faults in the controller's program, checked in the emulator and the simulator | Findings committed. **Left out of every merge for now, by the owner's word** |
+## Goal
+An "Architecture" panel in the 3D page (`sim/web/`): the parts the simulator is made of, each marked as KingSong's own
+program, our model, or a made-up or fixed input; the links between them; and the links that carry something right now lit
+up, from counts taken in the running simulator.
 
-Next to merge: `real-parts`, stage by stage, each after a full `verify.py` pass, one heavy run at a time. After each merge
-the other branches are brought up to date by merging main into them. Worktrees and branches stay after a merge, for more
-work. Branches stay on this computer; only main is pushed.
+## Plan
+1. Read the engine and the worker to find what really exists and how it is joined.
+2. Pure modules with tests first (`sim/web/test/`): the parts and links, the counting in the worker, the fading, the lines' paths.
+   A test that every part and link names something that exists in the engine.
+3. The panel: an SVG drawing in the page's glass style, drawn only while open, written only on a change.
+4. Measure the cost of the counters (`node sim/bench.mjs 255 20`, and the page's own cost reading).
+5. Look at it in Chrome; write it up in `docs/simulator.md`; full `verify.py`.
 
-## Merged
-- `second-opinion` on 2026-12-26: the rp2040js second opinion on the interrupt rules and the notes on Unicorn. Checked before the merge: its engine test (12 pass), its new probe test, the doc links.
-- `verify-speed` on 2026-12-26: `verify.py` runs only what a change calls for, remembers passes, limits its processes, and lets one heavy run go at a time. See [Checking](docs/tools.md#checking).
-- `web-performance` on 2026-12-26: the 3D view draws in fewer calls, the worker posts a state per step and gives way between steps. Its worktree stays for more work.
-- `sim-performance` on 2026-12-26: hot code is translated to JavaScript functions; a ride runs about 1.9 times faster in Node. Its worktree stays for more work.
-- `bluetooth` on 2026-12-26: the study, a Swift helper that makes this Mac the radio, and the live simulated wheel a phone app can connect to (`sim/bluetooth/run.sh live`). KingSong's iPhone app connected to the replay in the owner's test; the live version was not yet tried with a phone. Its worktree stays for more work.
-- `3d-models` on 2026-12-26: the wheel and the rider as two drawings, an S16 Pro-like wheel stored as a model file, two riders whose weight and height change the physics, a wheel-only view, a suspension travel bar; recorded rides are off in the page for now. Its worktree stays for more work.
+## Done
+- Nothing yet.
 
-## On main itself
-Main is the copy the owner tests in the browser: keep it committed and passing. Only small fixes are made here directly.
+## Being done now (2026-12-26 15:45 PST)
+- Step 1: reading `sim/engine/` and `sim/web/worker.js`.
 
-- **Last full verify:** all 72 checks passed on 2026-12-26 with `3d-models` merged in (passes with the same files re-used).
-- **Pushed:** `17f826d` is on GitHub.
-- **The 3D view** (`sim/web/`) starts a live ride by default. Looked at in Chrome by the `3d-models` agent with 2.55 on its branch after merging main; not looked at on main itself since the last three merges.
+## Next
+- Steps 2 to 5.
+
+## Open or not checked
+- Everything.
+
+## Where things are
+- The page: `sim/web/index.html`, `app.js`, `worker.js`, `style.css`; tests in `sim/web/test/`.
+- Last `verify.py` result on this branch: not run yet.
