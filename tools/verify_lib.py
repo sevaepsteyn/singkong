@@ -127,10 +127,13 @@ class Hashes:
 # The checks that passed, each with the key it passed with, kept in passed.json in a folder git ignores
 class Passes:
     def __init__(self, folder):
-        self.file = pathlib.Path(folder) / 'passed.json'
-        try: self.all = json.loads(self.file.read_text())
-        except (OSError, ValueError): self.all = {}
-        if not isinstance(self.all, dict): self.all = {}
+        self.file = pathlib.Path(folder) / 'passed.json'; self.all = self.read()
+
+    # What the file holds now; nothing if it is missing or damaged
+    def read(self):
+        try: found = json.loads(self.file.read_text())
+        except (OSError, ValueError): return {}
+        return found if isinstance(found, dict) else {}
 
     # The record of the pass with this key, or None
     def passed(self, name, key):
@@ -144,6 +147,7 @@ class Passes:
 
     # Remember a pass. The file is written whole and then moved into place, so that a run that is stopped cannot leave half of it
     def record(self, name, key, seconds):
+        self.all = {**self.all, **self.read()}        # another run may have added passes since this one read the file
         self.all[name] = {'key': key, 'seconds': round(seconds, 1), 'when': time.strftime('%Y-%m-%d %H:%M')}
         self.file.parent.mkdir(parents=True, exist_ok=True)
         part = self.file.with_name(f'passed.{os.getpid()}.part')

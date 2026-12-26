@@ -142,6 +142,12 @@ class Passes(Case):
         self.assertIsNone(again.passed('check', 'k2')); self.assertIsNone(again.passed('other', 'k1'))
         self.assertEqual(again.seconds('check'), 12.5); self.assertEqual(again.seconds('other'), 0)
 
+    def test_two_runs_at_once_keep_each_others_passes(self):
+        one, two = L.Passes(self.root / 'cache'), L.Passes(self.root / 'cache')
+        one.record('a', 'k1', 1); two.record('b', 'k2', 2)
+        again = L.Passes(self.root / 'cache')
+        self.assertIsNotNone(again.passed('a', 'k1')); self.assertIsNotNone(again.passed('b', 'k2'))
+
     def test_a_damaged_file_is_treated_as_empty(self):
         (self.root / 'cache').mkdir(); (self.root / 'cache/passed.json').write_text('{not json')
         store = L.Passes(self.root / 'cache'); self.assertIsNone(store.passed('check', 'k1'))
