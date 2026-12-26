@@ -15,8 +15,8 @@
 // address that was read (`used`) and throws the function away when flash changes there.
 
 const FLASH = 0x08000000, FLASH_SIZE = 0x80000, RAM = 0x20000000, RAM_SIZE = 0x20000
-const LONGEST = Number(globalThis.process?.env.LONGEST ?? 48)                                   // the most instructions in one function
-const PIECE = Number(globalThis.process?.env.PIECE ?? 8)                                      // the most instructions before it looks at the limit again
+const LONGEST = 32                                   // the most instructions in one function
+const PIECE = 8                                      // the most instructions before it looks at the limit again
 
 // Each condition as the core's holds() works it out, from the flags
 const CONDITIONS = ['c.z !== 0', 'c.z === 0', 'c.c !== 0', 'c.c === 0', 'c.n !== 0', 'c.n === 0', 'c.v !== 0', 'c.v === 0',
@@ -74,12 +74,11 @@ function shift(value, type, by, carry) {
 const got = (size, signed) => size === 4 ? 'getUint32(o, true)' : size === 2 ? (signed ? 'getInt16(o, true)' : 'getUint16(o, true)') : signed ? 'getInt8(o)' : 'getUint8(o)'
 const asked = (size, signed) => size === 4 ? 'c.read32(a)' : size === 2 ? (signed ? 'c.read16(a) << 16 >> 16' : 'c.read16(a)') : signed ? 'c.read8(a) << 24 >> 24' : 'c.read8(a)'
 
-// Load from an address: RAM and flash straight from their memories, anything else through the core, and then leave.
+// Load from an address: RAM straight from its memory, anything else through the core; if that was not flash, leave.
 // give(value) is the statement that uses what was read; `then` follows it on every path
 function load(at, size, signed, address, give, then = '') {
   return `a = (${address}) >>> 0; o = (a - ${RAM}) >>> 0; if (o < ${RAM_SIZE - size + 1}) { ${give('ram.' + got(size, signed))} ${then} } ` +
-    `else { o = (a - ${FLASH}) >>> 0; if (o < ${FLASH_SIZE - size + 1}) { ${give('flash.' + got(size, signed))} ${then} } ` +
-    `else { ${careful(at)} ${give(asked(size, signed))} ${then} ${leave(at)} } }`
+    `else { ${careful(at)} ${give(asked(size, signed))} ${then} if ((a - ${FLASH}) >>> 0 >= ${FLASH_SIZE - size + 1}) { ${leave(at)} } }`
 }
 
 // Store to an address: RAM straight into its memory, anything else through the core, and then leave
@@ -90,16 +89,14 @@ function store(at, size, address, value) {
 }
 
 // Load words from the address in a, one after the other, into these registers; with `jump` the word after them is jumped
-// to. `then` (which may use a) runs after the loads and before the jump
+// to. `then` (which may use a) runs after the loads and before the jump. Outside RAM the words come through the core,
+// and the function leaves unless all of them were in flash
 function loadWords(at, registers, jump, then = '') {
   const total = registers.length + (jump ? 1 : 0), plus = j => j ? ` + ${4 * j}` : ''
-  const fast = memory => registers.map((n, j) => `r[${n}] = ${memory}.getUint32(o${plus(j)}, true);`).join(' ') +
-    (jump ? ` x = ${memory}.getUint32(o${plus(registers.length)}, true);` : '')
+  const fast = registers.map((n, j) => `r[${n}] = ram.getUint32(o${plus(j)}, true);`).join(' ') + (jump ? ` x = ram.getUint32(o${plus(registers.length)}, true);` : '')
   const slow = registers.map((n, j) => `r[${n}] = c.read32(a${plus(j)});`).join(' ') + (jump ? ` x = c.read32(a${plus(registers.length)});` : '')
-  const end = jump ? `${then} ${jumped(at)}` : then
-  return `o = (a - ${RAM}) >>> 0; if (o < ${RAM_SIZE - 4 * total + 1}) { ${fast('ram')} ${end} } ` +
-    `else { o = (a - ${FLASH}) >>> 0; if (o < ${FLASH_SIZE - 4 * total + 1}) { ${fast('flash')} ${end} } ` +
-    `else { ${careful(at)} ${slow} ${then} ${jump ? JUMP : ''} ${leave(at)} } }`
+  return `o = (a - ${RAM}) >>> 0; if (o < ${RAM_SIZE - 4 * total + 1}) { ${fast} ${then} ${jump ? jumped(at) : ''} } ` +
+    `else { ${careful(at)} ${slow} ${then} ` + (jump ? `${JUMP} ${leave(at)} }` : `if ((a - ${FLASH}) >>> 0 >= ${FLASH_SIZE - 4 * total + 1}) { ${leave(at)} } }`)
 }
 
 // Store these registers as words from the address in a on. `then` (which may use a) runs after the stores
@@ -469,7 +466,7 @@ export function translate(flash, start) {
     body += one.text + '\n'; ended = !!one.ends
     if (one.calls) returns.push(one.calls)
     if (one.returned) returns.pop()
-    if (one.goes !== undefined) { pc = one.goes; cut() }
+    if (one.goes !== undefined) pc = one.goes
   }
   if (count === 0) return null
   if (!ended) body += `r[15] = ${pc}; c.steps = s + ${count};${it ? ` c.it = ${it};` : ''} return ${count};\n`

@@ -17,12 +17,12 @@ import { translate } from './translate.js'
 
 const FLASH = 0x08000000, FLASH_SIZE = 0x80000, RAM = 0x20000000, RAM_SIZE = 0x20000
 const HALVES = FLASH_SIZE >> 1                       // places in flash where an instruction can start
-const HOT = Number(globalThis.process?.env.HOT ?? 250)                                        // an address is translated when run() comes to it this many times
+const HOT = 2000                                        // an address is translated when run() comes to it this many times
 const NEVER = 65535                                    // the count of an address whose instruction is left to step()
 const made = new Map()                               // text of a function -> the function: cores with the same program share them
 
 // Make the function for a translated run of instructions, or null where the browser does not allow making functions from text
-function build(source) {
+export function build(source) {
   let built = made.get(source)
   if (built === undefined) {
     try { built = new Function('c', 'r', 'ram', 'flash', 'limit', source) } catch (e) { if (e instanceof SyntaxError) throw e; built = null }
@@ -48,6 +48,7 @@ export class Core {
   masked = null                  // asked when the program has changed an interrupt mask: true if run() must stop for it. Not set: it must
   #marked = -1                   // address marked by an exclusive load, or -1: an exclusive store works only on a marked address
   translating = true             // run() may use translated functions; false makes it use step() only
+  hot = HOT                      // run() must come to an address this many times before it is translated
   translated = 0                 // how many functions were made or found for this core's program
   #blocks = new Array(HALVES).fill(null)             // the function that starts at each place in flash
   #sizes = new Uint8Array(HALVES)                    // the fewest instructions that function must be allowed; 0 where there is none
@@ -353,7 +354,7 @@ export class Core {
   #warm(place) {
     const heat = this.#heat[place]
     if (heat === NEVER) return false
-    if (heat + 1 < HOT) { this.#heat[place] = heat + 1; return false }
+    if (heat + 1 < this.hot) { this.#heat[place] = heat + 1; return false }
     const found = translate(this.flash, FLASH + place * 2), built = found && build(found.source)
     this.#covered[place >>> 7] = 1; this.#covered[(place * 2 + 3) >>> 8] = 1
     if (!built) { this.#heat[place] = NEVER; return false }

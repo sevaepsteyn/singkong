@@ -131,3 +131,20 @@ test('a part can stop the machine, as the watchdog does when the chip would rest
   assert.equal(m.stopped, 'watchdog')
   assert.equal(m.run(1000), 0)
 })
+
+test('a change of interrupt mask that changes nothing does not stop the processor, and the run is the same as if it did', () => {
+  // the tick every 100 cycles; loop: interrupts off; r4 += 1; interrupts on; r5 += 1; b loop. The tick's handler: r6 += 1
+  const image = hex(TABLE('00000000', '00000000', '55800008') + '0548' + '6321' + '4160' + '0721' + '0160' + '72b6' + '0134' + '62b6' + '0135' + 'fae7' + '0136' + '7047' + '10e000e0')
+  const quick = start(image), plain = start(image)
+  let stops = 0
+  const ask = quick.core.masked
+  quick.core.masked = () => { const must = ask(); if (must) stops++; return must }
+  plain.core.masked = null                                 // the core then stops at every change of mask
+  plain.clock.at(1001, () => plain.system.request(3)); quick.clock.at(1001, () => quick.system.request(3))
+  for (let i = 0; i < 200; i++) {
+    plain.run(97); quick.run(97)
+    assert.deepEqual([[...quick.core.r], quick.clock.now, [...quick.taken]], [[...plain.core.r], plain.clock.now, [...plain.taken]])
+  }
+  assert.ok(quick.core.r[6] > 50 && quick.core.r[4] > 1000)                // the tick came many times between the changes of mask
+  assert.ok(stops > 20 && stops < 500, String(stops))                      // and only then was the processor stopped
+})

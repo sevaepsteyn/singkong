@@ -10,11 +10,15 @@ import { Display, connect as show } from './engine/display.js'
 import { Pack, connect as plug } from './engine/pack.js'
 import { Suspension, SPRUNG, ROADS } from './engine/suspension.js'
 
-// Time one call, in seconds of this computer's time
-function timed(run) { const began = performance.now(); run(); return (performance.now() - began) / 1000 }
+// Seconds on the wall clock
+const wall = () => performance.now() / 1000
 
-// Make a new chip from a controller file, switch it on and ride for this many seconds. Returns the times and the end state
-export function bench(image, seconds = 20) {
+// Make a new chip from a controller file, switch it on and ride for this many seconds. Returns the times and the end state.
+// now: gives the time in seconds; the wall clock unless another is given, such as the processor time this program used
+export function bench(image, seconds = 20, now = wall) {
+  // Time one call
+  const timed = run => { const began = now(); run(); return now() - began }
+
   // A new chip, as the worker makes it: calibrate, switch off, switch on, take a serial number
   let made
   const making = timed(() => { made = factory(image) })
