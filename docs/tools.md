@@ -15,11 +15,95 @@ This downloads the files from KingSong's server (5 MB with the decrypted copies)
 and then checks everything. Decrypting needs the `openssl` command. If KingSong removes a file, it cannot be replaced from here, so keep your copies.
 
 `verify.py` works offline and changes nothing. It checks the files, decryption and documentation links, and re-runs every
-result the emulator scripts give. It takes about eight minutes, most of it the simulated rides. Without the Arm toolchain it takes a little less, as it skips the [rebuilding](#rebuilding) checks.
-Without Node.js it skips the tests of the [simulator](simulator.md)'s engine, and says so. Run it after any change.
+result the emulator scripts give. Most of its time goes to the simulated rides. Without the Arm toolchain it skips the [rebuilding](#rebuilding) checks.
+Without Node.js it skips the tests of the [simulator](simulator.md)'s engine, and says so. How to run only part of it: [Checking](#checking).
 
 Ghidra and Java are only needed to decompile. If `.tools/` is missing, it needs Ghidra 12.2 and JDK 25. On an ARM Mac, Ghidra's decompiler must be built from its bundled source.
 `.venv/` and `.tools/` (1.2 GB) can both be deleted and recreated.
+
+## Checking
+| Task | Command |
+|---|---|
+| After a change: the checks that the changed files call for | `.venv/bin/python tools/verify.py --changed` |
+| Before a branch is merged into main: every check | `.venv/bin/python tools/verify.py` |
+| Some checks by name: any whose name contains a word | `.venv/bin/python tools/verify.py limits "display model"` |
+| List the checks, and which would run now | `.venv/bin/python tools/verify.py --list` |
+| The tests of how `verify.py` chooses | `.venv/bin/python tools/verify_tests.py` |
+
+Options: `--jobs N` keeps at most N processors busy; `--no-cache` runs checks again that have passed with the same files;
+`--no-wait` stops at once if another run holds the lock; `--since BRANCH` compares with a branch other than main.
+
+**What `--changed` runs.** Each check has a list of the files it reads: its own script and every script that one imports or
+names, and the firmware and analysis files. Each JavaScript test file is a check of its own, and reads the engine files it imports.
+`--changed` asks git which files differ from the point where the branch left main, committed or not, and runs the checks that
+read one of them. The quick checks always run: packages, firmware and app files, documentation links, that every Python script
+can be read, that the JavaScript no test loads can be read, and the tests of `verify.py` itself. So a change to pages only takes about
+a second. If a changed file is on no check's list, such as `.gitignore`, every check runs.
+
+**Passes are remembered.** A check that passed is not run again while everything on its list has the same bytes, and Python,
+its packages, Node.js and the assembler are the same. Of `verify.py` itself only the functions that carry out the check count,
+so a change elsewhere in it does not start everything again. The passes are in `verify-cache/` in git's own folder (`.git/` of the
+main folder), which all worktrees share and which is never committed: a check that passed on a branch is not repeated on main
+after the merge if the files are the same. Give `--no-cache` to run everything again. Failures are never remembered.
+`KS_VERIFY_CACHE` names another folder.
+
+**One heavy run at a time.** A full run, and any run with a check that starts several processes, first takes a lock that all
+worktrees on the computer share (`verify.lock`, also in git's own folder). If another run holds it, the new one says whose it is
+and waits. The system frees the lock when the run ends, however it ends. A run with only quick or single-process checks does not wait.
+Start the long engine tests through `verify.py`, for example `verify.py limits`, so that they take their turn.
+
+**Processors.** A run keeps at most half the processors busy, unless `--jobs` or the `KS_VERIFY_JOBS` setting says otherwise.
+The test files that run all 20 controller versions get that many worker threads (the `KS_JOBS` setting, read in `sim/engine/test/versions.js`).
+
+**What a run with `--changed` can miss.** It trusts each check's list. The lists are made from the scripts' own imports, with the
+whole of `firmware/` and `analysis/` added to every check, so they err on the side of too much; but a script that reads a file in
+some way the lists do not see would be missed. Git does not report changes to files it ignores; the firmware files are still
+checked against their hashes every time. This is why the full run is required before a merge.
+
+**Where the time goes.** Each check run on its own, the old way, on a 10-processor computer (4 fast, 6 slow) on 26 December 2026. Other
+agents were working on it, so the load is given: with a load above 10 the clock time says little, and processor time is the better guide.
+
+| Check | Processor time | Clock time | Load |
+|---|---|---|---|
+| Engine test `limits`: eight kinds of ride, all 20 versions | 1,349 s | 205 s | 107 |
+| Engine test `findings` | 738 s | 151 s | 147 |
+| Engine test `turning` | 627 s | 133 s | 27 |
+| Engine test `packs` | 484 s | 83 s | 31 |
+| Engine test `shown` | 288 s | 71 s | 16 |
+| Engine test `headlight` | 250 s | 46 s | 111 |
+| Engine test `drive` | 187 s | 65 s | 135 |
+| Engine test `ride` | 182 s | 25 s | 19 |
+| Pictures of the display | 170 s | 107 s | 264 |
+| Engine test `lockstep` | 165 s | 51 s | 62 |
+| Controller from power-on, 20 versions | 133 s | 40 s | 257 |
+| Rebuilding with moved code | 95 s | 41 s | 237 |
+| Engine test `ready` | 73 s | 15 s | 23 |
+| Display from power-on | 51 s | 127 s | 274 |
+| Phone, controller and battery | 24 s | 37 s | 242 |
+| Engine tests `fuzz`, `board`, `chip`, `controller` | 23, 17, 10 and 10 s | 23, 17, 10 and 14 s | 135 to 240 |
+| Controller model | 17 s | 24 s | 248 |
+| Tilt-back, 20 versions | 8 s | 14 s | 236 |
+| Error numbers | 5 s | 22 s | 239 |
+| Each of the other 9 Python checks and 29 test files | 2 s or less | | |
+
+The simulator's engine tests take about 4,400 s of processor time and the Python checks about 520 s: nine tenths of the work is the
+20-version rides. The old script ran five checks at once, and its engine check ran three test files at once with nine worker threads each,
+so one run could have more than 30 threads busy on 10 processors, and three runs at once about 100.
+
+**How long a run takes now.** Measured on the same computer and day, with other agents at work (load 5 to 26):
+
+| Run | Time |
+|---|---|
+| Every check, nothing remembered, 5 of 10 processors (the default) | 19.6 minutes |
+| Every check, nothing remembered, `--jobs 8` | 13.1 minutes |
+| Every check again, nothing changed | 1 to 3 seconds |
+| `--changed` after a change to pages only | 1 to 2 seconds |
+| One engine test of all 20 versions, such as `verify.py turning` | 1.5 to 2.4 minutes |
+| The old script, every check, about 30 threads busy | about 8 minutes |
+
+A run with nothing remembered is slower than the old script was, because it keeps fewer processors busy: the work is the same,
+about 4,500 s of processor time. The gain is that such a run is now rare, and that two of them never run at once. On a quiet
+computer, `--jobs 8` brings it close to the old time.
 
 ## Firmware files
 | Task | Command |
