@@ -28,6 +28,10 @@ export class Machine {
     // A register is used in the middle of an instruction: the clock must stand at the end of the instruction before
     bus.before = () => clock.advance((core.steps - 1) * CYCLES_PER_STEP)
     core.watch = { entered: n => { this.taken[n]++; system.entered(n) }, returned: n => system.returned(n) }
+    // The program changed an interrupt mask in the middle of a run. run() below would then fire the events that are due,
+    // start an interrupt that may now come, and work out again how far the processor may go. None of that changes anything
+    // if no interrupt may come and the next event is still the one the run was planned up to: then the processor goes on
+    core.masked = () => this.stopped !== null || system.next() !== 0 || clock.next() !== this.#due
   }
 
   // Copy a program into flash, or data into RAM
@@ -37,6 +41,7 @@ export class Machine {
   reset(table) { this.core.reset(table); this.#start = this.clock.now }
 
   #start = 0                                         // the clock's time when the processor was last reset
+  #due = -1                                          // the time of the next event when the processor was last set running
 
   // Stop for good after the present instruction, for a reason: the chip would restart here, which is not modelled
   stop(why) { this.stopped ??= why; this.core.attention = true }
@@ -54,8 +59,10 @@ export class Machine {
       const due = clock.next()
       let count = end - core.steps
       if (due !== Infinity) count = Math.min(count, Math.max(1, Math.ceil((due - clock.now) / CYCLES_PER_STEP)))
+      this.#due = due
       core.run(count)
     }
+    this.#due = -1
     if (!this.stopped) clock.advance(this.#start + core.steps * CYCLES_PER_STEP)
     return core.steps - from
   }

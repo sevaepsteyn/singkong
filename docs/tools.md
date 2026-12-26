@@ -132,6 +132,9 @@ no hashes, so for a new file the manifest records the hash of what was downloade
 | Only the battery packs and the display with all 20 versions | `node --test sim/engine/test/packs.test.js sim/engine/test/shown.test.js` |
 | Take the stand-in battery pack's and display's reference replies from KingSong's battery and display programs again (only if those tools change; `--check` compares without writing) | `.venv/bin/python -m sim.pack_frames`, `.venv/bin/python -m sim.display_frames` |
 | Record rides for the 3D view (three rides of 2.55 are kept in `sim/web/rides/`) | `node sim/record.mjs 255` |
+| Measure how fast the simulator runs a ride: the wheel's seconds for each second of the computer's, in Node. Add `cpu` to count processor time | `node sim/bench.mjs 255 20` |
+| The same in a browser, in a worker as the 3D view runs it | Serve the top folder as for the 3D view, then open `http://localhost:8000/sim/web/bench.html?version=255&seconds=20` |
+| Only the check of the simulator's translated code against its one-instruction-at-a-time core, all 20 versions | `node --test sim/engine/test/translate.test.js` |
 | What the controller puts on its Bluetooth line, with and without a module and a phone: see [bluetooth-feasibility.md](bluetooth-feasibility.md). About four minutes; not part of `verify.py` | `node sim/bluetooth_line.mjs` |
 | The Bluetooth helper for a simulated wheel, replaying a recording; its tests (no radio). See [bluetooth-feasibility.md](bluetooth-feasibility.md#6-the-first-experiment-a-helper-that-replays-a-recording) | `sim/bluetooth/run.sh start`; `sim/bluetooth/run.sh test` |
 | The live simulated wheel that a phone app can connect to: keys to ride, or `--script`. See [bluetooth-feasibility.md](bluetooth-feasibility.md#8-the-live-simulator-behind-the-helper) | `sim/bluetooth/run.sh live` |

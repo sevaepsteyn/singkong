@@ -1,9 +1,12 @@
 // Check the processor core against single-instruction cases made by the Python reference (sim/fuzz.py): the same instruction with
 // the same register values and memory must leave the same registers, flags and memory behind.
+// It can check the core's faster way too: the function that translate.js makes from each case, with step() for whatever
+// that leaves out.
 //
 // Command line: node sim/engine/fuzz.js <cases file>
 
-import { Core } from './core.js'
+import { Core, build } from './core.js'
+import { translate } from './translate.js'
 
 const FLASH = 0x8000000, RAM = 0x20000000, CODE = 0x8001000, WINDOW = 0x4000
 const pattern = i => (i * 31 + (i >> 8) * 17 + 5) & 0xFF      // the same fixed pattern as in sim/fuzz.py
@@ -11,8 +14,9 @@ const PATTERN = Uint8Array.from({ length: WINDOW }, (_, i) => pattern(i))
 const NAMES = [...Array.from({ length: 13 }, (_, i) => 'r' + i), 'sp', 'lr', 'pc', 'flags']
 const h = v => (v >>> 0).toString(16).padStart(8, '0')
 
-// Run every case. Returns the differences as text, one for each case that differs
-export function check(cases) {
+// Run every case. Returns the differences as text, one for each case that differs. translated: run each case as a
+// translated function where there is one; `made` then counts the cases that had one
+export function check(cases, translated = false, made = { count: 0 }) {
   const bus = { read(a) { throw new Error(`read outside memory: ${h(a)}`) }, write(a) { throw new Error(`write outside memory: ${h(a)}`) } }
   const core = new Core(bus), ram = new Uint8Array(core.ram.buffer), differences = []
   core.load(FLASH, PATTERN)
@@ -24,7 +28,12 @@ export function check(cases) {
     for (let i = 0; i < 15; i++) core.r[i] = before[i]
     core.r[15] = CODE; core.xpsr = before[15]
     let problem = ''
-    try { core.run(steps) } catch (e) { problem = e.message }
+    try {
+      let left = steps
+      const found = translated && core.it === 0 ? translate(core.flash, CODE, steps) : null
+      if (found) { left -= build(found.source)(core, core.r, core.ram, core.flash, steps); made.count++ }
+      if (left > 0) core.run(left)
+    } catch (e) { problem = e.message }
     if (!problem) {
       const mine = [...core.r, (core.xpsr & 0xFE00FC00) >>> 0]
       const wrong = NAMES.filter((_, k) => mine[k] !== after[k] >>> 0).map(n => `${n}: core ${h(mine[NAMES.indexOf(n)])}, reference ${h(after[NAMES.indexOf(n)])}`)
