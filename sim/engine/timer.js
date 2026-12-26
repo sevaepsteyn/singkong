@@ -1,14 +1,16 @@
 // A timer of the chip, as far as KingSong's program uses one: counting up, or up and down, with a divider, a top value and a
 // repeat count; the update event with its flag, interrupt and trigger output; and the PWM compare values.
-// Written from memory of the STM32F103 manual (RM0008); the manual was not opened. The timer's clock is the processor's:
-// that is so for every timer when the buses are set as KingSong sets them.
+// It follows the chip's manual (RM0008 Rev 21, chapters 14 and 15). The timer's clock is the processor's: that is so for
+// every timer when the buses are set as KingSong sets them.
 //
 // The count is not stepped. It is worked out from the time when asked for, and one clock event is set for the next turn-round.
 // A part can watch an output for its rising edge. Not here: counting down only, input capture, compare interrupts, one-pulse mode, the emergency-stop input, and following
 // another timer or the Hall inputs. The divider and the top value take effect when written, not at the next update.
 // The outputs are not drawn as edges. duty(n) gives the part of the time output n is high, which is what a motor model needs.
-// With a repeat count of 1 the update of an up-and-down timer comes at every second turn-round. Here that is the one at the
-// bottom. On the chip it may be the one at the top, depending on the order of set-up: this was not settled.
+// The repeat count is buffered: the counter behind it starts at 0 and takes the written value only at an update. So with a
+// repeat count of 1 written before the start, the update comes at the top of the count, as the manual says (14.3.3). But if
+// the program forces an update before the start, as KingSong does, the counter is loaded and the update comes at the bottom.
+// The manual states the rule, not this mechanism: the mechanism is our reading, and it fits the rule.
 
 import { Part } from './bus.js'
 

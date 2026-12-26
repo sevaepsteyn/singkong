@@ -1,0 +1,73 @@
+// One port of the chip's pins (16 of them), from the chip's manual (RM0008 Rev 21, chapter 9). Each pin has four setting bits:
+// 4 is a floating input (the value after reset), 8 an input with a pull resistor, 0 analogue; 1 to 3 are outputs the program
+// drives, 5 to 7 the same as open drain; 9 and above are outputs driven by another part of the chip.
+//
+// What is outside the chip sets a pin with drive(pin, level) and follows an output with watch(pin, run).
+// Not here: the lock (the register only keeps its value), outputs of other parts (such a pin reads what is outside, else 1),
+// and what an open-drain line does with several drivers.
+
+import { Part } from './bus.js'
+
+const CRL = 0x00, CRH = 0x04, IDR = 0x08, ODR = 0x0C, BSRR = 0x10, BRR = 0x14, LCKR = 0x18
+
+export class Pins extends Part {
+  #low; #high                    // the setting bits of pins 0-7 and 8-15
+  #out = 0                       // the output data register
+  #lock = 0
+  #outside = new Array(16).fill(null)                    // what the board drives each pin to: 0, 1 or null for nothing
+  #watchers = new Map()          // pin -> { run, level }
+
+  // low, high: the two setting registers after reset, if not all floating inputs
+  constructor({ low = 0x44444444, high = 0x44444444 } = {}) { super(); this.#low = low >>> 0; this.#high = high >>> 0 }
+
+  // The four setting bits of a pin
+  mode(pin) { return (pin < 8 ? this.#low : this.#high) >>> 4 * (pin & 7) & 15 }
+
+  // Is the pin an output that the program drives through this port?
+  #driven(pin) { const mode = this.mode(pin); return (mode & 3) !== 0 && mode < 8 }
+
+  // The level on a pin, 0 or 1
+  level(pin) {
+    const mode = this.mode(pin), outside = this.#outside[pin], data = this.#out >>> pin & 1
+    if (this.#driven(pin)) return mode & 4 && data ? outside ?? 1 : data          // open drain can only pull down
+    if (outside !== null) return outside
+    return mode === 8 ? data : mode & 3 ? 1 : 0             // a pull resistor follows the data bit; nothing connected reads 0
+  }
+
+  // The board drives a pin to 0 or 1, or lets go of it with null
+  drive(pin, level) { this.#outside[pin] = level }
+
+  // Call run(level) whenever the program changes the level of this pin as an output
+  watch(pin, run) { this.#watchers.set(pin, { run, level: this.#driven(pin) ? this.level(pin) : null }) }
+
+  // Tell the watchers whose pin has changed
+  #tell() {
+    for (const [pin, watcher] of this.#watchers) {
+      const level = this.#driven(pin) ? this.level(pin) : null
+      if (level !== watcher.level) { watcher.level = level; if (level !== null) watcher.run(level) }
+    }
+  }
+
+  get(offset) {
+    switch (offset) {
+      case CRL: return this.#low
+      case CRH: return this.#high
+      case IDR: { let levels = 0; for (let pin = 0; pin < 16; pin++) levels |= this.level(pin) << pin; return levels }
+      case ODR: return this.#out
+      case LCKR: return this.#lock
+    }
+    return 0
+  }
+
+  set(offset, value, mask) {
+    switch (offset) {
+      case CRL: this.#low = (this.#low & ~mask | value) >>> 0; break
+      case CRH: this.#high = (this.#high & ~mask | value) >>> 0; break
+      case ODR: this.#out = (this.#out & ~mask | value) & 0xFFFF; break
+      case BSRR: this.#out = (this.#out & ~(value >>> 16) | value) & 0xFFFF; break       // low half sets, high half clears, set wins
+      case BRR: this.#out &= ~value & 0xFFFF; break
+      case LCKR: this.#lock = (this.#lock & ~mask | value) >>> 0; break
+    }
+    this.#tell()
+  }
+}

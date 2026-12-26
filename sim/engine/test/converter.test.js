@@ -1,5 +1,5 @@
 // Tests for the chip's analogue-to-digital converters. Expected values are worked out by hand from how the converter works
-// (STM32F103 manual, RM0008, from memory): a conversion takes its sample time plus 12.5 periods of the converter's clock, which
+// (the chip's manual, RM0008 Rev 21, chapter 11): a conversion takes its sample time plus 12.5 periods of the converter's clock, which
 // is 6 processor cycles here, as KingSong sets it. No firmware is needed.
 // Run: node --test sim/engine/test/
 import test from 'node:test'

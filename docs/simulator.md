@@ -134,36 +134,51 @@ stand in for the rest. Done so far:
 | `timer.js` | Timer 1, the motor timer | Counts up, or up and down, with divider, top value and repeat count. Update flag, interrupt and trigger output. PWM compare values, with buffering. Tells a watcher when an output rises |
 | `converter.js` | Converters 1 and 2 | The list measured over and over with a transfer for each result, and the triggered list that breaks into it and ends with an interrupt. Sample times, alignment, offsets |
 | `transfer.js` | Transfer controllers 1 and 2 | Copies between a register and memory when a part asks: both directions, three sizes, once or round and round, with flags and interrupts |
+| `pins.js` | Ports A to D | Each pin as input, with or without a pull resistor, or as output. The board can drive a pin and follow an output |
+| `serial.js` | Serial lines 1, 3 and 4 | Bytes out and in at the set speed, through transfers or one at a time, with "line idle" after a message |
+| `spi.js` | SPI bus 1 | A byte out and a byte back, at the set clock |
+| `watchdog.js` | The watchdog | Counts down on its own clock once started, and stops the machine when it runs out: restarting is not modelled |
 
 With these, KingSong's program gets what it set up: [one current measurement in every PWM period](controller/reference.md#board-wiring),
 with the interrupt that runs its motor code, and converter 1's nine inputs in its table in memory. The inputs are numbers that a
-test sets; there is no motor behind them yet.
+test sets; there is no motor behind them yet. Nothing is connected to the serial lines or the SPI bus yet either: what the
+program sends can be seen, and nothing answers.
 
 **How it is checked**
 - Each part has tests with values worked out by hand: so many cycles for a count, so many for a conversion, this result for that input.
 - All 20 versions run on the machine with the parts. In a tenth of a second there must be exactly 1,600 current measurements and
   1,600 timer interrupts (1,200 before 2.42), the two current results must be inputs 3 and 2, and the nine levels given to
   converter 1 must be in the program's table, in the order the program asked for.
-- The parts were broken on purpose in 21 places. Tests caught 20. The last showed that no test used a transfer with different
-  sizes on its two sides; one was added.
+- The same 20 runs check the newer parts: the pins end up set as the probe found, the motion sensor gets the same first bytes,
+  each pair with its select pin low, and both battery lines send the same 60 bytes at 9,600 baud.
+- The parts were broken on purpose in 46 places. Tests caught 45. The one miss showed that no test used a transfer with
+  different sizes on its two sides; one was added.
 
-**Where the knowledge comes from:** memory of the chip's manual (ST's RM0008), which was not opened. KingSong's program is the only
-check on it: it shows that the parts do what this program expects, not that they match the chip. A set-up that the program does
-not use may be wrong.
+**Where the knowledge comes from:** the chip's manual, ST's RM0008 ([31] in [sources.md](sources.md#chip-documents)). The parts
+were first written from memory and then checked against it: the converter's timing, lists, triggers and result formats, the
+transfer controller's registers and which part uses which channel, and the timer's counting and PWM modes. All held. The pins,
+the serial lines, SPI and the watchdog were written with the manual open. The manual
+also settled where the timer's update falls, and why: see the [controller reference](controller/reference.md#board-wiring).
+Not every sentence of those chapters was compared, and the chip is only likely to be of this family.
 
 **What is made up or left out**
 - The levels of the analogue inputs: all at half unless a test sets them.
 - Calibrating a converter takes no time. A transfer takes no time.
+- With no device on the SPI bus every byte reads 0, so the program still waits for its motion sensor. It never serves the
+  watchdog while it waits, so the machine stops after 4.9 s of the wheel's time. The watchdog's clock is exact here; on the chip
+  it is a rough one.
+- The serial lines have no parity, noise or framing errors.
 - A part asks for its interrupt once. On the chip the request stays until the program clears the part's flag, so a handler that
   forgot to clear it would run again at once. KingSong's handlers clear their flags.
 - The timer's outputs are not drawn as edges: the part of the time an output is high is worked out when asked for.
 - Left out because the program does not use them: counting down only, capture inputs, the emergency-stop input, converters
-  working as a pair, copying from memory to memory.
+  working as a pair, copying from memory to memory, SPI as a slave, the pins' lock.
 
 **Speed:** about 100 million instructions a second with 16,000 current measurements and 16,000 timer interrupts a second, close to
 three times the real chip. The motor code that runs in the interrupt is the code for a wheel standing still with its motor off.
 
-**Still plain registers:** the serial lines, the SPI bus, flash, the watchdog, the Hall timer, the pins and the clock set-up.
+**Still plain registers:** flash, the Hall timer and the clock set-up, with three made-up answers left: the clocks are ready at
+once, the chosen clock is in use, and flash is never busy and erases a page when asked.
 
 ## Plan
 Each step starts with a failing test. Expected values come from a formula, a datasheet, or KingSong's own code as these pages describe it.
@@ -173,7 +188,7 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 | 0 | Boot probe: start the program, log its registers, find the board wiring | Done |
 | 1 | One clock counted in processor cycles; events in order; the same run twice gives the same result | Done |
 | 2 | The chip's core in JavaScript: every instruction, checked against Unicorn; then all interrupts with priorities, and the core, clock and bus joined into one machine | Done |
-| 3 | The chip parts the probe showed are used: PWM timer, converters, transfers, serial lines, SPI, flash, watchdog | Timer 1, the converters and the transfers are done. The serial lines, SPI, flash, the watchdog and the Hall timer are next |
+| 3 | The chip parts the probe showed are used: PWM timer, converters, transfers, serial lines, SPI, flash, watchdog | Done: timer 1, the converters, the transfers, the pins, the serial lines, SPI and the watchdog. Next: flash and the Hall timer |
 | 4 | Motion sensor, batteries, display and phone as simple devices; the program reaches "ready" | |
 | 5 | Motor and battery, checked against formulas | |
 | 6 | Wheel and rider, forwards and backwards only; the program balances a rider | |
@@ -185,14 +200,13 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 - Whether plain JavaScript is fast enough for a ride. The machine is two to three times as fast as the chip on start-up code, with no chip
   parts and no motor interrupt. If it is too slow with them, the processor core moves to WebAssembly and nothing else changes.
 - Whether the interrupt rules are right where KingSong's start-up does not use them. Nothing but our own tests checks them.
-- Where in the period timer 1's update comes. With a repeat count of 1 it comes at every second turn-round of the count: at the
-  bottom in this model. On the chip it may be at the top, depending on the order of set-up. The current measurement does not
-  depend on it: that is started by a compare output.
-- Whether the chip parts match the chip where KingSong's program does not use them. The manual was not opened.
+- Whether timer 1's update really comes at the bottom of the count. The manual gives a rule for the timer's repeat count but not
+  the mechanism behind it. Our reading of the mechanism fits the rule and puts the update at the bottom; a chip was not measured.
+- Whether the chip parts match the chip where KingSong's program does not use them.
 - Why the program leaves the tick at the most urgent priority. It may set it later than the first half second.
 - The motor's and the current sensors' real values. Until they are measured, a simulated ride can show what the program does with
   made-up inputs, not what a wheel does.
 
 ## Source
-Our own code and runs. The idea of running whole firmware against a simulated wheel, a log for registers that are not modelled, and the
+Our own code and runs. The chip parts follow ST's manual RM0008: [31] in [sources.md](sources.md#chip-documents). The idea of running whole firmware against a simulated wheel, a log for registers that are not modelled, and the
 choice of 2 cycles an instruction follow EUC Studio: [30] in [sources.md](sources.md#related-projects). Its documents were read; no code was copied.

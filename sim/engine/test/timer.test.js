@@ -1,5 +1,5 @@
-// Tests for the chip's timers. Expected values are worked out by hand from how such a timer counts (STM32F103 manual, RM0008,
-// from memory): the sums are in the comments. No firmware is needed.
+// Tests for the chip's timers. Expected values are worked out by hand from how such a timer counts, as the chip's manual
+// describes it (RM0008 Rev 21, chapter 14): the sums are in the comments. No firmware is needed.
 // Run: node --test sim/engine/test/
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -57,7 +57,21 @@ test('with a repeat count of 1 only every second turn-round is an update: 16,000
   motor(t); t.updates.length = 0
   t.clock.advance(72_000_000 / 100)
   assert.equal(t.updates.length, 160)                       // 720,000 cycles / 4,500
-  assert.deepEqual(t.updates.slice(0, 3), [4500, 9000, 13500])     // in this model at the bottom of the count; see docs/simulator.md
+  // KingSong forces an update before starting the timer. That loads the repeat count, so the first turn-round, at the top,
+  // only counts down and the update comes at the bottom
+  assert.deepEqual(t.updates.slice(0, 3), [4500, 9000, 13500])
+})
+
+test('an odd repeat count written before the start, with no forced update: the update is at the top, as the manual says', () => {
+  // Manual, 14.3.3. The repeat count waits in its buffer, and the counter behind it is still 0 when the timer starts
+  const t = setup()
+  t.set(ARR, 2250); t.set(RCR, 1); t.set(CR1, 0x21)
+  t.clock.advance(12_000)
+  assert.deepEqual(t.updates, [2250, 6750, 11250])
+  const u = setup()
+  u.set(ARR, 100); u.set(RCR, 3); u.set(CR1, 0x21)
+  u.clock.advance(1000)
+  assert.deepEqual(u.updates, [100, 500, 900])               // then every fourth turn-round, always at the top
 })
 
 test('an update sets its flag; the interrupt is asked for only when it is switched on', () => {

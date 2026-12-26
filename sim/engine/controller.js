@@ -1,6 +1,6 @@
 // The S16 Pro controller on the machine: KingSong's program, and what it needs from its chip in order to start.
-// The chip's parts that are modelled sit at their addresses: the motor timer, the two converters and the two transfer
-// controllers. Plain registers stand in for the rest, with the made-up answers of ANSWERS, each with the reason it is needed.
+// The chip's parts that are modelled sit at their addresses: the motor timer, the two converters, the two transfer
+// controllers, the pins, the three serial lines, the SPI bus and the watchdog. Plain registers stand in for the rest, with the made-up answers of ANSWERS, each with the reason it is needed.
 // They go away one by one as parts are modelled. sim/controller.py has the same answers for the probe, which models no part.
 
 import { Machine } from './machine.js'
@@ -8,6 +8,10 @@ import { Registers } from './bus.js'
 import { Timer } from './timer.js'
 import { Converter } from './converter.js'
 import { Transfers } from './transfer.js'
+import { Pins } from './pins.js'
+import { Serial } from './serial.js'
+import { Spi } from './spi.js'
+import { Watchdog } from './watchdog.js'
 
 export const BASE = 0x8008000                        // where the controller program sits in the chip
 const FLASH_ADDRESS = 0x40022014, PAGE = 0x800
@@ -33,8 +37,9 @@ const flashErase = (value, machine) => {
 // SPI status: always ready to send (bit 1) and always holding a received byte (bit 0). The byte itself reads as 0: no sensor is modelled
 const spiReady = value => value | 3
 
-export const ANSWERS = { 0x40021000: clocksReady, 0x40021004: clockChosen, 0x4002200C: flashIdle, 0x40013008: spiReady }
-export const PLAIN_ANSWERS = { ...ANSWERS, 0x40012408: calibrated, 0x40012808: calibrated }     // needed when the converters are plain registers too
+export const ANSWERS = { 0x40021000: clocksReady, 0x40021004: clockChosen, 0x4002200C: flashIdle }
+// Needed as well when the converters and the SPI bus are plain registers too
+export const PLAIN_ANSWERS = { ...ANSWERS, 0x40012408: calibrated, 0x40012808: calibrated, 0x40013008: spiReady }
 export const EFFECTS = { 0x40022010: flashErase }
 
 // Values after reset, from the chip's manual (RM0008): every pin is a floating input (4), except the debug pins PA13-15 and PB3-4.
@@ -44,6 +49,7 @@ export const START = { 0x40010800: 0x44444444, 0x40010804: 0x88844444, 0x40010C0
 
 // The converters' clock: KingSong sets it to a sixth of the processor's (clock set-up register, bits 14-15 = 2)
 const CONVERTER_PERIOD = 6
+const HZ = 72_000_000                                // processor cycles a second, if the board's crystal is 8 MHz
 
 // A machine with this controller program loaded and ready to start.
 //   more.answers, more.effects: added to the made-up ones, for a test
@@ -72,7 +78,24 @@ export function controller(image, more = {}) {
     timer1.trigger = () => { converter1.external(0); converter2.external(0) }
     timer1.watch(4, () => { converter1.external(1); converter2.external(1) })
     converter1.transfer = () => transfers1.request(1)
-    machine.parts = { timer1, converter1, converter2, transfers1, transfers2 }
+    // The pins: ports A to D, with the debug pins as they are after reset
+    const pinsA = new Pins({ high: START[0x40010804] }), pinsB = new Pins({ low: START[0x40010C00] }), pinsC = new Pins(), pinsD = new Pins()
+    bus.add(0x40010800, 0x400, pinsA); bus.add(0x40010C00, 0x400, pinsB); bus.add(0x40011000, 0x400, pinsC); bus.add(0x40011400, 0x400, pinsD)
+    // The serial lines. 1 is on the full-speed bus, 3 and 4 on the half-speed one. Each sends and receives through its own
+    // transfer channels (manual, tables 78 and 79), and is offered a byte to send when its channel is switched on
+    const serial1 = new Serial({ clock, system, irq: 37, scale: 1 }), serial3 = new Serial({ clock, system, irq: 39, scale: 2 }), serial4 = new Serial({ clock, system, irq: 52, scale: 2 })
+    bus.add(0x40013800, 0x400, serial1); bus.add(0x40004800, 0x400, serial3); bus.add(0x40004C00, 0x400, serial4)
+    serial1.transferOut = () => transfers1.request(4); serial1.transferIn = () => transfers1.request(5)
+    serial3.transferOut = () => transfers1.request(2); serial3.transferIn = () => transfers1.request(3)
+    serial4.transferOut = () => transfers2.request(5); serial4.transferIn = () => transfers2.request(3)
+    transfers1.enabled = n => { if (n === 4) serial1.offer(); if (n === 2) serial3.offer() }
+    transfers2.enabled = n => { if (n === 5) serial4.offer() }
+    const spi1 = new Spi({ clock, system, irq: 35, scale: 1 })
+    bus.add(0x40013000, 0x400, spi1)
+    const watchdog = new Watchdog({ clock, hz: HZ })
+    bus.add(0x40003000, 0x400, watchdog)
+    watchdog.expired = () => machine.stop('watchdog')
+    machine.parts = { timer1, converter1, converter2, transfers1, transfers2, pinsA, pinsB, pinsC, pinsD, serial1, serial3, serial4, spi1, watchdog }
   }
   machine.load(BASE, image); machine.reset(BASE)
   return machine

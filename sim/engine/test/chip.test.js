@@ -1,6 +1,7 @@
-// KingSong's controller programs on the machine with the modelled parts of the chip: the motor timer, the two converters and the
-// transfer controllers. What must come out is known from the program's own settings (docs/controller/reference.md, "Board wiring"):
-// one current measurement and one timer interrupt in every PWM period, and converter 1's nine inputs copied to memory.
+// KingSong's controller programs on the machine with the modelled parts of the chip: the motor timer, the two converters, the
+// transfer controllers, the pins, the serial lines, the SPI bus and the watchdog. What must come out is known from the program's
+// own settings (docs/controller/reference.md, "Board wiring"): one current measurement and one timer interrupt in every PWM
+// period, converter 1's nine inputs copied to memory, and the same pins and first bytes to the motion sensor as in the probe.
 // Needs the decrypted controller files.
 // Run: node --test sim/engine/test/
 import test from 'node:test'
@@ -22,7 +23,14 @@ const level = n => 0.03 + n * 0.05                          // a different level
 function boot(file) {
   const machine = controller(readFileSync(join(FIRMWARE, file)))
   for (let n = 0; n < 18; n++) machine.analog[n] = level(n)
-  const { timer1, converter2, transfers1 } = machine.parts, at = (part, offset) => part.read(part.base + offset, 4)
+  const { timer1, converter2, transfers1, pinsA, pinsB, pinsC, pinsD, serial1, serial3, serial4, spi1, watchdog } = machine.parts
+  const at = (part, offset) => part.read(part.base + offset, 4), hex = value => value.toString(16).padStart(8, '0')
+  const lines = { bluetooth: [], pack3: [], pack4: [] }, sensor = [], select = []
+  serial1.sent = byte => lines.bluetooth.push([machine.clock.now, byte])
+  serial3.sent = byte => lines.pack3.push([machine.clock.now, byte])
+  serial4.sent = byte => lines.pack4.push([machine.clock.now, byte])
+  spi1.exchange = byte => { sensor.push([byte, pinsA.level(4)]); return 0 }
+  pinsA.watch(4, level => select.push(level))
   const started = process.cpuUsage().user
   machine.run(STEPS)
   const before = [machine.taken[CONVERTER], machine.taken[TIMER]]
@@ -33,6 +41,8 @@ function boot(file) {
     converter: machine.taken[CONVERTER] - before[0], timer: machine.taken[TIMER] - before[1], total: [machine.taken[CONVERTER], machine.taken[TIMER]],
     top: at(timer1, 0x2C), currents: [at(converter2, 0x3C), at(converter2, 0x40)],
     copied: INPUTS.map((_, k) => machine.core.read16(table + 2 * k)),
+    lines, sensor, select, served: watchdog.served, stopped: machine.stopped,
+    pins: { 'A low': hex(at(pinsA, 0)), 'A high': hex(at(pinsA, 4)), 'B low': hex(at(pinsB, 0)), 'B high': hex(at(pinsB, 4)), 'C low': hex(at(pinsC, 0)), 'C high': hex(at(pinsC, 4)), 'D low': hex(at(pinsD, 0)) },
     used: [...machine.registers.used].sort(), handler: machine.core.read32(BASE + 4 * CONVERTER) & ~1,
   }
 }
@@ -61,6 +71,43 @@ test('the current measurement is of inputs 3 and 2, and its interrupt goes to th
 test('converter 1 measures its nine inputs over and over, and each lands in the table in memory', { skip }, () => {
   for (const b of all()) assert.deepEqual([b.version, b.copied], [b.version, INPUTS.map(n => Math.floor(level(n) * 4096) << 4)])
   assert.equal(all().at(-1).table, 0x20003350)
+})
+
+test('the pins are set up as the probe found, in every version', { skip }, () => {
+  for (const b of all()) assert.deepEqual([b.version, b.pins], [b.version, { 'A low': 'bbb30000', 'A high': '88834bbb', 'B low': '8b484400', 'B high': '33388b43', 'C low': '44040400', 'C high': '44848b44', 'D low': '44444344' }])
+})
+
+test('the motion sensor gets the same first bytes as in the probe, each pair with its select pin held low', { skip }, () => {
+  for (const b of all()) {
+    assert.deepEqual([b.version, b.sensor.slice(0, 16).map(s => s[0].toString(16).padStart(2, '0')).join('')], [b.version, 'f5ff6b806b0019001a001c001b083801'])
+    assert.ok(b.sensor.every(s => s[1] === 0), `${b.version}: a byte went out with the sensor not selected`)
+    // the select pin goes low when it is made an output and then high; after that, low and high once for each pair of bytes
+    assert.deepEqual([b.version, b.select], [b.version, Array.from({ length: b.sensor.length + 2 }, (_, k) => k & 1)])
+  }
+})
+
+test('each battery line sends 60 bytes at 9,600 baud soon after power-on; the Bluetooth line stays quiet', { skip }, () => {
+  const pattern = [...Array(11).fill(0xFF), ...Array(9).fill(0)], BYTE = 10 * 3750 * 2        // cycles for one byte
+  for (const b of all()) {
+    for (const name of ['pack3', 'pack4']) {
+      const line = b.lines[name]
+      assert.deepEqual([b.version, name, line.map(l => l[1])], [b.version, name, [...pattern, ...pattern, ...pattern]])
+      assert.equal(line.at(-1)[0] - line[0][0], 59 * BYTE, `${b.version} ${name}: the bytes follow one another without a gap`)
+    }
+    assert.deepEqual([b.version, b.lines.bluetooth.length], [b.version, 0])
+  }
+})
+
+test('with no motion sensor the program never serves the watchdog, which would restart the chip 4.44 s after it was started', { skip }, () => {
+  for (const b of all()) assert.deepEqual([b.version, b.served, b.stopped], [b.version, 1, null])        // the one reload is before the start
+  let started = 0
+  // run a fresh machine to see when the watchdog is started, then on until it stops
+  const fresh = controller(readFileSync(join(FIRMWARE, files.at(-1)))), dog = fresh.parts.watchdog, original = dog.write.bind(dog)
+  dog.write = (address, size, value) => { if (value === 0xCCCC) started = fresh.clock.now; original(address, size, value) }
+  while (!fresh.stopped && fresh.core.steps < 250_000_000) fresh.run(10_000_000)
+  assert.equal(fresh.stopped, 'watchdog')
+  assert.ok(started > 0 && Math.abs(fresh.clock.now - started - 2778 * 64 * 1800) <= 2, `started ${started}, stopped ${fresh.clock.now}`)
+  assert.equal(dog.served, 1)
 })
 
 test('with the motor interrupts running the machine is still faster than the real chip', { skip }, () => {

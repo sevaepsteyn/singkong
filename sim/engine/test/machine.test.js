@@ -123,3 +123,11 @@ test('parts added to the machine get their addresses, and an address with nothin
   again.run(10)
   assert.equal(again.core.r[1], 0x55)
 })
+
+test('a part can stop the machine, as the watchdog does when the chip would restart', () => {
+  const m = start(MASKED)
+  m.clock.at(100, () => m.stop('watchdog'))
+  assert.equal(m.run(1000), 50)
+  assert.equal(m.stopped, 'watchdog')
+  assert.equal(m.run(1000), 0)
+})

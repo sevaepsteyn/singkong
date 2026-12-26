@@ -1,6 +1,6 @@
 // A transfer controller of the chip (DMA): it copies between a register of another part and memory each time that part asks,
 // without the program's help. Each channel has a register address, a memory address and a count. The chip has two controllers,
-// of 7 and 5 channels. Written from memory of the STM32F103 manual (RM0008); the manual was not opened.
+// of 7 and 5 channels. It follows the chip's manual (RM0008 Rev 21, chapter 13).
 //
 // A copy happens at once when asked for; on the chip it takes a few processor cycles. Not here: copying from memory to
 // memory, and the error flag: an address with nothing behind it is the simulator's error, not the program's.
@@ -12,6 +12,7 @@ const EN = 1, TCIE = 2, HTIE = 4, DIR = 0x10, CIRC = 0x20, PINC = 0x40, MINC = 0
 const TCIF = 2, HTIF = 4
 
 export class Transfers extends Part {
+  enabled = null                 // called with a channel's number when the program switches it on
   #channels
   #flags = 0
 
@@ -65,7 +66,7 @@ export class Transfers extends Part {
       case 0: {
         const was = c.control & EN
         c.control = merge(c.control) & 0x7FFF
-        if (!was && c.control & EN) c.done = 0               // switched on: start from the first place
+        if (!was && c.control & EN) { c.done = 0; this.enabled?.(Math.floor((offset - FIRST) / EACH) + 1) }       // switched on: start from the first place
         break
       }
       case 1: if (!(c.control & EN)) c.count = c.whole = merge(c.count) & 0xFFFF; break      // only while the channel is off

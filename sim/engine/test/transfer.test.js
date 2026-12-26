@@ -1,5 +1,5 @@
 // Tests for the chip's transfer controller (DMA), which copies between a register and memory when a part asks, without the
-// program's help. Worked out by hand from how it works (STM32F103 manual, RM0008, from memory). No firmware is needed.
+// program's help. Worked out by hand from how the chip's manual describes it (RM0008 Rev 21, chapter 13). No firmware is needed.
 // Run: node --test sim/engine/test/
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -90,4 +90,11 @@ test('the register and memory can have different sizes: each side is used at its
   t.held.set(0x40013804, 0x7F); t.dma.request(1); t.dma.request(1)
   assert.deepEqual(t.fetched, [[0x40013804, 1], [0x40013804, 1]])
   assert.deepEqual([t.held.get(0x20000100), t.held.get(0x20000102)], [[2, 0x7F], [2, 0x7F]])
+})
+
+test('whoever asked is told when a channel is switched on: a part with a byte to give can then offer it', () => {
+  const t = setup(), seen = []
+  t.dma.enabled = n => seen.push(n)
+  t.set(CCR(4), EN); t.set(CCR(4), EN | STEP); t.set(CCR(4), 0); t.set(CCR(2), EN)
+  assert.deepEqual(seen, [4, 2])
 })

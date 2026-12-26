@@ -64,6 +64,7 @@ The firmware files belong to KingSong.
 | [18] | [DVC1006 product page, Semiee](https://www.semiee.com/e41ab5b4-da35-4f55-a5d1-eea258b68f56.html) (Chinese) | Candidate for the SPI battery chip: a 3 to 6 cell monitor |
 | [19] | [BAT32G139, Keil](https://www.keil.arm.com/devices/cmsemicon-bat32g139gk80fa) | Battery microcontroller memory sizes |
 | [20] | [BAT32G137, Keil](https://keil.arm.com/devices/cmsemicon-bat32g137-a) | Ruling out a smaller part |
+| [31] | [RM0008 Rev 21](https://www.st.com/resource/en/reference_manual/rm0008-stm32f101xx-stm32f102xx-stm32f103xx-stm32f105xx-and-stm32f107xx-advanced-armbased-32bit-mcus-stmicroelectronics.pdf), STMicroelectronics, February 2021: the reference manual of the STM32F10x chips. Read on 2026-12-26; not copied | How the [simulator](simulator.md)'s chip parts must behave. Read so far, as far as KingSong's program uses them: the pins (chapter 9), the converter (11), the transfer controller (13), the motor timer (14), the watchdog (19), SPI (25) and the serial lines (27). The controller's chip is only likely to be of this family |
 
 Two more DVC1006 pages were only seen as search summaries, because they did not load: [a distributor](http://motor-drive-ic.szczkjgs.com/products_4974.htm)
 and [Easypower](https://www.easypowerinc.com/col22/14).
@@ -83,9 +84,8 @@ and [Easypower](https://www.easypowerinc.com/col22/14).
 ## Not from a source
 - The findings about what the firmware does are our own reading of the files, unless a page says otherwise.
 - What the registers of the controller's chip mean, in the [board wiring](controller/reference.md#board-wiring), is general knowledge of the
-  STM32F103 family. Its reference manual (ST's RM0008) was not opened. The simulator's models of the chip's timer,
-  converters and transfer controllers are written from memory of it too, and say so. The same goes for the motion sensor chips named there:
-  their datasheets were not opened.
+  STM32F103 family, written down before the chip's manual [31] was opened. The parts since checked against the manual say so. The
+  datasheets of the motion sensor chips named there were not opened.
 - Some background is general knowledge, not taken from a page we can cite. Examples are the Pylontech message format, the PEC15 check
   used by LTC68xx chips, and how CBC mode works.
 

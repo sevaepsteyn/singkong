@@ -166,8 +166,8 @@ The rates come from the timer setup at `0801ac1c`, assuming the usual clock arra
 ## Board wiring
 What the program sets up in its first half second, in all 20 versions. **How it is known:** each program was started from its reset
 address in an emulator that logs every hardware register it uses (`sim/probe.py`, the [boot probe](../simulator.md#boot-probe)).
-The register values are what the program wrote. What a value means is from general knowledge of the STM32F103 family; the chip's
-manual was not opened for this, so read every "use" below as likely. No board was looked at.
+The register values are what the program wrote. What a value means is from general knowledge of the STM32F103 family. The chip's
+manual was opened later, for the parts the simulator models; read every "use" below as likely. No board was looked at.
 
 | Chip part | Pins | Set up as | Use |
 |---|---|---|---|
@@ -184,7 +184,7 @@ manual was not opened for this, so read every "use" below as likely. No board wa
 | Serial 4 | PC10 out, PC11 in | 9,600 baud | The other pack: send routine `080097fc`, same caller. Which pack is on which line is not known |
 | Outputs | PA12, PB8, PD2 | PD2 is set high | Not known |
 | Input | PC13 | Pulled down | Not known |
-| Watchdog | | Restarts the chip if not served for about 4.4 s | |
+| Watchdog | | Restarts the chip if not served for about 4.4 s. Its clock is a rough one: the chip's manual allows 3 to 6 s for this setting | |
 | Flash | | Six 2 KB pages from `0803B000` to `0803FFFF` are erased when the chip is new | Saved settings. So the chip has at least 256 KB of flash |
 
 - **Motion sensor.** The program reads the sensor's ID from register `75`. For ID `47` it sets registers `11`, `4E`, `50` and `4F`; for any other
@@ -193,14 +193,30 @@ manual was not opened for this, so read every "use" below as likely. No board wa
   register lists; their datasheets were not opened.
 - **Interrupts on after half a second:** converter (18), timer 1 update (25), the three serial lines (37, 39, 52) and their send
   transfers (12, 14, 59). The system tick comes 100 times a second.
+- **If the motion sensor does not answer, the chip likely restarts every few seconds.** The program waits for the sensor and
+  never serves the watchdog while it waits: the only reload is the one before the watchdog is started. Run on the simulator's
+  machine with no sensor on the bus: the watchdog ran out 4.44 s after it was started, in 2.55; the other 19 versions also did
+  not serve it in their first 0.66 s. What the wheel shows while this happens was not looked at.
+- **Each battery line sends 60 bytes 0.43 s after power-on:** three times eleven `FF` then nine `00`, at 9,600 baud, 62 ms in
+  all. The same in all 20 versions, on both lines at once. Likely a signal to wake the packs; the battery's code was not
+  checked for it. The Bluetooth line sends nothing in the first 0.66 s.
 - **When the currents are measured.** Timer 1's fourth output is set to compare at 2,249, one count below the top, and its rising
   edge starts converter 2. With the PWM mode the program chooses, the three phase outputs are low around the top of the count, so
   the currents are measured in the middle of that low time. Each of the two inputs takes 26 periods of the converter's 12 MHz
   clock, so both results are ready 4.3 millionths of a second after the edge. The program first chooses timer 1's update as the
   trigger and then changes to the compare output. At start only the fourth output is switched on; the three phase outputs are off.
+- **One measurement in each period, by switching the trigger off and on.** The compare output rises once in each period, but the
+  program does not rely on that. The converter's handler switches the trigger off when a measurement is done (`0800baf0`),
+  and timer 1's update handler (`0800f018`, calling `0800bb04`) switches it on again. The update handler also rewrites the list of
+  inputs every period (`0800be40`); it can alternate between two lists, which was not followed up. This is the pattern of ST's
+  own motor-control library, from memory of that library; it was not opened.
+- **The update likely comes at the bottom of the count,** half a period away from the measurement. The program forces an update
+  before it starts the timer, which loads the timer's repeat counter. If the update came at the top, one count after the trigger,
+  the program would switch the trigger on too late and measure only in every second period: the simulator shows that. The chip's
+  manual ([31] in [sources.md](../sources.md#chip-documents), section 14.3.3) fits this, but states a rule and not the mechanism.
 - **Converter 1 is slow on purpose.** Each of its nine inputs is sampled for the longest time the chip offers, 21 millionths of a
   second for one input, so the whole list is measured about 5,300 times a second.
-- **Timer 1's update interrupt** is on as well and comes once in every PWM period. What its handler does was not looked at.
+- **Timer 1's update interrupt** is on as well and comes once in every PWM period, for the job described above.
 - **Which interrupt goes first.** The program gives each a priority from 0 (most urgent) to 15, and lets any more urgent one break
   into a handler that is running. Timer 1 update: 0. Converter, serial 3 and serial 4: 1. Serial 1 and its send transfer (14): 2.
   The send transfers of serial 3 and 4 (12, 59): 5. The task switch: 15, so it waits for all of them. The tick and the supervisor

@@ -3,8 +3,8 @@
 //     a request to the transfer controller for each;
 //   - the second ("injected", up to four inputs) runs on a trigger from a timer, breaks into the first, keeps each result in
 //     its own register, and can end with an interrupt. KingSong measures the motor currents this way, once in every PWM period.
-// Written from memory of the STM32F103 manual (RM0008); the manual was not opened. A conversion takes the input's sample
-// time plus 12.5 periods of the converter's clock.
+// It follows the chip's manual (RM0008 Rev 21, chapter 11). A conversion takes the input's sample time plus 12.5 periods of
+// the converter's clock.
 //
 // An input is a number from 0 (0 V) to 1 (the reference voltage), given by input(n) at the end of the conversion.
 // Not here: two converters working as a pair, the watchdog on a level, discontinuous lists, and every trigger but the

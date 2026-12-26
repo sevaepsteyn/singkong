@@ -5,7 +5,8 @@
 // starting or leaving a handler takes 12 more, which are not counted here.
 // An interrupt starts between two instructions: after the one that asked for it or allowed it, or after the one during which a
 // clock event asked for it. The chip is about as quick. Not modelled: sleeping (the processor's "wait" instructions do
-// nothing), faults, and the program's request to restart the chip (system.resetAsked is set and nothing more).
+// nothing), faults, and restarting the chip: the program's own request sets system.resetAsked and nothing more, and a part
+// that would restart the chip, such as the watchdog, stops the machine for good with stop(why).
 // The same program and the same events always give the same run.
 
 import { Clock } from './clock.js'
@@ -17,6 +18,7 @@ export const CYCLES_PER_STEP = 2                     // a guess at the average
 
 export class Machine {
   taken = new Uint32Array(256)                       // how many times each interrupt's handler was started
+  stopped = null                                     // why the machine has stopped for good, or null while it can run
 
   constructor() {
     const clock = this.clock = new Clock(), bus = this.bus = new Bus(), core = this.core = new Core(bus)
@@ -36,11 +38,15 @@ export class Machine {
 
   #start = 0                                         // the clock's time when the processor was last reset
 
-  // Run this many instructions. Returns the number run
+  // Stop for good after the present instruction, for a reason: the chip would restart here, which is not modelled
+  stop(why) { this.stopped ??= why; this.core.attention = true }
+
+  // Run this many instructions, or fewer if the machine stops. Returns the number run
   run(steps) {
-    const core = this.core, clock = this.clock, system = this.system, end = core.steps + steps
-    while (core.steps < end) {
+    const core = this.core, clock = this.clock, system = this.system, from = core.steps, end = from + steps
+    while (core.steps < end && !this.stopped) {
       clock.advance(this.#start + core.steps * CYCLES_PER_STEP)          // fires the events that came due during the last instructions
+      if (this.stopped) break
       const number = system.next()
       if (number) core.enter(number)
       core.attention = false
@@ -50,7 +56,7 @@ export class Machine {
       if (due !== Infinity) count = Math.min(count, Math.max(1, Math.ceil((due - clock.now) / CYCLES_PER_STEP)))
       core.run(count)
     }
-    clock.advance(this.#start + core.steps * CYCLES_PER_STEP)
-    return steps
+    if (!this.stopped) clock.advance(this.#start + core.steps * CYCLES_PER_STEP)
+    return core.steps - from
   }
 }
