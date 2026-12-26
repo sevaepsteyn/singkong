@@ -126,6 +126,10 @@ no hashes, so for a new file the manifest records the hash of what was downloade
 | Run the tilt-back code of all 20 versions | `.venv/bin/python tools/emulate_tiltback.py` |
 | Run the readable Python model and check it | `.venv/bin/python tools/controller_model.py` |
 | Start a version from power-on and list the hardware registers it uses | `.venv/bin/python -m sim.probe 2.55 20000000` |
+| Start a display version the same way, with one made-up message of each kind | `.venv/bin/python -m sim.probe --part display 1.13` |
+| Record display 1.13 from power-on for the simulator's LED decoders (`--check` only compares) | `.venv/bin/python -m sim.display_boot` |
+| Only the display in the probe, all 11 versions, and that recording | `.venv/bin/python -m unittest sim.tests.test_display_probe sim.tests.test_display_boot` |
+| Only the LED decoders and the chip parts for the display | `node --test sim/engine/test/leds.test.js sim/engine/test/display-parts.test.js` |
 | Run the tests of that probe | `.venv/bin/python -m unittest discover -s sim/tests -t .` |
 | Run the tests of the simulator's JavaScript engine and 3D view (needs Node.js 22 or newer). The rides on all 20 versions take a few minutes; the first run after a change to the engine takes longer, because it puts each version through its first power-on again and keeps the result in the computer's temporary folder | `node --test --test-concurrency=3 sim/engine/test/ sim/web/test/` |
 | Only the rides: balancing a rider, the findings, the limits and warnings, turning and falling | `node --test sim/engine/test/ride.test.js sim/engine/test/findings.test.js sim/engine/test/limits.test.js sim/engine/test/turning.test.js` |

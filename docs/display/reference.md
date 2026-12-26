@@ -31,7 +31,7 @@ on their SPI bus 3, with pin PD2 low; one in ten carries a message. See the cont
 messages `01`, `02`, `09` and `23` ([display_frames.py](../../sim/display_frames.py)). The controller's code reads just that layout
 ([board wiring](../controller/reference.md#board-wiring)), and all 20 controller versions took such replies from the simulator's
 [stand-in display](../simulator.md#battery-packs-and-display). When the reply goes onto the bus was not traced.
-The receiver looks for `A5 55` at any bit offset, so it tolerates a misaligned start.
+All 11 display versions had a reply ready for every message in the probe (run). The receiver looks for `A5 55` at any bit offset, so it tolerates a misaligned start.
 
 | Direction | Frame |
 |---|---|
@@ -64,18 +64,76 @@ The screen is 16 x 16, kept at `0x20001A54` as 16 rows of 16 bits; bit 0 is the 
 | Bottom left | PB2 | PB10 | PB11 |
 | Bottom right | PA4 | PA5 | PA6 |
 
-Commands are `40`, then `C0` and 16 bytes, then `88` plus the brightness (0-7). Each byte holds four dots. This fits the TM1640 family of driver
-chips (likely, from general knowledge; the chip was not seen).
+Commands are `40`, then `C0` and 16 bytes, then `88` plus the brightness (0-7). Each byte holds four dots.
+
+**Which chip.** The chip was not seen. The signals are those of Titan Micro's **TM1629A** (likely): its datasheet [2] gives three wires
+(select, clock, data), a bit taken at each rising clock edge, lowest bit first, 16 bytes of memory for 8 rows of 16 outputs, and these
+same three commands. The board would then use outputs 1-4 and 9-12 of each row. Other three-wire chips of that maker's family may fit as
+well; their datasheets were not opened. It is **not a TM1640**, which an earlier version of this page named: the TM1640 [1] has the same
+commands but only two wires and no select, and marks a transfer by moving the data wire while the clock is high. The program never does
+that: in the recorded pins the data wire changes only while the clock is low.
+The brightness steps, from both datasheets: lit for 1, 2, 4, 10, 11, 12, 13 or 14 sixteenths of the time.
 
 | Light strips | Memory, 80 LEDs x 3 bytes | Output |
 |---|---|---|
 | First | `0x2000025C` | PB0 (TIM3 channel 3), built by `0x08009688` |
 | Second to fourth | `0x2000034C`, `0x2000043C`, `0x2000052C` | PA9-PA11 (TIM1 channels 2-4), built by `0x080095B4` |
 
-Each bit is one pulse, highest bit first: long (66) is 1, short (22) is 0. The colour order is likely green, red, blue, as on WS2812 LEDs.
+Each bit is one pulse, highest bit first: long (66) is 1, short (22) is 0. A bit takes 89 timer counts, 1.39 µs at 64 MHz.
+The values are sent round and round without the program's help, about 339 times a second: 200 bits' time of nothing, the 80 x 24 bits,
+one more bit's time of nothing, and again. After each round an interrupt lets the program fill in new values (run in the probe,
+all 11 versions).
+
+**Which LEDs.** Not known. The scheme is that of the WS2812B [3]: one wire, a long or short pulse for each bit, 24 bits for each LED in
+the order green, red, blue, highest bit first, and a pause to show the colours. So the colour order green, red, blue is likely.
+The times fit that datasheet (version V5) only in part:
+
+| | Program, at 64 MHz | WS2812B V5 datasheet |
+|---|---|---|
+| High time of a 0 | 344 ns | 220 to 380 ns |
+| High time of a 1 | 1,031 ns | 580 ns to 1 µs |
+| Low time after a 1 | 359 ns | 580 ns to 1 µs |
+| Pause between rounds | 279.5 µs, plus the low end of the last bit (0.4 or 1.0 µs) | More than 280 µs |
+
+Three of the four are at or outside the limits, so the strips are likely another LED type or an older WS2812B, whose limits were not looked up.
 The idle, riding and warning effects do not write the last 4 LEDs of strips 2-4, which keep the start-up colour. Those strips likely have 76 LEDs or fewer.
 
 The font is at `0x0800ABE6`: 23 signs of 8 bytes, one byte per row, bit 0 on the left. "KS" is at `0x0800ACB2` and "16" at `0x0800ACD2`.
+
+## Chip wiring
+What the program asks of its chip. Run in the boot probe (`python -m sim.probe --part display`, [simulator.md](../simulator.md#boot-probe)):
+each of the 11 display files was started from power-on and given one message of each kind, 2.25 s in all. The chip is taken to be an
+STM32F103 kind, so the names are that chip's [4]; that the program runs on them with only three made-up answers supports this, but the
+chip was not seen. All 11 versions use the same 17 parts and set them up with the same values, except where noted.
+Checked by `sim/tests/test_display_probe.py`.
+
+| Part | Use | Settings |
+|---|---|---|
+| Clock (RCC) | 64 MHz from the chip's own 8 MHz oscillator, halved and multiplied by 16. No crystal is switched on | Choice `0x0038840A`, control `0x03000003` |
+| Tick (SysTick) | Every 640,000 cycles: 10 ms. Starts tasks | Reload 639,999 |
+| Timer 6 | Interrupt 54 every 32,002 cycles: 0.5 ms. Its handler (`0x080065F4` in 1.13) wakes tasks every 5th, 20th and 200th time (read in the code) | Divider 1, top 16,000 |
+| Timer 2 | Interrupt 28 every 6,402 cycles: 9,997 a second. Its handler (`0x080065DC`) keeps 64 readings of the microphone at a time (read in the code) | Divider 1, top 3,200 |
+| Converter 1 | The microphone, on input 3 (PA3), copied to memory by transfer channel 1, round and round | |
+| Timer 3 | Strip 1 on PB0 (channel 3). 89 counts a bit. Each match of channel 1 (compare value 0) asks transfer channel 6 for the next compare value | Top 88; requests `0x200` |
+| Timer 1 | Strips 2 to 4 on PA9-PA11 (channels 2-4). The same, on transfer channel 2, three values at a time through the burst address | Top 88; requests `0x200`; burst `0x020E` |
+| Transfer channel 2 | 6,363 bytes from memory to timer 1, round and round, interrupt 12 after each round | Control `0x1B3` |
+| Transfer channel 6 | 2,121 bytes from memory to timer 3, the same, interrupt 16 | Control `0x1B3` |
+| SPI 2 | The link to the controller: slave, select on its pin (PB12), clock idle high, data taken on the second edge | Control `0x43`, transfers both ways |
+| Transfer channel 4 | 21 bytes from SPI 2 to memory, interrupt 14 when all have come. The handler sets the SPI and both channels up again | Control `0x83` |
+| Transfer channel 5 | 21 bytes from memory to SPI 2: the reply. No interrupt | Control `0x91` |
+| Port A | PA0-PA2 and PA4-PA6 outputs, PA3 analogue, PA9-PA11 timer outputs, PA15 output. PA7 and PA8 are outputs from 1.12 on | `0x33330333`, `0x3884BBB3` in 1.13 |
+| Port B | PB0 timer output, PB1-PB7, PB10 and PB11 outputs, PB12-PB15 for SPI 2 | `0x3333333B`, `0xBBBB3344` |
+| Flash | The update flag page. 1.11 and 1.12 also erase `0x0803C000` and `0x0803C800` in this story (their saved colours) | |
+| Restart | Asked for after the update request, through the processor's own register | `0x05FA0304` |
+
+Also written once, at the start: the backup registers, the power control, and the pin remap (`0x02000000`: the debug pins PA15, PB3 and
+PB4 are freed for the screen).
+
+- No watchdog and no serial line is used in this story (run, all 11).
+- Every version answers the version query with its own number, 1.04 to 1.13 (run, all 11). The earlier pattern search had not found it in 1.04, 1.05 and 1.09.
+- `tools/boot_display.py` gives the program no timer 2 interrupt, so the microphone readings are never taken there.
+- Which transfer channel serves which request is from the chip's manual ([4], table 78), and agrees: the program names the right
+  register for each channel.
 
 ## Messages (data byte 0 is the type)
 | Type | Meaning | Reply |
@@ -175,3 +233,16 @@ The checksum is trivial to recompute. A flash dump from one wheel may therefore 
 
 ## Not covered
 Individual light effects in detail, the audio spectrum maths, PA0-PA2 wiring, and the bootloader.
+
+## Not known
+- The LED driver chip's marking, and the type of the strips' LEDs: see [above](#screen-and-light-outputs).
+- Whether the chip is an STM32F103 or a compatible one.
+- When the reply goes onto the bus on a real display. The settings say: byte for byte with the controller's clock, from the memory at
+  `0x200000F8` (1.13), which the handler fills after each message. Not run with a real controller's clock yet.
+
+## Source
+Our own reading and runs. Chip documents, numbered here; the same in [sources.md](../sources.md#chip-documents) as [41], [42], [43], [31]:
+- [1] TM1640 datasheet V1.6, Titan Micro: the two-wire relative, to rule it out.
+- [2] TM1629A datasheet V1.1, Titan Micro: the three-wire protocol, memory layout and brightness steps.
+- [3] WS2812B datasheet V5, Worldsemi: pulse times, colour order, pause.
+- [4] RM0008 Rev 21, STMicroelectronics: register names and the transfer channels.

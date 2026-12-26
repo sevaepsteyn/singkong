@@ -1,6 +1,7 @@
 # Plan: run KingSong's battery and display programs in the simulator
 
-**This is a plan. Nothing in it is built.** Today the [simulator](simulator.md) runs only the controller's program. The battery
+**This is a plan, and work on it has begun: see [Where the work stands](#where-the-work-stands).** The owner has answered the
+[questions](#6-risks-questions-sizes). Today the [simulator](simulator.md) runs only the controller's program. The battery
 and the display are small models of our own: `sim/engine/pack.js`, made to answer as battery program 2.19 does, and
 `sim/engine/display.js`, made to answer as display program 1.13 does. The page's Firmware panel has a choice for each, "Our model"
 or "KingSong's program", and the second is switched off ("not built yet"). This page says how to build it.
@@ -8,6 +9,18 @@ or "KingSong's program", and the second is switched off ("not built yet"). This 
 How each thing below is known is marked: **read** (in our docs or code), **run** (in the Unicorn emulator, by a script in this
 repository), **counted** (in the firmware file, on 26 December 2026, by pattern, so data can be miscounted as code), **from memory**
 (general knowledge, no document opened) or **likely**. Nothing was tested on a wheel.
+
+## Where the work stands
+26 December 2026. Nothing was tested on a display or a battery.
+
+| Stage | State |
+|---|---|
+| D1 | **Done.** `python -m sim.probe --part display` runs all 11 display files (`sim/display.py`); the wiring table is in [display/reference.md](display/reference.md#chip-wiring). `python -m sim.display_boot` writes `sim/engine/test/display-boot.json`. Tests: `sim/tests/test_display_probe.py`, `test_display_boot.py` |
+| D3 | **First half done:** `sim/engine/leds.js` (LED driver, screen wiring, strip decoder) with `test/leds.test.js`, against the datasheets and the recording. The second half, the program itself driving them on the JavaScript machine, needs D2 |
+| Chip parts for D2 | **Done ahead:** SPI as a slave, compare values fed by transfers and the burst address (`spi.js`, `timer.js`), tested alone and joined in `test/display-parts.test.js`. Timer 6 and timer 2 needed nothing new |
+| B0, reading only | **Done:** the chip documents were opened and the "Not known" list below corrected. The battery chip is likely a BAT32G157, not a BAT32G139 |
+| S0, S1, D2, D4, D5 | **Waiting** for the main branch to carry `sim-performance`, which changes the same engine files (`core.js`, `machine.js`, `system.js`, `clock.js`) |
+| B0 (the probe run) to B7 | Not started |
 
 ## 1. Goal
 The page can run, next to the controller's program, the real display program and the real battery program, each on a model of its
@@ -38,10 +51,11 @@ own chip, wired to the controller as on the wheel. The rider picks, for each par
 | Core | Cortex-M3: 1.13 has about 170 conditional groups ("IT") and about 110 divide instructions | Counted |
 | Program | Loads at `0x08004000`; first instruction `0x0800420C`; stack top `0x20005560`; 64 handler entries | Read; the last two counted |
 | File | Plain, not encrypted: usable as fetched | Read: [updates.md](updates.md) |
-| Clock | `tools/boot_display.py` takes 64 MHz for timer 6. Where that comes from is not written down | Run, likely |
+| Clock | 64 MHz, from the chip's own 8 MHz oscillator halved and multiplied by 16; the tick is set to 640,000 cycles | Run, all 11 versions: [chip wiring](display/reference.md#chip-wiring) |
 | Link to controller | SPI2 as a slave, 21 bytes each transfer, through the transfer controller (channel 4, interrupt 14). The controller is master on its SPI bus 3 with select on PD2, one transfer every 20 ms | Read and run: [display/reference.md](display/reference.md#link-to-the-controller), [controller/reference.md](controller/reference.md#board-wiring) |
+| Chip parts used | 17, the same in all 11 versions; interrupts: transfers 2, 4 and 6, timer 2 (the microphone, 9,997 a second), timer 6 (every 0.5 ms) | Run |
 | Screen | Four LED driver chips, each on three pins (table in [display/reference.md](display/reference.md#screen-and-light-outputs)); commands `40`, `C0` + 16 bytes, `88` + brightness. Pins are switched in `0x080056C4` / `0x080056C8` | Run: decoded from the pins, 1,599 pictures equal to the program's own copy at `0x20001A54` |
-| Strips | Four strips of 80 LEDs x 3 bytes. Timer 3 channel 3 (PB0) and timer 1 channels 2 to 4 (PA9 to PA11), compare values fed by transfers (channels 2 and 6, interrupts 12 and 16): 66 = 1, 22 = 0 | Run, same script |
+| Strips | Four strips of 80 LEDs x 3 bytes. Timer 3 channel 3 (PB0) and timer 1 channels 2 to 4 (PA9 to PA11), compare values fed by transfers (channels 2 and 6, interrupts 12 and 16): 66 = 1, 22 = 0. The transfers go round and round by themselves, 339 rounds a second; timer 1 takes three values at a time through its burst address | Run, same script and the probe |
 | Supply | PB1, on at 0.12 s, off 50 passes after the last message | Run |
 | Timer 6 | Registers at `0x40001000`, interrupt 54 | Run (the script serves it) |
 | Microphone | A converter; its calibration is waited for at `0x0800491E` | Run (the script answers it) |
@@ -57,13 +71,13 @@ the strips. The messages are made up, not the controller's.
 ### Battery
 | Thing | What is known | How |
 |---|---|---|
-| Chip | CMSemicon BAT32 family; BAT32G139 fits; exact part not confirmed | Likely, read: [bms/chips.md](bms/chips.md#microcontroller) |
+| Chip | CMSemicon **BAT32G157** (likely): program memory at `0x08000000`, data memory at `0x08500200`, 32 KB RAM, and the port registers the program names. **Not a BAT32G139,** whose memory starts at `0x00000000` | From the maker's files [44], read: [bms/chips.md](bms/chips.md#microcontroller) |
 | Core | Cortex-M0+ class. 48 handler entries (16 + 32). 2.19 has almost no instructions beyond the small set: 13 that fit "read or write a special register", and one "wait for interrupt" | Likely; counted |
 | Program | Loads at `0x08003000`. 2.19: first instruction `0x08003188`, stack top `0x20003F48`. 1.91: stack top `0x20007938` | Read; counted |
 | Bootloader | `KSS16+Boot` v28 at `0x08000000`, 10,104 bytes, in `firmware/bms/`. Waits on port 0 pin 3, reads the flag at `0x08500BF1`, jumps to the program | Read: [bms/bootloader.md](bms/bootloader.md) |
 | Files | Plain, not encrypted | Read: [updates.md](updates.md) |
 | Saved settings | A second flash area from `0x08500000` (`0x08500200` settings, `0x08500BE7`, `0x08500BF1`) | Read |
-| Register addresses | Pages most named in 2.19: `0x40006000`, `0x40020000`, `0x40021000`, `0x40040000` to `0x40045000`, `0x40082000`. What each is, is not known | Counted |
+| Register addresses | Pages most named in 2.19: `0x40006000` (interrupt flags and masks), `0x40020000` (flash and clocks), `0x40040000` (ports), `0x40041000` (serial units and timer), `0x40045000` (converter), by the BAT32G157's register list. `0x40021000` and `0x40082000` are not in that list | Counted; names from [44] |
 | Battery chip, newer packs | DVC1124 on I2C, address `0x40`, CRC-8 after each byte; registers and scales in [bms/chips.md](bms/chips.md#dvc1124). Pin P3.4 low at start means this type (`0x200005E0`) | Read, against the datasheet [17] |
 | Battery chip, older packs | Four chained SPI chips, PEC15 check, not identified | Read |
 | Other devices | A humidity and temperature sensor (task `AHT_Scan`), a clock, a separate memory chip for 500 log entries, a fault light, a charger input, a load input, a button | Read: [bms/overview.md](bms/overview.md), [bms/reference.md](bms/reference.md#tasks) |
@@ -78,22 +92,29 @@ restart routines replaced. **No battery program has been started from power-on.*
 those calls sent: four replies with every reading zero, and the status with each of 17 fault flags.
 
 ### Not known
-- **The battery chip's manual has not been opened.** Only a dealer's page for memory sizes ([19] in [sources.md](sources.md#chip-documents)).
-  Every part of that chip (clock, pins, serial unit, I2C, SPI, timers, converter, flash, watchdog, interrupts) is unknown to us. This
-  is the largest gap in the plan.
-- Whether the BAT32G139 is the chip at all. A different part of the family may differ in addresses.
-- The battery chip's processor speed, and so how much computer time two packs cost.
+- **No user manual for the battery chip was found.** What was opened ([44], [45]): the maker's pack for the BAT32G157 with its
+  register list (462 registers with their bits), header and driver code, and the datasheet. The register list says where each
+  register is and what its bits are called; the maker's driver code shows how they are meant to be used; neither says how the
+  parts behave in time. So B2 would be written from names and example code, and checked only against what KingSong's program
+  expects. This is still the largest gap in the plan, though smaller than before.
+- Whether the chip really is a BAT32G157: it is the only one of six CMSemicon chips looked at whose addresses fit, but no board
+  was seen. Which package, and whether the plain or the "-S" kind. What `0x40082120` and its neighbours are.
+- How the firmware's pin numbers, such as P3.4, map to the BAT32G157's ports A to D and H.
+- The speed the battery program sets. The chip can run at up to 64 MHz ([44], [45]).
 - The DVC1124's register list. The datasheet [17] has none; the meanings in [bms/chips.md](bms/chips.md#dvc1124) come from the firmware.
   A model made from them answers what the program expects, which is not proof of what the chip does.
 - What the SPI battery chips are. The DVC1006 is a candidate; no datasheet could be opened.
 - Which humidity sensor, clock and memory chip the pack has, and on which pins. "AHT" in the task name suggests a kind; not checked.
 - The baud rate and wiring between the controller and the two packs (above), and how a pack learns its number.
-- The LED driver chip. Its commands fit the TM1640 family (from memory); no datasheet was opened and the chip was not seen.
-- The light strips' LED type. The pulse lengths and colour order fit WS2812 LEDs (from memory).
-- Where the display's 64 MHz comes from, and whether its idle task can be skipped safely (it has no "wait for interrupt": counted).
+- The LED driver chip's marking. The signals are those of the TM1629A datasheet [42], three wires; it is not the two-wire
+  TM1640 [41] that this plan first named. [display/reference.md](display/reference.md#screen-and-light-outputs)
+- The light strips' LED type. The scheme and colour order are the WS2812B's [43], but three of the program's four times are at or
+  outside that datasheet's limits, and its pause is a hair under the 280 µs asked for. The decoder's pause is therefore our own setting.
+- Whether the display's idle task can be skipped safely (it has no "wait for interrupt": counted).
 - When the real display puts its answer on the bus. Stage D4 should answer this.
 - Whether the display's chip-ID check (`0x08009714`) matters when no bootloader runs. Nothing in the program calls it (read).
-- Whether older display and battery versions use chip parts the newest do not.
+- Whether older battery versions use chip parts the newest do not. For the display this is answered: all 11 use the same parts (run).
+- What a slave SPI sends when the program has given it nothing: the manual [31] does not say. `spi.js` sends 0 and counts it.
 
 ## 3. The engine: what can be reused, what is new
 **Reuse as it is**
@@ -105,9 +126,10 @@ those calls sent: four replies with every reading zero, and the status with each
   `clocks.js`, `flash.js`, `watchdog.js`. The display uses them at the same addresses as the controller does.
 
 **Must change**
-- `spi.js`: slave mode. [simulator.md](simulator.md#chip-parts) lists "SPI as a slave" as left out.
-- `timer.js` and `transfer.js`: a compare value fetched by a transfer on each period, for the strips. Timer 6 as a plain timer.
-- `clocks.js`: the display's clock choice, if it is the internal oscillator (the tests there cover KingSong's controller settings).
+- `spi.js`: slave mode. **Done.**
+- `timer.js`: a compare value fetched by a transfer on each period, for the strips. **Done;** `transfer.js` needed no change.
+  Timer 6 as a plain timer: nothing new was needed.
+- `clocks.js`: the display's clock choice. It is the internal oscillator (the tests there cover KingSong's controller settings).
 - `core.js`: flash and RAM sizes are fixed (`0x08000000` + 512 KB, `0x20000000` + 128 KB). Both programs fit. The battery's second
   flash area at `0x08500000` is outside; it can be a part on the bus.
 - `system.js` for the battery: an M0+ has four levels of urgency and no base-priority mask. A switch, with tests.
@@ -139,7 +161,7 @@ those calls sent: four replies with every reading zero, and the status with each
 | Four LED driver chips | A port of `class Chip` in `tools/boot_display.py`: three wires, lowest bit first, 16 bytes of memory, on/off and brightness | 16 rows of 16 dots, and the brightness |
 | Four light strips | Read the pulse length of each bit from the timer's compare values: 80 LEDs x 24 bits, long = 1 | 4 x 80 colours. The order green, red, blue is likely |
 | Supply pin PB1 | Watched | Screen and strips dark when off |
-| Microphone | A level set by a test or by the page (quiet by default; later a made-up beat, or the computer's microphone if the owner wants it) | Music mode can be seen |
+| Microphone | A level set by a test or by the page: quiet by default, a made-up beat, or the computer's own microphone, which the owner has allowed. The program reads it 9,997 times a second, 64 readings at a time | Music mode can be seen |
 | Voice pins PA0/PA1 | Count the pulses | "Voice message 12" as text |
 | Find My pins PA7/PA8 | Watched | A note that the button was pressed |
 | Chip identity | A made-up number | |
@@ -225,19 +247,23 @@ strip colours on the page early. The battery needs a chip manual nobody has open
 - Speed: three or four chips may be too slow for a browser even with idle time skipped.
 - The display's times differ from Unicorn's by design (interrupts come when due, not when idle), so D3 compares pictures, not moments.
 
-**Questions for the owner**
-1. Display first, then battery: agreed?
-2. May the chip documents be fetched: the BAT32G139 manual, a TM1640 datasheet, a WS2812 datasheet? B2 cannot start without the first.
-3. For the battery, is 2.19 on a DVC1124 pack the right first target? The older SPI packs are the ones the temperature builds change.
-4. Should a real pack be allowed to cut the simulated wheel's power, so that the rider falls? The plan says yes.
-5. Two real packs, or one real and one model, if two are too slow?
-6. Start the battery through its bootloader (the file is here), or at the program as for the controller?
-7. If real time cannot be kept: slow motion with a notice, or wait for a faster core?
-8. Should the microphone be the computer's own, or only a made-up level?
+**Questions for the owner, and the answers** (26 December 2026)
+1. Display first, then battery: agreed? **Yes.**
+2. May the chip documents be fetched: the battery chip's manual, a TM1640 datasheet, a WS2812 datasheet? **Yes: public documents
+   from the makers' or well-known dealers' sites, recorded in [sources.md](sources.md#chip-documents), kept out of the repository.**
+3. For the battery, is 2.19 on a DVC1124 pack the right first target? **Yes.**
+4. Should a real pack be allowed to cut the simulated wheel's power, so that the rider falls? **Yes.**
+5. Two real packs, or one real and one model? **One real and one model to begin with.**
+6. Start the battery through its bootloader, or at the program? **At the program first; the bootloader later.**
+7. If real time cannot be kept: **slow motion with a notice,** as the page already has.
+8. Should the microphone be the computer's own? **The page may use the computer's microphone.**
+
+**For later, not to be built now** (the owner, with answer 8): the display's music mode fed by real sound from other places: music
+tracks, streaming services, or the page acting as a Bluetooth audio receiver, with the real spectrum shown from that.
 
 **Sizes,** in order of work: S0 small, S1 medium, D1 small, D2 medium, D3 small, D4 medium, D5 small to medium; then B0 medium,
 B1 small, B2 large, B3 large, B4 medium, B5 medium, B6 small, B7 large. The display is about a third of the whole. No dates are given.
 
 ## Source
 Our own pages and scripts, named above. The counts were made in the files of battery 2.19, 1.91, the bootloader v28 and display
-1.13. Chip documents: [17], [19], [31] in [sources.md](sources.md#chip-documents). What is marked "from memory" has no source yet.
+1.13. Chip documents: [17], [19], [31] and [41] to [46] in [sources.md](sources.md#chip-documents).

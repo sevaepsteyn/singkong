@@ -25,6 +25,15 @@ value and the values written. It ends with the interrupts the program switched o
 What it found is in [controller/reference.md](controller/reference.md#board-wiring): the pins, the timers, the serial lines, the motion
 sensor's bus. All 20 controller versions start in it and set the board up the same way, apart from one timer value.
 
+**The display program** runs in it too: `.venv/bin/python -m sim.probe --part display 1.13`. `sim/display.py` adds what that
+program needs beyond the tick: the updates of timers 2 and 6, a made-up message from the controller every 20 ms (one of each
+kind, 2.25 s in all), and the end of each round of the light strips' transfers. All 11 display versions run the whole story
+and use the same 17 chip parts: [display/reference.md](display/reference.md#chip-wiring). Made up there: no byte moves on the SPI
+wire (a message is put straight into the program's memory), the microphone reads 0, and time is two cycles an instruction.
+`python -m sim.display_boot` keeps a second recording, made with `tools/boot_display.py`: the supply pin, and at six moments the
+pins of a screen refresh and the strips' compare values, in `sim/engine/test/display-boot.json`.
+This is the first stage of [running the display's own program](real-parts-plan.md) in the simulator.
+
 ### What is made up
 - **The hardware.** A register keeps what was written to it and does nothing. The exceptions are six answers in `sim/controller.py`,
   each with its reason: clocks are ready at once, flash is never busy and erases a page when asked, converter calibration ends at
@@ -202,12 +211,12 @@ stand in for the rest. Done so far:
 
 | File | Part | What it does |
 |---|---|---|
-| `timer.js` | Timer 1, the motor timer | Counts up, or up and down, with divider, top value and repeat count. Update flag, interrupt and trigger output. PWM compare values, with buffering. Tells a watcher when an output rises |
+| `timer.js` | Timer 1, the motor timer | Counts up, or up and down, with divider, top value and repeat count. Update flag, interrupt and trigger output. PWM compare values, with buffering. Tells a watcher when an output rises. For the display's chip: a compare match or an update can ask for a transfer, and a transfer to the burst address goes on to the registers the burst setting names |
 | `converter.js` | Converters 1 and 2 | The list measured over and over with a transfer for each result, and the triggered list that breaks into it and ends with an interrupt. Sample times, alignment, offsets |
 | `transfer.js` | Transfer controllers 1 and 2 | Copies between a register and memory when a part asks: both directions, three sizes, once or round and round, with flags and interrupts |
 | `pins.js` | Ports A to D | Each pin as input, with or without a pull resistor, or as output. The board can drive a pin and follow an output |
 | `serial.js` | Serial lines 1, 3 and 4 | Bytes out and in at the set speed, through transfers or one at a time, with "line idle" after a message |
-| `spi.js` | SPI bus 1 | A byte out and a byte back, at the set clock |
+| `spi.js` | SPI bus 1 | A byte out and a byte back, at the set clock. For the [display's chip](real-parts-plan.md), not used by the controller: the bus as a slave, with the master on the wire giving the clock, select by pin or by program, and transfers both ways |
 | `watchdog.js` | The watchdog | Counts down on its own clock once started, and stops the machine when it runs out: restarting is not modelled |
 | `flash.js` | The flash controller | Unlocking with the two keys, writing half-words to blank places, erasing a page, each with its time and flags. A write that breaks the rules is refused and counted |
 | `timer.js` again | Timer 3, the Hall timer | A change on a Hall pin keeps the count so far and starts the count again |
@@ -261,7 +270,17 @@ Not every sentence of those chapters was compared, and the chip is only likely t
   forgot to clear it would run again at once. KingSong's handlers clear their flags.
 - The timer's outputs are not drawn as edges: the part of the time an output is high is worked out when asked for.
 - Left out because the program does not use them: counting down only, capture inputs, the emergency-stop input, converters
-  working as a pair, copying from memory to memory, SPI as a slave, the pins' lock.
+  working as a pair, copying from memory to memory, the pins' lock.
+
+**Parts for the display's chip.** Three things the controller's program does not use were added for
+[the display's program](real-parts-plan.md), which is not run on the JavaScript machine yet: SPI as a slave, a timer's compare match
+asking for a transfer, and the timer's burst address. Each has tests with hand-worked values from the manual [31], and
+`test/display-parts.test.js` joins them with the settings the display program writes: 21 bytes each way on the link, and
+three strips' colours from memory to compare values and back through the strip decoder. `leds.js` is what hangs on the display's
+pins: the LED driver chips (after the TM1629A datasheet [42]) and the strips (after the WS2812B datasheet [43]); `test/leds.test.js`
+checks it against the recording above, where the pins must give the program's own copy of the screen and the compare values
+its own strip colours. These additions were broken on purpose in 62 places; the tests caught 51 at first, and tests were added
+until all were caught.
 
 **Speed:** about 100 million instructions a second with 16,000 current measurements and 16,000 timer interrupts a second, close to
 three times the real chip. The motor code that runs in the interrupt is the code for a wheel standing still with its motor off.
@@ -517,7 +536,7 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 - When the real display puts its answer on the bus. Ours sends it in the next transfer.
 
 ## Source
-Our own code and runs. The chip parts follow ST's manual RM0008: [31] in [sources.md](sources.md#chip-documents). The motion sensor follows its datasheet [39]. The idea of running whole firmware against a simulated wheel, a log for registers that are not modelled, and the
+Our own code and runs. The chip parts follow ST's manual RM0008: [31] in [sources.md](sources.md#chip-documents). The LED decoders follow the TM1629A and WS2812B datasheets: [42] and [43] there. The motion sensor follows its datasheet [39]. The idea of running whole firmware against a simulated wheel, a log for registers that are not modelled, and the
 choice of 2 cycles an instruction follow EUC Studio: [30] in [sources.md](sources.md#related-projects). Its documents were read; no code was copied.
 The second opinion on the interrupt rules is rp2040js: [33] in [sources.md](sources.md#tools). It was run, and what it did is saved; no code was copied.
 The other emulators are [34] to [38] in [sources.md](sources.md#related-projects).
