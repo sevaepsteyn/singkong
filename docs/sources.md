@@ -29,8 +29,8 @@ Read to see what was already known. No finding here depends on them.
 | | Project | Covers |
 |---|---|---|
 | [5] | [s16-companion](https://github.com/leandrosly/s16-companion) (Portuguese) | S16 Pro Bluetooth protocol and ride logs from a wheel on 2.54 |
-| [6] | [FreeWheel, S16 Pro page](https://github.com/nathan234/FreeWheel/blob/HEAD/docs/verification-packs/kingsong-s16-pro.md) | KingSong Bluetooth protocol |
-| [7] | [EUC Planet, KingSong protocol](https://github.com/eried/eucplanet/blob/HEAD/docs/protocols/kingsong.md) | KingSong Bluetooth protocol |
+| [6] | [FreeWheel, S16 Pro page](https://github.com/nathan234/FreeWheel/blob/HEAD/docs/verification-packs/kingsong-s16-pro.md), nathan234; GPL-3.0. On 2026-12-26 its front page and, at commit `7c250f7`, `WheelTypeDetector.kt` and `BleManager.ios.kt` were read too (downloaded to a temporary folder) | KingSong Bluetooth protocol. How this app for Android and iPhone picks out a KingSong wheel: [bluetooth-feasibility.md](bluetooth-feasibility.md) |
+| [7] | [EUC Planet, KingSong protocol](https://github.com/eried/eucplanet/blob/HEAD/docs/protocols/kingsong.md); read again on 2026-12-26; no licence shown on that page; the project's front page says MIT. At commit `73a5626`, `WheelNames.kt`, `CompositeWheelAdapter.kt`, `KingsongAdapter.kt` and `IosScanPorts.kt` were read too (downloaded to a temporary folder) | KingSong Bluetooth protocol, and how the app picks out a KingSong wheel. Its service, characteristic and name pattern are compared with our reading in [bluetooth-feasibility.md](bluetooth-feasibility.md) |
 | [8] | [EUC Studio](https://github.com/tarikbc/euc-studio) | Runs real unicycle firmware in a simulator; its example is a Begode wheel |
 | [9] | [kingsong-softtuner-patched](https://github.com/cyanninfo/kingsong-softtuner-patched) | Patched SoftTuner app in English |
 | [30] | [EUC Studio](https://github.com/tarikbc/euc-studio), Tarik Caramanico; commit `a9e4b6d`; PolyForm Noncommercial 1.0.0 | Runs a Begode Extreme's firmware against a simulated wheel and rider. Its README, architecture page, guide for adding a wheel and Begode board file were read as a model for our [simulator](simulator.md). No code or data was copied, and it has nothing about the S16 Pro's controller |
@@ -40,6 +40,32 @@ Read to see what was already known. No finding here depends on them.
 | [37] | [cortex-emu](https://github.com/Jozo132/cortex-emu), Jozo132; commit `697c400`; no licence file, the README says MIT. Read on 2026-12-26 in a copy; not run | Cortex-M cores in C for WebAssembly, with some STM32F103 parts. Nothing used |
 | [38] | [zmu](https://github.com/jjkt/zmu), jjkt; commit `87cc229`; Apache-2.0. Read on 2026-12-26 in a copy; not run | A Cortex-M emulator in Rust, since 2015. No browser build. Nothing used |
 | [40] | [play.axolotlartcar.com](https://play.axolotlartcar.com/), author not stated on the page; licence: none stated. The page and its style sheet were read on 2026-12-26 | The look of the simulator's [3D view](simulator.md#recordings-and-the-3d-view): a dusk sky, glass buttons, floating panels. Named by the project's owner as the page to take after. No code, model or picture was copied |
+
+## Bluetooth, for the feasibility study
+All opened on 2026-12-26 for [bluetooth-feasibility.md](bluetooth-feasibility.md). Nothing was copied from them, and none was installed or run.
+
+| | Source | What we used | Licence |
+|---|---|---|---|
+| [41] | [Web Bluetooth](https://webbluetoothcg.github.io/web-bluetooth/), draft specification, Web Bluetooth Community Group. The page itself came back empty, so its [source text](https://raw.githubusercontent.com/WebBluetoothCG/web-bluetooth/main/index.bs) was read: the first third only | A page takes the central role only: it connects to devices | W3C community group terms; not checked |
+| [42] | [Web Bluetooth API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Bluetooth_API), MDN | The same; experimental; not available in web workers | Not checked |
+| [43] | [Communicating with Bluetooth devices over JavaScript](https://developer.chrome.com/docs/capabilities/bluetooth), Chrome for Developers; no date seen | The same, in Chrome's words; the platforms it runs on | Not checked |
+| [44] | [Advertisement / Beacon Broadcast Support](https://github.com/WebBluetoothCG/web-bluetooth/issues/231), issue 231, opened April 2016, still open | The maintainers' statements on letting a page advertise, the last in January 2020 | Not applicable |
+| [45] | [startAdvertising(_:)](https://developer.apple.com/documentation/corebluetooth/cbperipheralmanager/startadvertising(_:)), Apple Developer Documentation, read through the page's data file | What a Mac can advertise: a name and service identifiers, 28 bytes plus 10 | Apple's terms |
+| [46] | [CBPeripheralManager](https://developer.apple.com/documentation/corebluetooth/cbperipheralmanager), Apple Developer Documentation, read the same way | What a program on a Mac can offer as a Bluetooth device; nothing to set or read the address | Apple's terms |
+| [47] | [WheelLog for Android](https://github.com/Wheellog/Wheellog.Android), branch `master` as it was that day. Files read: `WheelData.java`, `BluetoothService.kt`, `utils/Constants.kt` (downloaded to a temporary folder and read), `utils/KingsongAdapter.java` and `res/raw/bluetooth_services.json` (read through a summarising tool) | How a third-party app recognises a KingSong wheel, what it asks for and when, its packet size | GPL-3.0 |
+| [48] | [bless](https://github.com/kevincar/bless), Kevin Davis. Its README names no systems; that it works on macOS was not confirmed | A candidate for the helper in Python | MIT |
+| [49] | [bleno](https://github.com/abandonware/bleno), the abandonware copy of Sandeep Mistry's project | A candidate for the helper in Node; its advertising limits | MIT |
+| [50] | [Bumble](https://github.com/google/bumble), Google ("not an official Google product") | A Bluetooth stack in Python for a USB dongle or the Android emulator | Apache-2.0 |
+| [51] | [NimBLE-Arduino](https://github.com/h2zero/NimBLE-Arduino), h2zero | A Bluetooth stack for ESP32 and nRF52 boards. That it can act as a device is inferred from its server example | Apache-2.0 |
+| [52] | [CBPeripheral, name](https://developer.apple.com/documentation/corebluetooth/cbperipheral/name), Apple Developer Documentation, read through the page's data file | Which of a device's two names an iPhone app is given | Apple's terms |
+| [53] | [CBPeer, identifier](https://developer.apple.com/documentation/corebluetooth/cbpeer/identifier), Apple Developer Documentation, read the same way | An iPhone app gets an identifier made up by the system; the page does not mention the address | Apple's terms |
+
+Seen only as search summaries, because Apple's forum refused automated reading: [duplicate Device Information services on a macOS peripheral](https://developer.apple.com/forums/thread/848602),
+[Android phone can't discover services advertised from macOS](https://developer.apple.com/forums/thread/717061) and
+[local name empty on macOS 12](https://developer.apple.com/forums/thread/711191). The feasibility page marks what rests on them.
+
+Also only as search summaries of App Store pages: [nRF Connect for Mobile](https://apps.apple.com/app/id1054362403), [LightBlue](https://apps.apple.com/app/id557428110),
+[DarknessBot](https://apps.apple.com/app/id1108403878) and KingSong's iPhone app, [King Song](https://apps.apple.com/app/id1497491652). None was installed or run.
 
 ## Forums and video
 | | Page | What we used |

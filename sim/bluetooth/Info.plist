@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>local.kingsong-study.simulated-wheel</string>
+	<key>CFBundleName</key>
+	<string>Simulated wheel</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Plays the part of a simulated wheel's Bluetooth module, so that a phone app can connect to the simulator.</string>
+</dict>
+</plist>
