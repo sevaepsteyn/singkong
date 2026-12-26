@@ -34,18 +34,19 @@ export class System {
   request(n) { this.#pend(IRQ + n, 1); this.core.attention = true }
 
   // Set or clear one request, and keep the count of requests right
-  #pend(n, value) { this.#waiting += value - this.#pending[n]; this.#pending[n] = value; this.#stale = true }
+  #pend(n, value) { this.#waiting += value - this.#pending[n]; this.#pending[n] = value; this.#stale = true; if (n > this.#top) this.#top = n }
 
   // The two searches below go through every interrupt, and the answer is asked for far more often than it changes. So the
   // answers are kept, and worked out again only after a request, a switch, a priority or a running handler has changed
   #stale = true
+  #top = 0                                           // the highest interrupt that was ever asked for or run: the searches end there
   #kept = 0                                          // the kept answer of #best()
   #running = 256                                     // the kept priority of the most urgent handler that is running, or 256
 
   // Work the two kept answers out again
   #refresh() {
     let best = 0, running = 256
-    for (let n = 1; n < COUNT; n++) {
+    for (let n = 1, top = this.#top; n <= top; n++) {
       if (this.#waiting && this.#pending[n] && this.#on[n] && (best === 0 || this.#priority[n] < this.#priority[best])) best = n
       if (this.#active[n] && (this.#priority[n] & this.#group) < running) running = this.#priority[n] & this.#group
     }
@@ -57,6 +58,7 @@ export class System {
 
   // The interrupt the processor must take now, or 0 if none may interrupt what is running
   next() {
+    if (this.#waiting === 0) return 0                // nothing is asked for: the usual case, and no need to work anything out
     const core = this.core, best = this.#best()
     if (best === 0 || core.primask || core.faultmask) return 0
     let running = this.#running
@@ -65,7 +67,7 @@ export class System {
   }
 
   // The processor started the handler of interrupt n
-  entered(n) { this.#pend(n, 0); this.#active[n] = 1; this.core.attention = true }
+  entered(n) { this.#pend(n, 0); this.#active[n] = 1; this.core.attention = true; if (n > this.#top) this.#top = n }
 
   // The processor returned from the handler of interrupt n
   returned(n) { this.#active[n] = 0; this.#stale = true; this.core.attention = true }

@@ -505,6 +505,60 @@ broken in 43 places. Tests caught 37. Four of the six misses showed gaps: the gr
 recording's exact row, where a part sits in the exported 3D file, and the battery-current sensor. A test was added for each and
 now catches it. One miss made no difference to any result. One is a guard in the 3D file's padding that no shape reaches.
 
+## Speed of a ride
+A live ride must run at least as fast as the wheel: 36 million instructions a second, with over 30,000 interrupts a
+second in 2.55, plus the chip's parts, the motor and the wheel. Two things make it fast enough. Neither changes any result.
+
+- **Hot code is translated.** `sim/engine/core.js` still runs one instruction at a time in `step()`, and that stays the
+  description of the processor that is checked against Unicorn. But when `run()` has come to the same address in flash
+  3,000 times, `sim/engine/translate.js` turns the instructions from there on, up to 32 of them, into the text of one
+  JavaScript function, and `run()` calls that function from then on. A function follows a branch or a call to a fixed
+  address and the return from that call, so the program's idle loop, for one, is a single function. Whatever the
+  translator does not know is left to `step()`: the supervisor call, exclusive access, saturation and a few others. A
+  function ends early when an instruction reaches a register of the chip or writes to flash. When flash changes where a
+  function was made from, every function is thrown away. Cores with the same program share the functions.
+- **The processor is not stopped for nothing.** When the program changes an interrupt mask, which KingSong's idle loop
+  does twice in every 13 instructions, the machine used to stop the processor, look for due events and a waiting
+  interrupt, and start it again. Now the core asks the machine first (`core.masked`), and goes on if no interrupt may
+  come and the next clock event is still the one the run was planned up to. In that case stopping changed nothing.
+- Smaller: the search for the next interrupt ends at the highest interrupt ever asked for, and is skipped when none waits.
+
+**How it is checked**
+- `test/translate.test.js`, on all 20 versions: wherever a running program comes to an address in flash, the function
+  made from there is run on a copy of the processor's state and `step()` on another, and the two must end the same,
+  byte for byte: over 1.5 million instructions of a new chip's start and 1.5 million of a ride, each address up to 12 times.
+  Functions that reach a register are not compared this way.
+- The same file rides each version twice, with the display and a pack on each line as in the browser: once the fast way,
+  and once with `step()` alone and a stop at every change of mask, as before. The processor's state, RAM, the clock,
+  the count of each interrupt and the wheel's place are the same at three moments.
+- The single-instruction cases that Unicorn makes for the core (`test/fuzz.test.js`) are run a second time through the
+  translator: of about 30,000 cases it translates over 20,000, and each leaves what Unicorn leaves.
+- Small programs: a run cut into pieces gives the same as one run; a changed instruction or constant in flash is seen;
+  a program that writes its own next instruction; a run never goes past the number of instructions asked for.
+- Every other test of the engine runs on translated code as well, the findings and recordings among them. None needed a new expected value.
+- A browser that forbids making functions from text (a strict content security policy) gets `step()` alone. That path
+  is the old one, but it was not tried in such a browser.
+
+**Measured** with `node sim/bench.mjs 255 20`: a new chip of 2.55 as the browser's worker makes it, switched on, then
+ridden for 20 s with the rider leaning 3° forward and back. The ride ends in the same place, to the last digit, before and after.
+
+| Where | Before | After |
+|---|---|---|
+| Node 26.15, the computer quiet (load average 5) | 10.3 to 10.6 s for the 20 s: 1.9 x real time | not measured: the computer was not that quiet again |
+| Node 26.15, the computer less busy (load average 22), three runs | not measured then | 6.3 to 7.1 s for the 20 s: 2.8 to 3.2 x real time |
+| Node 26.15, the computer busy, one run right after the other | 10.4 to 16.7 ms for each 20 ms | 6.4 to 8.2 ms: about 1.9 times as fast, 2.4 to 3.1 x real time |
+| Chrome 159 without a window, in a worker (`sim/web/bench.html`), the computer busy | 12.7 ms for each 20 ms: 1.6 x real time | 5.9 to 6.4 ms: 3.1 to 3.4 x real time |
+
+The computer was an Apple M4 laptop (4 fast cores, 6 slow) on which other programs were working hard most of the time:
+its load average was between 8 and 250. So these numbers are rough, and the comparison side by side says more than
+any one of them. In Chrome it was the headless browser started from the command line, not a window with the 3D view;
+the page itself was not measured. Making the new chip takes 5 to 6 s in Node, about as before: translating pays only
+after a few seconds.
+
+**What was tried and did not help:** translating an address the fourth time it is reached. The browser's own compiler
+then gets thousands of functions that are run only a few times each, and the whole ride ran five times slower than
+before. Processor time (`node sim/bench.mjs 255 20 cpu`) is a poor measure here: it counts the compiler's threads too.
+
 ## Plan
 Each step starts with a failing test. Expected values come from a formula, a datasheet, or KingSong's own code as these pages describe it.
 
@@ -522,9 +576,13 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 | 9 | Turning and falling sideways | Done, with a simple model of turning |
 
 ## Not known
-- Whether plain JavaScript is fast enough in a browser. A ride runs at about twice real time in Node on the computer used
-  here, but at 0.2 to 0.4 of real time in the one Chrome window tried, where everything ran four times slower than in Node.
-  Why that window was so slow is not known. If browsers stay too slow, the processor core moves to WebAssembly.
+- How fast a ride runs in a browser window with the 3D view, on a quiet computer. Headless Chrome ran the benchmark at
+  about three times real time, close to Node: see [Speed of a ride](#speed-of-a-ride). The one window tried earlier ran
+  at 0.2 to 0.4 of real time, and a plain loop ran four times slower there than in Node; why is not known. The owner saw
+  0.7 of real time in a Chrome window before this work, while the computer was busy with other programs.
+- Why the same ride ends a little differently in Chrome than in Node: 3.902616 against 3.909044 km/h after the 20 s of the
+  benchmark, before this work and after it. Each is the same every time. A likely cause is a mathematical function
+  that the two give a last digit apart; it was not looked for.
 - Whether the interrupt rules are right where neither KingSong's start-up nor [rp2040js](#a-second-opinion-on-the-interrupt-rules)
   uses them: priority grouping, the BASEPRI and FAULTMASK registers, a group of conditional instructions cut by an interrupt.
   Only our own tests check these.
