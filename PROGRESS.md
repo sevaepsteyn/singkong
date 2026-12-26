@@ -4,35 +4,35 @@ This file is about the branch `bluetooth` only (worktree `worktrees/bluetooth`).
 
 ## Goal
 A feasibility study, not an implementation: could the simulated wheel speak real Bluetooth, so that a real phone app
-(KingSong's own, or WheelLog, EUC World, DarknessBot) connects to it as if it were a wheel? The result is a page,
-`docs/bluetooth-feasibility.md`, with its sources in `docs/sources.md`.
+(KingSong's own, or WheelLog, EUC World, DarknessBot) connects to it as if it were a wheel?
 
-## Plan
-1. What the real wheel looks like over Bluetooth: this repository's pages, the simulator's serial line 1, KingSong's app as decompiled.
-2. Whether a web page can be a Bluetooth device at all: the Web Bluetooth specification and browser documents.
-3. The ways to do it: a helper on the Mac, the simulator in Node, a separate radio board, others. What macOS allows.
-4. Timing: what a simulator slower than real time does to a live link.
-5. A recommendation, the smallest experiment, what needs the owner's approval, what is not known.
-
-## Being done now (2026-12-26 14:06)
-Writing `docs/bluetooth-feasibility.md` from the notes below, then the sources, the README link and the link check.
+## Being done now (2026-12-26 14:23)
+Nothing. The study is finished and waits for the owner to read it and decide on the experiment.
 
 ## Done
-- Step 1. Read this repository's pages and both versions of KingSong's app (service `FFE0`, characteristic `FFE1`, the name
-  filter, what is sent on connecting). Ran controller 2.55 in the simulator in Node and watched serial line 1: the controller
-  asks a separate Bluetooth module for its name and sets it to `KSN-S16P-`; status messages start only after a phone's command;
-  about 375 bytes a second; a command must arrive whole.
-- Steps 2 and 3. Opened the Web Bluetooth specification, MDN, Chrome's page, Apple's CoreBluetooth pages, WheelLog's source,
-  bless, bleno, Bumble, NimBLE. A web page cannot be a Bluetooth device; a helper program or a radio board is needed.
-  WheelLog wants an exact list of services, which a Mac may not be able to show.
+- The page: [docs/bluetooth-feasibility.md](docs/bluetooth-feasibility.md), commit `14f717d`. Answer: feasible, but not from the
+  web page alone; a helper program on the Mac or a radio board must be the radio.
+- Found on the way, and written into `docs/controller/reference.md`: controller 2.55 asks a separate Bluetooth module for its
+  name and sets it to `KSN-S16P-`.
+- `sim/bluetooth_line.mjs` repeats the simulator runs and checks them against the page. Last run: passed, 2026-12-26 14:23.
+- Sources 41 to 51 in `docs/sources.md`; a link in the README; a row in `docs/tools.md`.
+- The document-link check (`verify.doc_links()`) gives no broken links.
 
-## Next
-Steps 2 to 5, then the page, the sources, a link from the README, and the document-link check.
+## Next (each needs the owner's word first: see the page, section 5)
+1. The smallest experiment: a Swift helper that advertises `KSN-S16P-SIM` with `FFE0`/`FFE1` and replays recorded messages;
+   look at it with a Bluetooth scanner app, then a wheel app.
+2. If an app accepts it: the live simulator in Node behind the helper, then the page's worker.
+3. If a Mac does not pass as a wheel: an ESP32 as the radio.
 
 ## Open or not checked
-- Nothing is built or run on this branch. No Bluetooth is used, no package is installed, KingSong's servers are not contacted.
-- `tools/verify.py` and the whole engine test folder are not run here: full runs are on hold on this computer.
+- `tools/verify.py` and the whole engine test folder were NOT run on this branch: full runs were on hold. Only the link check
+  and `sim/bluetooth_line.mjs` were run. The branch adds no engine code and changes no test.
+- `sim/bluetooth_line.mjs` is not in `verify.py` yet (about four minutes; `verify.py` is being reworked on another branch).
+- Source numbers 41 to 51 may clash with numbers taken on other branches; renumber at merge if so.
+- No Bluetooth was used, nothing was installed, KingSong's servers were not contacted.
+- The "Not known" list on the page.
 
 ## Where things are
-- The page: `docs/bluetooth-feasibility.md` (not written yet).
-- Last `verify.py` result on this branch: none (see above).
+- `docs/bluetooth-feasibility.md`, `sim/bluetooth_line.mjs`, `docs/sources.md` ("Bluetooth, for the feasibility study").
+- One ignored file was copied in from the main folder to run the script: `firmware/controller/KS-S16Pt_v255-decrypted.bin`.
+- Not pushed, not merged.
