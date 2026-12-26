@@ -8,10 +8,12 @@ import { chain, translate, turnX, turnY, turnZ, scale, identity } from './matrix
 
 export const RADIUS = 0.229                          // the tyre's outside radius: the one KingSong's program works with
 const PEDAL = -0.085, FOOT = 0.165                   // pedals: below the axle, and out from the middle
+export const DISPLAY = [0.112, 0.382, 0.0035]        // the display on top of the shell: its middle (x, y) and the distance between dots
 const HIP = 0.86, SHOULDER = 1.42                    // the rider's joints, above the pedal
 
 const COLOURS = {
   tyre: [0.07, 0.07, 0.09], rim: [0.55, 0.57, 0.62], shell: [0.13, 0.14, 0.2], trim: [0.98, 0.45, 0.2], pedal: [0.3, 0.31, 0.36],
+  strip: [0.25, 0.35, 1], screen: [0.02, 0.02, 0.03],
   light: [1, 0.95, 0.8], tail: [1, 0.15, 0.1], suit: [0.2, 0.42, 0.75], trousers: [0.16, 0.17, 0.25], skin: [0.87, 0.68, 0.55], helmet: [0.96, 0.96, 0.92], shoe: [0.1, 0.1, 0.12],
 }
 
@@ -24,7 +26,8 @@ function between(name, group, colour, radius, from, to, z) {
   return part(name, group, limb(radius, length), colour, chain(translate(from[0], from[1], z), turnZ(-Math.atan2(dx, dy))))
 }
 
-// The parts. Groups: 'wheel' turns with the tyre; 'shell' tilts with the pitch; 'rider' also leans
+// The parts. Groups: 'wheel' turns with the tyre; 'fork' tilts with the pitch and stays on the axle; 'shell' also rides
+// up and down on the suspension; 'rider' also leans. The view changes the colours of the strips and lights as it draws
 export function parts() {
   const list = [
     part('tyre', 'wheel', ring(RADIUS - 0.042, 0.042), 'tyre'),
@@ -37,6 +40,11 @@ export function parts() {
     part('right side', 'shell', box(0.34, 0.26, 0.02), 'shell', translate(0, 0.02, 0.105)),
     part('headlight', 'shell', box(0.02, 0.05, 0.12), 'light', translate(0.205, 0.22, 0), 1),
     part('tail light', 'shell', box(0.02, 0.04, 0.12), 'tail', translate(-0.205, 0.22, 0), 1),
+    part('left strip', 'shell', box(0.36, 0.014, 0.01), 'strip', translate(0, 0.27, -0.101), 1),
+    part('right strip', 'shell', box(0.36, 0.014, 0.01), 'strip', translate(0, 0.27, 0.101), 1),
+    part('display', 'shell', box(0.064, 0.004, 0.064), 'screen', translate(DISPLAY[0], DISPLAY[1], 0)),
+    part('left slider', 'fork', limb(0.014, 0.3), 'rim', translate(0, 0, -0.127)),
+    part('right slider', 'fork', limb(0.014, 0.3), 'rim', translate(0, 0, 0.127)),
     part('left pedal', 'shell', box(0.25, 0.02, 0.13), 'pedal', translate(0, PEDAL, -FOOT)),
     part('right pedal', 'shell', box(0.25, 0.02, 0.13), 'pedal', translate(0, PEDAL, FOOT)),
   ]
@@ -58,10 +66,11 @@ export function parts() {
 
 // Where each group is for a state of the ride. state: x, z (place on the ground), heading (turned to the right of +x),
 // roll (leaning to the right), pitch (shell tilted forward), lean (the rider ahead of the shell), spin (the tyre's turning),
-// all angles in radians. Returns { wheel, shell, rider }: one matrix for each group
-export function pose({ x = 0, z = 0, heading = 0, roll = 0, pitch = 0, lean = 0, spin = 0 } = {}) {
+// all angles in radians; ground (the road's height under the tyre) and rise (how far the suspension holds the shell above
+// its lowest place), in metres. Returns { wheel, fork, shell, rider }: one matrix for each group
+export function pose({ x = 0, z = 0, heading = 0, roll = 0, pitch = 0, lean = 0, spin = 0, ground = 0, rise = 0 } = {}) {
   // the tyre touches the ground at (x, 0, z); leaning sideways turns everything about that point
-  const axle = chain(translate(x, 0, z), turnY(-heading), turnX(roll), translate(0, RADIUS, 0))
-  const shell = chain(axle, turnZ(-pitch))
-  return { wheel: chain(axle, turnZ(-spin)), shell, rider: chain(shell, translate(0, PEDAL + 0.01, 0), turnZ(-lean)) }
+  const axle = chain(translate(x, ground, z), turnY(-heading), turnX(roll), translate(0, RADIUS, 0))
+  const fork = chain(axle, turnZ(-pitch)), shell = chain(fork, translate(0, rise, 0))
+  return { wheel: chain(axle, turnZ(-spin)), fork, shell, rider: chain(shell, translate(0, PEDAL + 0.01, 0), turnZ(-lean)) }
 }

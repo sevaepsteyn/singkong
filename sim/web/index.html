@@ -13,42 +13,93 @@
 <header>
   <div class="mark"><span class="dot"></span><div><b>S16 Pro simulator</b><small id="subtitle">KingSong's own controller program, on a simulated wheel</small></div></div>
   <nav>
-    <button class="pill" data-panel="rides">Rides</button>
+    <button class="pill" data-panel="programs">Firmware</button>
+    <button class="pill" data-panel="live">Controls</button>
     <button class="pill" data-panel="readings">Readings</button>
+    <button class="pill" data-panel="shown">Display</button>
+    <button class="pill" data-panel="springs">Suspension</button>
+    <button class="pill" data-panel="world">Scene</button>
+    <button class="pill" data-panel="speed">Performance</button>
     <button class="pill" data-panel="charts">Charts</button>
-    <button class="pill" data-panel="live">Ride it yourself</button>
+    <button class="pill" data-panel="rides">Recorded rides</button>
     <button class="pill" data-panel="about">About</button>
   </nav>
 </header>
 
-<section class="panel" id="rides" style="left:24px; top:92px; width:300px">
-  <h2>Rides <button class="close" aria-label="Close">×</button></h2>
+<section class="panel" id="programs" style="left:24px; top:132px; width:330px">
+  <h2>Firmware <button class="close" aria-label="Close">×</button></h2>
+  <div id="local" hidden>
+    <label class="row">Controller <select id="version" class="pill small"></select></label>
+    <label class="row">Battery says it is <select id="pack" class="pill small"></select></label>
+    <label class="row">Display says it is <select id="screen" class="pill small"></select></label>
+    <p><button class="pill small" id="ride">Start a new ride</button></p>
+    <p class="quiet">The controller's program is KingSong's own and really runs. The battery and the display are our
+    models of battery program 2.19 and display program 1.13: choosing another only changes the name and version they
+    report to the controller.</p>
+  </div>
+  <p class="quiet" id="own">KingSong's programs are not part of this project: choose a decrypted controller file from your own
+  copy (<code>firmware/controller/…-decrypted.bin</code>).</p>
+  <label class="pill small file">Choose a controller file<input type="file" id="firmware" accept=".bin"></label>
+</section>
+
+<section class="panel" id="live" style="left:24px; top:480px; width:330px">
+  <h2>Controls <button class="close" aria-label="Close">×</button></h2>
+  <p id="live-state" class="quiet">Nothing loaded.</p>
+  <p><button class="pill small" id="power">Power button</button> <button class="pill small" id="lift">Lift switch</button>
+  <button class="pill small" id="stand">Stand it up</button></p>
+  <p class="quiet">Lean with <kbd>↑</kbd> <kbd>↓</kbd> or <kbd>W</kbd> <kbd>S</kbd>, steer with <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd>.
+  <kbd>Space</kbd> stands the rider upright. Hold <kbd>P</kbd> or the button for the power button; <kbd>L</kbd> is the
+  switch under the handle; <kbd>H</kbd> the headlight.</p>
+</section>
+
+<section class="panel" id="rides" style="left:380px; top:132px; width:300px" hidden>
+  <h2>Recorded rides <button class="close" aria-label="Close">×</button></h2>
   <p class="quiet">Recorded runs of the simulator. Pick one to watch.</p>
   <ul id="ride-list"></ul>
 </section>
 
-<section class="panel" id="readings" style="right:24px; top:92px; width:250px">
+<section class="panel" id="readings" style="right:24px; top:132px; width:250px">
   <h2>Readings <button class="close" aria-label="Close">×</button></h2>
   <dl id="reading-list"></dl>
 </section>
 
-<section class="panel" id="charts" style="right:24px; top:400px; width:380px" hidden>
-  <h2>Charts <button class="close" aria-label="Close">×</button></h2>
-  <canvas id="chart" width="700" height="420"></canvas>
+<section class="panel" id="shown" style="right:24px; top:420px; width:250px">
+  <h2>Display <button class="close" aria-label="Close">×</button></h2>
+  <canvas id="dots" width="352" height="352"></canvas>
+  <div class="strips"><span id="strip-left"></span><span id="strip-right"></span></div>
+  <p id="shown-text" class="quiet"></p>
+  <p class="quiet">What the controller tells the display, drawn our way: not KingSong's font, effects or colours.</p>
 </section>
 
-<section class="panel" id="live" style="left:24px; top:300px; width:340px" hidden>
-  <h2>Ride it yourself <button class="close" aria-label="Close">×</button></h2>
-  <p>Runs a controller program in this page.</p>
-  <div id="local" hidden>
-    <p class="quiet">Controller programs found in this copy of the project:</p>
-    <p><select id="version" class="pill small" aria-label="Controller version"></select> <button class="pill small" id="ride">Ride</button></p>
-  </div>
-  <p class="quiet" id="own">KingSong's programs are not part of this project: choose a decrypted controller file from your own
-  copy (<code>firmware/controller/…-decrypted.bin</code>).</p>
-  <label class="pill file">Choose a controller file<input type="file" id="firmware" accept=".bin"></label>
-  <p id="live-state" class="quiet">Nothing loaded.</p>
-  <p class="quiet">Lean with <kbd>↑</kbd> <kbd>↓</kbd> or <kbd>W</kbd> <kbd>S</kbd>, steer with <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd>. <kbd>Space</kbd> stands the rider upright.</p>
+<section class="panel" id="springs" style="right:300px; top:132px; width:300px" hidden>
+  <h2>Suspension <button class="close" aria-label="Close">×</button></h2>
+  <label class="row">Spring <output id="stiffness-value"></output><input type="range" id="stiffness" min="10" max="60" step="1" value="25"></label>
+  <label class="row">Preload <output id="preload-value"></output><input type="range" id="preload" min="0" max="900" step="25" value="400"></label>
+  <label class="row">Compression damping <output id="compression-value"></output><input type="range" id="compression" min="0" max="4000" step="100" value="800"></label>
+  <label class="row">Rebound damping <output id="rebound-value"></output><input type="range" id="rebound" min="0" max="6000" step="100" value="1600"></label>
+  <label class="row">Road <select id="road" class="pill small"><option value="smooth">Smooth</option><option value="bumps">A bump every 20 m</option><option value="rough">Rough</option></select></label>
+  <dl id="spring-list"></dl>
+  <p class="quiet">One spring and one damper with made-up values, not the S16 Pro's parts. The controller's program does
+  not feel it here: it changes the picture, not the ride.</p>
+</section>
+
+<section class="panel" id="world" style="right:300px; top:520px; width:300px" hidden>
+  <h2>Scene <button class="close" aria-label="Close">×</button></h2>
+  <label class="row">Time of day <output id="hour-value"></output><input type="range" id="hour" min="0" max="24" step="0.25" value="17.5"></label>
+  <label class="row">Headlight <select id="headlight" class="pill small"><option value="auto">On when it is dark</option><option value="on">On</option><option value="off">Off</option></select></label>
+  <p class="quiet">The headlight here is the page's own switch: which pin of the controller drives the real one is not known.</p>
+</section>
+
+<section class="panel" id="speed" style="left:380px; top:132px; width:300px" hidden>
+  <h2>Performance <button class="close" aria-label="Close">×</button></h2>
+  <dl id="speed-list"></dl>
+  <p id="speed-say" class="quiet"></p>
+</section>
+
+<section class="panel" id="charts" style="right:24px; top:400px; width:380px" hidden>
+  <h2>Charts <button class="close" aria-label="Close">×</button></h2>
+  <p class="quiet">Of a recorded ride.</p>
+  <canvas id="chart" width="700" height="420"></canvas>
 </section>
 
 <section class="panel" id="about" style="left:50%; top:120px; width:440px; transform:translateX(-50%)" hidden>
@@ -59,6 +110,8 @@
   the tyre, the motor's inductance and the battery's resistance are made up. A ride shows what the program does with
   these inputs, not what a real wheel does.</p>
   <p>The model of the wheel and rider is our own drawing. <button class="pill small" id="export">Save it as a glTF file</button></p>
+  <p>The page starts a ride with the newest controller program it finds. The display, the light strips and the buttons
+  work in such a ride; a recorded ride holds only the motion.</p>
   <p class="quiet">Drag to look around, scroll to move closer. Details: <code>docs/simulator.md</code>.</p>
 </section>
 
@@ -70,6 +123,7 @@
 </footer>
 
 <div id="banner" hidden></div>
+<div id="slow" hidden></div>
 <script type="module" src="app.js"></script>
 </body>
 </html>

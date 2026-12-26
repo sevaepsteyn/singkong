@@ -52,7 +52,7 @@ test('the shapes have the sizes asked for', () => {
 test('the model is a tyre of the program\'s radius, a shell and a rider, each part with a group and a colour', () => {
   const list = parts(), names = list.map(p => p.name)
   assert.equal(new Set(names).size, names.length)
-  assert.deepEqual([...new Set(list.map(p => p.group))].sort(), ['rider', 'shell', 'wheel'])
+  assert.deepEqual([...new Set(list.map(p => p.group))].sort(), ['fork', 'rider', 'shell', 'wheel'])
   const tyre = list.find(p => p.name === 'tyre'), [, high] = bounds(tyre.shape); near(high[0], RADIUS, 1e-3); near(RADIUS, 0.229, 1e-3)
   for (const p of list) { assert.equal(p.colour.length, 3, p.name); assert.equal(p.place.length, 16, p.name) }
 })

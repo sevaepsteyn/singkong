@@ -354,20 +354,44 @@ Step 8 of the plan. `sim/record.mjs` runs rides and writes them to `sim/web/ride
     python3 -m http.server 8000 --bind 127.0.0.1     # in the top folder of the repository
     # then open http://localhost:8000/sim/web/
 
-- **What it shows:** the wheel and rider on a road at dusk, with readings, charts, a bar to move through the ride, and a
+- **What it shows:** the wheel and rider on a road, with readings, charts, a bar to move through a recorded ride, and a
   camera to drag around. Our own small WebGL renderer and our own drawing of a wheel and rider; no library and nothing of
   KingSong's design.
-- **Ride it yourself:** the page can run a controller program live, in a worker. KingSong's programs are not in this
-  repository. Served from the top folder of a copy that has fetched and decrypted them, the page lists the versions it
-  finds in `firmware/controller/` (from `manifest-decrypted.csv`) and rides the one you pick. Otherwise it asks for a
-  decrypted controller file. The arrow keys lean the rider. The program stays in the browser. **Serve it only to your own
-  computer** (`--bind 127.0.0.1`): the server gives out the whole folder, KingSong's files included.
+- **Ride it yourself** is what the page starts with: it runs a controller program live, in a worker, with the motor, the
+  battery, a battery pack on each line, the display, the wheel, a rider and the suspension. KingSong's programs are not in
+  this repository. Served from the top folder of a copy that has fetched and decrypted them, the page lists the versions it
+  finds in `firmware/controller/` (from `manifest-decrypted.csv`) in the **Firmware** panel and rides the newest. Otherwise
+  it shows the recorded rides and asks for a decrypted controller file. The program stays in the browser. **Serve it only
+  to your own computer** (`--bind 127.0.0.1`): the server gives out the whole folder, KingSong's files included.
+- **Battery and display programs** can be chosen in the same panel, from the project's own lists. **Only the controller's
+  program really runs.** The battery and the display are our models of battery program 2.19 and display program 1.13
+  (above); choosing another only changes the name and version they report to the controller. Running those two programs
+  themselves is not done.
+- **Controls:** the arrow keys lean the rider, up to 20° forward or back and 40° to the side (made-up limits). The power
+  button can be held and the switch under the handle set; what happens then is the program's own doing. Switched off at a
+  standstill, a hand holds the wheel until the program balances again. "Stand it up" puts a fallen wheel upright.
+- **Display and lights:** the Display panel and the model show what the controller's live-status message asks for: the
+  number on the 16 x 16 screen, the battery bar, and the light strips (red at the third alarm speed, red when braking,
+  amber when turning). The rules are the ones read in the display program ([overview](display/overview.md)); the digits,
+  the padlock and the riding and standing colours are our own, and music mode and the moving effects are left out. Which
+  turning bit is the left side is not known; the first is drawn on the left. A recorded ride does not hold these messages.
+- **Headlight:** a switch of the page (on, off, or on when the sky is dark), with a pool of light on the road. It is not
+  the controller's doing: which pin drives the real headlight is not known.
+- **Suspension:** `engine/suspension.js` is one spring and one damper between the wheel and everything on it, with hard
+  stops: stiffness, preload, and separate damping going in and coming out, each with a slider, and a smooth, bumpy or rough
+  road. `test/suspension.test.js` checks it against hand-worked results (the sag, the period of the bounce, the stops).
+  **All its values are made up;** the S16 Pro's spring and damper were not looked up. It moves the picture only: the
+  controller's program, the motion sensor and the ride do not feel it, and the road's bumps do not slow the wheel.
+- **Time of day:** a slider for the sky and the light (`sky.js`): sunrise at 6, noon overhead, sunset at 18.
+- **Performance:** the panel shows how fast the ride runs against the clock, pictures a second and the computer's work
+  for each 20 ms of the ride. Below 0.9 of real time the page says "slow motion" at the bottom. A slow ride shows the same
+  things happening, only more slowly.
 - **The model as a file:** "Save it as a glTF file" in the About panel writes the wheel and rider for other 3D programs.
   The format is written from memory of the standard and the file was not opened in another program.
 - **The look** follows a page the project's owner liked, [40] in [sources.md](sources.md#related-projects): a dusk sky,
   glass buttons and floating panels. Only its style sheet was looked at; no code or pictures were copied.
-- **How it is checked:** `sim/web/test/` checks the matrices, the shapes (every face looks outward), the poses and the
-  glTF file without a browser. The page itself was looked at in Chrome: the three rides played, with no errors in the
+- **How it is checked:** `sim/web/test/` checks the matrices, the shapes (every face looks outward), the poses, the
+  glTF file, the display's picture and lights, the sky, the rate meter and the lists of programs without a browser. The page itself was looked at in Chrome: the three rides played, with no errors in the
   console. The live mode was run in Chrome with 2.55: riding about 25 s after the file was chosen, the arrow keys leaned
   the rider and the wheel sped up, with no errors. **It ran in slow motion, at 0.2 to 0.4 of real speed;** the page now says so
   when it cannot keep up. A plain loop took 4.2 times as long in a worker of that Chrome window as in Node on the same

@@ -23,10 +23,16 @@ export class Display {
   // version: [whole, hundredths], as 1.13
   constructor({ version = [1, 13] } = {}) { this.version = version }
 
-  // What the last live-status message asked it to show
+  // What the last live-status message asked it to show (docs/display/reference.md): the screen, the numbers, the battery
+  // percents, the riding page, the voice message, and the flags for the lights and the icons
   get status() {
     const d = this.last
-    return d && d[0] === 1 ? { screen: d[1] & 15, kmh: d[2], amps: d[9], volts: d[10], error: d[6] } : null
+    if (!d || d[0] !== 1) return null
+    const bit = (byte, n) => (d[byte] >> n & 1) === 1
+    return { screen: d[1] & 15, kmh: d[2], amps: d[9], volts: d[10], error: d[6],
+      battery: [d[3] & 127, d[4] & 127], percent: bit(3, 7), charging: bit(4, 7), page: d[5] % 3, voice: d[7] & 127,
+      braking: bit(8, 1), turning: [bit(8, 2), bit(8, 3)], alarm: bit(8, 4), padlock: bit(8, 5), stop: bit(8, 6), warning: bit(8, 7),
+      lightsOff: bit(13, 0), miles: bit(13, 4) }
   }
 
   // The 10 bytes of the answer to a message of this kind, or null for none. Byte 7 is a 07 that the program never changes

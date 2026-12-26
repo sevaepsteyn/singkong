@@ -28,3 +28,21 @@ export async function available() {
 
 // One file's bytes
 export async function bytes(file) { return new Uint8Array(await (await fetch(new URL(file, FOLDER))).arrayBuffer()) }
+
+// The battery or display programs a manifest of this project names (firmware/bms/manifest.csv, firmware/display/manifest.csv),
+// in its order: [{ name, version: [whole, hundredths], compiled, label }]. Those lists are part of the project; the programs are not
+export function released(manifest) {
+  const found = []
+  for (const line of manifest.split('\n').slice(1)) {
+    const [kind, name, version, , , compiled = ''] = line.split(',')
+    if (!name || !/^\d+$/.test(version ?? '')) continue
+    const whole = Math.floor(version / 100), hundredths = version % 100
+    found.push({ name, version: [whole, hundredths], compiled, label: `${whole}.${String(hundredths).padStart(2, '0')} (${name})` })
+  }
+  return found
+}
+
+// The list for one part, 'bms' or 'display'. Gives [] when the page is not served from a copy of the project
+export async function parts(kind) {
+  try { const answer = await fetch(new URL(`../${kind}/manifest.csv`, FOLDER)); return answer.ok ? released(await answer.text()) : [] } catch { return [] }
+}

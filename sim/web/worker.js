@@ -1,27 +1,62 @@
-// Runs a controller program in the browser, off the page's own thread: the chip, the board, the motor, the battery, the
-// wheel and a rider. The page sends the controller file once, then the rider's lean; this sends back the state of the ride.
+// Runs a controller program in the browser, off the page's own thread: the chip, the board, the motor, the battery, a
+// battery pack on each line, the display, the wheel, a rider and the suspension. The page sends the controller file once,
+// then the rider's lean, the buttons and the settings; this sends back the state of the ride.
 import { Board, factory } from '../engine/board.js'
 import { Motor, Battery, S16 } from '../engine/motor.js'
 import { Drive } from '../engine/drive.js'
 import { Wheel, RIDDEN } from '../engine/wheel.js'
+import { Display, connect as show } from '../engine/display.js'
+import { Pack, connect as plug } from '../engine/pack.js'
+import { Suspension, SPRUNG, ROADS } from '../engine/suspension.js'
 
-let board, wheel, drive, timer
+let board, wheel, drive, timer, display, motor, battery
+let ridden = 0                                     // seconds the wheel has lived through, over every power-on
+let cost = 0                                       // milliseconds of this computer's time for 20 ms of the wheel's, smoothed
+let parts = {}                                     // what the battery and the display call themselves
+let road = ROADS.smooth
+const suspension = new Suspension(SPRUNG); suspension.settle()
 
 // The state the 3D view draws
 const state = () => ({ x: wheel.place[0], z: wheel.place[1], heading: wheel.heading, roll: wheel.roll, pitch: wheel.pitch, lean: wheel.lean,
   spin: wheel.position / wheel.radius, kmh: wheel.velocity * 3.6, torque: drive.torque, amps: drive.current, volts: drive.volts,
-  driven: timer.drives(1) && timer.drives(2) && timer.drives(3), fallen: wheel.fallen, time: board.time })
+  driven: timer.drives(1) && timer.drives(2) && timer.drives(3), fallen: wheel.fallen, held: wheel.held, time: ridden, cost,
+  powered: board.powered, shown: board.powered ? display.status : null,
+  ground: road(wheel.place[0]), rise: suspension.rise, used: suspension.used, hits: suspension.hits })
+
+// Power-on: a board with this flash, the display and a pack on each battery line, and the motor between it and the wheel
+function power(flash) {
+  board = new Board(flash); timer = board.machine.parts.timer1
+  display = show(board, new Display(parts.display ? { version: parts.display } : {}))
+  for (const line of [3, 4]) plug(board, line, new Pack(parts.pack ? { name: parts.pack } : {}))
+  drive = new Drive(board, { motor, battery, load: wheel })
+}
+
+// 20 ms of the wheel's time: the chip and the wheel, then the suspension over the road covered in that time
+function step() {
+  const began = performance.now(), from = wheel.place[0]
+  board.run(0.02); ridden += 0.02
+  for (let k = 1; k <= 20; k++) suspension.step(0.001, road(from + (wheel.place[0] - from) * k / 20))
+  cost += (performance.now() - began - cost) * 0.1
+  // switched off and at a standstill a hand takes the wheel, and lets go when the program balances again
+  if (!board.powered && Math.abs(wheel.velocity) < 0.3 && !wheel.fallen) wheel.held = true
+  else if (wheel.held && board.powered && timer.drives(1)) wheel.held = false
+}
 
 // Keep the wheel's time in step with the clock on the wall, a fiftieth of a second at a time
 function ride() {
-  const began = performance.now(), from = board.time
+  const began = performance.now(), from = ridden
+  let told = ''
   const turn = () => {
     const due = from + (performance.now() - began) / 1000
     let ran = 0
-    while (board.time < due && ran < 3) { board.run(0.02); ran++ }                 // if the computer is too slow, the ride runs slow
+    while (ridden < due && ran < 3) { step(); ran++ }                              // if the computer is too slow, the ride runs slow
     if (ran) postMessage({ state: state() })
-    if (wheel.fallen) { postMessage({ say: 'The rider is down. Choose the file again for another ride.' }); return }
-    if (board.machine.stopped) { postMessage({ say: `The chip stopped: ${board.machine.stopped}` }); return }
+    const say = board.machine.stopped ? `The chip stopped: ${board.machine.stopped}`
+      : wheel.fallen ? 'The rider is down. "Stand it up" starts again.'
+      : !board.powered ? 'Switched off. Hold the power button for two seconds to switch on.'
+      : timer.drives(1) ? 'Riding. Lean with the arrow keys.' : 'Switched on, the motor is off.'
+    if (say !== told) { told = say; postMessage({ say }) }
+    if (board.machine.stopped) return
     setTimeout(turn, ran ? 0 : 4)
   }
   turn()
@@ -29,16 +64,24 @@ function ride() {
 
 self.onmessage = ({ data }) => {
   if (data.firmware) {
+    parts = data.parts ?? {}
     postMessage({ say: 'A new chip: the program calibrates its motion sensor and switches itself off. About ten seconds…', busy: true })
     const made = factory(data.firmware)
     postMessage({ say: 'Switching on…', busy: true })
-    board = new Board(made.flash); wheel = new Wheel(RIDDEN); timer = board.machine.parts.timer1
-    drive = new Drive(board, { motor: new Motor(S16.motor), battery: new Battery(S16.battery), load: wheel })
-    wheel.held = true; board.button(true); board.run(1.5); board.button(false); board.run(2.5); wheel.held = false
-    postMessage({ say: timer.drives(1) ? 'Riding. Lean with the arrow keys.' : 'The program did not start balancing.' })
+    wheel = new Wheel(RIDDEN); motor = new Motor(S16.motor); battery = new Battery(S16.battery)
+    power(made.flash)
+    wheel.held = true; board.button(true); board.run(1.5); board.button(false); board.run(2.5); wheel.held = false; ridden = 4
     ride()
-  } else if (wheel) {
-    if (data.lean !== undefined) wheel.lean = data.lean
-    if (data.tip !== undefined) wheel.tip = data.tip
   }
+  if (!wheel) return
+  if (data.lean !== undefined) wheel.lean = data.lean
+  if (data.tip !== undefined) wheel.tip = data.tip
+  if (data.lifted !== undefined) board.lifted(data.lifted)
+  if (data.button !== undefined) {
+    if (data.button && !board.powered) power(board.flash())                      // pressed while off: the chip starts from the beginning
+    board.button(data.button)
+  }
+  if (data.stand) Object.assign(wheel, { fallen: false, held: true, pitch: 0, rate: 0, roll: 0, rollRate: 0, velocity: 0, lean: 0, tip: 0 })
+  if (data.suspension) Object.assign(suspension, data.suspension)
+  if (data.road) road = ROADS[data.road] ?? ROADS.smooth
 }

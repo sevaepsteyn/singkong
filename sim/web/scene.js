@@ -1,7 +1,9 @@
-// Draws the ride with WebGL: a dusk sky, a road that runs on for ever, the wheel and its rider, a soft shadow.
+// Draws the ride with WebGL: a sky for the time of day, a road that runs on for ever, the wheel and its rider with its
+// lights and display, a soft shadow.
 // Our own small renderer, no library. Axes: x forward, y up, z to the rider's right.
 
-import { parts, pose, RADIUS } from './model.js'
+import { parts, pose, RADIUS, DISPLAY } from './model.js'
+import { sky } from './sky.js'
 import { box } from './shapes.js'
 import { chain, multiply, translate, scale, perspective, lookAt } from './matrix.js'
 
@@ -13,19 +15,18 @@ void main() { vec4 world = model * vec4(position, 1.0); vPlace = world.xyz; vNor
 
 const SOLID_FRAGMENT = `
 precision mediump float;
-uniform vec3 colour, eye; uniform float glow;
+uniform vec3 colour, eye, sun, sunLight, low, high, haze; uniform float glow;
 varying vec3 vNormal, vPlace;
-const vec3 SUN = vec3(0.55, 0.32, -0.77), HAZE = vec3(0.86, 0.42, 0.38);
 void main() {
   vec3 n = normalize(vNormal);
-  float sun = max(dot(n, SUN), 0.0), up = n.y * 0.5 + 0.5;
-  vec3 light = mix(vec3(0.16, 0.13, 0.22), vec3(0.42, 0.44, 0.7), up) + vec3(1.0, 0.62, 0.42) * sun;
+  float facing = max(dot(n, sun), 0.0), up = n.y * 0.5 + 0.5;
+  vec3 light = mix(low, high, up) + sunLight * facing;
   vec3 seen = normalize(eye - vPlace);
   float rim = pow(1.0 - max(dot(n, seen), 0.0), 3.0) * 0.35;
-  vec3 lit = colour * light + vec3(1.0, 0.6, 0.5) * rim * 0.4;
+  vec3 lit = colour * light + high * rim * 0.6;
   lit = mix(lit, colour * 1.6, glow);
   float far = clamp(distance(eye, vPlace) / 140.0, 0.0, 1.0);
-  gl_FragColor = vec4(mix(lit, HAZE, far * far), 1.0);
+  gl_FragColor = vec4(mix(lit, haze, far * far), 1.0);
 }`
 
 // The sky and the ground are painted on one sheet that fills the screen: for each dot, the direction it looks in decides
@@ -36,18 +37,18 @@ void main() { vCorner = corner; gl_Position = vec4(corner, 0.9999, 1.0); }`
 
 const WORLD_FRAGMENT = `
 precision highp float;
-uniform vec3 eye, right, up, ahead; uniform vec2 lens; uniform vec4 shadow; uniform float time;
+uniform vec3 eye, right, up, ahead, sun, sunLight, haze, mid, zenith; uniform vec2 lens; uniform vec4 shadow, beam;
+uniform float time, stars, ground, lamp;
 varying vec2 vCorner;
-const vec3 HAZE = vec3(0.86, 0.42, 0.38), SUN = vec3(0.55, 0.32, -0.77);
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 vec3 sky(vec3 d) {
   float h = clamp(d.y, 0.0, 1.0);
-  vec3 c = mix(HAZE, vec3(0.42, 0.24, 0.46), smoothstep(0.0, 0.22, h));
-  c = mix(c, vec3(0.07, 0.08, 0.17), smoothstep(0.15, 0.75, h));
-  float s = max(dot(d, normalize(SUN)), 0.0);
-  c += vec3(1.0, 0.55, 0.3) * (pow(s, 24.0) * 0.5 + pow(s, 600.0) * 2.0);
+  vec3 c = mix(haze, mid, smoothstep(0.0, 0.22, h));
+  c = mix(c, zenith, smoothstep(0.15, 0.75, h));
+  float s = max(dot(d, sun), 0.0);
+  c += sunLight * step(-0.05, sun.y) * (pow(s, 24.0) * 0.5 + pow(s, 600.0) * 2.0);
   vec2 cell = floor(d.xz / max(d.y, 0.05) * 60.0);
-  float star = step(0.9975, hash(cell)) * smoothstep(0.25, 0.7, h) * (0.6 + 0.4 * sin(time * 2.0 + hash(cell + 7.0) * 6.28));
+  float star = stars * step(0.9975, hash(cell)) * smoothstep(0.25, 0.7, h) * (0.6 + 0.4 * sin(time * 2.0 + hash(cell + 7.0) * 6.28));
   return c + star;
 }
 void main() {
@@ -70,9 +71,13 @@ void main() {
   // metre marks along the edge, and the wheel's shadow
   c = mix(c, vec3(0.98, 0.45, 0.2), smoothstep(width, 0.0, abs(fract(p.x / 10.0 + 0.5) - 0.5) * 10.0 - 0.05) * step(3.2, side) * step(side, 3.6));
   vec2 from = (p.xz - shadow.xy) / shadow.zw;
-  c *= 1.0 - 0.55 * smoothstep(1.0, 0.2, length(from));
+  c *= ground * (1.0 - 0.55 * smoothstep(1.0, 0.2, length(from)));
+  // the headlight's pool of light on the ground ahead of the wheel
+  vec2 out2 = p.xz - beam.xy; float along = dot(out2, beam.zw), across = abs(dot(out2, vec2(-beam.w, beam.z)));
+  float pool = lamp * smoothstep(0.2, 1.2, along) * smoothstep(0.3 + 0.4 * along, 0.0, across) * exp(-along / 6.0);
+  c += (c / ground * 7.0 + vec3(0.05, 0.047, 0.04)) * pool;
   float far = clamp(t / 140.0, 0.0, 1.0);
-  gl_FragColor = vec4(mix(c, HAZE, far * far), 1.0);
+  gl_FragColor = vec4(mix(c, haze, far * far), 1.0);
 }`
 
 // Compile the two halves of a drawing program and look up its inputs
@@ -89,17 +94,25 @@ export class Scene {
   above = 0.22                   // angle above the ground [rad]
   distance = 4.6                 // metres from the wheel
   time = 0
+  hour = 17.6                    // the time of day, 0 to 24 (sky.js)
+  headlight = false              // whether the headlight is on
+  lights = null                  // the light strips' colours: { left, right } (screen.js), or null for dark
+  shown = null                   // the display's dots: 16 rows of 16 bits (screen.js), or null for dark
+  braking = false                // the tail light is brighter
+  bumps = false                  // draw the bumps of the bumpy road
 
   constructor(canvas) {
     const gl = this.gl = canvas.getContext('webgl', { antialias: true })
     if (!gl) throw new Error('This browser has no WebGL')
     gl.getExtension('OES_standard_derivatives')
     this.canvas = canvas
-    this.solid = program(gl, SOLID_VERTEX, SOLID_FRAGMENT, ['model', 'camera', 'colour', 'eye', 'glow'], ['position', 'normal'])
-    this.world = program(gl, WORLD_VERTEX, '#extension GL_OES_standard_derivatives : enable\n' + WORLD_FRAGMENT, ['eye', 'right', 'up', 'ahead', 'lens', 'shadow', 'time'], ['corner'])
+    this.solid = program(gl, SOLID_VERTEX, SOLID_FRAGMENT, ['model', 'camera', 'colour', 'eye', 'glow', 'sun', 'sunLight', 'low', 'high', 'haze'], ['position', 'normal'])
+    this.world = program(gl, WORLD_VERTEX, '#extension GL_OES_standard_derivatives : enable\n' + WORLD_FRAGMENT, ['eye', 'right', 'up', 'ahead', 'lens', 'shadow', 'time', 'sun', 'sunLight', 'haze', 'mid', 'zenith', 'stars', 'ground', 'lamp', 'beam'], ['corner'])
     this.sheet = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.sheet); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
     this.parts = parts().map(part => ({ ...part, ...this.#load(part.shape) }))
     this.post = { colour: [0.98, 0.45, 0.2], ...this.#load(box(0.06, 0.9, 0.06)) }
+    this.dot = { colour: [1, 1, 1], ...this.#load(box(DISPLAY[2] * 0.8, 0.002, DISPLAY[2] * 0.8)) }
+    this.bump = { colour: [0.98, 0.45, 0.2], ...this.#load(box(0.5, 0.05, 6.2)) }
     this.lamp = { colour: [1, 0.9, 0.7], ...this.#load(box(0.1, 0.1, 0.1)) }
   }
 
@@ -109,9 +122,10 @@ export class Scene {
     return { positions: make(gl.ARRAY_BUFFER, shape.positions), normals: make(gl.ARRAY_BUFFER, shape.normals), indices: make(gl.ELEMENT_ARRAY_BUFFER, shape.indices), count: shape.indices.length }
   }
 
-  #draw(item, model, glow = item.glow ?? 0) {
+  // Draw one loaded shape where the matrix puts it; glow 1 shines by itself, whatever the light
+  #draw(item, model, glow = item.glow ?? 0, colour = item.colour) {
     const gl = this.gl, { at } = this.solid
-    gl.uniformMatrix4fv(at.model, false, model); gl.uniform3fv(at.colour, item.colour); gl.uniform1f(at.glow, glow)
+    gl.uniformMatrix4fv(at.model, false, model); gl.uniform3fv(at.colour, colour); gl.uniform1f(at.glow, glow)
     gl.bindBuffer(gl.ARRAY_BUFFER, item.positions); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0)
     gl.bindBuffer(gl.ARRAY_BUFFER, item.normals); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0)
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, item.indices); gl.drawElements(gl.TRIANGLES, item.count, gl.UNSIGNED_SHORT, 0)
@@ -123,7 +137,7 @@ export class Scene {
     const wide = Math.round(canvas.clientWidth * devicePixelRatio), high = Math.round(canvas.clientHeight * devicePixelRatio)
     if (canvas.width !== wide || canvas.height !== high) { canvas.width = wide; canvas.height = high }
     gl.viewport(0, 0, wide, high)
-    const { x = 0, z = 0, heading = 0 } = state
+    const { x = 0, z = 0, heading = 0 } = state, light = sky(this.hour)
     // the camera circles the wheel, measured from the way the wheel is going
     const angle = this.around + heading, level = Math.cos(this.above) * this.distance
     const target = [x, 0.95, z], eye = [x - Math.cos(angle) * level, 0.95 + Math.sin(this.above) * this.distance, z - Math.sin(angle) * level]
@@ -135,6 +149,9 @@ export class Scene {
     const w = this.world.at, t = Math.tan(fov / 2)
     gl.uniform3fv(w.eye, eye); gl.uniform3f(w.right, view[0], view[4], view[8]); gl.uniform3f(w.up, view[1], view[5], view[9]); gl.uniform3f(w.ahead, -view[2], -view[6], -view[10])
     gl.uniform2f(w.lens, t * aspect, t); gl.uniform1f(w.time, this.time)
+    for (const name of ['sun', 'sunLight', 'haze', 'mid', 'zenith']) gl.uniform3fv(w[name], light[name])
+    gl.uniform1f(w.stars, light.stars); gl.uniform1f(w.ground, light.ground); gl.uniform1f(w.lamp, this.headlight ? 1 : 0)
+    gl.uniform4f(w.beam, x, z, Math.cos(heading), Math.sin(heading))
     gl.uniform4f(w.shadow, x + 0.15, z - 0.2, 0.75, 0.45)
     gl.bindBuffer(gl.ARRAY_BUFFER, this.sheet); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.disableVertexAttribArray(1)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
@@ -143,8 +160,22 @@ export class Scene {
     gl.useProgram(this.solid.p)
     gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1)
     gl.uniformMatrix4fv(this.solid.at.camera, false, camera); gl.uniform3fv(this.solid.at.eye, eye)
+    for (const name of ['sun', 'sunLight', 'low', 'high', 'haze']) gl.uniform3fv(this.solid.at[name], light[name])
     const groups = pose(state)
-    for (const part of this.parts) this.#draw(part, multiply(groups[part.group], part.place))
+    const lit = colour => colour && colour.some(v => v > 0.02)
+    for (const part of this.parts) {
+      const at = multiply(groups[part.group], part.place)
+      // the lights: a strip in its colour or dark, the headlight on or off, the tail light brighter when braking
+      if (part.name.endsWith('strip')) { const colour = this.lights?.[part.name.split(' ')[0]]; lit(colour) ? this.#draw(part, at, 1, colour) : this.#draw(part, at, 0, [0.05, 0.05, 0.07]) }
+      else if (part.name === 'headlight') this.#draw(part, at, this.headlight ? 1 : 0.1)
+      else if (part.name === 'tail light') this.#draw(part, at, this.braking ? 1 : 0.35)
+      else this.#draw(part, at)
+    }
+    // the display's lit dots, on top of the shell: row 0 at the front, column 0 on the rider's left
+    if (this.shown) for (let row = 0; row < 16; row++) for (let column = 0; column < 16; column++) if (this.shown[row] >> column & 1)
+      this.#draw(this.dot, multiply(groups.shell, translate(DISPLAY[0] + (7.5 - row) * DISPLAY[2], DISPLAY[1] + 0.002, (column - 7.5) * DISPLAY[2])), 1)
+    // the bumps of the bumpy road: one every 20 m
+    if (this.bumps) for (let bx = Math.floor((x - 60) / 20) * 20 + 10; bx < x + 140; bx += 20) this.#draw(this.bump, translate(bx, 0, 0), 0.25)
     // posts every 10 m on both sides of the road, each with a small lamp, so that speed can be seen
     const first = Math.floor((x - 60) / 10) * 10
     for (let px = first; px < x + 140; px += 10) for (const pz of [-3.4, 3.4]) {

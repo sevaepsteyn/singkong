@@ -2,7 +2,11 @@
 import { Scene } from './scene.js'
 import { gltf } from './gltf.js'
 import { Recording } from '../engine/recording.js'
-import { available, bytes } from './firmware.js'
+import { available, bytes, parts } from './firmware.js'
+import { dots, lights } from './screen.js'
+import { sky } from './sky.js'
+import { Meter } from './meter.js'
+import { Suspension, SPRUNG } from '../engine/suspension.js'
 
 const $ = id => document.getElementById(id)
 const scene = new Scene($('view'))
@@ -12,7 +16,7 @@ let recording = null             // the ride being played
 let time = 0, playing = true, rate = 1
 let live = null                  // the worker that runs a controller program, and its latest state
 // A wheel standing still and switched off: what is shown before a ride is chosen, and while a live one switches on
-const STANDING = { x: 0, z: 0, heading: 0, roll: 0, pitch: 0, lean: 0, spin: 0, kmh: 0, torque: 0, amps: 0, volts: 84, driven: false, fallen: false }
+const STANDING = { x: 0, z: 0, heading: 0, roll: 0, pitch: 0, lean: 0, spin: 0, kmh: 0, torque: 0, amps: 0, volts: 84, driven: false, fallen: false, ground: 0 }
 let state = { ...STANDING }
 
 // ---- panels: open and close from the buttons, drag by the heading ------------------------------------------------------
@@ -61,13 +65,12 @@ async function listRides() {
   const list = $('ride-list')
   try {
     const rides = await (await fetch('rides/index.json')).json()
-    rides.forEach((ride, k) => {
+    rides.forEach(ride => {
       const item = document.createElement('li'), button = document.createElement('button')
       button.innerHTML = `<b></b><small></small>`; button.querySelector('b').textContent = ride.title
       button.querySelector('small').textContent = `${ride.what} ${ride.seconds} s, controller ${String(ride.version).replace(/^(\d)/, '$1.')}.`
       button.addEventListener('click', async () => open(await (await fetch(`rides/${ride.file}`)).json(), button))
       item.append(button); list.append(item)
-      if (k === 0) button.click()
     })
   } catch {
     list.innerHTML = '<li class="quiet">No recorded rides here. Make them with <code>node sim/record.mjs</code>, and open this page through a web server.</li>'
@@ -86,9 +89,80 @@ const READINGS = [
   ['Battery voltage', s => `${s.volts.toFixed(1)} V`],
   ['Motor', s => s.fallen ? 'fallen' : s.driven ? 'driving' : 'off', s => s.fallen || !s.driven],
 ]
-const cells = READINGS.map(([name]) => { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = name; $('reading-list').append(dt, dd); return dd })
+// A list of names and values in a panel: rows of [name, text(state), warn(state)]. Returns the function that fills it in
+function readout(id, rows) {
+  const cells = rows.map(([name]) => { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = name; $(id).append(dt, dd); return dd })
+  return () => rows.forEach(([, text, warn], k) => { cells[k].textContent = text(state); cells[k].classList.toggle('warn', Boolean(warn?.(state))) })
+}
+const showReadings = readout('reading-list', READINGS)
 
-function showReadings() { READINGS.forEach(([, text, warn], k) => { cells[k].textContent = text(state); cells[k].classList.toggle('warn', Boolean(warn?.(state))) }) }
+// ---- how fast it runs ----------------------------------------------------------------------------------------------------
+
+const frames = new Meter(2), pace = new Meter(3)
+let pictures = 0
+const showSpeed = readout('speed-list', [
+  ['Ride against the clock', () => !live ? `recording, ${rate}×` : pace.rate === null ? 'measuring…' : `${pace.rate.toFixed(2)} × real time`, () => slow()],
+  ['Pictures a second', () => frames.rate === null ? '…' : frames.rate.toFixed(0), () => frames.rate !== null && frames.rate < 30],
+  ['Work for 20 ms of the ride', s => live && s.cost !== undefined ? `${s.cost.toFixed(1)} ms` : 'none', s => live && s.cost > 20],
+  ["The wheel's time", s => live && s.time !== undefined ? `${s.time.toFixed(1)} s` : `${time.toFixed(1)} s`],
+])
+// Whether a live ride runs slower than the clock on the wall
+const slow = () => Boolean(live) && pace.rate !== null && pace.rate < 0.9
+
+function showPace() {
+  $('slow').hidden = !slow()
+  if (slow()) $('slow').textContent = `Slow motion: ${pace.rate.toFixed(2)} × real time`
+  $('speed-say').textContent = !live ? 'A recorded ride is played back by the clock, so it always keeps time.'
+    : pace.rate === null ? '' : slow() ? 'This computer cannot keep up, so the ride is shown in slow motion. What the wheel does is the same; only the watching is slow.'
+    : 'The ride runs in real time.'
+}
+
+// ---- the display and the light strips ------------------------------------------------------------------------------------
+
+const SCREENS = { 0: 'battery', 1: 'starting', 4: 'locked', 7: 'off', 9: 'switching off' }
+const css = colour => `rgb(${colour.map(v => Math.round(Math.min(1, v) * 255)).join()})`
+
+// Draw the dots and the strips in the Display panel, and say in words what the controller's message holds
+function showDisplay(shown, rows, strips) {
+  const c = $('dots').getContext('2d'), step = 352 / 16
+  c.clearRect(0, 0, 352, 352)
+  for (let row = 0; row < 16; row++) for (let column = 0; column < 16; column++) {
+    c.fillStyle = rows[row] >> column & 1 ? '#fff9f0' : '#ffffff12'
+    c.beginPath(); c.arc((column + 0.5) * step, (row + 0.5) * step, step * 0.36, 0, 7); c.fill()
+  }
+  $('strip-left').style.background = css(strips.left); $('strip-right').style.background = css(strips.right)
+  const flags = shown ? [['braking', 'braking'], ['alarm', 'third alarm speed'], ['padlock', 'padlock'], ['stop', 'stop mode'], ['warning', 'battery warning'], ['charging', 'charging'], ['lightsOff', 'lights off']]
+    .filter(([key]) => shown[key]).map(([, name]) => name) : []
+  if (shown?.turning[0] || shown?.turning[1]) flags.push('turning')
+  $('shown-text').textContent = !live ? 'A recorded ride does not hold what the display was told. Start a ride to see it.'
+    : !shown ? (state.powered === false ? 'Switched off.' : 'No message from the controller yet.')
+    : `Screen: ${SCREENS[shown.screen] ?? 'riding'}. ${shown.kmh} km/h, ${shown.volts} V, ${shown.amps} A, batteries ${shown.battery.join(' and ')} %.` +
+      (shown.voice ? ` Voice message ${shown.voice}.` : '') + (shown.error ? ` Error ${shown.error}.` : '') + (flags.length ? ` Flags: ${flags.join(', ')}.` : '')
+}
+
+// ---- the suspension --------------------------------------------------------------------------------------------------------
+
+// The page's own copy of the suspension: for the settings, the resting height, and the picture of a recorded ride
+const sprung = new Suspension(SPRUNG)
+const SETTINGS = [['stiffness', 1000, v => `${v} N/mm`], ['preload', 1, v => `${v} N`], ['compression', 1, v => `${v} N·s/m`], ['rebound', 1, v => `${v} N·s/m`]]
+for (const [name, factor, text] of SETTINGS) {
+  const set = () => { sprung[name] = $(name).value * factor; $(`${name}-value`).textContent = text($(name).value); live?.worker.postMessage({ suspension: { [name]: sprung[name] } }) }
+  $(name).addEventListener('input', set); set()
+}
+$('road').addEventListener('change', () => { scene.bumps = $('road').value === 'bumps'; live?.worker.postMessage({ road: $('road').value }) })
+const mm = metres => `${(metres * 1000).toFixed(0)} mm`
+const showSprings = readout('spring-list', [
+  ['Sag at rest', () => `${mm(sprung.sag)}, ${(sprung.sag / sprung.travel * 100).toFixed(0)} % of ${mm(sprung.travel)}`, () => sprung.sag <= 0 || sprung.sag >= sprung.travel],
+  ['Pushed in now', s => mm(s.used ?? sprung.sag), s => s.used >= sprung.travel],
+  ['Hit the stop', s => live ? `${s.hits ?? 0} times` : 'not in a recording', s => live && s.hits > 0],
+])
+
+// ---- the scene -------------------------------------------------------------------------------------------------------------
+
+const setHour = () => { scene.hour = Number($('hour').value); const h = Math.floor(scene.hour) % 24, m = Math.round(scene.hour % 1 * 60)
+  $('hour-value').textContent = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
+  document.querySelector('.dusk').style.opacity = 1 - 0.7 * sky(scene.hour).light }
+$('hour').addEventListener('input', setHour); setHour()
 
 const CHARTS = [['kmh', 'Speed, km/h', '#ffb86b', 1], ['pitch', 'Pedals tilted, °', '#8ad7ff', DEGREES], ['amps', 'Battery current, A', '#ff7a8a', 1]]
 
@@ -127,48 +201,73 @@ const banner = text => { $('banner').hidden = !text; $('banner').textContent = t
 
 function stopLive() { if (live) { live.worker.terminate(); live = null; banner(null); $('live-state').textContent = 'Stopped.' } }
 
+// What the chosen battery and display call themselves, for the worker
+function chosenParts() {
+  const pack = picked.get($('pack').value), screen = picked.get($('screen').value)
+  return { pack: pack && `${pack.name}-${pack.compiled}-${pack.version[0]}.${String(pack.version[1]).padStart(2, '0')}`, display: screen?.version }
+}
+const picked = new Map()
+
 // Start a live ride with a controller program: its name for the title, and its bytes
 function startLive(name, firmware) {
   stopLive(); recording = null; playing = false; time = 0
-  state = { ...STANDING }                          // not the last picture of the recorded ride
+  state = { ...STANDING, rise: sprung.travel - sprung.sag }      // not the last picture of the recorded ride
   for (const button of document.querySelectorAll('#ride-list button')) button.classList.remove('on')
   $('scrub').value = 0; $('clock').textContent = ''
   const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
-  live = { worker, lean: 0, tip: 0 }
+  live = { worker, lean: 0, tip: 0, lifted: false }; pace.clear(); $('lift').classList.remove('on')
   $('subtitle').textContent = `Live · ${name}`
   worker.onmessage = ({ data }) => {
     if (data.say) { $('live-state').textContent = data.say; banner(data.busy ? data.say : null) }
     if (data.state) {
       state = data.state
-      // how fast the wheel's time runs against the clock on the wall, over the last two seconds or more
-      const now = performance.now() / 1000
-      if (!live.since) live.since = [now, state.time]
-      else if (now - live.since[0] >= 2) { live.pace = (state.time - live.since[1]) / (now - live.since[0]); live.since = [now, state.time]; window.pace = live.pace
-        if (live.pace < 0.9) $('live-state').textContent = `Riding in slow motion, at ${live.pace.toFixed(1)} of real speed: this computer cannot keep up.` }
+      pace.add(performance.now() / 1000, state.time)
     }
   }
   worker.onerror = error => { $('live-state').textContent = `It stopped: ${error.message}`; banner(null) }
-  worker.postMessage({ firmware })
+  worker.postMessage({ firmware, parts: chosenParts(), suspension: Object.fromEntries(SETTINGS.map(([name]) => [name, sprung[name]])), road: $('road').value })
 }
 $('firmware').addEventListener('change', async e => { const file = e.target.files[0]; if (file) startLive(file.name, new Uint8Array(await file.arrayBuffer())) })
 $('ride').addEventListener('click', async () => { const option = $('version').selectedOptions[0]; if (option) startLive(option.textContent, await bytes(option.value)) })
 
-// Offer the controller files that this copy of the project holds, if the page is served from one
+// Offer the controller files that this copy of the project holds, if the page is served from one, with the battery and
+// display programs it lists, and start a ride with the newest controller. Without them, show the recorded rides
 async function offerLocal() {
-  const files = await available()
-  if (!files.length) return
-  for (const { file, label } of files) { const option = document.createElement('option'); option.value = file; option.textContent = label; $('version').append(option) }
+  const [files, packs, screens] = await Promise.all([available(), parts('bms'), parts('display')])
+  const fill = (id, list, key) => list.forEach((item, k) => { const option = document.createElement('option'); option.value = key(item, k); option.textContent = item.label; $(id).append(option) })
+  fill('version', files, item => item.file)
+  fill('pack', packs, (item, k) => { picked.set(`pack ${k}`, item); return `pack ${k}` })
+  fill('screen', screens, (item, k) => { picked.set(`screen ${k}`, item); return `screen ${k}` })
+  if (!files.length) { $('rides').hidden = false; document.querySelector('[data-panel=rides]').classList.add('on'); document.querySelector('#ride-list button')?.click(); return }
   $('local').hidden = false
   $('own').textContent = 'Or choose another decrypted controller file:'
+  $('ride').click()
 }
-addEventListener('keydown', e => { if (live && !e.repeat) keys.add(e.key.toLowerCase()); if (live && [' ', 'arrowup', 'arrowdown'].includes(e.key.toLowerCase())) e.preventDefault() })
-addEventListener('keyup', e => keys.delete(e.key.toLowerCase()))
+
+// The wheel's buttons: the power button is held, the switch under the handle stays where it is put
+const press = down => { if (!live) return; $('power').classList.toggle('held', down); live.worker.postMessage({ button: down }) }
+$('power').addEventListener('pointerdown', () => press(true))
+for (const end of ['pointerup', 'pointerleave', 'pointercancel']) $('power').addEventListener(end, () => { if ($('power').classList.contains('held')) press(false) })
+const lift = () => { if (!live) return; live.lifted = !live.lifted; $('lift').classList.toggle('on', live.lifted); live.worker.postMessage({ lifted: live.lifted }) }
+$('lift').addEventListener('click', lift)
+$('stand').addEventListener('click', () => { if (live) { live.lean = 0; live.tip = 0; live.worker.postMessage({ stand: true }) } })
+const HEADLIGHTS = ['auto', 'on', 'off']
+
+addEventListener('keydown', e => {
+  if (!live || e.target.closest?.('input, select')) return
+  const key = e.key.toLowerCase()
+  if (!e.repeat) { keys.add(key); if (key === 'p') press(true); if (key === 'l') lift(); if (key === 'h') $('headlight').value = HEADLIGHTS[(HEADLIGHTS.indexOf($('headlight').value) + 1) % 3] }
+  if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) e.preventDefault()
+})
+addEventListener('keyup', e => { const key = e.key.toLowerCase(); keys.delete(key); if (key === 'p') press(false) })
+
+const LEAN = 20, TIP = 40                           // how far the keys lean the rider: forward and back, and to the side [degrees]
 
 // Move the rider's lean with the keys held down, and tell the worker
 function steer(seconds) {
   const held = (...names) => names.some(n => keys.has(n))
   const ahead = (held('arrowup', 'w') ? 1 : 0) - (held('arrowdown', 's') ? 1 : 0), side = (held('arrowright', 'd') ? 1 : 0) - (held('arrowleft', 'a') ? 1 : 0)
-  live.lean = Math.max(-8, Math.min(8, live.lean + ahead * 6 * seconds)); live.tip = side ? Math.max(-25, Math.min(25, live.tip + side * 40 * seconds)) : live.tip * Math.exp(-seconds * 4)
+  live.lean = Math.max(-LEAN, Math.min(LEAN, live.lean + ahead * 15 * seconds)); live.tip = side ? Math.max(-TIP, Math.min(TIP, live.tip + side * 50 * seconds)) : live.tip * Math.exp(-seconds * 4)
   if (held(' ')) { live.lean *= Math.exp(-seconds * 6) }
   live.worker.postMessage({ lean: live.lean / DEGREES, tip: live.tip / DEGREES })
 }
@@ -182,16 +281,23 @@ function frame(now) {
   if (live) steer(seconds)
   else if (recording) {
     if (playing) { time += seconds * rate; if (time >= recording.duration) { time = recording.duration; playing = false } }
-    state = recording.at(time)
+    state = { rise: sprung.travel - sprung.sag, ...recording.at(time) }
     $('scrub').value = time / recording.duration * 1000; $('clock').textContent = `${time.toFixed(1)} s`
     if (!$('charts').hidden) drawChart()
   }
   $('play').textContent = live ? '●' : playing ? '❚❚' : '▶'
-  showReadings()
+  frames.add(now / 1000, ++pictures)
+  // the display and the lights follow the controller's last message; the headlight is the page's own switch
+  const shown = live ? state.shown ?? null : null, rows = dots(shown, scene.time), strips = lights(shown, scene.time)
+  scene.shown = rows; scene.lights = strips; scene.braking = Boolean(shown?.braking)
+  scene.headlight = (!live || state.powered === true) && ($('headlight').value === 'on' || $('headlight').value === 'auto' && sky(scene.hour).dark)
+  showReadings(); showPace()
+  if (!$('speed').hidden) showSpeed()
+  if (!$('springs').hidden) showSprings()
+  if (!$('shown').hidden) showDisplay(shown, rows, strips)
   scene.draw(state)
   requestAnimationFrame(frame)
 }
 
-listRides()
-offerLocal()
+listRides().then(offerLocal)
 requestAnimationFrame(frame)

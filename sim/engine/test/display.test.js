@@ -35,7 +35,8 @@ test('it keeps the last message and counts them', () => {
   const display = new Display()
   transfer(display, message([1, 2, 25, 80, 80, 0, 0, 0, 0, 3, 79]))
   assert.deepEqual([display.messages, display.last[0], display.last[2], display.last[10]], [1, 1, 25, 79])
-  assert.deepEqual(display.status, { screen: 2, kmh: 25, amps: 3, volts: 79, error: 0 })
+  assert.deepEqual(display.status, { screen: 2, kmh: 25, amps: 3, volts: 79, error: 0, battery: [80, 80], percent: false, charging: false, page: 0, voice: 0,
+    braking: false, turning: [false, false], alarm: false, padlock: false, stop: false, warning: false, lightsOff: false, miles: false })
   transfer(display, message([1, 3, 31]))
   assert.deepEqual([display.messages, display.status.kmh], [2, 31])
 })
@@ -67,4 +68,14 @@ test('once its select line is high again it puts nothing on the bus, even in the
   transfer(display, bytes(reference['01'][0]))
   assert.deepEqual(transfer(display, [0, 0]), [0, 0xA5])                        // the transfer is cut short after two bytes
   assert.equal(display.exchange(0), 0)
+})
+
+test('the status names the flags of a live-status message: lights, warnings, battery, page and settings', () => {
+  const display = new Display()
+  transfer(display, message([1, 3, 40, 0x80 | 61, 0x80 | 59, 4, 0, 0x80 | 11, 0b10010110, 7, 70, 0, 0, 0b10001]))
+  const s = display.status
+  assert.deepEqual([s.battery, s.percent, s.charging, s.page, s.voice], [[61, 59], true, true, 1, 11])
+  assert.deepEqual([s.braking, s.turning, s.alarm, s.padlock, s.stop, s.warning, s.lightsOff, s.miles], [true, [true, false], true, false, false, true, true, true])
+  transfer(display, message([1, 4, 0, 50, 50, 0, 0, 0, 0b01101000]))
+  assert.deepEqual([display.status.turning, display.status.padlock, display.status.stop, display.status.braking], [[false, true], true, true, false])
 })
