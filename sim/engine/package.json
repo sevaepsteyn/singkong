@@ -1,0 +1,6 @@
+{
+  "name": "s16pro-simulator-engine",
+  "private": true,
+  "type": "module",
+  "description": "No packages needed. Run the tests with: node --test sim/engine/test/"
+}

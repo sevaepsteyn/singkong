@@ -15,7 +15,8 @@ This downloads the files from KingSong's server (5 MB with the decrypted copies)
 and then checks everything. Decrypting needs the `openssl` command. If KingSong removes a file, it cannot be replaced from here, so keep your copies.
 
 `verify.py` works offline and changes nothing. It checks the files, decryption and documentation links, and re-runs every
-result the emulator scripts give. It takes about 40 seconds. Without the Arm toolchain it takes a little less, as it skips the [rebuilding](#rebuilding) checks. Run it after any change.
+result the emulator scripts give. It takes about 50 seconds. Without the Arm toolchain it takes a little less, as it skips the [rebuilding](#rebuilding) checks.
+Without Node.js it skips the tests of the [simulator](simulator.md)'s engine, and says so. Run it after any change.
 
 Ghidra and Java are only needed to decompile. If `.tools/` is missing, it needs Ghidra 12.2 and JDK 25. On an ARM Mac, Ghidra's decompiler must be built from its bundled source.
 `.venv/` and `.tools/` (1.2 GB) can both be deleted and recreated.
@@ -42,6 +43,7 @@ no hashes, so for a new file the manifest records the hash of what was downloade
 | Run the readable Python model and check it | `.venv/bin/python tools/controller_model.py` |
 | Start a version from power-on and list the hardware registers it uses | `.venv/bin/python -m sim.probe 2.55 20000000` |
 | Run the tests of that probe | `.venv/bin/python -m unittest discover -s sim/tests -t .` |
+| Run the tests of the simulator's JavaScript engine (needs Node.js 22 or newer) | `node --test sim/engine/test/` |
 | Show a function | `.venv/bin/python tools/showfn.py analysis/controller/2.55 080183c0` |
 | Find uses of a variable | `.venv/bin/python tools/xref.py analysis/controller/2.55 LimitSpeed` |
 | Compare two versions | `.venv/bin/python tools/fndiff.py analysis/controller/2.54 analysis/controller/2.55` |

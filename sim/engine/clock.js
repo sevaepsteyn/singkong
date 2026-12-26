@@ -1,0 +1,96 @@
+// The simulator's clock: one count of processor cycles, and events that fire on it.
+// Nothing here reads the real time, so a run with the same inputs always gives the same result.
+// Order: by time; events for the same time fire in the order they were added. Times are whole cycles.
+// A count stays exact up to 2^53 cycles: about four years of the wheel at 72 MHz.
+
+// Complain unless t is a whole, exact number of cycles
+function whole(t) {
+  if (!Number.isSafeInteger(t)) throw new RangeError(`a time must be a whole number of cycles, not ${t}`)
+}
+
+export class Clock {
+  now = 0          // cycles since the start
+  #heap = []       // waiting events as a binary heap: the next one is first
+  #added = 0       // how many events were ever added: breaks ties between events for the same time
+
+  // Fire run() when the clock reaches this time. Returns the event, for cancel()
+  at(time, run) {
+    whole(time)
+    if (time < this.now) throw new RangeError(`cannot add an event in the past: ${time} is before ${this.now}`)
+    return this.#push({ time, order: this.#added++, run, period: 0, cancelled: false })
+  }
+
+  // Fire run() this many cycles from now
+  after(delay, run) { return this.at(this.now + delay, run) }
+
+  // Fire run() every period cycles, first one period from now. It keeps to exact multiples: no drift
+  every(period, run) {
+    whole(period)
+    if (period < 1) throw new RangeError(`a period must be at least one cycle, not ${period}`)
+    const event = this.at(this.now + period, run)
+    event.period = period
+    return event
+  }
+
+  // Take an event back. Cancelling twice, or after it has fired, does nothing
+  cancel(event) { event.cancelled = true }
+
+  // The time of the next event, or Infinity. The processor may run up to here without missing anything
+  next() {
+    this.#drop()
+    return this.#heap.length ? this.#heap[0].time : Infinity
+  }
+
+  // Move the clock to this time, firing every event due on the way. During an event, now is that event's time
+  advance(to) {
+    whole(to)
+    if (to < this.now) throw new RangeError(`the clock cannot go backwards: ${to} is before ${this.now}`)
+    while (this.next() <= to) {
+      const event = this.#pop()
+      this.now = event.time
+      if (event.period) { event.time += event.period; event.order = this.#added++; this.#push(event) }   // before run(), so that it can cancel itself
+      event.run()
+    }
+    this.now = to
+  }
+
+  // The clock's time in seconds, for a processor of this many cycles a second
+  seconds(hz) { return this.now / hz }
+
+  // True if event a comes before event b
+  static #before(a, b) { return a.time < b.time || (a.time === b.time && a.order < b.order) }
+
+  // Remove cancelled events from the front
+  #drop() { while (this.#heap.length && this.#heap[0].cancelled) this.#pop() }
+
+  // Add to the heap: put it last, then move it up while it comes before its parent
+  #push(event) {
+    const heap = this.#heap
+    let i = heap.length
+    heap.push(event)
+    while (i > 0) {
+      const parent = (i - 1) >> 1
+      if (!Clock.#before(event, heap[parent])) break
+      heap[i] = heap[parent]; i = parent
+    }
+    heap[i] = event
+    return event
+  }
+
+  // Take the first event from the heap: move the last one to the front, then down while a child comes before it
+  #pop() {
+    const heap = this.#heap, first = heap[0], last = heap.pop()
+    if (heap.length) {
+      let i = 0
+      for (;;) {
+        let child = 2 * i + 1
+        if (child >= heap.length) break
+        if (child + 1 < heap.length && Clock.#before(heap[child + 1], heap[child])) child++
+        if (!Clock.#before(heap[child], last)) break
+        heap[i] = heap[child]; i = child
+      }
+      heap[i] = last
+    }
+    return first
+  }
+}

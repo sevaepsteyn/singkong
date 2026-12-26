@@ -42,4 +42,5 @@ All sources are in [docs/sources.md](docs/sources.md), numbered.
 
 ## Style
 - Python: standard library plus the packages pinned in `requirements.txt`. Explain each function with a short comment.
+- JavaScript (`sim/engine/`): no packages, so that it runs in a browser as it is. Tests use Node's own runner. Write the failing test first.
 - Docs: short, plain words, for riders as well as engineers. Put addresses in the reference pages.

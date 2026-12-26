@@ -4,7 +4,7 @@ Usage: .venv/bin/python tools/verify.py
 Works offline and changes nothing in the project. Exits with 1 if any check fails.
 Setup, including how to get the firmware, is in docs/tools.md.
 """
-import concurrent.futures, csv, filecmp, hashlib, importlib.metadata, pathlib, re, subprocess, sys, tempfile, time
+import concurrent.futures, csv, filecmp, hashlib, importlib.metadata, pathlib, re, shutil, subprocess, sys, tempfile, time
 
 R = pathlib.Path(__file__).resolve().parent.parent
 PARTS = ('controller', 'bms', 'display')
@@ -100,6 +100,12 @@ def boot_probe():
     return [] if r.returncode == 0 else r.stderr.strip().split('\n')[-12:]
 
 
+def engine():
+    """The tests of the simulator's JavaScript engine pass."""
+    r = subprocess.run(['node', '--test', 'sim/engine/test/'], capture_output=True, text=True, cwd=R)
+    return [] if r.returncode == 0 else [l for l in r.stdout.split('\n') if l.startswith(('✖', 'not ok'))][:12] or r.stderr.strip().split('\n')[-6:]
+
+
 # The source is made afresh, so this does not touch or test an edited copy
 def display_boot():
     """The display program starts from power-on in the emulator, and its pins show the screen it means to draw."""
@@ -136,6 +142,10 @@ CHECKS = {
 if (R / 'app/SoftTuner_1.4.173.apk').exists(): CHECKS['Commands in the newer app'] = lambda: run('app_commands.py')
 
 
+# This needs Node.js, which nothing else uses
+if shutil.which('node'): CHECKS['Simulator engine'] = engine
+
+
 # These need a 1 GB toolchain that nothing else uses
 if (R / '.tools/arm-gnu/bin').exists():
     CHECKS |= {'Rebuilding': rebuilding, 'Rebuilding with moved code': lambda: run('test_rebuild.py', '--fresh')}
@@ -160,5 +170,6 @@ if __name__ == '__main__':
             if len(bad) > 10: print(f'          and {len(bad) - 10} more')
     if failed: print(f'\n{failed} of {len(CHECKS)} checks failed. If firmware is missing, see "Setup" in docs/tools.md.')
     else: print(f'\nAll {len(CHECKS)} checks passed')
+    if 'Simulator engine' not in CHECKS: print('The simulator engine was skipped: Node.js is not installed')
     if 'Rebuilding' not in CHECKS: print('Rebuilding was skipped: the Arm toolchain is not in .tools/arm-gnu')
     sys.exit(1 if failed else 0)
