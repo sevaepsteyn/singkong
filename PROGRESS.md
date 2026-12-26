@@ -6,10 +6,11 @@ This file is about the branch `bluetooth` only (worktree `worktrees/bluetooth`).
 A feasibility study, not an implementation: could the simulated wheel speak real Bluetooth, so that a real phone app
 (KingSong's own, or WheelLog, EUC World, DarknessBot) connects to it as if it were a wheel?
 
-## Being done now (2026-12-26 14:39)
-Nothing. The helper is built and waits for the owner's test with an iPhone: the steps are in
-[docs/bluetooth-feasibility.md](docs/bluetooth-feasibility.md#6-the-first-experiment-a-helper-that-replays-a-recording).
-The helper is not running.
+## Being done now (2026-12-26 14:45)
+The owner reports that an iPhone app connected to the helper (2026-12-26; which app and what it showed is to follow). Now
+building the live link: a Node program (`sim/bluetooth/live.mjs`) that runs controller 2.55 in real time and passes bytes
+between the simulated wheel's Bluetooth line and the Swift helper (`--pipe`), with the bridge logic in
+`sim/bluetooth/bridge.js` and its tests written first. Then a way to ride from the keyboard, and a design note for the page.
 
 ## Done
 - The study: `docs/bluetooth-feasibility.md`, sections 1 to 5. Answer: feasible, but not from the web page alone.
