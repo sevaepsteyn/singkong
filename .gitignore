@@ -23,3 +23,6 @@ ghidra.log
 
 # Other projects cloned for study. Not shared here: each keeps its own licence
 /3rdparty/
+
+# Chip documents fetched for reading, and scripts for them. Untrusted data from the web, not shared here: see docs/sources.md
+/scratch/
