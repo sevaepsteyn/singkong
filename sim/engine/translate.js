@@ -454,13 +454,14 @@ function single(at, hw1, hw2) {
 
 // Translate the instructions from `start` on. flash: the core's flash, a DataView. Returns null if the first one is not
 // known, or { source, fits, used }: the text of the function's body, the limit it needs at least, and the addresses in
-// flash that it was made from (each stands for itself and the three bytes after it)
-export function translate(flash, start) {
+// flash that it was made from (each stands for itself and the three bytes after it). longest: the most instructions to
+// take, for tests that want a function of one instruction
+export function translate(flash, start, longest = LONGEST) {
   const used = [], pieces = [], returns = []
   let pc = start, it = 0, count = 0, body = '', ended = false, since = 0
   // Close the piece of the function that ends here, at the instruction about to be translated
   const cut = () => { pieces.push({ body, pc, k: count }); body = ''; since = 0 }
-  while (count < LONGEST && !ended) {
+  while (count < longest && !ended) {
     const o = pc - FLASH
     if (o < 0 || o > FLASH_SIZE - 4) break
     const hw = flash.getUint16(o, true), long = hw >= 0xE800, next = pc + (long ? 4 : 2), grouped = it !== 0

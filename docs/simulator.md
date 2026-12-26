@@ -429,6 +429,8 @@ second in 2.55, plus the chip's parts, the motor and the wheel. Two things make 
 - The same file rides each version twice, with the display and a pack on each line as in the browser: once the fast way,
   and once with `step()` alone and a stop at every change of mask, as before. The processor's state, RAM, the clock,
   the count of each interrupt and the wheel's place are the same at three moments.
+- The single-instruction cases that Unicorn makes for the core (`test/fuzz.test.js`) are run a second time through the
+  translator: of about 30,000 cases it translates over 20,000, and each leaves what Unicorn leaves.
 - Small programs: a run cut into pieces gives the same as one run; a changed instruction or constant in flash is seen;
   a program that writes its own next instruction; a run never goes past the number of instructions asked for.
 - Every other test of the engine runs on translated code as well, the findings and recordings among them. None needed a new expected value.
@@ -440,7 +442,8 @@ ridden for 20 s with the rider leaning 3° forward and back. The ride ends in th
 
 | Where | Before | After |
 |---|---|---|
-| Node 26.15, the computer quiet | 10.3 to 10.6 s for the 20 s: 1.9 x real time | not measured: the computer was never quiet again |
+| Node 26.15, the computer quiet (load average 5) | 10.3 to 10.6 s for the 20 s: 1.9 x real time | not measured: the computer was not that quiet again |
+| Node 26.15, the computer less busy (load average 22), three runs | not measured then | 6.3 to 7.1 s for the 20 s: 2.8 to 3.2 x real time |
 | Node 26.15, the computer busy, one run right after the other | 10.4 to 16.7 ms for each 20 ms | 6.4 to 8.2 ms: about 1.9 times as fast, 2.4 to 3.1 x real time |
 | Chrome 159 without a window, in a worker (`sim/web/bench.html`), the computer busy | 12.7 ms for each 20 ms: 1.6 x real time | 5.9 to 6.4 ms: 3.1 to 3.4 x real time |
 
