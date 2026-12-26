@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KingSong S16 Pro simulator</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+<div class="dusk"></div>
+
+<header>
+  <div class="mark"><span class="dot"></span><div><b>S16 Pro simulator</b><small id="subtitle">KingSong's own controller program, on a simulated wheel</small></div></div>
+  <nav>
+    <button class="pill" data-panel="rides">Rides</button>
+    <button class="pill" data-panel="readings">Readings</button>
+    <button class="pill" data-panel="charts">Charts</button>
+    <button class="pill" data-panel="live">Ride it yourself</button>
+    <button class="pill" data-panel="about">About</button>
+  </nav>
+</header>
+
+<section class="panel" id="rides" style="left:24px; top:92px; width:300px">
+  <h2>Rides <button class="close" aria-label="Close">×</button></h2>
+  <p class="quiet">Recorded runs of the simulator. Pick one to watch.</p>
+  <ul id="ride-list"></ul>
+</section>
+
+<section class="panel" id="readings" style="right:24px; top:92px; width:250px">
+  <h2>Readings <button class="close" aria-label="Close">×</button></h2>
+  <dl id="reading-list"></dl>
+</section>
+
+<section class="panel" id="charts" style="right:24px; top:400px; width:380px" hidden>
+  <h2>Charts <button class="close" aria-label="Close">×</button></h2>
+  <canvas id="chart" width="700" height="420"></canvas>
+</section>
+
+<section class="panel" id="live" style="left:24px; top:300px; width:340px" hidden>
+  <h2>Ride it yourself <button class="close" aria-label="Close">×</button></h2>
+  <p>Runs a controller program in this page. KingSong's programs are not part of this project: choose a decrypted
+  controller file from your own copy (<code>firmware/controller/…-decrypted.bin</code>).</p>
+  <label class="pill file">Choose a controller file<input type="file" id="firmware" accept=".bin"></label>
+  <p id="live-state" class="quiet">Nothing loaded.</p>
+  <p class="quiet">Lean with <kbd>↑</kbd> <kbd>↓</kbd> or <kbd>W</kbd> <kbd>S</kbd>, steer with <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd>. <kbd>Space</kbd> stands the rider upright.</p>
+</section>
+
+<section class="panel" id="about" style="left:50%; top:120px; width:440px; transform:translateX(-50%)" hidden>
+  <h2>About <button class="close" aria-label="Close">×</button></h2>
+  <p>This page plays rides from a simulator that runs KingSong's own controller program, instruction by instruction, on a
+  model of the chip, the board, the motor, the battery, the wheel and a rider.</p>
+  <p><b>Nothing here was tested on a wheel.</b> The motor's values are the ones the program itself works with. The rider,
+  the tyre, the motor's inductance and the battery's resistance are made up. A ride shows what the program does with
+  these inputs, not what a real wheel does.</p>
+  <p>The model of the wheel and rider is our own drawing. <button class="pill small" id="export">Save it as a glTF file</button></p>
+  <p class="quiet">Drag to look around, scroll to move closer. Details: <code>docs/simulator.md</code>.</p>
+</section>
+
+<footer>
+  <button class="pill round" id="play" aria-label="Play or pause">❚❚</button>
+  <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Place in the ride">
+  <span id="clock">0.0 s</span>
+  <button class="pill small" id="rate">1×</button>
+</footer>
+
+<div id="banner" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

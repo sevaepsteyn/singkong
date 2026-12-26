@@ -1,0 +1,75 @@
+// The controller's board: KingSong's program on the chip, with what is around the chip on the board. So far: the motion
+// sensor, the power button, the pin that holds the power on, the lift switch under the handle, the three Hall sensors of the
+// motor, and the phone on the Bluetooth line. How each was found is in docs/controller/reference.md, "Board wiring".
+
+import { controller, BASE } from './controller.js'
+
+const HZ = 72_000_000
+const FLASH_END = 0x08040000                         // the program and its saved settings lie between BASE and here
+// A made-up serial number that the programs accept: they want "KSSE6" and a digit from 1 to 9 at the start
+export const SERIAL = 'KSSE6100000000001'
+
+export class Board {
+  // image: a controller file, or the flash of an earlier life from flash(). more: as for controller(); the sensor's kind
+  constructor(image, more = {}) {
+    this.machine = controller(image, { sensor: 'icm42688', ...more })
+    this.sensor = this.machine.sensor
+    this.analog = this.machine.analog
+    this.analog[9] = 0.7                               // battery voltage: 79 V
+    this.lifted(false); this.button(false)
+  }
+
+  // Seconds since power-on
+  get time() { return this.machine.clock.now / HZ }
+
+  // Run the program for this many seconds of the wheel's time
+  run(seconds) {
+    const until = this.machine.clock.now + Math.round(seconds * HZ)
+    while (this.machine.clock.now < until && !this.machine.stopped) this.machine.run(Math.max(1, Math.min(20_000, (until - this.machine.clock.now) >> 1)))
+  }
+
+  // The power button, on pin C13: high while pressed
+  button(pressed) { this.machine.parts.pinsC.drive(13, pressed ? 1 : 0) }
+
+  // The switch under the handle, on pin A11: high while the wheel is lifted
+  lifted(up) { this.machine.parts.pinsA.drive(11, up ? 1 : 0) }
+
+  // The motor's three Hall sensors, on pins C6, C7 and C8
+  hall(a, b, c) { const { pinsC } = this.machine.parts; pinsC.drive(6, a); pinsC.drive(7, b); pinsC.drive(8, c) }
+
+  // Whether the program holds the power on, with pin A12
+  get powered() { return this.machine.parts.pinsA.level(12) === 1 }
+
+  // Bytes from the phone, on the Bluetooth line
+  phone(bytes) { this.machine.parts.serial1.feed(bytes) }
+
+  // Give the wheel a serial number, as KingSong's app does: command 61, with the last three characters after the command
+  serial(text) {
+    const codes = [...text].map(c => c.charCodeAt(0))
+    this.phone([0xAA, 0x55, ...codes.slice(0, 14), 0x61, ...codes.slice(14, 17)])
+  }
+
+  // A copy of the chip's flash, program and saved settings, to start another life from
+  flash() {
+    const bytes = new Uint8Array(FLASH_END - BASE), core = this.machine.core
+    for (let i = 0; i < bytes.length; i++) bytes[i] = core.read8(BASE + i)
+    return bytes
+  }
+}
+
+// What a new chip goes through before the wheel can be ridden: at the first power-on the program calibrates its motion
+// sensor, saves that and switches itself off. Switched on again, it is given a serial number, which it saves.
+// Returns the flash after that, and what happened: held (it held its own power), off (seconds until it let go)
+export function factory(image, more = {}) {
+  const first = new Board(image, more)
+  first.hall(1, 0, 1)
+  first.button(true); first.run(1.5); first.button(false)
+  const held = first.powered
+  while (first.powered && first.time < 15) first.run(0.05)
+  const off = first.time
+  const second = new Board(first.flash(), more)
+  second.hall(1, 0, 1)
+  second.button(true); second.run(1.5); second.button(false); second.run(0.5)
+  second.serial(more.serial ?? SERIAL); second.run(1.5)
+  return { flash: second.flash(), held, off }
+}

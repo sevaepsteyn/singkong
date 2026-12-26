@@ -33,6 +33,10 @@ over the limit:
 ## How this was checked
 - KingSong's own compiled code from all 20 versions was run in an emulator, with a 50 km/h limit, 80 V and low motor
   load. All 20 gave the final angles above. The timings are from 2.55.
+- Later the whole program was run from power-on on a [simulated wheel with a rider](reference.md#what-simulated-rides-showed), all 20
+  versions, with the 20 km/h limit of a new wheel. The pedals stayed where they were until 24 km/h, and above 30 km/h
+  rose 1.54° a second (2.54 and 2.55). A model rider who kept leaning 6° forward was carried to 33 to 35 km/h before the
+  pedals slowed them. The rider is made up and does not react, so take the pattern, not the numbers.
 - Nothing was tested on a wheel. Posture and motor load also move the pedals.
 
 To repeat it, see [tools.md](../tools.md#controller). The function is at `080183c0` in 2.55; the script lists its address in the others.

@@ -34,6 +34,7 @@ Read to see what was already known. No finding here depends on them.
 | [8] | [EUC Studio](https://github.com/tarikbc/euc-studio) | Runs real unicycle firmware in a simulator; its example is a Begode wheel |
 | [9] | [kingsong-softtuner-patched](https://github.com/cyanninfo/kingsong-softtuner-patched) | Patched SoftTuner app in English |
 | [30] | [EUC Studio](https://github.com/tarikbc/euc-studio), Tarik Caramanico; commit `a9e4b6d`; PolyForm Noncommercial 1.0.0 | Runs a Begode Extreme's firmware against a simulated wheel and rider. Its README, architecture page, guide for adding a wheel and Begode board file were read as a model for our [simulator](simulator.md). No code or data was copied, and it has nothing about the S16 Pro's controller |
+| [40] | [play.axolotlartcar.com](https://play.axolotlartcar.com/), author not stated on the page; licence: none stated. The page and its style sheet were read on 2026-12-26 | The look of the simulator's [3D view](simulator.md#recordings-and-the-3d-view): a dusk sky, glass buttons, floating panels. Named by the project's owner as the page to take after. No code, model or picture was copied |
 
 ## Forums and video
 | | Page | What we used |
@@ -66,12 +67,12 @@ The firmware files belong to KingSong.
 | [20] | [BAT32G137, Keil](https://keil.arm.com/devices/cmsemicon-bat32g137-a) | Ruling out a smaller part |
 | [31] | [RM0008 Rev 21](https://www.st.com/resource/en/reference_manual/rm0008-stm32f101xx-stm32f102xx-stm32f103xx-stm32f105xx-and-stm32f107xx-advanced-armbased-32bit-mcus-stmicroelectronics.pdf), STMicroelectronics, February 2021: the reference manual of the STM32F10x chips. Read on 2026-12-26; not copied | How the [simulator](simulator.md)'s chip parts must behave. Read so far, as far as KingSong's program uses them: the pins (chapter 9), the converter (11), the transfer controller (13), the motor timer (14), the Hall-sensor mode of a timer (14.3.18), the watchdog (19), SPI (25) and the serial lines (27). The controller's chip is only likely to be of this family |
 | [32] | [PM0075 Rev 2](https://www.st.com/resource/en/programming_manual/pm0075-stm32f10xxx-flash-memory-microcontrollers-stmicroelectronics.pdf), STMicroelectronics, August 2012: the flash programming manual of the same chips. Read on 2026-12-26; not copied | How the simulator's flash controller must behave: sections 2.3 and 3. It does not give the times for writing and erasing; those are from memory of the chip's datasheet, which was not opened |
+| [39] | ICM-42688-P datasheet, DS-000347 revision 1.2, TDK InvenSense. Read on 2026-12-26 in a copy on a parts dealer's site, [chipdip.ru](https://static.chipdip.ru/lib/617/DOC014617647.pdf), not TDK's own; not copied | The simulator's [motion sensor](simulator.md#devices-on-the-board): identity, the register layout, the scales of the readings. The MPU-6500's product specification was opened too ([a dealer's copy](https://cdn.eicom.ru/media/PDF/8196992.pdf)), but it does not list the registers, and the register map was not found |
 
 Two more DVC1006 pages were only seen as search summaries, because they did not load: [a distributor](http://motor-drive-ic.szczkjgs.com/products_4974.htm)
 and [Easypower](https://www.easypowerinc.com/col22/14).
 
 ## Tools
-| [39] | ICM-42688-P datasheet, DS-000347 revision 1.2, TDK InvenSense. Read on 2026-12-26 in a copy on a parts dealer's site, [chipdip.ru](https://static.chipdip.ru/lib/617/DOC014617647.pdf), not TDK's own; not copied | The simulator's [motion sensor](simulator.md#devices-on-the-board): identity, the register layout, the scales of the readings. The MPU-6500's product specification was opened too ([a dealer's copy](https://cdn.eicom.ru/media/PDF/8196992.pdf)), but it does not list the registers, and the register map was not found |
 | | Tool | Used for |
 |---|---|---|
 | [21] | [Ghidra](https://github.com/NationalSecurityAgency/ghidra) 12.2, with [Eclipse Temurin](https://adoptium.net/) JDK 25 | Decompiling all three parts |

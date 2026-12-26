@@ -88,6 +88,12 @@ Pylontech-style ASCII-hex frames:
 - Decoded so far: `9B` switches discharge MOSFET off/on; `A7`, `A8`, `BD`, `D6` and others write settings;
   `FF` is a maintenance command, including clear settings and restart into update mode.
 - No password or login check was found between the parser and these handlers. Not every handler was read.
+- The replies to `42`, `44`, `C1` and `C2` were taken from the program in the emulator (2.19, [pack_frames.py](../../sim/pack_frames.py)) and are what the
+  simulator's [stand-in pack](../simulator.md#battery-packs-and-display) sends. `42`: 20 cell voltages in millivolts, 8 temperatures in tenths of a kelvin,
+  then current, voltage and capacities, likely in hundredths. `C1`: the name `KSS16+A-3062-2.19`. All 20 controller versions took these replies, and ask
+  for the four in turn.
+- The reply carries a pack number: 1 or 2, by an argument of the handler `0x08008F00`. What sets it on a wheel was not traced. The controller asks for
+  pack 1 on both of its lines.
 
 Binary frames `AA 55 ...` carry firmware transfer: types `71`-`74` (start, next, acknowledge, end), 448-byte
 blocks. The application can read its own flash in these blocks, likely to update another BMS.

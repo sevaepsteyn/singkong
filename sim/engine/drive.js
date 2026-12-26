@@ -1,0 +1,90 @@
+// Joins the board to the motor, the battery and whatever the motor turns. Once in every PWM period it takes the three
+// outputs of the motor timer as the bridge's voltages, moves the motor, the battery and the load on by that period, and
+// gives the program back what its sensors would show: the three phase currents, the Hall sensors, the battery's current
+// and voltage, and the temperatures.
+//
+// How the sensors are wired was found from the program itself (docs/controller/reference.md, "Motor"): the phase on timer
+// output 1, 2, 3 is measured on converter input 3, 2, 1, and a reading falls as the current into the motor rises.
+// The scales are the program's own, taking its unit of battery current to be 0.01 A and its unit of phase current to be
+// the one in motor.js.
+
+import { PHASE_AMPS } from './motor.js'
+
+const HZ = 72_000_000
+const PHASE_INPUT = [3, 2, 1]                        // converter input for the phase on timer output 1, 2, 3
+const AMPS_FULL = 4096 * 16 * PHASE_AMPS             // phase amperes for the whole range of an input: 16 of the program's units a step, 4096 steps
+const BUS_INPUT = 0, BUS_AMPS_FULL = 4096 * 0.0444, BUS_ZERO = 0.25    // battery current: 4.44 units of 0.01 A a step; the zero level is made up
+const VOLTS_INPUT = 9, REFERENCE_INPUT = 17, REFERENCE = 1.2 / 3.3    // the chip's 1.2 V reference, measured against a 3.3 V supply
+
+export class Drive {
+  volts = 0                      // battery voltage now
+  current = 0                    // battery current now, amperes
+  torque = 0                     // motor torque now, N m
+
+  // board: a Board. motor: a Motor. battery: a Battery. load: has speed [rad/s at the wheel] and step(dt, torque)
+  // voltsFull: the battery voltage that the program's voltage input shows at the top of its range
+  constructor(board, { motor, battery, load, voltsFull = VOLTS_FULL }) {
+    this.board = board; this.motor = motor; this.battery = battery; this.load = load; this.voltsFull = voltsFull
+    this.volts = battery.volts(0)
+    board.analog[REFERENCE_INPUT] = REFERENCE; board.analog[BUS_INPUT] = BUS_ZERO
+    this.#sense()
+    const tick = () => { this.#step(); board.machine.clock.after(this.#period(), tick) }
+    board.machine.clock.after(this.#period(), tick)
+  }
+
+  // Cycles in one PWM period: the timer counts up to its top and down again. 4,500 until the program has set the timer up
+  #period() { const { timer1 } = this.board.machine.parts; return 2 * (timer1.read(timer1.base + 0x2C, 4) || 2250) }
+
+  #step() {
+    const { timer1 } = this.board.machine.parts, dt = this.#period() / HZ
+    const on = timer1.drives(1) && timer1.drives(2) && timer1.drives(3)
+    const duty = on ? [timer1.duty(1), timer1.duty(2), timer1.duty(3)] : null
+    const before = this.motor.sixth(), halls = this.motor.hall()
+    this.motor.step(dt, duty && duty.map(d => d * this.volts), this.load.speed)
+    this.#edge(before, this.motor.pairs * this.load.speed * dt / (Math.PI / 3), halls)
+    this.torque = this.motor.torque()
+    this.load.step(dt, this.torque)
+    // a load that tilts, such as a wheel with its rider, also says what the motion sensor shows
+    if (this.load.sensor) { const shown = this.load.sensor(); this.board.sensor.accel = shown.accel; this.board.sensor.gyro = shown.gyro }
+    // each phase draws its current from the battery for the part of the period its output is high
+    const phase = this.motor.currents()
+    this.current = duty ? duty[0] * phase[0] + duty[1] * phase[1] + duty[2] * phase[2] : 0
+    this.battery.step(dt, this.current)
+    this.volts = this.battery.volts(this.current)
+    this.#sense(false)
+  }
+
+  // The Hall sensors change at the moment the rotor passes from one sixth of a turn to the next, not at the period's end.
+  // before: where the rotor was, in sixths of an electrical turn. moved: how many sixths it turns in this period
+  #edge(before, moved, halls) {
+    const after = this.motor.hall()
+    if (after[0] === halls[0] && after[1] === halls[1] && after[2] === halls[2]) return
+    const part = before - Math.floor(before), into = moved > 0 ? (1 - part) / moved : part / -moved
+    this.board.machine.clock.after(Math.max(0, Math.min(this.#period() - 1, Math.round(into * this.#period()))), () => this.board.hall(...after))
+  }
+
+  // Set the program's inputs from the state now
+  #sense(halls = true) {
+    const { analog } = this.board, phase = this.motor.currents(), level = x => Math.min(1, Math.max(0, x))
+    for (let k = 0; k < 3; k++) analog[PHASE_INPUT[k]] = level(0.5 - phase[k] / AMPS_FULL)
+    analog[BUS_INPUT] = level(BUS_ZERO + this.current / BUS_AMPS_FULL)
+    analog[VOLTS_INPUT] = level(this.volts / this.voltsFull)
+    if (halls) this.board.hall(...this.motor.hall())
+  }
+}
+
+// The battery voltage at the top of the voltage input's range, with the reference above: measured on KingSong's program
+export const VOLTS_FULL = 155.2
+
+// A wheel held in the air: only its own inertia [kg m2] and a little friction [N m s]
+export class FreeWheel {
+  speed = 0; angle = 0
+  constructor({ inertia = 0.1, friction = 0.002 } = {}) { this.inertia = inertia; this.friction = friction }
+  step(dt, torque) { this.speed += (torque - this.friction * this.speed) / this.inertia * dt; this.angle += this.speed * dt }
+}
+
+// A roller that turns the wheel at a set speed [rad/s], whatever the motor does: for measuring
+export class Roller {
+  speed = 0; angle = 0
+  step(dt) { this.angle += this.speed * dt }
+}

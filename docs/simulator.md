@@ -1,10 +1,12 @@
 # Simulator
 
-A plan, and its first step. The aim is to run KingSong's whole controller program in an emulator, against a simulated motor, battery,
-wheel and rider, so that findings such as [late tilt-back](controller/tilt-back.md) can be watched and tested as rides.
+KingSong's whole controller program, run instruction by instruction on a model of its chip, against a simulated motor,
+battery, wheel and rider, so that findings such as [late tilt-back](controller/tilt-back.md) can be watched and tested as rides.
 
-**Only the first steps exist: the boot probe, the clock, the processor core, the machine that joins them, the parts of the
-chip that KingSong's program uses, and the motion sensor.** There is no motor, battery, wheel or rider yet. Nothing here says how a real wheel behaves.
+**All nine steps of the [plan](#plan) exist.** Every one of the 20 controller versions starts, balances a model rider,
+rides, turns and is recorded for a [3D view](#recordings-and-the-3d-view) in the browser. **Nothing here says how a real
+wheel behaves:** the rider, the tyre and several values of the motor and battery are made up, and nothing was tested on
+a wheel. What the rides do show is what the program does with given inputs.
 
 The simulator itself is written in JavaScript, in `sim/engine/`, so that it can run in a browser. It needs no packages; the tests run
 in Node.js 22 or newer. The probe stays in Python: it is the reference that the JavaScript code is checked against.
@@ -142,6 +144,10 @@ stand in for the rest. Done so far:
 | `watchdog.js` | The watchdog | Counts down on its own clock once started, and stops the machine when it runs out: restarting is not modelled |
 | `flash.js` | The flash controller | Unlocking with the two keys, writing half-words to blank places, erasing a page, each with its time and flags. A write that breaks the rules is refused and counted |
 | `timer.js` again | Timer 3, the Hall timer | A change on a Hall pin keeps the count so far and starts the count again |
+| `timer.js` again | Timer 5 | The program's beat: 2,000 interrupts a second |
+| `spi.js` again | SPI bus 3 | The bus of the display and a memory chip. The display can be [connected](#battery-packs-and-display); the memory chip is not modelled: its bytes read 0 |
+| `clocks.js` | Clock control | Each clock source is ready when switched on, if the board has its crystal. Works out the speeds the program's settings give |
+| `clocks.js` | The real-time clock | Divider and counter on the slow clock; second, alarm and overflow flags with their interrupt; values change only in set-up mode |
 
 With these, KingSong's program gets what it set up: [one current measurement in every PWM period](controller/reference.md#board-wiring),
 with the interrupt that runs its motor code, and converter 1's nine inputs in its table in memory. The inputs are numbers that a
@@ -202,6 +208,7 @@ Step 4 of the plan: what sits outside the chip. Done so far:
 | File | Device | What it does |
 |---|---|---|
 | `sensor.js` | The motion sensor, as an ICM-42688-P or as the older MPU-6500 kind | Answers on SPI bus 1 while pin A4 is low: its identity, its settings, and 14 bytes of readings in the order and scale of its kind. A test or, later, the wheel model gives it the pull along each axis in g, the turning rates and the temperature |
+| `board.js` | The board around the chip | The power button, the lift switch, the Hall sensors' pins, the pin that holds the power on, a phone's bytes on the Bluetooth line, and the analogue inputs. `factory()` takes a new chip through its first power-on, gives it a serial number and returns the flash for later runs |
 
 **How it is checked**
 - Eight tests of the sensor alone, with values worked out from the ICM-42688-P's datasheet ([39] in [sources.md](sources.md#chip-documents)).
@@ -218,13 +225,153 @@ Step 4 of the plan: what sits outside the chip. Done so far:
 - The older kind's registers are from memory of the MPU-6500's register list, which was not opened. Only what KingSong's program
   uses is there. The sensor has no noise, no offset and no delay, and no filter of its own.
 - Which way the sensor is mounted in the wheel is not known. "Forward" here means along the sensor's x axis.
-- The batteries, the display, the memory chip and the phone are not there yet, so the program runs with its warnings for them.
+- The memory chip on the display's bus is not there: nothing is known of what it holds, so a model would be made up from end
+  to end. The battery packs and the display are [separate devices](#battery-packs-and-display) that a test connects when it
+  wants them. The program rides without all three: two seconds after a press its warning word is 0 in every version. What it
+  does after a longer silence from the packs was not run.
+- The serial number is made up: `KSSE6100000000001`. The phone is only a way to put bytes on the Bluetooth line.
+
+**Reaching "ready"** (`test/ready.test.js`, all 20 versions). A new chip calibrates its sensor at the first power-on and
+switches itself off. With a serial number and that calibration in flash, a press of the button brings every version to
+balancing, with no warnings and the motor outputs on. Without the factory step it does not balance; lifted, it does not
+balance until put down; with no press it holds its power for a moment and lets go. What this showed about the program is
+under [Switching on](controller/reference.md#switching-on).
 
 **Found on the way:** the program [starts without a sensor, but not without the slow crystal](controller/reference.md#board-wiring);
 [how the controller reaches the display](controller/reference.md#board-wiring); a memory chip on the same bus; and a fault in our own transfer
 controller. A serial line with nothing on the wire asks for its next byte while the first is still being stored, and got the
 first byte twice. The first 60 bytes to the batteries hid it, being runs of equal bytes. The battery request showed it: its
 second character was wrong and its checksum, which the program had worked out for the right text, did not fit.
+
+## Battery packs and display
+Two more devices, each a stand-in that only talks: `pack.js` and `display.js`. A test connects them to the board when it wants them.
+
+| File | What it is |
+|---|---|
+| `pack.js` | `Pack`: answers the controller's four requests (measurements, status with fault flags, name, one more) on a battery line, 5 ms after the request. Cells, temperatures, current and faults can be set. It protects nothing and switches nothing off |
+| `display.js` | `Display`: takes the controller's 21-byte message on SPI bus 3 while pin D2 is low, keeps it, and answers in the next transfer. It draws nothing |
+
+**Checked against KingSong's own programs.** The pack's answers are compared byte for byte with what the battery program 2.19
+sends in the emulator: each of the four requests, and the status message with each of 17 fault flags
+(`python -m sim.pack_frames`, kept in `test/pack-frames.json`). The display's answers are compared with what the display program
+1.13 queues for four kinds of message (`python -m sim.display_frames`, kept in `test/display-frames.json`).
+`sim/tests/` checks that both files still match the programs.
+
+**What the controller programs did with them** (`test/packs.test.js`, `test/shown.test.js`; all 20 versions unless said):
+- With two healthy packs every version stands ready with no warning, and keeps asking both lines for all four messages:
+  each one twice in 8 s up to 2.52, five times from 2.53 on.
+- The controller asks for pack 1 on both lines. Answers numbered 2 were not taken (2.55: the count of messages taken stayed 0).
+- A pack that reports its voltage low brings a warning and forced tilt-back (`motionstep` 7) within 4 s. A pack that reports
+  it is hot brings a warning only. 2.55 was run with each of the 17 flags, and did what the
+  [table of battery faults](controller/reference.md#battery-faults) says. That table came from running single functions; this is the whole program.
+- "Cell voltage too high" brings a warning up to 2.49 and none from 2.50 on.
+- With a display, the program makes a transfer every 20 ms. One in ten carries a message, five a second; the others are zeros.
+  The live-status message shows the riding screen and the board's voltage. The light-settings message is sent at start from 2.39 on.
+- The display's answer is found in the program's memory, byte for byte; in 2.55 at `20007769`, where `080167dc` reads it.
+- On a ride with motor, rider, packs and display together every version keeps riding. The display is told the model's voltage
+  within 1 V, and its speed as a whole number up to 1.6 km/h behind.
+
+The two devices were broken on purpose in 22 places. Their own tests caught 19; three tests were added and now all 22 are caught.
+
+**What is made up or left out**
+- The pack answers 5 ms after a request; the real delay is not known. Its volts and amperes are likely in hundredths.
+- The display finds a message only at the start of a transfer; the real one finds it at any bit. It does not answer the update,
+  test and "find my" messages. Music mode is a switch.
+- The faults were tried at a standstill, not at speed, where the reference says tilt-back waits.
+
+## Motor and battery
+Step 5 of the plan.
+
+| File | What it is |
+|---|---|
+| `motor.js` | `Motor`: a three-phase motor with permanent magnets, as resistance, inductance, flux and pole pairs. It takes the three phase voltages, or an open bridge, and the wheel's speed, and gives the phase currents, the torque and the Hall sensors' state. `Battery`: cells in a row with one resistance; its voltage falls with the charge taken out and the current drawn. `S16`: the values for this wheel |
+| `drive.js` | `Drive` joins them to the board. Once in every PWM period it takes timer 1's three outputs as the bridge's voltages, moves the motor, the load and the battery on by that period, and sets what the program's sensors would show: phase currents, battery current and voltage, and the Hall pins, each changed at the right moment inside the period. `FreeWheel` is a flywheel with friction; `Roller` turns the motor at a set speed |
+
+**Where the values come from.** Resistance (0.046 Ω), flux, pole pairs and wheel size are the ones KingSong's program
+itself works with: see [Motor](controller/reference.md#motor). They are not measurements, and the resistance rests on a
+likely unit of current. **Made up:** the inductance (0.1 mH), the battery's resistance (0.12 Ω), the flywheel, the zero
+level of the battery-current sensor. The battery is 20 cells, 84 V
+full, 1,480 Wh, as KingSong states for the wheel. The motor has no saturation, no iron loss and no cogging, the bridge no
+dead time and no voltage drop, and nothing heats up.
+
+**How it is checked**
+- `test/motor.test.js`, against formulas: a motor held still is a coil and a resistor (63.2% of volts/ohms after L/R seconds);
+  torque is 1.5 × pole pairs × flux × the current a quarter turn ahead of the magnets; open wires show flux × electrical
+  speed; power in is heat plus shaft power; the Hall sensors step 4, 5, 1, 3, 2, 6 and the other way backwards.
+- `test/drive.test.js`, with KingSong's program, all 20 versions: standing still each reads 84 V, no current and no speed;
+  tilted forward each pushes forward; the torque fits the formula; on a roller at 10, 30 and 50 km/h each reads the speed
+  within 1% and follows the rotor within 15°, with no Hall errors; the program's own figure for the generated voltage fits
+  the model; in the air the wheel runs up to the speed where the motor generates the battery's voltage.
+
+**Found on the way:** the program's unit of phase current is likely 0.035 A and not 0.01 A. The first rides with a rider
+showed it: the program's own limit on battery current cut in at a quarter of its setting and the rider fell. Also: a Hall change must come at its own moment inside the PWM period. Changed only at the period's end,
+the program's speed read up to 9% wrong at 50 km/h in the versions with 12,000 periods a second.
+
+**Speed:** a riding board runs at about twice real time (72 million instructions a second on the computer used here). The search for
+the next interrupt took a third of the time until its answer was kept between changes.
+
+## Wheel and rider
+Steps 6 and 9 of the plan, in `wheel.js`.
+
+**Forwards and backwards** it is a pendulum standing on a wheel that rolls without slipping: the textbook equations of a
+wheeled inverted pendulum, with air drag and rolling resistance. The wheel is the tyre and the motor's turning part. The
+body is everything that tilts: shell, batteries, pedals and a rider standing stiffly on them. The motor pushes the wheel
+forward and the body back by the same torque. The rider rides by `lean`: how far the weight is ahead of the shell's own
+upright line.
+
+**Sideways** it is simpler and less of it is physics. While the rider balances, the lean to the side follows the angle
+the rider asks for, and the wheel turns at the rate of a banked turn: g × tan(lean) / speed, fading out below walking
+pace. When the rider stops balancing, everything falls over as one piece about the tyre's contact with the ground.
+
+**The motion sensor** shows what a sensor at the axle would: the tilt, the push of speeding up, the turning rates, and in
+a banked turn no pull to the side.
+
+**Made up:** the rider (80 kg on a wheel of about 30 kg, the weight 0.75 m above the axle), the drag, the rolling
+resistance, how fast the rider changes lean, and the speed below which leaning stops turning the wheel. The rider does
+not react to anything: no bent knees, no stepping off, no correcting when the pedals move. Turning does not change the
+forwards-and-backwards equations. The tyre never slips and the road is flat.
+
+**How it is checked**
+- `test/wheel.test.js` and `test/sideways.test.js`, against results worked out by hand: a small tilt grows as
+  cosh(t × √(m g l M / (M J − (m l)²))); energy is kept while falling; at the right angle for a torque the wheel holds the
+  angle and gains speed at torque / (radius × M); drag and rolling resistance; a full circle of radius speed² / (g tan(lean))
+  ends where it began; falling sideways grows as cosh(t × √(M g h / J)); the sensor's readings in each case.
+- `test/ride.test.js`, with KingSong's programs, all 20 versions: let go, each keeps the rider upright and in place;
+  with a 2° lean each rides forward; with a 3° lean back each slows; the wheel never tilts more than 6°.
+- `test/findings.test.js`: seven findings from the controller pages shown on a ride or on a bench, each in all 20 versions.
+- `test/limits.test.js`: five more rides in all 20 versions, with a display connected and the beeper's pin watched: the
+  speed warnings with the voice on and off, a 30 km/h setting on a battery at 65 V, the battery falling to 58 V, and a serial
+  number that fits 2.55's region rule. The settings are made from the phone's line, as the app would.
+- `test/turning.test.js`: a turn, a fall to the side, and the lean at which the motor is cut, all 20 versions.
+
+What these runs showed about the programs is in [controller/reference.md](controller/reference.md#what-simulated-rides-showed).
+
+## Recordings and the 3D view
+Step 8 of the plan. `sim/record.mjs` runs rides and writes them to `sim/web/rides/`, 20 rows a second
+(`engine/recording.js`). `sim/web/` is a page that plays them:
+
+    node sim/record.mjs            # needs the controller files; three rides of 2.55 are already in the repository
+    cd sim && python3 -m http.server 8000
+    # then open http://localhost:8000/web/
+
+- **What it shows:** the wheel and rider on a road at dusk, with readings, charts, a bar to move through the ride, and a
+  camera to drag around. Our own small WebGL renderer and our own drawing of a wheel and rider; no library and nothing of
+  KingSong's design.
+- **Ride it yourself:** the page can run a controller program live, in a worker. It asks for a decrypted controller file
+  from your own copy, because KingSong's programs are not in this repository. The arrow keys lean the rider. The file
+  stays in the browser.
+- **The model as a file:** "Save it as a glTF file" in the About panel writes the wheel and rider for other 3D programs.
+  The format is written from memory of the standard and the file was not opened in another program.
+- **The look** follows a page the project's owner liked, [40] in [sources.md](sources.md#related-projects): a dusk sky,
+  glass buttons and floating panels. Only its style sheet was looked at; no code or pictures were copied.
+- **How it is checked:** `sim/web/test/` checks the matrices, the shapes (every face looks outward), the poses and the
+  glTF file without a browser. The page itself was looked at in Chrome: the three rides played, with no errors in the
+  console. The live mode's worker was run in Node with 2.55 and rode. It was not tried in Firefox or Safari, or on a phone.
+
+**Broken on purpose.** The motor, drive, wheel, rider, recording and 3D-model code, and the faster interrupt bookkeeping, were
+broken in 43 places. Tests caught 37. Four of the six misses showed gaps: the ground under a wheel falling sideways, looking up a
+recording's exact row, where a part sits in the exported 3D file, and the battery-current sensor. A test was added for each and
+now catches it. One miss made no difference to any result. One is a guard in the 3D file's padding that no shape reaches.
 
 ## Plan
 Each step starts with a failing test. Expected values come from a formula, a datasheet, or KingSong's own code as these pages describe it.
@@ -235,27 +382,30 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 | 1 | One clock counted in processor cycles; events in order; the same run twice gives the same result | Done |
 | 2 | The chip's core in JavaScript: every instruction, checked against Unicorn; then all interrupts with priorities, and the core, clock and bus joined into one machine | Done |
 | 3 | The chip parts the probe showed are used: PWM timer, converters, transfers, serial lines, SPI, flash, watchdog | Done |
-| 4 | Motion sensor, batteries, display and phone as simple devices; the program reaches "ready" | Motion sensor done; all versions start and keep running |
-| 5 | Motor and battery, checked against formulas | |
-| 6 | Wheel and rider, forwards and backwards only; the program balances a rider | |
-| 7 | Rides with a pass or fail check for each finding; the same ride on all 20 versions | |
-| 8 | Recordings and a 3D view in the browser | |
-| 9 | Turning and falling sideways | |
+| 4 | Motion sensor, batteries, display and phone as simple devices; the program reaches "ready" | Done: every version reaches riding, with or without battery packs and display answering. The memory chip on the display's bus is left out |
+| 5 | Motor and battery, checked against formulas | Done |
+| 6 | Wheel and rider, forwards and backwards only; the program balances a rider | Done |
+| 7 | Rides with a pass or fail check for each finding; the same ride on all 20 versions | Done: the seven findings of `findings.test.js`, the battery faults at a standstill, and in `limits.test.js` the speed warnings, the low-battery limit, the low-voltage tilt-back and the region limit |
+| 8 | Recordings and a 3D view in the browser | Done |
+| 9 | Turning and falling sideways | Done, with a simple model of turning |
 
 ## Not known
-- Whether plain JavaScript is fast enough for a ride. The machine is two to three times as fast as the chip on start-up code, with no chip
-  parts and no motor interrupt. If it is too slow with them, the processor core moves to WebAssembly and nothing else changes.
+- Whether plain JavaScript is fast enough in a browser on a slow computer. A ride runs at about twice real time in Node on the
+  computer used here; a browser was only tried for playing recordings. If it is too slow, the processor core moves to WebAssembly.
 - Whether the interrupt rules are right where KingSong's start-up does not use them. Nothing but our own tests checks them.
-| `timer.js` again | Timer 5 | The program's beat: 2,000 interrupts a second |
-| `spi.js` again | SPI bus 3 | The bus of the display and a memory chip. Neither is modelled yet: every byte reads 0 |
-| `clocks.js` | Clock control | Each clock source is ready when switched on, if the board has its crystal. Works out the speeds the program's settings give |
-| `clocks.js` | The real-time clock | Divider and counter on the slow clock; second, alarm and overflow flags with their interrupt; values change only in set-up mode |
 - Whether timer 1's update really comes at the bottom of the count. The manual gives a rule for the timer's repeat count but not
   the mechanism behind it. Our reading of the mechanism fits the rule and puts the update at the bottom; a chip was not measured.
 - Whether the chip parts match the chip where KingSong's program does not use them.
 - Why the program leaves the tick at the most urgent priority. It is still so two seconds after power-on, with everything started (2.55).
 - The motor's and the current sensors' real values. Until they are measured, a simulated ride can show what the program does with
   made-up inputs, not what a wheel does.
+- How a real rider changes a ride. The model rider is stiff and does not react, which matters most for tilt-back.
+- How a real tyre turns when leaned. The banked-turn rule is the simplest that keeps a rider upright.
+- What the memory chip on the display's bus holds, and what the program does with it.
+- What the program does after a long silence from the battery packs or the display, and what it does with the packs' measurements:
+  only the fault flags were tried.
+- How a real pack numbers itself in its answers. The controller asks for pack 1 on both lines and takes only answers numbered 1.
+- When the real display puts its answer on the bus. Ours sends it in the next transfer.
 
 ## Source
 Our own code and runs. The chip parts follow ST's manual RM0008: [31] in [sources.md](sources.md#chip-documents). The motion sensor follows its datasheet [39]. The idea of running whole firmware against a simulated wheel, a log for registers that are not modelled, and the

@@ -13,7 +13,7 @@ tested on a wheel. "Likely" marks inference.
 |---|---|
 | 2.42 | Motor switching frequency raised by a third, likely from 12 to 16 kHz |
 | 2.46 | Described only as "top speed display optimised", but speed tilt-back can start later: at up to 59 km/h instead of 54 |
-| 2.51 | A serious fault only forces a tilt-back below 3 km/h. Earlier versions did it at any speed |
+| 2.51 | A serious fault only forces a tilt-back below 3 km/h. Earlier versions did it at any speed. Seen on [simulated rides](reference.md#what-simulated-rides-showed) with the battery at 58 V |
 | 2.54 | **Turning tilt-back off also removes most of the low-battery slowdown.** See [below](#254-tilt-back-off) |
 | 2.54 | Speed tilt-back can start at up to 79 km/h, or 80 when "off" |
 | 2.54 | One of the two high-current beeps no longer sounds below 20 km/h |
@@ -42,7 +42,7 @@ Upload dates are in [controller/versions.md](versions.md#all-versions-in-upload-
 | 2.48 (`KS-S16Pdb`) | Zero reading at power-on delayed | Start-up now waits about 2 seconds | Yes |
 | 2.48 (`KS-S16PB`) | Large-packet battery update test | Larger messages to the battery | Yes |
 | 2.49 | App settings no longer beep | Beeps in the app command code cut from 32 to 1. Built on 2.48 `KS-S16Pdb`: the larger battery messages of the other 2.48 are gone | Yes |
-| 2.50 | Charging alarm information adjusted | More warning fields read from the battery; the condition for showing them changed | Likely |
+| 2.50 | Charging alarm information adjusted | More warning fields read from the battery; the condition for showing them changed. A pack's "cell voltage too high" flag brings a warning up to 2.49 and none from 2.50 on | Likely; the flag was run on the [simulator](../simulator.md#battery-packs-and-display), all 20 versions |
 | 2.51 | "findmy" | Find My messages to the display added. *Not in the notes:* the fault tilt-back change above | Yes, incomplete |
 | 2.52 | "speed unlimit odc 5km" | The new-wheel cap of 40 km/h on settings lasts 5 km instead of 2 (likely unit). Nothing else changed | Yes |
 | 2.53 | Compatible with a new battery | A new battery message type and extra fields. No ride-control change found | Yes |

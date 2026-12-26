@@ -101,8 +101,8 @@ def boot_probe():
 
 
 def engine():
-    """The tests of the simulator's JavaScript engine pass."""
-    r = subprocess.run(['node', '--test', 'sim/engine/test/'], capture_output=True, text=True, cwd=R)
+    """The tests of the simulator's JavaScript engine and of its 3D view pass. Three test files at a time: several start a thread for each processor."""
+    r = subprocess.run(['node', '--test', '--test-concurrency=3', 'sim/engine/test/', 'sim/web/test/'], capture_output=True, text=True, cwd=R)
     return [] if r.returncode == 0 else [l for l in r.stdout.split('\n') if l.startswith(('✖', 'not ok'))][:12] or r.stderr.strip().split('\n')[-6:]
 
 

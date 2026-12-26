@@ -115,7 +115,7 @@ The controller adds 0.5 V to the voltage in `A9` and caps it at 84 V. **So the a
 | `88` | Beep | Yes. With voice on, it plays voice message 3 |
 | `89`; `8A` | Level calibration; balance angles | Yes. Calibration only when nearly stopped; the controller then restarts |
 | `95` | Volume up, volume down, next and previous track | Yes: voice messages 17, 18, 19 and 20 |
-| `99`, `9A` | Read and set the speed password | Handled, not studied |
+| `99`, `9A` | Read and set the speed password | Handled, not studied. Command `85` must carry this password; on a new chip it is `123456` ([controller](controller/reference.md#what-simulated-rides-showed)) |
 | `9B` | Ask for the model. Starts the messages above | Yes |
 | `74` to `79` | Read, clear and switch off the batteries | Handled differently: see [controller/reference.md](controller/reference.md#commands-passed-on-to-the-battery) |
 | `48`, `4A`, `60`, `65`, `7B`, `8B` | Older or scooter settings | No |

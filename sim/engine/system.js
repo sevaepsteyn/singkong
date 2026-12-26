@@ -34,22 +34,32 @@ export class System {
   request(n) { this.#pend(IRQ + n, 1); this.core.attention = true }
 
   // Set or clear one request, and keep the count of requests right
-  #pend(n, value) { this.#waiting += value - this.#pending[n]; this.#pending[n] = value }
+  #pend(n, value) { this.#waiting += value - this.#pending[n]; this.#pending[n] = value; this.#stale = true }
+
+  // The two searches below go through every interrupt, and the answer is asked for far more often than it changes. So the
+  // answers are kept, and worked out again only after a request, a switch, a priority or a running handler has changed
+  #stale = true
+  #kept = 0                                          // the kept answer of #best()
+  #running = 256                                     // the kept priority of the most urgent handler that is running, or 256
+
+  // Work the two kept answers out again
+  #refresh() {
+    let best = 0, running = 256
+    for (let n = 1; n < COUNT; n++) {
+      if (this.#waiting && this.#pending[n] && this.#on[n] && (best === 0 || this.#priority[n] < this.#priority[best])) best = n
+      if (this.#active[n] && (this.#priority[n] & this.#group) < running) running = this.#priority[n] & this.#group
+    }
+    this.#kept = best; this.#running = running; this.#stale = false
+  }
 
   // The most urgent interrupt that is asked for and switched on, or 0
-  #best() {
-    let best = 0
-    if (!this.#waiting) return 0
-    for (let n = 1; n < COUNT; n++) if (this.#pending[n] && this.#on[n] && (best === 0 || this.#priority[n] < this.#priority[best])) best = n
-    return best
-  }
+  #best() { if (this.#stale) this.#refresh(); return this.#kept }
 
   // The interrupt the processor must take now, or 0 if none may interrupt what is running
   next() {
     const core = this.core, best = this.#best()
     if (best === 0 || core.primask || core.faultmask) return 0
-    let running = 256
-    for (let n = 1; n < COUNT; n++) if (this.#active[n] && (this.#priority[n] & this.#group) < running) running = this.#priority[n] & this.#group
+    let running = this.#running
     if (core.basepri && (core.basepri & this.#group) < running) running = core.basepri & this.#group
     return (this.#priority[best] & this.#group) < running ? best : 0
   }
@@ -58,7 +68,7 @@ export class System {
   entered(n) { this.#pend(n, 0); this.#active[n] = 1; this.core.attention = true }
 
   // The processor returned from the handler of interrupt n
-  returned(n) { this.#active[n] = 0; this.core.attention = true }
+  returned(n) { this.#active[n] = 0; this.#stale = true; this.core.attention = true }
 
   // ---- registers ----------------------------------------------------------------------------------------------------
 
@@ -70,7 +80,7 @@ export class System {
   write(address, size, value) {
     const shift = (address & 3) * 8, mask = (size === 4 ? 0xFFFFFFFF : (1 << size * 8) - 1) << shift >>> 0
     this.#store((address & ~3) >>> 0, value << shift >>> 0, mask)
-    this.core.attention = true
+    this.#stale = true; this.core.attention = true
   }
 
   // 32 flags of one kind, starting at interrupt `from`, as a word

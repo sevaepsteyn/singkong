@@ -15,7 +15,7 @@ This downloads the files from KingSong's server (5 MB with the decrypted copies)
 and then checks everything. Decrypting needs the `openssl` command. If KingSong removes a file, it cannot be replaced from here, so keep your copies.
 
 `verify.py` works offline and changes nothing. It checks the files, decryption and documentation links, and re-runs every
-result the emulator scripts give. It takes about two minutes. Without the Arm toolchain it takes a little less, as it skips the [rebuilding](#rebuilding) checks.
+result the emulator scripts give. It takes about eight minutes, most of it the simulated rides. Without the Arm toolchain it takes a little less, as it skips the [rebuilding](#rebuilding) checks.
 Without Node.js it skips the tests of the [simulator](simulator.md)'s engine, and says so. Run it after any change.
 
 Ghidra and Java are only needed to decompile. If `.tools/` is missing, it needs Ghidra 12.2 and JDK 25. On an ARM Mac, Ghidra's decompiler must be built from its bundled source.
@@ -43,7 +43,12 @@ no hashes, so for a new file the manifest records the hash of what was downloade
 | Run the readable Python model and check it | `.venv/bin/python tools/controller_model.py` |
 | Start a version from power-on and list the hardware registers it uses | `.venv/bin/python -m sim.probe 2.55 20000000` |
 | Run the tests of that probe | `.venv/bin/python -m unittest discover -s sim/tests -t .` |
-| Run the tests of the simulator's JavaScript engine (needs Node.js 22 or newer) | `node --test sim/engine/test/` |
+| Run the tests of the simulator's JavaScript engine and 3D view (needs Node.js 22 or newer). The rides on all 20 versions take a few minutes; the first run after a change to the engine takes longer, because it puts each version through its first power-on again and keeps the result in the computer's temporary folder | `node --test --test-concurrency=3 sim/engine/test/ sim/web/test/` |
+| Only the rides: balancing a rider, the findings, the limits and warnings, turning and falling | `node --test sim/engine/test/ride.test.js sim/engine/test/findings.test.js sim/engine/test/limits.test.js sim/engine/test/turning.test.js` |
+| Only the battery packs and the display with all 20 versions | `node --test sim/engine/test/packs.test.js sim/engine/test/shown.test.js` |
+| Take the stand-in battery pack's and display's reference replies from KingSong's battery and display programs again (only if those tools change; `--check` compares without writing) | `.venv/bin/python -m sim.pack_frames`, `.venv/bin/python -m sim.display_frames` |
+| Record rides for the 3D view (three rides of 2.55 are kept in `sim/web/rides/`) | `node sim/record.mjs 255` |
+| Open the 3D view | `cd sim && python3 -m http.server 8000`, then open `http://localhost:8000/web/` |
 | Only start all 20 versions on the JavaScript machine and compare with the probe | `node --test sim/engine/test/controller.test.js` |
 | Record a version's start for the JavaScript core to repeat, then repeat it | `.venv/bin/python -m sim.trace 2.55 20000000 /tmp/t.jsonl`, then `node sim/engine/lockstep.js firmware/controller/KS-S16Pt_v255-decrypted.bin /tmp/t.jsonl` |
 | Make single-instruction cases with Unicorn, then run them in the JavaScript core | `.venv/bin/python -m sim.fuzz 300 1 /tmp/cases.jsonl`, then `node sim/engine/fuzz.js /tmp/cases.jsonl` |

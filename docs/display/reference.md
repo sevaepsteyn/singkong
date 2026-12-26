@@ -24,8 +24,13 @@ Plaintext, not encrypted. Small RTOS with a startup task (`0x08004A70`) and thre
 
 ## Link to the controller
 SPI2, display as slave, 8-bit, DMA, 21 bytes per transfer. No UART use was found.
-The controller's side agrees: started in the [simulator](../simulator.md), all 20 controller versions send such a message every 20 ms
-on their SPI bus 3, with pin PD2 low. See the controller's [board wiring](../controller/reference.md#board-wiring).
+The controller's side agrees: started in the [simulator](../simulator.md), all 20 controller versions make such a transfer every 20 ms
+on their SPI bus 3, with pin PD2 low; one in ten carries a message. See the controller's [board wiring](../controller/reference.md#board-wiring).
+
+**The reply** is queued by `0x08008028`: a zero, `A5 55`, 10 bytes, and their sum as two bytes, low byte first. Run in the emulator, 1.13, for
+messages `01`, `02`, `09` and `23` ([display_frames.py](../../sim/display_frames.py)). The controller's code reads just that layout
+([board wiring](../controller/reference.md#board-wiring)), and all 20 controller versions took such replies from the simulator's
+[stand-in display](../simulator.md#battery-packs-and-display). When the reply goes onto the bus was not traced.
 The receiver looks for `A5 55` at any bit offset, so it tolerates a misaligned start.
 
 | Direction | Frame |

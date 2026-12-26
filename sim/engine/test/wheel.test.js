@@ -1,0 +1,84 @@
+// The wheel and its rider, forwards and backwards only, checked against the formulas for a pendulum standing on a wheel.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Wheel } from '../wheel.js'
+
+const SHAPE = { radius: 0.23, wheelMass: 8, wheelInertia: 0.2, bodyMass: 100, height: 0.8, bodyInertia: 12 }
+const G = 9.81, DT = 1 / 16000
+const M = SHAPE.bodyMass + SHAPE.wheelMass + SHAPE.wheelInertia / SHAPE.radius ** 2        // what resists a push along the road
+const J = SHAPE.bodyInertia + SHAPE.bodyMass * SHAPE.height ** 2                           // what resists turning about the axle
+const ML = SHAPE.bodyMass * SHAPE.height
+const near = (actual, expected, part, what) => assert.ok(Math.abs(actual - expected) <= Math.abs(expected) * part, `${what}: ${actual}, expected ${expected}`)
+const run = (wheel, seconds, torque = 0) => { for (let i = 0; i < Math.round(seconds / DT); i++) wheel.step(DT, torque) }
+
+test('exactly upright and left alone, it stays where it is', () => {
+  const wheel = new Wheel(SHAPE); run(wheel, 1)
+  assert.deepEqual([wheel.position, wheel.velocity, wheel.pitch, wheel.rate], [0, 0, 0, 0])
+})
+
+test('a small tilt grows as cosh(t x sqrt(m g l M / (M J - (m l)^2))), and the wheel rolls back under it', () => {
+  const wheel = new Wheel(SHAPE), rate = Math.sqrt(ML * G * M / (M * J - ML ** 2))
+  wheel.pitch = 1e-4; run(wheel, 0.5)
+  near(wheel.pitch, 1e-4 * Math.cosh(rate * 0.5), 1e-4, 'pitch')
+  near(wheel.position, -ML / M * (wheel.pitch - 1e-4), 1e-4, 'position')
+})
+
+test('falling freely, the energy of motion and of height together stay the same', () => {
+  const wheel = new Wheel(SHAPE); wheel.pitch = 0.05
+  const before = wheel.energy(); run(wheel, 0.7)
+  assert.ok(wheel.pitch > 0.3 && !wheel.fallen, `it is falling: ${wheel.pitch}`)
+  near(wheel.energy(), before, 1e-9, 'energy')
+})
+
+test('leaning at the right angle for a torque, it holds the angle and gains speed at torque / (radius x M)', () => {
+  const torque = 30, a = torque / (SHAPE.radius * M)
+  const angle = Math.atan2(a, G) + Math.asin(torque / (ML * Math.hypot(a, G)))
+  const wheel = new Wheel(SHAPE); wheel.pitch = angle; run(wheel, 0.2, torque)
+  near(wheel.velocity, a * 0.2, 1e-6, 'velocity'); near(wheel.pitch, angle, 1e-6, 'pitch'); near(wheel.acceleration, a, 1e-6, 'acceleration')
+})
+
+test('a rider who leans moves the weight forward while the wheel stays level', () => {
+  const lean = 3 * Math.PI / 180
+  const torque = ML * G * Math.sin(lean) / (1 + ML * Math.cos(lean) / (SHAPE.radius * M))
+  const wheel = new Wheel(SHAPE); wheel.lean = lean; run(wheel, 0.2, torque)
+  near(wheel.velocity, torque / (SHAPE.radius * M) * 0.2, 1e-6, 'velocity')
+  assert.ok(Math.abs(wheel.pitch) < 1e-9, `level: ${wheel.pitch}`)
+})
+
+test('air and tyre hold it back by drag x speed squared plus rolling x weight', () => {
+  const wheel = new Wheel({ ...SHAPE, drag: 0.4, rolling: 0.01 }); wheel.velocity = 10
+  const force = 0.4 * 100 + 0.01 * (SHAPE.bodyMass + SHAPE.wheelMass) * G
+  wheel.step(DT, 0)
+  near(wheel.acceleration, -force * J / (M * J - ML ** 2), 1e-4, 'acceleration')      // the speed has dropped a little in the step
+  const back = new Wheel({ ...SHAPE, drag: 0.4, rolling: 0.01 }); back.velocity = -10; back.step(DT, 0)
+  near(back.acceleration, force * J / (M * J - ML ** 2), 1e-4, 'backwards')
+})
+
+test('the motor turns at the wheel\'s speed less the body\'s own turning', () => {
+  const wheel = new Wheel(SHAPE); wheel.velocity = 5; wheel.rate = 0.7
+  near(wheel.speed, 5 / SHAPE.radius - 0.7, 1e-12, 'speed')
+})
+
+test('the motion sensor shows the tilt when still, the push when speeding up, and the turning rate', () => {
+  const wheel = new Wheel(SHAPE), tilt = 10 * Math.PI / 180
+  wheel.pitch = tilt; wheel.held = true; wheel.step(DT, 0)
+  let { accel, gyro } = wheel.sensor()
+  near(accel[0], Math.sin(tilt), 1e-12, 'x'); assert.equal(accel[1], 0); near(accel[2], Math.cos(tilt), 1e-12, 'z'); assert.deepEqual(gyro, [0, 0, 0])
+  wheel.held = false; wheel.rate = 0.5; wheel.step(DT, 20)
+  ;({ accel, gyro } = wheel.sensor())
+  const a = wheel.acceleration, p = wheel.pitch
+  near(accel[0], Math.sin(p) - a * Math.cos(p) / G, 1e-12, 'x moving'); near(accel[2], Math.cos(p) + a * Math.sin(p) / G, 1e-12, 'z moving')
+  near(gyro[1], -wheel.rate * 180 / Math.PI, 1e-12, 'gyro'); assert.equal(gyro[0], 0); assert.equal(gyro[2], 0)
+})
+
+test('held by a hand, nothing moves whatever the motor does', () => {
+  const wheel = new Wheel(SHAPE); wheel.held = true; wheel.pitch = 0.02; run(wheel, 0.1, 50)
+  assert.deepEqual([wheel.position, wheel.velocity, wheel.pitch, wheel.rate, wheel.speed, wheel.acceleration], [0, 0, 0.02, 0, 0, 0])
+})
+
+test('past the angle where the pedal meets the road it has fallen, and lies still', () => {
+  const wheel = new Wheel({ ...SHAPE, ground: 0.6 }); wheel.pitch = 0.3; run(wheel, 3)
+  assert.equal(wheel.fallen, true); assert.equal(wheel.pitch, 0.6); assert.equal(wheel.rate, 0); assert.equal(wheel.velocity, 0)
+  const back = new Wheel({ ...SHAPE, ground: 0.6 }); back.pitch = -0.3; run(back, 3)
+  assert.equal(back.fallen, true); assert.equal(back.pitch, -0.6)
+})

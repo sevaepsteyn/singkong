@@ -70,8 +70,9 @@ test('all 20 controller versions: the first 20 million instructions after power-
     let seconds = 0
     for (const file of files) {
       const image = readFileSync(join(FIRMWARE, file)), events = read(join(folder, file.replace('-decrypted.bin', '.jsonl')))
-      const started = performance.now(), result = replay(image, BASE, events)
-      seconds += (performance.now() - started) / 1000
+      // processor time, not time on the clock: other tests run at the same moment and would slow the clock's figure
+      const started = process.cpuUsage(), result = replay(image, BASE, events)
+      seconds += process.cpuUsage(started).user / 1e6
       assert.ok(result.steps >= 20_000_000 && result.states > 15_000 && result.uses > 500 && result.interrupts > 50, `${file}: ${JSON.stringify(result)}`)
     }
     // The real chip runs about 36 million instructions a second (72 MHz at 2 cycles each). The core must be faster than that,
