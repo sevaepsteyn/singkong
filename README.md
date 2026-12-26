@@ -1,10 +1,28 @@
-# KingSong S16 Pro firmware study
+# KingSong S16 Pro: firmware study and simulator
 
-What the S16 Pro's firmware does, learned by reading KingSong's published update files. The wheel has three parts with
-their own firmware: the main controller, the battery (BMS) and the display. All three can now be read.
+What the S16 Pro's firmware does, learned by reading KingSong's published update files, and a simulator that runs
+KingSong's own controller program on a model of the wheel. The wheel has three parts with their own firmware: the main
+controller, the battery (BMS) and the display. All three can be read.
 
-**Nothing here was tested on a wheel, battery or display.** The findings come from reading code, running parts of it in an
-emulator, public datasheets and one repair video. "Likely" marks inference.
+**Nothing here was tested on a wheel, battery or display.** The findings come from reading code, running it in an
+emulator and in the simulator, public datasheets and one repair video. "Likely" marks inference.
+
+## What is here
+- **For riders:** what to watch out for, below, and a [troubleshooting guide](docs/troubleshooting.md) to every warning,
+  error number, beep and light.
+- **How each part works:** the [controller](docs/controller/overview.md), the [battery](docs/bms/overview.md) and the
+  [display](docs/display/overview.md) in plain words and pseudocode, with reference pages for limits, messages and addresses.
+- **What changed between versions:** all 20 controller versions, 20 battery builds and 11 display versions, compared with
+  KingSong's own release notes.
+- **A simulator:** KingSong's controller program runs instruction by instruction on a model of its chip, with a motor,
+  a battery, a wheel and a rider. All 20 versions start and ride in it. The motor, the rider and the tyre are made up, so
+  it shows what the program does, not what a real wheel does. See [simulator.md](docs/simulator.md).
+- **A 3D view in the browser:** ride any controller version with the arrow keys and watch the display, the light strips,
+  the headlight and the readings. See [Try the simulator](#try-the-simulator).
+- **KingSong's app:** its error texts, its Bluetooth messages and what it sends to KingSong: [app.md](docs/app.md).
+- **Updates and rebuilding:** how updates reach each part and what is checked ([updates.md](docs/updates.md)), and source
+  that builds to KingSong's exact files ([rebuilding.md](docs/rebuilding.md)).
+- **Tools that repeat every result:** `tools/verify.py` re-runs the checks behind these pages: [tools.md](docs/tools.md).
 
 ## If you ride one
 1. **Slow down at the beep; do not wait for the pedals.** Speed tilt-back starts 4 km/h above the limit in all 20 controller
@@ -76,6 +94,17 @@ KingSong's firmware is not included. These commands download it from KingSong's 
     .venv/bin/python tools/verify.py
 
 The documentation and the decompiled code of the battery and display can be read without this. Details: [tools.md](docs/tools.md#setup).
+
+## Try the simulator
+After the commands above, in the top folder:
+
+    python3 -m http.server 8000 --bind 127.0.0.1
+    # then open http://localhost:8000/sim/web/
+
+The page starts a ride with the newest controller program it finds. Lean with the arrow keys; hold `P` for the power
+button. Panels show the display, the suspension, the time of day and how fast the ride runs. Keep `--bind 127.0.0.1`:
+the server gives out the whole folder, KingSong's files included. Without the firmware the page plays three recorded
+rides. Details and limits: [simulator.md](docs/simulator.md#recordings-and-the-3d-view).
 
 ## Documentation
 | Subject | Read |

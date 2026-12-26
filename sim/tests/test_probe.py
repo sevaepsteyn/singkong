@@ -93,6 +93,18 @@ class TestProbe(unittest.TestCase):
         u.emu_start(BASE + 9, 0, count=40)
         self.assertEqual([u.reg_read(r) for r in (UC_ARM_REG_R2, UC_ARM_REG_R3, UC_ARM_REG_R4, UC_ARM_REG_R5, UC_ARM_REG_R6)], [1, 0, 5, 6, 7])
 
+    def test_memory_hook_fault_in_unicorn(self):
+        """Unicorn 2.1.4 only: an empty memory-write hook on that write makes the program skip instructions (Unicorn issue 2309).
+        Version 2.1.3 and the dev branch after pull request 2344 give the right values, so this is skipped on other versions."""
+        import unicorn
+        from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_MODE_MCLASS, UC_HOOK_MEM_WRITE
+        if unicorn.__version__ != '2.1.4': self.skipTest('the fault is known in 2.1.4 only')
+        u = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
+        for start in (0x8000000, 0x20000000, 0x40000000): u.mem_map(start, 0x30000)
+        u.mem_write(BASE, CONDITIONAL); u.reg_write(UC_ARM_REG_SP, 0x20001000); u.hook_add(UC_HOOK_MEM_WRITE, lambda *a: None)
+        u.emu_start(BASE + 9, 0, count=40)
+        self.assertEqual([u.reg_read(r) for r in (UC_ARM_REG_R2, UC_ARM_REG_R3, UC_ARM_REG_R4, UC_ARM_REG_R5, UC_ARM_REG_R6)], [0, 0, 5, 6, 0])
+
     def test_starting_values(self):
         """A register can be given the value it has after reset. It is not in the log until the program uses it."""
         p = Probe(WAIT, BASE, start={RCC_CR: 0x83}); r = p.run(1000)

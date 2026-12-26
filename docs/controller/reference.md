@@ -197,6 +197,7 @@ manual was opened later, for the parts the simulator models; read every "use" be
 | Serial 4 | PC10 out, PC11 in | 9,600 baud | The other pack: send routine `080097fc`, same caller. Which pack is on which line is not known |
 | Output | PA12 | High while the program wants to stay on | Likely holds the board's power on: see [Switching on](#switching-on) |
 | Output | PB8 | | The beeper (`0801a0f0`, 2.55, read; beeps counted on it in all 20 versions) |
+| Output | PB9 | Timer 4, output 4: 500 times a second, in 2,000 steps | The headlight's brightness (`08017818`, 2.55, read; run in all 20 versions): see [the headlight](#the-headlight) |
 | Input | PC13 | Pulled down | The power button, high when pressed |
 | Input (full start) | PA11 | | The lift switch in the handle, high when lifted |
 | Watchdog | | Restarts the chip if not served for about 4.4 s. Its clock is a rough one: the chip's manual allows 3 to 6 s for this setting | |
@@ -416,8 +417,26 @@ motor values are made up, so the numbers are examples and the pattern is the fin
 - **The region limit works as [described](#region-limit).** With a serial number that fits the rule (`KSSE610260000W001`, made
   up), 2.55 held a 30 km/h setting to 22, gave the voice alarm at 25.1 km/h and turned the pedals back at 26. The 19 other
   versions kept 30 with the same serial number; 2.55 with another serial number kept 30 too.
+- **The headlight follows the button and the light sensor.** See [the headlight](#the-headlight).
 - **The sensor's axes.** The signs the program accepts for pitch and for lean fit one flat mounting: x backwards, y to
   the right, z up. With it the program's `fus_roll` is positive for a lean to the left. The board was not looked at.
+
+### The headlight
+Read in 2.55 and run in the simulator; the timer itself is not modelled, only the value the program gives it.
+`test/headlight.test.js` repeats the button part in all 20 versions. Not tested on a wheel.
+
+- **Where:** the brightness is the compare value of timer 4's fourth output, pin PB9, from 0 to 2,000 (`08017818`). The
+  mode is at `200003ac`: `12` on, `13` off, `14` automatic. After a reset it is automatic.
+- **Short presses of the power button** at a standstill, in every version: on (voice message 23), half brightness (23),
+  off (24), on again. So voice message 23 is "light on" and 24 "light off". The presses did not bring the automatic mode back.
+- **Automatic mode** (2.55, run): the light sensor on converter input 15 is smoothed (`08017ab8`). Below 1,100 of 4,096 it
+  is dark and the light comes on; at 1,301 or more it goes out. In the dark the light was at 5 % at a standstill and full
+  while riding, from 5 km/h at the latest; in daylight it went out during the ride. The code gives 5 % plus 40 % for each
+  km/h, so full from about 2.4 km/h (read). What voltage the real sensor gives in daylight is not known.
+- **Brightness setting** (`20003237`): the value is scaled by (setting + 50) / 150. After a reset the light was at a third
+  in 2.37 to 2.39 and full from 2.40, as the [changelog](changelog.md) says.
+- **Not looked into:** the blinking branch (`20003236`, `2000037d`), the second output value (`200003c0`), the phone's
+  commands `53` and `54`, and the "find me" blink (`2000319b`).
 
 ## Where to find it in the code
 Addresses are for 2.55. Function names are not in the file. In the code, 4096 = 1°, 1000 = 1 km/h, 100 = 1 V and

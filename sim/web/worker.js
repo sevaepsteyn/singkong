@@ -14,21 +14,26 @@ let ridden = 0                                     // seconds the wheel has live
 let cost = 0                                       // milliseconds of this computer's time for 20 ms of the wheel's, smoothed
 let parts = {}                                     // what the battery and the display call themselves
 let road = ROADS.smooth
+let daylight = 0.5                                 // the light sensor's level, from the page's time of day
+let beeps = 0                                      // how many times the beeper's pin went high
 const suspension = new Suspension(SPRUNG); suspension.settle()
 
 // The state the 3D view draws
 const state = () => ({ x: wheel.place[0], z: wheel.place[1], heading: wheel.heading, roll: wheel.roll, pitch: wheel.pitch, lean: wheel.lean,
   spin: wheel.position / wheel.radius, kmh: wheel.velocity * 3.6, torque: drive.torque, amps: drive.current, volts: drive.volts,
   driven: timer.drives(1) && timer.drives(2) && timer.drives(3), fallen: wheel.fallen, held: wheel.held, time: ridden, cost,
-  powered: board.powered, shown: board.powered ? display.status : null,
+  powered: board.powered, shown: board.powered ? display.status : null, headlight: board.powered ? board.headlight : 0, beeps,
   ground: road(wheel.place[0]), rise: suspension.rise, used: suspension.used, hits: suspension.hits })
 
-// Power-on: a board with this flash, the display and a pack on each battery line, and the motor between it and the wheel
+// Power-on: a board with this flash, the display and a pack on each battery line, the motor between it and the wheel,
+// the light sensor at the page's daylight, and a count of the beeper's beeps
 function power(flash) {
   board = new Board(flash); timer = board.machine.parts.timer1
   display = show(board, new Display(parts.display ? { version: parts.display } : {}))
   for (const line of [3, 4]) plug(board, line, new Pack(parts.pack ? { name: parts.pack } : {}))
   drive = new Drive(board, { motor, battery, load: wheel })
+  board.daylight(daylight)
+  board.machine.parts.pinsB.watch(8, level => { if (level === 1) beeps++ })       // the beeper, on pin B8
 }
 
 // 20 ms of the wheel's time: the chip and the wheel, then the suspension over the road covered in that time
@@ -65,6 +70,7 @@ function ride() {
 self.onmessage = ({ data }) => {
   if (data.firmware) {
     parts = data.parts ?? {}
+    if (data.daylight !== undefined) daylight = data.daylight
     postMessage({ say: 'A new chip: the program calibrates its motion sensor and switches itself off. About ten seconds…', busy: true })
     const made = factory(data.firmware)
     postMessage({ say: 'Switching on…', busy: true })
@@ -83,5 +89,6 @@ self.onmessage = ({ data }) => {
   }
   if (data.stand) Object.assign(wheel, { fallen: false, held: true, pitch: 0, rate: 0, roll: 0, rollRate: 0, velocity: 0, lean: 0, tip: 0 })
   if (data.suspension) Object.assign(suspension, data.suspension)
+  if (data.daylight !== undefined) { daylight = data.daylight; board?.daylight(daylight) }
   if (data.road) road = ROADS[data.road] ?? ROADS.smooth
 }

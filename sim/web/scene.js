@@ -95,7 +95,7 @@ export class Scene {
   distance = 4.6                 // metres from the wheel
   time = 0
   hour = 17.6                    // the time of day, 0 to 24 (sky.js)
-  headlight = false              // whether the headlight is on
+  headlight = 0                  // the headlight's brightness, 0 to 1
   lights = null                  // the light strips' colours: { left, right } (screen.js), or null for dark
   shown = null                   // the display's dots: 16 rows of 16 bits (screen.js), or null for dark
   braking = false                // the tail light is brighter
@@ -150,7 +150,7 @@ export class Scene {
     gl.uniform3fv(w.eye, eye); gl.uniform3f(w.right, view[0], view[4], view[8]); gl.uniform3f(w.up, view[1], view[5], view[9]); gl.uniform3f(w.ahead, -view[2], -view[6], -view[10])
     gl.uniform2f(w.lens, t * aspect, t); gl.uniform1f(w.time, this.time)
     for (const name of ['sun', 'sunLight', 'haze', 'mid', 'zenith']) gl.uniform3fv(w[name], light[name])
-    gl.uniform1f(w.stars, light.stars); gl.uniform1f(w.ground, light.ground); gl.uniform1f(w.lamp, this.headlight ? 1 : 0)
+    gl.uniform1f(w.stars, light.stars); gl.uniform1f(w.ground, light.ground); gl.uniform1f(w.lamp, this.headlight)
     gl.uniform4f(w.beam, x, z, Math.cos(heading), Math.sin(heading))
     gl.uniform4f(w.shadow, x + 0.15, z - 0.2, 0.75, 0.45)
     gl.bindBuffer(gl.ARRAY_BUFFER, this.sheet); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.disableVertexAttribArray(1)
@@ -167,7 +167,7 @@ export class Scene {
       const at = multiply(groups[part.group], part.place)
       // the lights: a strip in its colour or dark, the headlight on or off, the tail light brighter when braking
       if (part.name.endsWith('strip')) { const colour = this.lights?.[part.name.split(' ')[0]]; lit(colour) ? this.#draw(part, at, 1, colour) : this.#draw(part, at, 0, [0.05, 0.05, 0.07]) }
-      else if (part.name === 'headlight') this.#draw(part, at, this.headlight ? 1 : 0.1)
+      else if (part.name === 'headlight') this.#draw(part, at, 0.1 + 0.9 * this.headlight)
       else if (part.name === 'tail light') this.#draw(part, at, this.braking ? 1 : 0.35)
       else this.#draw(part, at)
     }
