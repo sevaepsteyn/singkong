@@ -11,7 +11,8 @@
 // The rider's own figures are simple and made up: the centre of the weight 0.56 of the height above the soles, the weight
 // spread as if a quarter of the height from that centre (inertia = mass x (height / 4)^2), and a front that grows with
 // height and girth. The wheel's are made up too, and are the ones wheel.js already uses: 30 kg, of which 8 kg turn.
-// Only the two riders' weights and heights come from somewhere: see RIDERS.
+// Only the two riders' weights and heights come from somewhere: see RIDERS. One figure is drawn for every rider, so a
+// woman's and a man's differ in size only.
 //
 // RIDDEN (wheel.js) and SPRUNG (suspension.js) are not made here and do not change: every test ride on the 20 controller
 // versions uses them. These riders are for the page.
@@ -26,13 +27,13 @@ const CENTRE = 0.56                                  // the centre of a standing
 const SPREAD = 0.25                                  // the rider's weight sits as if this part of the height from that centre
 const REFERENCE = { mass: 80, height: 1.75 }         // the rider whose drag is RIDDEN's
 
-// The riders the page offers: mass [kg], height [m].
-// The first: the mean weight and height of men aged 20 to 29 in the United States, measured 2015 to 2018 (CDC, Vital and
-// Health Statistics 3(46), tables 5 and 11: 85.5 kg, 175.8 cm). Which country's average is meant was our choice.
-// The second: 6 ft 1 in = 73 in x 0.0254 = 1.854 m; 195 lb x 0.4536 = 88.5 kg
+// The riders the page offers, the first by default: mass [kg], height [m].
+// The first: 6 ft 1 in = 73 in x 0.0254 = 1.854 m; 195 lb x 0.4536 = 88.5 kg.
+// The second: the mean weight and height of women aged 20 to 29 in the United States, measured 2015 to 2018 (CDC, Vital
+// and Health Statistics 3(46), tables 3 and 9: 74.9 kg, 162.6 cm). Which country's average is meant was our choice
 export const RIDERS = [
-  { name: 'Average man, aged 25', mass: 85.5, height: 1.758 },
   { name: 'Man, 6 ft 1 in, 195 lb', mass: 88.5, height: 1.854 },
+  { name: 'Average woman, 20–29', mass: 74.9, height: 1.626 },
 ]
 
 // What a rider makes of the ride. Returns { wheel: the values Wheel takes, carried: the mass on the suspension [kg] }

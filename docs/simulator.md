@@ -416,18 +416,21 @@ test rides.
 | Rider | Weight | Height | Mass that tilts | Centre above the axle | Inertia about it | Drag |
 |---|---|---|---|---|---|---|
 | The test rides' rider (`RIDDEN`): not changed | 80 kg | not given | 102 kg | 0.750 m | 12 kg m² | 0.400 |
-| Average man, aged 25: the page's default | 85.5 kg | 1.758 m | 107.5 kg | 0.764 m | 29.3 kg m² | 0.414 |
-| Man, 6 ft 1 in, 195 lb | 88.5 kg | 1.854 m | 110.5 kg | 0.811 m | 33.5 kg m² | 0.433 |
+| Man, 6 ft 1 in, 195 lb: the page's default | 88.5 kg | 1.854 m | 110.5 kg | 0.811 m | 33.5 kg m² | 0.433 |
+| Average woman, 20–29 | 74.9 kg | 1.626 m | 96.9 kg | 0.688 m | 22.8 kg m² | 0.373 |
 
-- **The average man** is the mean weight and height of men aged 20 to 29 in the United States, measured from 2015 to
-  2018: 85.5 kg and 175.8 cm, tables 5 and 11 of [53]. **Which average is meant was our choice;** the owner said "average
-  male, aged 25" and no country. The same tables give 90.6 kg and 175.3 cm for all men of 20 and over.
-- **The second rider** is 73 in × 2.54 = 185.4 cm and 195 lb × 0.4536 = 88.5 kg. The two riders weigh nearly the same
-  and differ mostly in height.
+- **The default rider** is 73 in × 2.54 = 185.4 cm and 195 lb × 0.4536 = 88.5 kg: the owner's figures.
+- **The average woman** is the mean weight and height of women aged 20 to 29 in the United States, measured from 2015 to
+  2018: 74.9 kg and 162.6 cm, tables 3 and 9 of [53]. **Which country's average is meant was our choice;** the owner said
+  "average 20-29 female" and no country. One figure is drawn for both riders, so hers is the same shape, smaller.
 - **How the default differs from the test rides.** The page's ride is no longer the tests' ride. The default rider is
-  5.5 kg heavier than `RIDDEN`'s, and the inertia is 2.4 times `RIDDEN`'s 12 kg m². Most of that is not the rider: an
-  80 kg rider of 1.75 m gives 102 kg and 0.751 m, as `RIDDEN`, but 27.8 kg m², because `RIDDEN`'s 12 was a single
-  made-up figure and here the shell and the rider are far apart. Which is nearer a real rider is not known.
+  8.5 kg heavier than `RIDDEN`'s, the weight's centre is 6 cm higher, and the inertia is 2.8 times `RIDDEN`'s 12 kg m².
+  Most of that last is not the rider: an 80 kg rider of 1.75 m gives 102 kg and 0.751 m, as `RIDDEN`, but 27.8 kg m²,
+  because `RIDDEN`'s 12 was a single made-up figure and here the shell and the rider are far apart. Which is nearer a real
+  rider is not known.
+- **What 2.55 does with them** (`test/rider.test.js`, the test rides' own run): let go, both stand upright. Leaning 2°
+  forward for 3 s, the man reaches 3.6 km/h and the woman 3.2 km/h; leaning 3° back for 3 s brings both to a stop; the
+  wheel never tilts more than 1.2°. The same run with `RIDDEN` is what `test/ride.test.js` checks on all 20 versions.
 - **The test rides are not changed.** `RIDDEN` and `SPRUNG` are as they were, and every ride on the 20 versions uses them.
 
 **How it is checked**
@@ -467,7 +470,7 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   when it found no firmware. The panel, the bar at the bottom and the playback are taken out. `sim/record.mjs`,
   `engine/recording.js`, their tests and the three files in `sim/web/rides/` stay; they were made with the test rides'
   rider. See [Future](#future).
-- **Rider:** the **Rider** panel has a choice of two riders and shows what each makes of the wheel's values
+- **Rider:** the **Rider** panel has a choice of two riders, the man of 6 ft 1 in first, and shows what each makes of the wheel's values
   ([above](#wheel-and-rider)). The choice changes the ride, not only the picture: the worker makes the wheel and the
   suspension's load for that rider when a ride starts. With a ride running, the change waits for the next ride; the
   panel's button starts one with the same controller program. The figure is drawn to the rider's height, and thicker for
@@ -588,7 +591,7 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 - The motor's and the current sensors' real values. Until they are measured, a simulated ride can show what the program does with
   made-up inputs, not what a wheel does.
 - What a rider's and the wheel's real figures are: where the weight's centre is, the inertia, the drag, the shell's weight
-  and where it sits. All are made up, and the page's riders give 2.4 times the inertia of the test rides' rider.
+  and where it sits. All are made up, and the page's riders give 1.9 and 2.8 times the inertia of the test rides' rider.
 - Why KingSong's page calls the screen 32 × 32 [52] when the display program keeps 16 x 16 dots. The page may count
   something else, or the program may drive more than we read.
 - Whether the wheel's drawing has the real wheel's sizes. They were judged by eye from pictures.
@@ -605,5 +608,5 @@ Our own code and runs. The chip parts follow ST's manual RM0008: [31] in [source
 choice of 2 cycles an instruction follow EUC Studio: [30] in [sources.md](sources.md#related-projects). Its documents were read; no code was copied.
 The second opinion on the interrupt rules is rp2040js: [33] in [sources.md](sources.md#tools). It was run, and what it did is saved; no code was copied.
 The other emulators are [34] to [38] in [sources.md](sources.md#related-projects).
-The wheel's look and KingSong's figures for it are from KingSong's product page [52]; the average man's weight and height from the CDC's
+The wheel's look and KingSong's figures for it are from KingSong's product page [52]; the average woman's weight and height from the CDC's
 tables [53]; the S16's weight from a review [54]: all in [sources.md](sources.md#the-wheels-look-and-the-riders).

@@ -10,10 +10,10 @@ import { files, each } from './versions.js'
 
 const near = (a, b, by) => assert.ok(Math.abs(a - b) <= by, `${a}, expected ${b}`)
 
-test('the two riders: the mean man of 20 to 29 in the CDC tables, and 6 ft 1 in and 195 lb in metres and kilograms', () => {
-  assert.deepEqual(RIDERS.map(r => [r.mass, r.height]), [[85.5, 1.758], [88.5, 1.854]])
-  near(RIDERS[1].height, (6 * 12 + 1) * 0.0254, 0.0005); near(RIDERS[1].mass, 195 * 0.45359237, 0.05)
-  assert.equal(new Set(RIDERS.map(r => r.name)).size, 2)
+test('the two riders: 6 ft 1 in and 195 lb in metres and kilograms, and the mean woman of 20 to 29 in the CDC tables', () => {
+  assert.deepEqual(RIDERS.map(r => [r.mass, r.height]), [[88.5, 1.854], [74.9, 1.626]])
+  near(RIDERS[0].height, (6 * 12 + 1) * 0.0254, 0.0005); near(RIDERS[0].mass, 195 * 0.45359237, 0.05)
+  assert.match(RIDERS[0].name, /6 ft 1 in/); assert.match(RIDERS[1].name, /woman/)
 })
 
 test('the test rides\' values are not touched: RIDDEN and SPRUNG are what they were', () => {
@@ -29,34 +29,35 @@ test('an 80 kg rider of 1.75 m on the 22 kg shell: 102 kg, its centre 0.7510 m a
   for (const name of ['radius', 'wheelMass', 'wheelInertia', 'rolling', 'ground']) assert.equal(wheel[name], RIDDEN[name], name)
 })
 
-test('the average man: 107.5 kg, centre 0.7637 m up; the taller, heavier man: 110.5 kg, centre 0.8114 m up, more drag', () => {
-  // average: rider's centre -0.05 + 0.56 x 1.758 = 0.93448; (2.2 + 85.5 x 0.93448) / 107.5 = 82.09804 / 107.5 = 0.76370
-  //   inertia 0.6 + 22 x 0.66370^2 + 85.5 x 0.4395^2 + 85.5 x 0.17078^2 = 0.6 + 9.6910 + 16.5152 + 2.4936 = 29.2998
-  //   drag 0.4 x sqrt(85.5 x 1.758 / 140) = 0.4 x sqrt(1.07364) = 0.41447
-  // taller: 0.98824; (2.2 + 88.5 x 0.98824) / 110.5 = 89.65924 / 110.5 = 0.81140
+test('the man of 6 ft 1 in: 110.5 kg, centre 0.8114 m up; the average woman: 96.9 kg, centre 0.6879 m up, less drag', () => {
+  // the man: rider's centre -0.05 + 0.56 x 1.854 = 0.98824; (2.2 + 88.5 x 0.98824) / 110.5 = 89.65924 / 110.5 = 0.81140
   //   inertia 0.6 + 22 x 0.71140^2 + 88.5 x 0.4635^2 + 88.5 x 0.17684^2 = 0.6 + 11.1339 + 19.0127 + 2.7678 = 33.5144
   //   drag 0.4 x sqrt(88.5 x 1.854 / 140) = 0.4 x sqrt(1.17199) = 0.43303
-  const [average, taller] = RIDERS.map(r => ridden(r))
-  assert.equal(average.wheel.bodyMass, 107.5); assert.equal(average.carried, 107.5); near(average.wheel.height, 0.76370, 1e-5)
-  near(average.wheel.bodyInertia, 29.2998, 2e-3); near(average.wheel.drag, 0.41447, 1e-5)
-  assert.equal(taller.wheel.bodyMass, 110.5); assert.equal(taller.carried, 110.5); near(taller.wheel.height, 0.81140, 1e-5)
-  near(taller.wheel.bodyInertia, 33.5144, 2e-3); near(taller.wheel.drag, 0.43303, 1e-5)
+  // the woman: -0.05 + 0.56 x 1.626 = 0.86056; (2.2 + 74.9 x 0.86056) / 96.9 = 66.65594 / 96.9 = 0.68788
+  //   inertia 0.6 + 22 x 0.58788^2 + 74.9 x 0.4065^2 + 74.9 x 0.17268^2 = 0.6 + 7.6034 + 12.3767 + 2.2333 = 22.8134
+  //   drag 0.4 x sqrt(74.9 x 1.626 / 140) = 0.4 x sqrt(0.86991) = 0.37308
+  const [man, woman] = RIDERS.map(r => ridden(r))
+  assert.equal(man.wheel.bodyMass, 110.5); assert.equal(man.carried, 110.5); near(man.wheel.height, 0.81140, 1e-5)
+  near(man.wheel.bodyInertia, 33.5144, 2e-3); near(man.wheel.drag, 0.43303, 1e-5)
+  near(woman.wheel.bodyMass, 96.9, 1e-9); near(woman.carried, 96.9, 1e-9); near(woman.wheel.height, 0.68788, 1e-5)
+  near(woman.wheel.bodyInertia, 22.8134, 2e-3); near(woman.wheel.drag, 0.37308, 1e-5)
 })
 
-test('a heavier rider sinks the suspension further: 107.5 kg sits (107.5 x 9.81 - 400) / 25000 = 26.18 mm in', () => {
-  const s = new Suspension({ ...SPRUNG, mass: ridden(RIDERS[0]).carried }); near(s.sag, 0.026183, 1e-6)
-  assert.ok(new Suspension({ ...SPRUNG, mass: ridden(RIDERS[1]).carried }).sag > s.sag)
+test('a heavier rider sinks the suspension further: 110.5 kg sits (110.5 x 9.81 - 400) / 25000 = 27.36 mm in, 96.9 kg 22.02 mm', () => {
+  const sag = rider => new Suspension({ ...SPRUNG, mass: ridden(rider).carried }).sag
+  near(sag(RIDERS[0]), 0.027360, 1e-6); near(sag(RIDERS[1]), 0.022024, 1e-6)
 })
 
 test('another shell changes the result, and the one given is not changed', () => {
   const before = JSON.stringify(BODY), light = ridden(RIDERS[0], { ...BODY, shell: 10 })
-  assert.equal(light.wheel.bodyMass, 95.5); assert.ok(light.wheel.height > ridden(RIDERS[0]).wheel.height); assert.equal(JSON.stringify(BODY), before)
+  assert.equal(light.wheel.bodyMass, 98.5); assert.ok(light.wheel.height > ridden(RIDERS[0]).wheel.height); assert.equal(JSON.stringify(BODY), before)
 })
 
 test('KingSong\'s program (the last file by name) carries each of the two riders: upright when let go, forward on a lean, slower on a lean back', { skip: !files.length && 'needs a controller file' }, async () => {
   const [plain] = await each(new URL('./jobs.js', import.meta.url), 'ridden', null, files.slice(-1))
   for (const rider of RIDERS) {
     const [r] = await each(new URL('./jobs.js', import.meta.url), 'ridden', ridden(rider).wheel, files.slice(-1))
+    console.log(`${rider.name}: standing ${r.standing.pitch.toFixed(2)} deg; 2 deg forward for 3 s: ${r.forward.kmh.toFixed(2)} km/h, ${r.forward.torque.toFixed(1)} N m, ${r.forward.amps.toFixed(1)} A; 3 deg back for 3 s: ${r.slowed.kmh.toFixed(2)} km/h; worst tilt ${r.slowed.worst.toFixed(2)} deg`)
     const text = `${rider.name}: ${JSON.stringify(r, (k, x) => typeof x === 'number' ? Math.round(x * 100) / 100 : x)}`
     assert.ok(Math.abs(r.forward.kmh - plain.forward.kmh) > 1e-6, 'the rider must change the ride')
     assert.ok(!r.standing.fallen && Math.abs(r.standing.pitch) < 0.5 && Math.abs(r.standing.metres) < 0.05, text)

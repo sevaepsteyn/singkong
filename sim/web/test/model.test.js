@@ -100,7 +100,8 @@ test('standing still and upright the tyre touches the ground, and the rider stan
   const shoe = list.find(p => p.name === 'right shoe'); near(apply(shoe.place, [0, 0, 0])[2], apply(pedal.place, [0, 0, 0])[2], 0.011)
 })
 
-test('a rider is as tall as asked: the top of the head is the height above the pedals, for 1.758 m and for 1.854 m', () => {
+test('a rider is as tall as asked: the top of the head is the height above the pedals, for 1.854 m and for 1.626 m', () => {
+  assert.deepEqual(RIDERS.map(r => r.height), [1.854, 1.626])
   for (const rider of RIDERS) {
     const head = riderParts(rider).find(p => p.name === 'head'), [, high] = bounds(head.shape)
     near(apply(head.place, [0, high[1], 0])[1], rider.height, 1e-6); near(crown(rider), rider.height, 1e-9)
@@ -193,6 +194,8 @@ test('the wheel is drawn to the figures it stands for: a 3 inch tyre, the engine
   near(bounds(find('tyre').shape)[1][2] * 2, 3 * 0.0254, 1e-3)
   near(top('left pedal', 'shell') - RADIUS, BODY.pedal, 1e-9); near(PEDAL, BODY.pedal - REST, 1e-12)
   near(top('display', 'shell'), top('top', 'shell') + 0.004, 1e-6); near(DISPLAY[1] + REST, 0.427, 1e-12)
+  // the drawing's resting height is the default rider's: 80 mm less the sag of 110.5 kg, (110.5 x 9.81 - 400) / 25000 = 27.4 mm, to the millimetre
+  near(REST, 0.053, 1e-12)
   // pushed right in, the mudguard still clears the tyre, and every part of the shell is above the road
   assert.ok(Math.hypot(...find('mudguard').shape.positions.slice(0, 2)) > RADIUS + 0.01)
   for (const p of list) { const [low] = bounds(p.shape), at = pose()

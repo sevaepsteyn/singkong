@@ -12,7 +12,8 @@ height and a weight. The owner's answers below say what that means.
    model; a small suspension widget is welcome.
 3. Wheel and rider apart in the code, **an extra view of the wheel alone**, and **riders that can be changed**.
 4. **The chosen rider changes the ride's physics**, not only the picture.
-5. Two riders to begin with: the default **"average male, aged 25"**, and **a male of 6 ft 1 in and 195 lb**.
+5. Two riders. First answer: the default "average male, aged 25", and a male of 6 ft 1 in and 195 lb. **Changed by the
+   owner later on 2026-12-26: the default is the man of 6 ft 1 in and 195 lb, the second an average woman aged 20 to 29.**
 6. **Simple made-up scaling** for a rider's proportions and values, for now.
 7. A better stance (arms out, knees bending with the suspension): liked, but **a future feature**. Write it down.
 8. **Recorded rides are switched off in the page for now**: no panel, no bar, no playback. The recording code, its tests and
@@ -31,8 +32,15 @@ All six steps are done and committed. Nothing is pushed or merged.
 | F | Documents | Done: `docs/simulator.md` ("Wheel and rider", "Recordings and the 3D view", "Future", "Not known"), `docs/sources.md` [52] to [54], README, `docs/tools.md` |
 
 ## Being done now
-**2026-12-26 14:42** Nothing. The work asked for is finished; waiting for the coordinator: the merge of main (after
-`web-performance` and `sim-performance`), then the full verify.
+**2026-12-26 14:49** Nothing. The riders were changed as the owner asked (below) and committed; waiting for the coordinator: the
+merge of main, then the full verify.
+
+## Done since the six steps
+- **2026-12-26 14:49: the riders changed.** Default: man, 6 ft 1 in, 195 lb (88.5 kg, 1.854 m). Second: average woman, 20–29
+  (74.9 kg, 1.626 m: CDC tables 3 and 9, United States, 2015 to 2018). The average man of 20 to 29 is taken out; the owner
+  asked for two. The tests' expected values were changed first and seen to fail. The drawing's resting height went from
+  54 to 53 mm for the new default's sag, and the model file was rebuilt. 2.55 carries both: figures in `docs/simulator.md`.
+  Looked at in Chrome: her figure at her height, standing on the pedals, and riding forward on a lean.
 
 ## Next
 1. **Merge main into this branch when the coordinator says so** (do not rebase). Expect conflicts in `sim/web/scene.js`,
@@ -51,7 +59,7 @@ All six steps are done and committed. Nothing is pushed or merged.
 - **Full runs are on hold:** not `tools/verify.py`, not the whole `sim/engine/test/` folder.
 
 ## Checked, and how
-- `node --test sim/web/test/`: 39 tests pass (2026-12-26 14:42).
+- `node --test sim/web/test/`: 39 tests pass (2026-12-26 14:49, after the change of riders).
 - One file at a time in `sim/engine/test/`: `rider.test.js` (new: 7 tests, about 30 s, with 2.55), `ride.test.js` (the
   20 versions, whose job now takes other wheel values only when given them), `wheel`, `suspension`, `recording`: all pass.
 - Step A: the two new lists together were compared with the old `parts()` list, number for number, before any shape changed.
@@ -68,10 +76,10 @@ All six steps are done and committed. Nothing is pushed or merged.
 - Firefox, Safari, a phone. The page in a browser after the coming merge of main.
 
 ## Open: for the owner
-1. **Which "average male, aged 25"?** Taken: United States, men aged 20 to 29, 2015 to 2018 (CDC): 85.5 kg, 175.8 cm.
-   That is nearly the second rider's weight (88.5 kg), so the two differ mostly in height. Another country's figures, or
-   round ones, are a two-number change in `sim/engine/rider.js`.
-2. **The page's ride is now not the tests' ride.** The riders' made-up scaling gives 2.4 times the inertia of the test
+1. **Which "average 20-29 female"?** Taken: United States, women aged 20 to 29, 2015 to 2018 (CDC): 74.9 kg, 162.6 cm.
+   Another country's figures are a two-number change in `sim/engine/rider.js`. One figure is drawn for both riders, in
+   two sizes: hers is not a woman's shape.
+2. **The page's ride is now not the tests' ride.** The riders' made-up scaling gives 2.8 and 1.9 times the inertia of the test
    rides' rider. 2.55 rides both. Should the tests' rider be brought into line later, or left?
 3. **The wheel's own weight** stays at the made-up 30 kg. A review gives 33 kg for the S16; KingSong's page gives none.
 4. **KingSong's page says "32 × 32 Ride Display";** the display program keeps 16 x 16 dots. Written under "Not known".
