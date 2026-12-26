@@ -72,3 +72,4 @@ select.pill option { color: #15132f; }
 #slow[hidden] { display: none; }
 #speed-list, #spring-list { margin-top: 10px; }
 footer[hidden] { display: none; }
+.row.sub { margin: -4px 0 8px; padding-left: 14px; font-size: 12px; }

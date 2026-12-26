@@ -30,12 +30,14 @@
   <h2>Firmware <button class="close" aria-label="Close">×</button></h2>
   <div id="local" hidden>
     <label class="row">Controller <select id="version" class="pill small"></select></label>
-    <label class="row">Battery says it is <select id="pack" class="pill small"></select></label>
-    <label class="row">Display says it is <select id="screen" class="pill small"></select></label>
+    <label class="row">Battery <select id="pack-kind" class="pill small"><option value="model">Our model of 2.19</option><option value="real" disabled>KingSong's program (not built yet)</option></select></label>
+    <label class="row sub">reports as <select id="pack" class="pill small"></select></label>
+    <label class="row">Display <select id="screen-kind" class="pill small"><option value="model">Our model of 1.13</option><option value="real" disabled>KingSong's program (not built yet)</option></select></label>
+    <label class="row sub">reports as <select id="screen" class="pill small"></select></label>
     <p><button class="pill small" id="ride">Start a new ride</button></p>
     <p class="quiet">The controller's program is KingSong's own and really runs. The battery and the display are our
-    models of battery program 2.19 and display program 1.13: choosing another only changes the name and version they
-    report to the controller.</p>
+    small models, made to answer as battery program 2.19 and display program 1.13 do; the version chosen is only what
+    they report to the controller. Running KingSong's battery and display programs themselves is not built yet.</p>
   </div>
   <p class="quiet" id="own">KingSong's programs are not part of this project: choose a decrypted controller file from your own
   copy (<code>firmware/controller/…-decrypted.bin</code>).</p>

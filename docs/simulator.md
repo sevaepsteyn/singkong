@@ -365,8 +365,9 @@ Step 8 of the plan. `sim/record.mjs` runs rides and writes them to `sim/web/ride
   to your own computer** (`--bind 127.0.0.1`): the server gives out the whole folder, KingSong's files included.
 - **Battery and display programs** can be chosen in the same panel, from the project's own lists. **Only the controller's
   program really runs.** The battery and the display are our models of battery program 2.19 and display program 1.13
-  (above); choosing another only changes the name and version they report to the controller. Running those two programs
-  themselves is not done.
+  (above); choosing another only changes the name and version they report to the controller. The panel has a choice
+  between "our model" and "KingSong's program" for each; the second is switched off, because running those two programs
+  themselves is not built yet.
 - **Controls:** the arrow keys lean the rider, up to 20° forward or back and 40° to the side (made-up limits). The power
   button can be held and the switch under the handle set; what happens then is the program's own doing. Switched off at a
   standstill, a hand holds the wheel until the program balances again. "Stand it up" puts a fallen wheel upright.
