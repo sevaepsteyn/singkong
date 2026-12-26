@@ -22,9 +22,10 @@ bit-identical: the engine's tests are the guard.
 - The machine no longer stops the processor for a change of interrupt mask that changes nothing.
 - Tests: `sim/engine/test/translate.test.js` (9 tests, all 20 versions both ways) and one more in `machine.test.js`. They pass.
 
-## Doing (2026-12-26 13:50)
-- Tuning: how often an address must be reached before it is translated, and how long a function may be. The computer
-  is busy with other agents' work, so the times jump about; waiting for quieter moments to measure.
+## Doing (2026-12-26 13:57)
+- Final measurements of the old and new code side by side, in Node and in headless Chrome. First numbers with the
+  computer still busy: 20 ms of the ride cost 10.4 ms before and 6.4 ms now (Node).
+- Then: each engine test file, one at a time; the write-up in `docs/`.
 
 ## Next
 - Remove the tuning switches, run the engine's test files one at a time, write `docs/simulator.md` and `docs/tools.md`.

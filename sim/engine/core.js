@@ -17,7 +17,7 @@ import { translate } from './translate.js'
 
 const FLASH = 0x08000000, FLASH_SIZE = 0x80000, RAM = 0x20000000, RAM_SIZE = 0x20000
 const HALVES = FLASH_SIZE >> 1                       // places in flash where an instruction can start
-const HOT = Number(globalThis.process?.env.HOT ?? 2000)                                        // an address is translated when run() comes to it this many times
+const HOT = 3000                                        // an address is translated when run() comes to it this many times
 const NEVER = 65535                                    // the count of an address whose instruction is left to step()
 const made = new Map()                               // text of a function -> the function: cores with the same program share them
 
