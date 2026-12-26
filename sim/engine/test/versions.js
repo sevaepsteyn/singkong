@@ -30,6 +30,13 @@ export function value(machine, named, name) {
   return width === 1 ? core.read8(address) : width === 2 ? core.read16(address) << 16 >> 16 : core.read32(address) | 0
 }
 
+// How many worker threads to start for a number of runs: one for each processor but one, or the number in the KS_JOBS
+// setting, which tools/verify.py gives so that several test files and several agents do not each take the whole computer
+export function lanes(runs, setting, processors) {
+  const asked = /^\d+$/.test(setting ?? '') ? Number(setting) : processors - 1
+  return Math.max(1, Math.min(runs, asked))
+}
+
 // Run the function `job` exported by the module at `url` once for each file, in worker threads, and give the results in
 // the files' order. The job gets (file, extra) and must return plain data
 export function each(url, job, extra = null, list = files) {
@@ -41,5 +48,5 @@ export function each(url, job, extra = null, list = files) {
     worker.on('error', failed)
     more()
   })
-  return Promise.all(Array.from({ length: Math.min(list.length, Math.max(1, availableParallelism() - 1)) }, lane)).then(() => results)
+  return Promise.all(Array.from({ length: lanes(list.length, process.env.KS_JOBS, availableParallelism()) }, lane)).then(() => results)
 }

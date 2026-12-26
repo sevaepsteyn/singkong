@@ -8,7 +8,13 @@ commands and setup are in [docs/tools.md](docs/tools.md).
   The source in `rebuild/` builds to the same files, so it is ignored too. Share changes to it as a diff.
 - **Do not edit `analysis/` by hand.** `tools/ghidra/run.sh` generates it.
 - **Do not commit the controller's decompiled code** (`decompiled.c` and `listing.asm`). It is ignored by git and is made on each computer.
-- **Run `.venv/bin/python tools/verify.py` after any change.** It takes about eight minutes, works offline and must pass.
+- **Check every change with `tools/verify.py`.** It works offline and must pass. See [Checking](docs/tools.md#checking).
+  - After a change: `.venv/bin/python tools/verify.py --changed`. It runs the checks that the changed files call for.
+    For a change to pages only, that takes about a second.
+  - Before a branch is merged into main, and on main after the merge: `.venv/bin/python tools/verify.py`, which is every check.
+    A check that passed before with the same files is not repeated, so this is short when little has changed.
+  - Only one heavy run goes on at a time on this computer: a second one waits for the first. Start long test runs through
+    `verify.py`, such as `verify.py limits` for one engine test, and not with `node --test` on the whole folder, so that they take their turn.
 - These scripts contact KingSong's server: `fetch_firmware.py`, `fetch_release_notes.py` and `fetch_error_codes.py`. Run them only when needed.
   Give a new kind of request its own script, and add it here and to [docs/tools.md](docs/tools.md).
 
@@ -20,8 +26,14 @@ Several agents work on this project at once, and the main folder is shared betwe
   and link `.venv`, `.tools` and the files in `app/` to the ones there.
 - **Keep a `PROGRESS.md` at the top of each worktree**, committed on its branch. It gives the goal, the plan or a link to it, what is done,
   what is being done, what is next, what is open or not checked, and where things are: files, commands, the last `verify.py` result.
+- **A new worktree starts with a copy of main's `PROGRESS.md`. Replace it first thing,** before any other work, with notes on this
+  branch's own work only, and commit that. A branch's `PROGRESS.md` is about what that branch is doing, not about the project or the
+  other branches.
 - **The main branch has one too.** It lists the branches in progress, one line each, and any work being done on main itself.
 - **Read `PROGRESS.md` before starting.** It should be enough to pick the work up without the chat it came from.
+- **Bring `PROGRESS.md` up to date at each milestone, not only at the end,** and commit it: when a step is finished, when the plan
+  changes, when something is found, and before a long run. The owner looks at it to see what an agent is working on right now, so
+  "what is being done" must be true at any moment, with the date and time.
 - **At the end of each piece of work,** write down what matters in `docs/`, as the next section says, then bring `PROGRESS.md` up to date
   and commit both. Findings go in `docs/`; `PROGRESS.md` only says where the work stands.
 - **When a branch is merged,** keep main's `PROGRESS.md`, and take the branch off its list.
