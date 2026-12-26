@@ -369,7 +369,7 @@ Step 8 of the plan. `sim/record.mjs` runs rides and writes them to `sim/web/ride
   between "our model" and "KingSong's program" for each; the second is switched off, because running those two programs
   themselves is not built yet.
 - **Controls:** the arrow keys lean the rider, up to 20° forward or back and 40° to the side (made-up limits). The power
-  button can be held and the switch under the handle set; what happens then is the program's own doing. Switched off at a
+  button and the switch under the handle work while they are held; what happens then is the program's own doing. Switched off at a
   standstill, a hand holds the wheel until the program balances again. "Stand it up" puts a fallen wheel upright.
 - **Display and lights:** the Display panel and the model show what the controller's live-status message asks for: the
   number on the 16 x 16 screen, the battery bar, and the light strips (red at the third alarm speed, red when braking,

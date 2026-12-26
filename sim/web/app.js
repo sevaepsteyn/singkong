@@ -215,7 +215,7 @@ function startLive(name, firmware) {
   for (const button of document.querySelectorAll('#ride-list button')) button.classList.remove('on')
   $('scrub').value = 0; $('clock').textContent = ''
   const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
-  live = { worker, lean: 0, tip: 0, lifted: false }; pace.clear(); $('lift').classList.remove('on')
+  live = { worker, lean: 0, tip: 0 }; pace.clear(); for (const id of ['power', 'lift']) $(id).classList.remove('held')
   $('subtitle').textContent = `Live · ${name}`
   worker.onmessage = ({ data }) => {
     if (data.say) { $('live-state').textContent = data.say; banner(data.busy ? data.say : null) }
@@ -244,22 +244,24 @@ async function offerLocal() {
   $('ride').click()
 }
 
-// The wheel's buttons: the power button is held, the switch under the handle stays where it is put
-const press = down => { if (!live) return; $('power').classList.toggle('held', down); live.worker.postMessage({ button: down }) }
-$('power').addEventListener('pointerdown', () => press(true))
-for (const end of ['pointerup', 'pointerleave', 'pointercancel']) $('power').addEventListener(end, () => { if ($('power').classList.contains('held')) press(false) })
-const lift = () => { if (!live) return; live.lifted = !live.lifted; $('lift').classList.toggle('on', live.lifted); live.worker.postMessage({ lifted: live.lifted }) }
-$('lift').addEventListener('click', lift)
+// The wheel's buttons: the power button and the switch under the handle both work only while they are held
+function hold(id, message) {
+  const set = down => { if (!live || $(id).classList.contains('held') === down) return; $(id).classList.toggle('held', down); live.worker.postMessage({ [message]: down }) }
+  $(id).addEventListener('pointerdown', () => set(true))
+  for (const end of ['pointerup', 'pointerleave', 'pointercancel']) $(id).addEventListener(end, () => set(false))
+  return set
+}
+const press = hold('power', 'button'), lift = hold('lift', 'lifted')
 $('stand').addEventListener('click', () => { if (live) { live.lean = 0; live.tip = 0; live.worker.postMessage({ stand: true }) } })
 const HEADLIGHTS = ['auto', 'on', 'off']
 
 addEventListener('keydown', e => {
   if (!live || e.target.closest?.('input, select')) return
   const key = e.key.toLowerCase()
-  if (!e.repeat) { keys.add(key); if (key === 'p') press(true); if (key === 'l') lift(); if (key === 'h') $('headlight').value = HEADLIGHTS[(HEADLIGHTS.indexOf($('headlight').value) + 1) % 3] }
+  if (!e.repeat) { keys.add(key); if (key === 'p') press(true); if (key === 'l') lift(true); if (key === 'h') $('headlight').value = HEADLIGHTS[(HEADLIGHTS.indexOf($('headlight').value) + 1) % 3] }
   if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) e.preventDefault()
 })
-addEventListener('keyup', e => { const key = e.key.toLowerCase(); keys.delete(key); if (key === 'p') press(false) })
+addEventListener('keyup', e => { const key = e.key.toLowerCase(); keys.delete(key); if (key === 'p') press(false); if (key === 'l') lift(false) })
 
 const LEAN = 20, TIP = 40                           // how far the keys lean the rider: forward and back, and to the side [degrees]
 
