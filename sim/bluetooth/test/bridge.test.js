@@ -135,3 +135,47 @@ test('controller 2.55: three requests written at once are all answered', { skip 
   bridge.write(command(0x70)); run(0.5)
   assert.ok(board.powered && !board.machine.stopped, 'the update command did not reach the chip')
 })
+
+// What KingSong's iPhone app wrote when it connected to the replay helper on 2026-12-26, from the helper's log as the owner
+// gave it: 20 bytes each. Those that end in a checksum (CRC-16, polynomial 1021, over bytes 2 to 17) are built here with
+// it, and the test checks two of them against the bytes in the log, so the checksum is right.
+const crc = data => { let c = 0; for (const x of data) { c ^= x << 8; for (let i = 0; i < 8; i++) c = (c & 0x8000 ? c << 1 ^ 0x1021 : c << 1) & 0xFFFF } return c }
+const plain = (n, payload = []) => [0xAA, 0x55, ...payload, ...Array(14 - payload.length).fill(0), n, 0x14, 0x5A, 0x5A]
+const summed = (n, sub, payload = []) => { const m = [0xAA, 0x55, ...payload, ...Array(14 - payload.length).fill(0), n, sub], c = crc(m.slice(2)); return [...m, c >> 8, c & 255] }
+const CLOCK = [1, 0, 0xEA, 0x07, 12, 26, 14, 42, 46]                  // 2026-12-26 14:42:46, as the phone sent it
+
+test('the checksum of the app\'s longer commands is the one in the log', () => {
+  assert.deepEqual(summed(0xF9, 0x01, CLOCK).slice(17), [0x01, 0xF2, 0x66])
+  assert.deepEqual(summed(0x74, 0x01, text('654321')).slice(17), [0x01, 0xBD, 0x39])
+})
+
+test('controller 2.55 answers the iPhone app\'s opening writes through the bridge', { skip }, async () => {
+  const { Display, connect: show } = await import('../../engine/display.js')
+  const { Pack, connect: plug } = await import('../../engine/pack.js')
+  const board = new Board(prepared(file, 'KSSE61SIMULATED00').flash), bridge = new Bridge(board)
+  show(board, new Display()); for (const n of [3, 4]) plug(board, n, new Pack())
+  let got = []
+  const run = seconds => { for (let i = 0; i < seconds / 0.02; i++) { board.run(0.02); got.push(...bridge.step()) } }
+  board.hall(1, 0, 1); board.button(true); run(1.5); board.button(false); run(2.5)
+  // the opening burst: all written at once, as the app does within a tenth of a second
+  const burst = [plain(0x9B), plain(0x45), summed(0xF9, 0x01, CLOCK), plain(0x63), plain(0xE5), plain(0xE6),
+                 plain(0x8A, [8]), plain(0x1B, [2]), summed(0x74, 0x01, text('654321')), summed(0x75, 0x01, text('654321')), plain(0x00)]
+  for (const write of burst) bridge.write(write)
+  run(3)
+  const answer = (n, sub) => got.find(m => m.length === 20 && m[16] === n && (sub === undefined || m[17] === sub))
+  const words = m => String.fromCharCode(...m.slice(2, 16), ...m.slice(17)).replace(/\0/g, '')
+  assert.equal(words(answer(0xBB)).slice(0, 12), 'KS-S16P-0255', 'the model')
+  assert.ok(answer(0x46), 'the answer to "is a password set"')
+  assert.equal(String.fromCharCode(...answer(0xB3).slice(2, 16), ...answer(0xB3).slice(17)), 'KSSE61SIMULATED00', 'the serial number: one that is plainly made up')
+  // the clock is asked a little later: asked 30 ms after it was set, it still gave the old time
+  bridge.write(summed(0xF9, 0x01)); run(0.5)
+  const clock = answer(0xF9, 0x01)
+  assert.deepEqual(clock.slice(4, 9), [0xEA, 0x07, 12, 26, 14], 'the controller\'s clock gives back the date and hour the phone set')
+  assert.deepEqual(clock.slice(18), [crc(clock.slice(2, 18)) >> 8, crc(clock.slice(2, 18)) & 255], 'with a right checksum')
+  assert.match(String.fromCharCode(...answer(0xE5).slice(2, 16)), /^KSS16/, 'battery 1\'s version text, from the pack')
+  assert.match(String.fromCharCode(...answer(0xE6).slice(2, 16)), /^KSS16/, 'battery 2\'s')
+  assert.ok(answer(0x8A) && answer(0x1B), 'the two settings reads')
+  assert.deepEqual([answer(0x74, 0x01).slice(2, 5), answer(0x75, 0x01).slice(2, 5)], [[1, 0, 1], [1, 0, 1]], 'the batteries\' unlock code was taken')
+  assert.ok(got.filter(m => m[16] === 0xA9).length >= 5, 'and the status messages run')
+  assert.ok(got.every(m => [20, 71, 103].includes(m.length)), 'no two messages ran together')
+})

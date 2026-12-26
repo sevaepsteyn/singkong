@@ -27,7 +27,9 @@ function messages(out) {
 
 const wanted = process.argv[2] ?? '255', file = files.find(f => f.includes(`_v${wanted}`))
 if (!file) { console.error(`no controller file for version ${wanted}`); process.exit(1) }
-const board = new Board(prepared(file).flash), wheel = new Wheel(RIDDEN), out = []
+// A serial number that is plainly made up, in case an app passes it on: the program only wants KSSE6 and a digit first
+export const SERIAL = 'KSSE61SIMULATED00'
+const board = new Board(prepared(file, SERIAL).flash), wheel = new Wheel(RIDDEN), out = []
 new Drive(board, { motor: new Motor(S16.motor), battery: new Battery(S16.battery), load: wheel })
 board.machine.parts.serial1.sent = byte => out.push([board.time, byte])
 wheel.held = true; board.button(true); board.run(1.5); board.button(false); board.run(2.5)
@@ -53,7 +55,7 @@ const seconds = STEPS.reduce((sum, [s]) => sum + s, 0)
 const list = messages(out).map(([t, bytes]) => [+(t - start).toFixed(3), hex(bytes)])
 const recording = {
   about: { version: version(file), made: 'node sim/bluetooth/record.mjs', ride: 'The rider leans 4° forward for six seconds, then 4° back for five, then stands.',
-           note: 'Simulated: KingSong\'s controller program run in this project\'s simulator. The serial number is made up. Nothing was recorded from a wheel.' },
+           note: 'Simulated: KingSong\'s controller program run in this project\'s simulator. The serial number, ' + SERIAL + ', is made up. Nothing was recorded from a wheel.' },
   answers: { '9b': hex(model), '63': hex(serial) },
   seconds, messages: list,
 }
