@@ -229,6 +229,13 @@ manual was opened later, for the parts the simulator models; read every "use" be
 - **Each battery line sends 60 bytes about 0.6 s after power-on:** three times eleven `FF` then nine `00`, at 9,600 baud, 62 ms in
   all. The 0.6 s is for a new chip, which first spends about 0.2 s erasing its settings pages; that time is an estimate. The same in all 20 versions, on both lines at once. Likely a signal to wake the packs; the battery's code was not
   checked for it. The Bluetooth line sends nothing in the first 0.9 s.
+- **The Bluetooth line first asks the Bluetooth module for its name** (2.55, read in `0800a0f8`; run with the simulator's
+  board, `sim/bluetooth_line.mjs`). `BC 01 00 00 13 00` every 0.8 s, first at 0.8 s on a chip that already has its settings. The
+  answer must start `BC`, with `13` as its fifth byte and the name after it. A different name is replaced: `BC 09 00 00 12`
+  and `KSN-S16P-`, or with `Pro` after `S16P` unless the byte at `20003223` is `1` or `2`. With the right name it asks twice
+  and stops. With no answer it asks ten times, then sends `AT+ULKTE` and a zero byte every 2.4 s, up to 20 times. So the radio
+  is a separate module; which one, and what the text is for, is not known. More in
+  [bluetooth-feasibility.md](../bluetooth-feasibility.md).
 - **Then each pack is asked for its measurements:** `~25014642E00201FD30` and a carriage return, the
   [battery's message format](../bms/reference.md#serial-protocol) with command `42`. Seen on both lines on the simulator's machine,
   with no pack there to answer. The checksum fits the text. In 2.55 the first request leaves 0.48 s after the 60 bytes.
