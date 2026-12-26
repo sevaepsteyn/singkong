@@ -20,8 +20,14 @@ Several agents work on this project at once, and the main folder is shared betwe
   and link `.venv`, `.tools` and the files in `app/` to the ones there.
 - **Keep a `PROGRESS.md` at the top of each worktree**, committed on its branch. It gives the goal, the plan or a link to it, what is done,
   what is being done, what is next, what is open or not checked, and where things are: files, commands, the last `verify.py` result.
+- **A new worktree starts with a copy of main's `PROGRESS.md`. Replace it first thing,** before any other work, with notes on this
+  branch's own work only, and commit that. A branch's `PROGRESS.md` is about what that branch is doing, not about the project or the
+  other branches.
 - **The main branch has one too.** It lists the branches in progress, one line each, and any work being done on main itself.
 - **Read `PROGRESS.md` before starting.** It should be enough to pick the work up without the chat it came from.
+- **Bring `PROGRESS.md` up to date at each milestone, not only at the end,** and commit it: when a step is finished, when the plan
+  changes, when something is found, and before a long run. The owner looks at it to see what an agent is working on right now, so
+  "what is being done" must be true at any moment, with the date and time.
 - **At the end of each piece of work,** write down what matters in `docs/`, as the next section says, then bring `PROGRESS.md` up to date
   and commit both. Findings go in `docs/`; `PROGRESS.md` only says where the work stands.
 - **When a branch is merged,** keep main's `PROGRESS.md`, and take the branch off its list.
@@ -54,7 +60,18 @@ All sources are in [docs/sources.md](docs/sources.md), numbered.
 - Controller units: 4096 = 1°, 1000 = 1 km/h, 100 = 1 V, 30,000 = full motor drive.
 - `emulate_tiltback.py` and `battery_link.py` show how to run a single function in the emulator. `sim/probe.py` runs a whole controller program from power-on: see [docs/simulator.md](docs/simulator.md).
 
+## Test first, where it makes sense
+Writing the test before the code is the preferred way here when it fits the work. Use judgement; it is not a rule for every change.
+
+- **It fits** new logic with a clear right answer, and fixes: write a test that fails for the right reason (for a fix, one that shows
+  the fault), then the code that makes it pass.
+- **It does not fit** everything: exploring what KingSong's code does, documentation, how a page looks, small changes to wiring or
+  layout. There, check the work some other way and say how.
+- Take expected values from somewhere other than the code under test where you can: a formula worked by hand, a datasheet, KingSong's
+  program run in the emulator, or a recorded run.
+- A change that should not alter behaviour, such as a speed-up, needs no new test; the existing ones must still pass.
+
 ## Style
 - Python: standard library plus the packages pinned in `requirements.txt`. Explain each function with a short comment.
-- JavaScript (`sim/engine/`): no packages, so that it runs in a browser as it is. Tests use Node's own runner. Write the failing test first.
+- JavaScript (`sim/engine/`): no packages, so that it runs in a browser as it is. Tests use Node's own runner.
 - Docs: short, plain words, for riders as well as engineers. Put addresses in the reference pages.

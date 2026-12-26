@@ -5,6 +5,7 @@
 import { controller, BASE } from './controller.js'
 
 const HZ = 72_000_000
+const TIMER4_TOP = 0x4000082C, TIMER4_COMPARE4 = 0x40000840   // timer 4: its reload value and the compare value of output 4
 const FLASH_END = 0x08040000                         // the program and its saved settings lie between BASE and here
 // A made-up serial number that the programs accept: they want "KSSE6" and a digit from 1 to 9 at the start
 export const SERIAL = 'KSSE6100000000001'
@@ -36,6 +37,16 @@ export class Board {
 
   // The motor's three Hall sensors, on pins C6, C7 and C8
   hall(a, b, c) { const { pinsC } = this.machine.parts; pinsC.drive(6, a); pinsC.drive(7, b); pinsC.drive(8, c) }
+
+  // The headlight's brightness, from 0 to 1: the part of the time the fourth output of timer 4 (pin B9) is on. The timer
+  // itself is not modelled; this is the compare value the program wrote, against the timer's top
+  get headlight() {
+    const { registers } = this.machine, top = registers.word(TIMER4_TOP) & 0xFFFF
+    return top ? Math.min(1, (registers.word(TIMER4_COMPARE4) & 0xFFFF) / top) : 0
+  }
+
+  // The light sensor on converter input 15 (pin C5): level from 0 to 1 of the reference voltage. Low is dark to the program
+  daylight(level) { this.analog[15] = level }
 
   // Whether the program holds the power on, with pin A12
   get powered() { return this.machine.parts.pinsA.level(12) === 1 }

@@ -30,12 +30,14 @@
   <h2>Firmware <button class="close" aria-label="Close">×</button></h2>
   <div id="local" hidden>
     <label class="row">Controller <select id="version" class="pill small"></select></label>
-    <label class="row">Battery says it is <select id="pack" class="pill small"></select></label>
-    <label class="row">Display says it is <select id="screen" class="pill small"></select></label>
+    <label class="row">Battery <select id="pack-kind" class="pill small"><option value="model">Our model of 2.19</option><option value="real" disabled>KingSong's program (not built yet)</option></select></label>
+    <label class="row sub">reports as <select id="pack" class="pill small"></select></label>
+    <label class="row">Display <select id="screen-kind" class="pill small"><option value="model">Our model of 1.13</option><option value="real" disabled>KingSong's program (not built yet)</option></select></label>
+    <label class="row sub">reports as <select id="screen" class="pill small"></select></label>
     <p><button class="pill small" id="ride">Start a new ride</button></p>
     <p class="quiet">The controller's program is KingSong's own and really runs. The battery and the display are our
-    models of battery program 2.19 and display program 1.13: choosing another only changes the name and version they
-    report to the controller.</p>
+    small models, made to answer as battery program 2.19 and display program 1.13 do; the version chosen is only what
+    they report to the controller. Running KingSong's battery and display programs themselves is not built yet.</p>
   </div>
   <p class="quiet" id="own">KingSong's programs are not part of this project: choose a decrypted controller file from your own
   copy (<code>firmware/controller/…-decrypted.bin</code>).</p>
@@ -46,10 +48,10 @@
   <h2>Controls <button class="close" aria-label="Close">×</button></h2>
   <p id="live-state" class="quiet">Nothing loaded.</p>
   <p><button class="pill small" id="power">Power button</button> <button class="pill small" id="lift">Lift switch</button>
-  <button class="pill small" id="stand">Stand it up</button></p>
+  <button class="pill small" id="stand">Stand it up</button> <button class="pill small" id="sound">Sound</button></p>
   <p class="quiet">Lean with <kbd>↑</kbd> <kbd>↓</kbd> or <kbd>W</kbd> <kbd>S</kbd>, steer with <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd>.
-  <kbd>Space</kbd> stands the rider upright. Hold <kbd>P</kbd> or the button for the power button; <kbd>L</kbd> is the
-  switch under the handle; <kbd>H</kbd> the headlight.</p>
+  <kbd>Space</kbd> stands the rider upright. Hold <kbd>P</kbd> or the button for the power button, and <kbd>L</kbd> or
+  its button for the switch under the handle. A short press of the power button changes the headlight.</p>
 </section>
 
 <section class="panel" id="rides" style="left:380px; top:132px; width:300px" hidden>
@@ -86,8 +88,8 @@
 <section class="panel" id="world" style="right:300px; top:520px; width:300px" hidden>
   <h2>Scene <button class="close" aria-label="Close">×</button></h2>
   <label class="row">Time of day <output id="hour-value"></output><input type="range" id="hour" min="0" max="24" step="0.25" value="17.5"></label>
-  <label class="row">Headlight <select id="headlight" class="pill small"><option value="auto">On when it is dark</option><option value="on">On</option><option value="off">Off</option></select></label>
-  <p class="quiet">The headlight here is the page's own switch: which pin of the controller drives the real one is not known.</p>
+  <p class="quiet">The headlight is the controller's own doing in a live ride: a short press of the power button steps
+  through its modes. The light sensor it reads follows the time of day, with made-up levels.</p>
 </section>
 
 <section class="panel" id="speed" style="left:380px; top:132px; width:300px" hidden>
@@ -98,7 +100,7 @@
 
 <section class="panel" id="charts" style="right:24px; top:400px; width:380px" hidden>
   <h2>Charts <button class="close" aria-label="Close">×</button></h2>
-  <p class="quiet">Of a recorded ride.</p>
+  <p class="quiet">A recorded ride whole, or the last minute of a live one.</p>
   <canvas id="chart" width="700" height="420"></canvas>
 </section>
 

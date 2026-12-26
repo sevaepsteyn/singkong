@@ -310,3 +310,19 @@ export function limited(file, how) {
            endLimit: v('LimitSpeed') / 1000, endLowered: v('g_winespeed_lv') / 1000, endVolts: v('TotalVoltage') / 100, volts: drive.volts,
            fallen: wheel.fallen, kmh: wheel.velocity * 3.6, motionstep: v('motionstep') }
 }
+
+// Standing switched on with a display, the power button pressed briefly four times, with the light sensor at half and then
+// nearly dark. Returns the headlight's brightness and the voice message after switching on and after each press
+export function lit(file) {
+  const board = new Board(prepared(file).flash), display = show(board, new Display())
+  board.hall(1, 0, 1); board.button(true); board.run(1.5); board.button(false); board.run(3)
+  const seen = [{ light: board.headlight, voice: 0 }]
+  for (let k = 0; k < 4; k++) {
+    board.button(true); board.run(0.2); board.button(false)
+    let voice = 0
+    for (let i = 0; i < 30; i++) { board.run(0.05); voice ||= display.status?.voice ?? 0 }
+    seen.push({ light: board.headlight, voice })
+  }
+  board.daylight(0.05); board.run(3)
+  return { version: version(file), seen, dark: board.headlight, powered: board.powered }
+}

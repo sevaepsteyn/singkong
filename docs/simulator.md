@@ -46,8 +46,16 @@ results; `test_controller.py` starts all 20 controller files and checks the valu
 ### A fault in Unicorn to know about
 In Unicorn 2.1.4, a memory-write hook that fires inside a group of conditional instructions (an ARM "IT block") makes the processor
 skip instructions after it, even if the hook does nothing. The first probe used such hooks and KingSong's program went wrong 0.4 s
-after power-on. The probe now serves registers through Unicorn's memory-mapped I/O, which does not have the fault, and a test shows
-both. The older scripts in `tools/` use only code hooks, which a test shows are not affected.
+after power-on. The probe now serves registers through Unicorn's memory-mapped I/O, which does not have the fault. The older scripts
+in `tools/` use only code hooks, which are not affected. `test_probe.py` checks all three: the fault with a hook, and the right
+result through memory-mapped I/O and with a code hook.
+
+- **Known to Unicorn.** It is their issue [#2309](https://github.com/unicorn-engine/unicorn/issues/2309), reported with a memory-read
+  hook; the cause given there is that the hook restores the processor's state in the middle of a block of translated code. Their fix
+  is pull request [#2344](https://github.com/unicorn-engine/unicorn/pull/2344), which is in no release yet (read 2026-12-26).
+- **Which versions.** Run here with the test's program: 2.1.3 is right, 2.1.4 is wrong, and the dev branch (`8317c39`) is right.
+  Read hooks were not run here.
+- **When a release has the fix,** change the version in `requirements.txt`; the fault's test then skips itself.
 
 ### Speed
 About 5 million instructions a second on a laptop. At 2 cycles an instruction the real chip does 36 million, so the probe runs at
@@ -110,8 +118,8 @@ urgent one waits. The three mask registers and priority grouping work. An interr
 for it or allowed it. The probe only looked at each branch.
 
 **How it is checked**
-- The interrupt rules have 15 tests of their own, written from memory of ARM's manual. Unicorn does not model these rules, so
-  there is no second opinion on them yet.
+- The interrupt rules have 15 tests of their own, written from memory of ARM's manual. Unicorn does not model these rules.
+- A second opinion on the part of the rules that a smaller ARM chip shares: [rp2040js](#a-second-opinion-on-the-interrupt-rules).
 - Small programs with known results, the same ones the probe is tested with, and one more where three interrupts of different
   urgency meet.
 - KingSong's start-up. All 20 versions run 20 million instructions and leave the board set up as the probe found: pins, serial
@@ -119,6 +127,65 @@ for it or allowed it. The probe only looked at each branch.
   value as in the probe. The two were written apart, in different languages, on different processor cores.
 - The new code was broken on purpose in 14 places. Tests caught 12. One of the other two showed a gap in the bit-band test, now
   closed; the last changes no result and only makes the run a little slower.
+
+### A second opinion on the interrupt rules
+rp2040js [33] is a model of the Raspberry Pi Pico, written by other people. Its processor is a Cortex-M0+, a smaller relative of
+our Cortex-M3 with the same way of starting and leaving a handler. `sim/rp2040js_reference.mjs` holds eleven small programs
+that use only what both chips have, ran them on rp2040js 1.4.3, and saved every register after every instruction in
+`sim/engine/test/rp2040js.json`. `sim/engine/test/rp2040js.test.js` runs the same programs on our machine. It needs no network
+and no rp2040js, and runs with the other engine tests.
+
+**Result, run on 2026-12-26:** all eleven agree: 402 instructions, compared after 383 of them, and the stacks at the end. The other 19 steps cannot be
+compared: see the first and fourth rows of the table of differences, and the fields of the state register that only one chip has.
+
+| Checked this way | Not checked this way: the Cortex-M0+ does not have it |
+|---|---|
+| The eight saved registers, and where they go | Priority grouping |
+| A stack not on a multiple of 8: padded, marked, put back | The BASEPRI and FAULTMASK mask registers |
+| The return value, for all three cases, also through `pop` | More than four levels of priority |
+| A more urgent request breaks in; an equal or less urgent one waits | A group of conditional instructions cut by an interrupt |
+| Of equal requests, the lowest number first | Faults |
+| The mask register; a handler that sets it leaves it set | The time a handler takes to start and to leave |
+| Switching an interrupt off, and withdrawing a request | |
+| The process stack, a task switch, and the supervisor call | |
+| The "running now" and "next waiting" fields of the state register | |
+
+Our engine was then broken on purpose in 14 places in these rules. This check caught all 14; our own tests caught 12. The two
+they missed: a handler that could change stacks through the control register, and register 12 not being saved.
+
+**Where the two differ.** These are left out of the saved file, so the check passes. The ARM manual was not opened for any of them.
+
+| What | rp2040js | Ours | Others |
+|---|---|---|---|
+| "Next waiting" field, when the only request is for an interrupt that is switched off (run) | Names it | 0 | [34] and [35] do as ours |
+| "Interrupt pending" flag (read in the code) | Also set for the tick and the task switch | Only for the chip's own interrupts | [34] does as ours |
+| Reading the whole status register (read in the code) | Shows the Thumb bit | Shows 0 there | |
+| A supervisor call (run) | Its handler starts one instruction late | At once | |
+| A supervisor call while interrupts are masked (read in the code) | Waits until they are allowed | The handler runs at once | [34] and [35] make it a hard fault |
+| A request from a part of the chip that still holds its line up (read in the code) | Kept until the part lets go | Forgotten when the handler starts | [34] and [35] ask again when the handler returns |
+
+The last two are gaps in ours, not differences of taste:
+- **A supervisor call while masked.** Ours runs the handler as if nothing were wrong. [34] and [35] make it a hard fault; from
+  memory, so does the chip. Not known whether KingSong's program ever does this.
+- **A part that still wants its interrupt.** Our parts ask when a flag is raised. If a handler returns with the flag still up, or
+  the program switches the part's interrupt on after the flag was raised, the chip calls the handler; ours may not. It was not
+  checked part by part.
+
+### Other emulators
+Searched on 2026-12-26 for an open Cortex-M3 or STM32F103 emulator that runs in a browser. None can replace this one: either the
+interrupt rules are simpler than ours, or the STM32F103's parts are missing. Each was read in a copy of its code; none was run.
+A helper read them, and the claims about [34] and [35] were checked again by hand.
+
+| Project | What it is | Interrupt rules | STM32F103 parts |
+|---|---|---|---|
+| rsemu [34] | Rust core, MIT, months old | The fullest found: grouping, all three masks, a held line asked for again, hard fault for a call that cannot run | None for this chip family |
+| cortex-m3-sim [35] | A small simulator in C++, MIT, one day old, checked against QEMU by its author | The main rules, in 550 readable lines | None: it models an ARM test board |
+| STM32F1-emulator [36] | Rust built to WebAssembly, MIT, runs in a browser | Simpler than ours: no grouping, no stack padding, only the newest handler counts | The most found, including motor-timer dead time and the converter's injected channels |
+| cortex-emu [37] | C built to WebAssembly | Only the newest handler counts; no grouping | Motor timer, converter, transfers, clocks; says its timing is measured on real chips |
+| zmu [38] | Rust, Apache-2.0, since 2015; no browser build | Grouping and the masks; no held line | Mostly plain registers |
+
+The best next second opinion on the rules rp2040js cannot check is rsemu [34], then cortex-m3-sim [35]. Both would have to be
+built first. STM32F1-emulator [36] is worth reading when a chip part is in doubt.
 
 **What is still made up:** everything in the probe's list above, except that interrupts are now served properly. None of the chip's
 parts asks for one yet, so still only the tick, the task switch and the supervisor call happen. Also: starting and leaving a
@@ -365,18 +432,25 @@ Step 8 of the plan. `sim/record.mjs` runs rides and writes them to `sim/web/ride
   to your own computer** (`--bind 127.0.0.1`): the server gives out the whole folder, KingSong's files included.
 - **Battery and display programs** can be chosen in the same panel, from the project's own lists. **Only the controller's
   program really runs.** The battery and the display are our models of battery program 2.19 and display program 1.13
-  (above); choosing another only changes the name and version they report to the controller. Running those two programs
-  themselves is not done.
+  (above); choosing another only changes the name and version they report to the controller. The panel has a choice
+  between "our model" and "KingSong's program" for each; the second is switched off, because running those two programs
+  themselves is not built yet.
 - **Controls:** the arrow keys lean the rider, up to 20° forward or back and 40° to the side (made-up limits). The power
-  button can be held and the switch under the handle set; what happens then is the program's own doing. Switched off at a
+  button and the switch under the handle work while they are held; what happens then is the program's own doing. Switched off at a
   standstill, a hand holds the wheel until the program balances again. "Stand it up" puts a fallen wheel upright.
 - **Display and lights:** the Display panel and the model show what the controller's live-status message asks for: the
   number on the 16 x 16 screen, the battery bar, and the light strips (red at the third alarm speed, red when braking,
   amber when turning). The rules are the ones read in the display program ([overview](display/overview.md)); the digits,
   the padlock and the riding and standing colours are our own, and music mode and the moving effects are left out. Which
   turning bit is the left side is not known; the first is drawn on the left. A recorded ride does not hold these messages.
-- **Headlight:** a switch of the page (on, off, or on when the sky is dark), with a pool of light on the road. It is not
-  the controller's doing: which pin drives the real headlight is not known.
+- **Headlight:** the controller's own doing. The page shows the brightness the program gives timer 4's fourth output
+  ([reference](controller/reference.md#the-headlight)), with a pool of light on the road. A short press of the power button
+  steps through on, half, off. The light sensor follows the time of day with two made-up levels, dark and bright, so in
+  the automatic mode the light comes on at night.
+- **Chart:** a recorded ride whole, or the last minute of a live one, from the same readings.
+- **Sound:** off until the Sound button is pressed. A beep for each time the beeper's pin goes high, and the browser's own
+  voice for a voice message. Both are stand-ins: the beeper's pitch is not known, and the wheel's speech is not in
+  KingSong's programs, so the voice says the message's number and what it is for.
 - **Suspension:** `engine/suspension.js` is one spring and one damper between the wheel and everything on it, with hard
   stops: stiffness, preload, and separate damping going in and coming out, each with a slider, and a smooth, bumpy or rough
   road. `test/suspension.test.js` checks it against hand-worked results (the sag, the period of the bounce, the stops).
@@ -423,7 +497,11 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 - Whether plain JavaScript is fast enough in a browser. A ride runs at about twice real time in Node on the computer used
   here, but at 0.2 to 0.4 of real time in the one Chrome window tried, where everything ran four times slower than in Node.
   Why that window was so slow is not known. If browsers stay too slow, the processor core moves to WebAssembly.
-- Whether the interrupt rules are right where KingSong's start-up does not use them. Nothing but our own tests checks them.
+- Whether the interrupt rules are right where neither KingSong's start-up nor [rp2040js](#a-second-opinion-on-the-interrupt-rules)
+  uses them: priority grouping, the BASEPRI and FAULTMASK registers, a group of conditional instructions cut by an interrupt.
+  Only our own tests check these.
+- Whether KingSong's program makes a supervisor call while interrupts are masked, or leaves a part's flag up when a handler
+  returns. Our machine gets both [wrong](#a-second-opinion-on-the-interrupt-rules).
 - Whether timer 1's update really comes at the bottom of the count. The manual gives a rule for the timer's repeat count but not
   the mechanism behind it. Our reading of the mechanism fits the rule and puts the update at the bottom; a chip was not measured.
 - Whether the chip parts match the chip where KingSong's program does not use them.
@@ -441,3 +519,5 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 ## Source
 Our own code and runs. The chip parts follow ST's manual RM0008: [31] in [sources.md](sources.md#chip-documents). The motion sensor follows its datasheet [39]. The idea of running whole firmware against a simulated wheel, a log for registers that are not modelled, and the
 choice of 2 cycles an instruction follow EUC Studio: [30] in [sources.md](sources.md#related-projects). Its documents were read; no code was copied.
+The second opinion on the interrupt rules is rp2040js: [33] in [sources.md](sources.md#tools). It was run, and what it did is saved; no code was copied.
+The other emulators are [34] to [38] in [sources.md](sources.md#related-projects).
