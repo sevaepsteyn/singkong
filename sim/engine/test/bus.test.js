@@ -3,7 +3,7 @@
 // Run: node --test sim/engine/test/
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Bus, Registers } from '../bus.js'
+import { Bus, Part, Registers } from '../bus.js'
 
 // A part that logs what it is asked and answers reads with a fixed value
 const part = (log, value = 0) => ({ read(a, size) { log.push(['r', a, size]); return value }, write(a, size, v) { log.push(['w', a, size, v]) } })
@@ -87,4 +87,36 @@ test('the register block lists every register that was touched, with its value',
   r.write(0x40010C00, 4, 7); r.read(0x40011000, 4)
   assert.deepEqual(r.values(), new Map([[0x40010800, 4], [0x40010C00, 7]]))
   assert.equal(r.word(0x40010C00), 7)
+})
+
+test('a stand-in takes the addresses of its range that no part owns', () => {
+  const bus = new Bus(), log = [], registers = new Registers()
+  bus.rest(0x40000000, 0x30000, registers)
+  bus.add(0x40012C00, 0x400, part(log, 7))
+  bus.write(0x40012800, 4, 5); bus.write(0x40012C00, 4, 6)
+  assert.deepEqual([bus.read(0x40012800, 4), bus.read(0x40012C00, 4), registers.word(0x40012C00)], [5, 7, 0])
+  assert.throws(() => bus.read(0x40030000, 4), /nothing at 40030000/)
+})
+
+test('a part of the chip can fetch and store anywhere, memory too, without the clock being moved', () => {
+  const bus = new Bus(), bytes = new Map(), registers = new Registers()
+  let moved = 0
+  bus.before = () => moved++
+  bus.memory = { read16: a => bytes.get(a) ?? 0, write16: (a, v) => bytes.set(a, v), read8: () => 1, read32: () => 4, write8() {}, write32() {} }
+  bus.add(0x40000000, 0x400, registers)
+  bus.store(0x20000010, 2, 0x1234); bus.store(0x40000004, 4, 99)
+  assert.deepEqual([bus.fetch(0x20000010, 2), bus.fetch(0x08000000, 1), bus.fetch(0x20000000, 4), bus.fetch(0x40000004, 4), moved], [0x1234, 1, 4, 99, 0])
+})
+
+test('a part sees its registers as words from its own start, whatever size the program uses', () => {
+  const seen = []
+  class Thing extends Part {
+    get(offset) { return offset === 4 ? 0xAABBCCDD : 0 }
+    set(offset, value, mask) { seen.push([offset, value, mask]) }
+  }
+  const bus = new Bus(), thing = new Thing()
+  bus.add(0x40013800, 0x400, thing)
+  assert.deepEqual([bus.read(0x40013804, 4), bus.read(0x40013806, 2), bus.read(0x40013805, 1)], [0xAABBCCDD, 0xAABB, 0xCC])
+  bus.write(0x40013808, 4, 0x11223344); bus.write(0x4001380A, 2, 0x5566); bus.write(0x4001380D, 1, 0x77)
+  assert.deepEqual(seen, [[8, 0x11223344, 0xFFFFFFFF], [8, 0x55660000, 0xFFFF0000], [12, 0x7700, 0xFF00]])
 })

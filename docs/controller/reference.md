@@ -175,7 +175,7 @@ manual was not opened for this, so read every "use" below as likely. No board wa
 | Timer 1 | PA8, PA9, PA10 | PWM, counting up and down to 2,250 (3,000 before 2.42): 16,000 periods a second (12,000). The pin settings are locked | The three motor phases |
 | | PB13, PB14, PB15 | Plain outputs, low at start, locked. The timer could drive these pins itself, but that is not switched on | Likely the enable inputs of the three motor driver stages |
 | | PB12 | Input, pulled down. It is the timer's emergency-stop pin, but that function is off at start | Not known |
-| Converter 2 | PA3, then PA2 | Measured once in every PWM period, started by timer 1. When done, the interrupt runs the Hall code `0800b79c` and the motor code `0800b1a0` (handler `0800863c`) | Likely the two phase currents |
+| Converter 2 | PA3, then PA2 | Measured once in every PWM period, started by timer 1's fourth compare output one count before the top of the count. When done, the interrupt runs the Hall code `0800b79c` and the motor code `0800b1a0` (handler `0800863c`) | Likely the two phase currents |
 | Converter 1 | PB1, PB0, PA0, PC5, PC1, PC3, the chip's reference voltage, PC0, the chip's temperature | Measured over and over in this order and copied to `20003350` without the program's help | Which input is which was not worked out |
 | Timer 3 | PC6, PC7, PC8 | Hall-sensor mode: the three inputs are combined and the counter restarts at every change. It counts 72 MHz / 401 | Hall sensors |
 | SPI 1 | PA5, PA6, PA7; select on PA4 | Master, 4.5 MHz at first, 18 MHz later | Motion sensor |
@@ -193,6 +193,14 @@ manual was not opened for this, so read every "use" below as likely. No board wa
   register lists; their datasheets were not opened.
 - **Interrupts on after half a second:** converter (18), timer 1 update (25), the three serial lines (37, 39, 52) and their send
   transfers (12, 14, 59). The system tick comes 100 times a second.
+- **When the currents are measured.** Timer 1's fourth output is set to compare at 2,249, one count below the top, and its rising
+  edge starts converter 2. With the PWM mode the program chooses, the three phase outputs are low around the top of the count, so
+  the currents are measured in the middle of that low time. Each of the two inputs takes 26 periods of the converter's 12 MHz
+  clock, so both results are ready 4.3 millionths of a second after the edge. The program first chooses timer 1's update as the
+  trigger and then changes to the compare output. At start only the fourth output is switched on; the three phase outputs are off.
+- **Converter 1 is slow on purpose.** Each of its nine inputs is sampled for the longest time the chip offers, 21 millionths of a
+  second for one input, so the whole list is measured about 5,300 times a second.
+- **Timer 1's update interrupt** is on as well and comes once in every PWM period. What its handler does was not looked at.
 - **Which interrupt goes first.** The program gives each a priority from 0 (most urgent) to 15, and lets any more urgent one break
   into a handler that is running. Timer 1 update: 0. Converter, serial 3 and serial 4: 1. Serial 1 and its send transfer (14): 2.
   The send transfers of serial 3 and 4 (12, 59): 5. The task switch: 15, so it waits for all of them. The tick and the supervisor
@@ -207,7 +215,8 @@ manual was not opened for this, so read every "use" below as likely. No board wa
 The probe leaves a great deal out: see [what is made up](../simulator.md#what-is-made-up). Above all, no interrupt except the tick
 is delivered and the motion sensor never answers, so the program does not get further than waiting for its sensor.
 `tools/verify.py` repeats the probe run for all 20 versions and checks the values in this table. It then starts all 20 on the
-simulator's own machine, written separately in JavaScript, which must give the same values.
+simulator's own machine, written separately in JavaScript, which must give the same values. With the timer and the converters
+modelled there, it also checks that the current measurement and its interrupt come once in every PWM period.
 
 ## Where to find it in the code
 Addresses are for 2.55. Function names are not in the file. In the code, 4096 = 1°, 1000 = 1 km/h, 100 = 1 V and

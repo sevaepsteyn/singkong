@@ -3,8 +3,8 @@
 A plan, and its first step. The aim is to run KingSong's whole controller program in an emulator, against a simulated motor, battery,
 wheel and rider, so that findings such as [late tilt-back](controller/tilt-back.md) can be watched and tested as rides.
 
-**Only the first steps exist: the boot probe, the clock, the processor core and the machine that joins them.** The chip's parts are
-not modelled, and there is no motor, battery, wheel or rider yet. Nothing here says how a real wheel behaves.
+**Only the first steps exist: the boot probe, the clock, the processor core, the machine that joins them, and the first parts of
+the chip.** There is no motor, battery, wheel or rider yet. Nothing here says how a real wheel behaves.
 
 The simulator itself is written in JavaScript, in `sim/engine/`, so that it can run in a browser. It needs no packages; the tests run
 in Node.js 22 or newer. The probe stays in Python: it is the reference that the JavaScript code is checked against.
@@ -125,6 +125,46 @@ three times the real chip. The test counts processor time and takes the quickest
 
 **Found on the way:** [which interrupt goes first](controller/reference.md#board-wiring) in KingSong's program.
 
+## Chip parts
+The parts of the chip that KingSong's program uses are modelled one by one. Each takes its addresses on the bus; plain registers
+stand in for the rest. Done so far:
+
+| File | Part | What it does |
+|---|---|---|
+| `timer.js` | Timer 1, the motor timer | Counts up, or up and down, with divider, top value and repeat count. Update flag, interrupt and trigger output. PWM compare values, with buffering. Tells a watcher when an output rises |
+| `converter.js` | Converters 1 and 2 | The list measured over and over with a transfer for each result, and the triggered list that breaks into it and ends with an interrupt. Sample times, alignment, offsets |
+| `transfer.js` | Transfer controllers 1 and 2 | Copies between a register and memory when a part asks: both directions, three sizes, once or round and round, with flags and interrupts |
+
+With these, KingSong's program gets what it set up: [one current measurement in every PWM period](controller/reference.md#board-wiring),
+with the interrupt that runs its motor code, and converter 1's nine inputs in its table in memory. The inputs are numbers that a
+test sets; there is no motor behind them yet.
+
+**How it is checked**
+- Each part has tests with values worked out by hand: so many cycles for a count, so many for a conversion, this result for that input.
+- All 20 versions run on the machine with the parts. In a tenth of a second there must be exactly 1,600 current measurements and
+  1,600 timer interrupts (1,200 before 2.42), the two current results must be inputs 3 and 2, and the nine levels given to
+  converter 1 must be in the program's table, in the order the program asked for.
+- The parts were broken on purpose in 21 places. Tests caught 20. The last showed that no test used a transfer with different
+  sizes on its two sides; one was added.
+
+**Where the knowledge comes from:** memory of the chip's manual (ST's RM0008), which was not opened. KingSong's program is the only
+check on it: it shows that the parts do what this program expects, not that they match the chip. A set-up that the program does
+not use may be wrong.
+
+**What is made up or left out**
+- The levels of the analogue inputs: all at half unless a test sets them.
+- Calibrating a converter takes no time. A transfer takes no time.
+- A part asks for its interrupt once. On the chip the request stays until the program clears the part's flag, so a handler that
+  forgot to clear it would run again at once. KingSong's handlers clear their flags.
+- The timer's outputs are not drawn as edges: the part of the time an output is high is worked out when asked for.
+- Left out because the program does not use them: counting down only, capture inputs, the emergency-stop input, converters
+  working as a pair, copying from memory to memory.
+
+**Speed:** about 100 million instructions a second with 16,000 current measurements and 16,000 timer interrupts a second, close to
+three times the real chip. The motor code that runs in the interrupt is the code for a wheel standing still with its motor off.
+
+**Still plain registers:** the serial lines, the SPI bus, flash, the watchdog, the Hall timer, the pins and the clock set-up.
+
 ## Plan
 Each step starts with a failing test. Expected values come from a formula, a datasheet, or KingSong's own code as these pages describe it.
 
@@ -133,7 +173,7 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 | 0 | Boot probe: start the program, log its registers, find the board wiring | Done |
 | 1 | One clock counted in processor cycles; events in order; the same run twice gives the same result | Done |
 | 2 | The chip's core in JavaScript: every instruction, checked against Unicorn; then all interrupts with priorities, and the core, clock and bus joined into one machine | Done |
-| 3 | The chip parts the probe showed are used: PWM timer, converters, transfers, serial lines, SPI, flash, watchdog | |
+| 3 | The chip parts the probe showed are used: PWM timer, converters, transfers, serial lines, SPI, flash, watchdog | Timer 1, the converters and the transfers are done. The serial lines, SPI, flash, the watchdog and the Hall timer are next |
 | 4 | Motion sensor, batteries, display and phone as simple devices; the program reaches "ready" | |
 | 5 | Motor and battery, checked against formulas | |
 | 6 | Wheel and rider, forwards and backwards only; the program balances a rider | |
@@ -145,6 +185,10 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 - Whether plain JavaScript is fast enough for a ride. The machine is two to three times as fast as the chip on start-up code, with no chip
   parts and no motor interrupt. If it is too slow with them, the processor core moves to WebAssembly and nothing else changes.
 - Whether the interrupt rules are right where KingSong's start-up does not use them. Nothing but our own tests checks them.
+- Where in the period timer 1's update comes. With a repeat count of 1 it comes at every second turn-round of the count: at the
+  bottom in this model. On the chip it may be at the top, depending on the order of set-up. The current measurement does not
+  depend on it: that is started by a compare output.
+- Whether the chip parts match the chip where KingSong's program does not use them. The manual was not opened.
 - Why the program leaves the tick at the most urgent priority. It may set it later than the first half second.
 - The motor's and the current sensors' real values. Until they are measured, a simulated ride can show what the program does with
   made-up inputs, not what a wheel does.

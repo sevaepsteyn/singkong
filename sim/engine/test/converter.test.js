@@ -1,0 +1,141 @@
+// Tests for the chip's analogue-to-digital converters. Expected values are worked out by hand from how the converter works
+// (STM32F103 manual, RM0008, from memory): a conversion takes its sample time plus 12.5 periods of the converter's clock, which
+// is 6 processor cycles here, as KingSong sets it. No firmware is needed.
+// Run: node --test sim/engine/test/
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Clock } from '../clock.js'
+import { Converter } from '../converter.js'
+
+const SR = 0x00, CR1 = 0x04, CR2 = 0x08, SMPR1 = 0x0C, SMPR2 = 0x10, JOFR1 = 0x14, SQR1 = 0x2C, SQR3 = 0x34, JSQR = 0x38, JDR1 = 0x3C, JDR2 = 0x40, DR = 0x4C
+const BASE = 0x40012400, ON = 1, CONTINUOUS = 2, DMA = 0x100, LEFT = 0x800, SOFTWARE = 0x1E0000, START = 0x400000
+const SHORT = 14 * 6, LONG = 252 * 6                        // cycles for the shortest (1.5 + 12.5) and the longest (239.5 + 12.5) conversion
+
+// A converter on a clock. Input n reads n/20 of full scale, unless the test changes volts
+function setup() {
+  const clock = new Clock(), asked = [], moved = [], volts = Array.from({ length: 18 }, (_, n) => n / 20)
+  const adc = new Converter({ clock, system: { request: n => asked.push([clock.now, n]) }, irq: 18, input: n => volts[n], period: 6 })
+  adc.base = BASE
+  const set = (offset, value) => adc.write(BASE + offset, 4, value), get = offset => adc.read(BASE + offset, 4)
+  adc.transfer = () => moved.push([clock.now, get(DR)])
+  return { clock, adc, asked, moved, volts, set, get }
+}
+const level = n => Math.floor(n / 20 * 4096)
+
+test('one conversion: the result is the input as a part of 4,096, ready after the sample time plus 12.5 periods', () => {
+  const t = setup()
+  t.set(SQR3, 10); t.set(CR2, ON); t.set(CR2, ON | SOFTWARE | START)
+  t.clock.advance(SHORT - 1); assert.equal(t.get(SR) & 2, 0)
+  t.clock.advance(SHORT); assert.equal(t.get(SR) & 2, 2)
+  assert.equal(t.get(DR), 2048)
+  assert.equal(t.get(SR) & 2, 0)                            // reading the result clears "done"
+  t.clock.advance(10_000); assert.equal(t.get(SR) & 2, 0)   // and it does not run again by itself
+})
+
+test('writing "on" again to a converter that is on also starts a conversion', () => {
+  const t = setup()
+  t.set(SQR3, 4); t.set(CR2, ON); t.clock.advance(1000)
+  assert.equal(t.get(SR) & 2, 0)
+  t.set(CR2, ON); t.clock.advance(1000 + SHORT)
+  assert.equal(t.get(DR), level(4))
+})
+
+test('a result can be left-aligned, and the input is held between nothing and full scale', () => {
+  const t = setup()
+  t.set(SQR3, 10); t.set(CR2, ON | LEFT); t.set(CR2, ON | LEFT | SOFTWARE | START); t.clock.advance(SHORT)
+  assert.equal(t.get(DR), 2048 << 4)
+  for (const [volts, result] of [[1.5, 4095], [-0.2, 0], [1, 4095], [0.99999, 4095], [0.5001, 2048]]) {
+    t.volts[10] = volts; t.set(CR2, ON); t.set(CR2, ON | SOFTWARE | START); t.clock.advance(t.clock.now + SHORT)
+    assert.equal(t.get(DR), result, `input ${volts}`)
+  }
+})
+
+test('the sample time of each input sets how long its conversion takes', () => {
+  const t = setup()
+  t.set(SMPR2, 7 << 3 * 9 | 2 << 3 * 2); t.set(SMPR1, 7 << 3 * 7)      // input 9 and 17: 239.5 periods; input 2: 13.5
+  for (const [input, cycles] of [[9, LONG], [17, LONG], [2, 26 * 6], [3, SHORT]]) {
+    t.set(SQR3, input); t.set(CR2, ON); t.set(CR2, ON | SOFTWARE | START)
+    const from = t.clock.now
+    t.clock.advance(from + cycles - 1); assert.equal(t.get(SR) & 2, 0, `input ${input}`)
+    t.clock.advance(from + cycles); assert.equal(t.get(DR), level(input))
+  }
+})
+
+test('a list of inputs, over and over, each result passed on for a transfer', () => {
+  const t = setup()
+  t.set(SQR1, 2 << 20); t.set(SQR3, 9 | 8 << 5 | 16 << 10)  // three inputs: 9, 8, 16
+  t.set(CR1, 0x100); t.set(CR2, ON | CONTINUOUS | DMA); t.set(CR2, ON | CONTINUOUS | DMA | SOFTWARE | START)
+  t.clock.advance(SHORT * 7)
+  assert.deepEqual(t.moved, [1, 2, 3, 4, 5, 6, 7].map(k => [SHORT * k, level([9, 8, 16][(k - 1) % 3])]))
+  assert.deepEqual(t.asked, [])
+})
+
+test('without "scan" only the first input of the list is measured', () => {
+  const t = setup()
+  t.set(SQR1, 2 << 20); t.set(SQR3, 9 | 8 << 5 | 16 << 10)
+  t.set(CR2, ON | CONTINUOUS | DMA); t.set(CR2, ON | CONTINUOUS | DMA | SOFTWARE | START)
+  t.clock.advance(SHORT * 3)
+  assert.deepEqual(t.moved.map(m => m[1]), [level(9), level(9), level(9)])
+})
+
+// As KingSong sets up the second converter: inputs 3 then 2, 13.5 periods of sampling, started by timer 1's trigger, interrupt when done
+function injected(t, align = LEFT) {
+  t.set(SMPR2, 2 << 6 | 2 << 9); t.set(JSQR, 1 << 20 | 3 << 10 | 2 << 15)
+  t.set(CR1, 0x180); t.set(CR2, ON | align | 0x8000)
+}
+
+test('the second list runs when its trigger comes: two results, then the interrupt', () => {
+  const t = setup()
+  injected(t, 0)
+  t.clock.advance(1000); t.adc.external(0)
+  t.clock.advance(1000 + 2 * 26 * 6 - 1); assert.deepEqual([t.get(SR) & 4, t.asked.length], [0, 0])
+  t.clock.advance(1000 + 2 * 26 * 6)
+  assert.deepEqual(t.asked, [[1312, 18]])
+  assert.equal(t.get(SR) & 4, 4)
+  assert.deepEqual([t.get(JDR1), t.get(JDR2)], [level(3), level(2)])
+  t.set(SR, ~4); assert.equal(t.get(SR) & 4, 0)             // the program clears "done" by writing 0 to it
+})
+
+test('a trigger is ignored when it is another source, when triggers are off, and when the converter is off', () => {
+  const t = setup()
+  injected(t)
+  t.adc.external(1); t.clock.advance(1000)
+  t.set(CR2, ON | LEFT); t.adc.external(0); t.clock.advance(2000)
+  t.set(CR2, 0x8000); t.adc.external(0); t.clock.advance(3000)
+  assert.deepEqual(t.asked, [])
+})
+
+test('without its interrupt switched on the second list still sets "done"', () => {
+  const t = setup()
+  injected(t); t.set(CR1, 0x100)
+  t.adc.external(0); t.clock.advance(312)
+  assert.deepEqual([t.get(SR) & 4, t.asked.length], [4, 0])
+})
+
+test('a result of the second list has its offset taken off and may be negative; left-aligned it is shifted by 3', () => {
+  const t = setup()
+  injected(t, 0); t.set(JOFR1, 1000); t.set(JOFR1 + 4, 409)
+  t.adc.external(0); t.clock.advance(312)
+  assert.deepEqual([t.get(JDR1), t.get(JDR2)], [(level(3) - 1000) & 0xFFFF, 0])      // 614 - 1000 = -386 as 16 bits; 409 - 409
+  const u = setup()
+  injected(u, LEFT); u.set(JOFR1, 1000)
+  u.adc.external(0); u.clock.advance(312)
+  assert.deepEqual([u.get(JDR1), u.get(JDR2)], [(level(3) - 1000) << 3 & 0xFFFF, level(2) << 3])
+})
+
+test('the second list breaks into the first, which then starts its conversion again', () => {
+  const t = setup()
+  injected(t)
+  t.set(SQR3, 10); t.set(CR2, ON | LEFT | 0x8000 | CONTINUOUS | DMA); t.set(CR2, ON | LEFT | 0x8000 | CONTINUOUS | DMA | SOFTWARE | START)
+  t.clock.advance(SHORT + 10); t.adc.external(0)
+  t.clock.advance(1000)
+  assert.deepEqual(t.moved.slice(0, 3).map(m => m[0]), [SHORT, SHORT + 10 + 312 + SHORT, SHORT + 10 + 312 + 2 * SHORT])
+  assert.equal(t.moved.length, 8)                           // 84, then 490 and every 84 after it, up to 1,000
+})
+
+test('calibration is over as soon as it is asked for, and "start" reads back as 0', () => {
+  const t = setup()
+  t.set(CR2, ON); t.set(CR2, ON | 8); assert.equal(t.get(CR2), ON)
+  t.set(CR2, ON | 4); assert.equal(t.get(CR2), ON)
+  t.set(CR2, ON | SOFTWARE | START); assert.equal(t.get(CR2), ON | SOFTWARE)
+})

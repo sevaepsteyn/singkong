@@ -83,7 +83,8 @@ and [Easypower](https://www.easypowerinc.com/col22/14).
 ## Not from a source
 - The findings about what the firmware does are our own reading of the files, unless a page says otherwise.
 - What the registers of the controller's chip mean, in the [board wiring](controller/reference.md#board-wiring), is general knowledge of the
-  STM32F103 family. Its reference manual (ST's RM0008) was not opened. The same goes for the motion sensor chips named there:
+  STM32F103 family. Its reference manual (ST's RM0008) was not opened. The simulator's models of the chip's timer,
+  converters and transfer controllers are written from memory of it too, and say so. The same goes for the motion sensor chips named there:
   their datasheets were not opened.
 - Some background is general knowledge, not taken from a page we can cite. Examples are the Pylontech message format, the PEC15 check
   used by LTC68xx chips, and how CBC mode works.

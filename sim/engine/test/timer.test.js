@@ -1,0 +1,178 @@
+// Tests for the chip's timers. Expected values are worked out by hand from how such a timer counts (STM32F103 manual, RM0008,
+// from memory): the sums are in the comments. No firmware is needed.
+// Run: node --test sim/engine/test/
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Clock } from '../clock.js'
+import { Timer } from '../timer.js'
+
+const CR1 = 0x00, CR2 = 0x04, DIER = 0x0C, SR = 0x10, EGR = 0x14, CCMR1 = 0x18, CCMR2 = 0x1C, CCER = 0x20, CNT = 0x24, PSC = 0x28, ARR = 0x2C, RCR = 0x30, CCR1 = 0x34, CCR4 = 0x40, BDTR = 0x44
+const BASE = 0x40012C00
+
+// A timer on a clock, with a list of the interrupts it asked for and the triggers it sent
+function setup() {
+  const clock = new Clock(), asked = [], triggers = [], updates = []
+  const timer = new Timer({ clock, system: { request: n => asked.push([clock.now, n]) }, update: 25 })
+  timer.base = BASE
+  timer.trigger = () => triggers.push(clock.now)
+  timer.updated = () => updates.push(clock.now)
+  const set = (offset, value) => timer.write(BASE + offset, 4, value), get = offset => timer.read(BASE + offset, 4)
+  return { clock, timer, asked, triggers, updates, set, get }
+}
+
+// As KingSong sets up the motor timer: up and down to 2,250, an update on every second turn-round
+function motor(t) {
+  t.set(ARR, 2250); t.set(PSC, 0); t.set(RCR, 1); t.set(EGR, 1); t.set(SR, 0)
+  t.set(CR1, 0x121)
+}
+
+test('counting up: an update each time the count passes the top, every (top + 1) x (divider + 1) cycles', () => {
+  const t = setup()
+  t.set(ARR, 999); t.set(PSC, 71); t.set(EGR, 1); t.updates.length = 0
+  t.set(CR1, 1)
+  t.clock.advance(72_000 * 3 + 5)
+  assert.deepEqual(t.updates, [72_000, 144_000, 216_000])
+})
+
+test('the count can be read at any time', () => {
+  const t = setup()
+  t.set(ARR, 999); t.set(PSC, 71); t.set(CR1, 1)
+  t.clock.advance(71); assert.equal(t.get(CNT), 0)
+  t.clock.advance(72); assert.equal(t.get(CNT), 1)
+  t.clock.advance(72 * 999 + 10); assert.equal(t.get(CNT), 999)
+  t.clock.advance(72_000); assert.equal(t.get(CNT), 0)
+})
+
+test('counting up and down: the count goes to the top and back, and every turn-round is an update', () => {
+  const t = setup()
+  t.set(ARR, 2250); t.set(EGR, 1); t.updates.length = 0
+  t.set(CR1, 0x21)
+  for (const [time, count] of [[100, 100], [2250, 2250], [2300, 2200], [4499, 1], [4500, 0], [4600, 100]]) { t.clock.advance(time); assert.equal(t.get(CNT), count, `at ${time}`) }
+  t.clock.advance(9000)
+  assert.deepEqual(t.updates, [2250, 4500, 6750, 9000])
+})
+
+test('with a repeat count of 1 only every second turn-round is an update: 16,000 a second for the motor timer', () => {
+  const t = setup()
+  motor(t); t.updates.length = 0
+  t.clock.advance(72_000_000 / 100)
+  assert.equal(t.updates.length, 160)                       // 720,000 cycles / 4,500
+  assert.deepEqual(t.updates.slice(0, 3), [4500, 9000, 13500])     // in this model at the bottom of the count; see docs/simulator.md
+})
+
+test('an update sets its flag; the interrupt is asked for only when it is switched on', () => {
+  const t = setup()
+  motor(t)
+  t.clock.advance(4500)
+  assert.equal(t.get(SR) & 1, 1)
+  assert.deepEqual(t.asked, [])
+  t.set(SR, 0xFFFF); assert.equal(t.get(SR) & 1, 1)         // writing 1 leaves a flag as it is
+  t.set(SR, 0xFFFE); assert.equal(t.get(SR) & 1, 0)         // writing 0 clears it
+  t.set(DIER, 1)
+  t.clock.advance(9000)
+  assert.deepEqual(t.asked, [[9000, 25]])
+})
+
+test('the trigger output follows the update only when the program chooses that', () => {
+  const t = setup()
+  motor(t)
+  t.clock.advance(4500); assert.deepEqual(t.triggers, [])
+  t.set(CR2, 0x20)
+  t.clock.advance(9000); assert.deepEqual(t.triggers, [9000])
+})
+
+test('stopping the timer freezes the count, and it goes on from there', () => {
+  const t = setup()
+  motor(t)
+  t.clock.advance(1000); t.set(CR1, 0x120)
+  t.clock.advance(5000); assert.equal(t.get(CNT), 1000)
+  assert.equal(t.get(SR) & 1, 0)
+  t.set(CR1, 0x121)
+  t.clock.advance(5100); assert.equal(t.get(CNT), 1100)
+})
+
+test('the "update now" bit puts the count back to 0 and makes an update', () => {
+  const t = setup()
+  motor(t)
+  t.clock.advance(1000); t.set(EGR, 1)
+  assert.deepEqual([t.get(CNT), t.get(SR) & 1, t.get(EGR)], [0, 1, 0])
+  t.clock.advance(1100); assert.equal(t.get(CNT), 100)
+})
+
+test('a new top value counts from the moment it is written', () => {
+  const t = setup()
+  t.set(ARR, 999); t.set(CR1, 1); t.updates.length = 0
+  t.clock.advance(500); t.set(ARR, 599)
+  t.clock.advance(2000)
+  assert.deepEqual(t.updates, [600, 1200, 1800])
+})
+
+test('a PWM output is high for compare / top of the time; the other PWM mode is the reverse', () => {
+  const t = setup()
+  motor(t)
+  t.set(CCMR1, 0x6060); t.set(CCMR2, 0x7060)                // channels 1 to 3 in mode 1, channel 4 in mode 2, no buffering
+  t.set(CCR1, 1125); t.set(CCR1 + 4, 0); t.set(CCR1 + 8, 2250); t.set(CCR4, 2249)
+  assert.deepEqual([1, 2, 3].map(n => t.timer.duty(n)), [0.5, 0, 1])
+  assert.ok(Math.abs(t.timer.duty(4) - 1 / 2250) < 1e-12)
+})
+
+test('a buffered compare value takes effect at the next update', () => {
+  const t = setup()
+  motor(t)
+  t.set(CCMR1, 0x6868); t.set(CCR1, 450)
+  assert.equal(t.timer.duty(1), 0)
+  assert.equal(t.get(CCR1), 450)                            // the program reads back what it wrote
+  t.clock.advance(4500)
+  assert.equal(t.timer.duty(1), 0.2)
+})
+
+test('an output drives its pin only when it is switched on and, on a motor timer, the main output is on', () => {
+  const t = setup()
+  motor(t)
+  assert.equal(t.timer.drives(1), false)
+  t.set(CCER, 0x0001); assert.equal(t.timer.drives(1), false)
+  t.set(BDTR, 0x8000); assert.deepEqual([t.timer.drives(1), t.timer.drives(2)], [true, false])
+})
+
+test('registers keep what was written and are 16 bits wide', () => {
+  const t = setup()
+  t.set(ARR, 0x12345); t.set(BDTR, 0x8D15); t.set(0x08, 0x44)
+  assert.deepEqual([t.get(ARR), t.get(BDTR), t.get(0x08)], [0x2345, 0x8D15, 0x44])
+})
+
+test('a compare output can be watched: its rising edge comes once a period, where the count meets the compare value', () => {
+  // KingSong's channel 4: PWM mode 2 with compare 2,249. The output is high while the count is 2,249 or more: from one count
+  // before the top to one count after it. It rises at cycle 2,249 of every 4,500
+  const t = setup(), edges = []
+  motor(t); t.set(CCMR2, 0x7000); t.set(CCR4, 2249)
+  t.timer.watch(4, () => edges.push(t.clock.now))
+  t.clock.advance(10_000)
+  assert.deepEqual(edges, [2249, 6749])
+})
+
+test('in PWM mode 1 the output rises on the way down, and a new compare value moves the edge', () => {
+  const t = setup(), edges = []
+  motor(t); t.set(CCMR1, 0x0060); t.set(CCR1, 1000)         // high while the count is below 1,000: rises when it comes down to 999
+  t.timer.watch(1, () => edges.push(t.clock.now))
+  t.clock.advance(4200); assert.deepEqual(edges, [4500 - 999])
+  t.set(CCR1, 500)                                          // the count is 300 and the output stays high
+  t.clock.advance(9000); assert.deepEqual(edges, [3501, 9000 - 499])
+})
+
+test('an output that never changes has no edge, and a stopped timer has none', () => {
+  const t = setup(), edges = []
+  motor(t); t.set(CCMR1, 0x0060); t.set(CCR1, 0)
+  t.timer.watch(1, () => edges.push(t.clock.now))
+  t.clock.advance(10_000)
+  t.set(CCR1, 1000); t.set(CR1, 0x120)
+  t.clock.advance(20_000)
+  assert.deepEqual(edges, [])
+})
+
+test('counting up only, mode 2 rises when the count reaches the compare value', () => {
+  const t = setup(), edges = []
+  t.set(ARR, 999); t.set(CCMR1, 0x0070); t.set(CCR1, 250); t.set(CR1, 1)
+  t.timer.watch(1, () => edges.push(t.clock.now))
+  t.clock.advance(2500)
+  assert.deepEqual(edges, [250, 1250, 2250])
+})

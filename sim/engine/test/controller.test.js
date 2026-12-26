@@ -1,4 +1,5 @@
-// KingSong's controller programs started from power-on on the machine. The board set-up they leave must be the one the Python
+// KingSong's controller programs started from power-on on the machine, with plain registers for every part of the chip, as in the
+// probe (test/chip.test.js has the run with the modelled parts). The board set-up they leave must be the one the Python
 // probe found (sim/tests/test_controller.py; explained in docs/controller/reference.md, "Board wiring").
 // Needs the decrypted controller files; the last test needs the Python environment too.
 // Run: node --test sim/engine/test/
@@ -8,7 +9,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { controller, ANSWERS, EFFECTS, BASE } from '../controller.js'
+import { controller, PLAIN_ANSWERS as ANSWERS, EFFECTS, BASE } from '../controller.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..'), FIRMWARE = join(ROOT, 'firmware/controller'), PYTHON = join(ROOT, '.venv/bin/python')
 const files = existsSync(FIRMWARE) ? readdirSync(FIRMWARE).filter(f => f.endsWith('-decrypted.bin')).sort() : []
@@ -21,7 +22,7 @@ const ORDER = [0x40012434, 0x40012430]                      // the first convert
 
 // Start one controller file on the machine and collect the facts the tests look at
 function boot(file) {
-  const sent = [], machine = controller(readFileSync(join(FIRMWARE, file)), { effects: { [SPI_DATA]: value => sent.push(value) } })
+  const sent = [], machine = controller(readFileSync(join(FIRMWARE, file)), { plain: true, effects: { [SPI_DATA]: value => sent.push(value) } })
   const started = process.cpuUsage().user                   // processor time, in microseconds: time spent waiting for other programs does not count
   machine.run(STEPS)
   const seconds = (process.cpuUsage().user - started) / 1e6, word = a => machine.registers.word(a)

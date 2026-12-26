@@ -5,7 +5,7 @@
 // Bit-band, a feature of the Cortex-M3: each bit of the chip's registers and of RAM also has a word address of its own, from
 // 42000000 and 22000000. Reading it gives the bit; writing it changes only that bit, by reading the whole word and writing it back.
 //
-// Also here: Registers, a stand-in for parts of the chip that are not modelled yet.
+// Also here: Part, which the chip's parts are built on, and Registers, a stand-in for parts that are not modelled yet.
 
 const BANDS = [[0x42000000, 0x40000000], [0x22000000, 0x20000000]], BAND_SIZE = 0x02000000
 const h = a => a.toString(16).padStart(8, '0')
@@ -14,18 +14,40 @@ export class Bus {
   before = null                // called ahead of every use: the machine brings the clock up to date there
   memory = null                // where RAM is, for bit-band: something with read32(address) and write32(address, value)
   #parts = []                  // { first, end, part }
+  #rest = []                   // the same, for stand-ins: used only where no part owns the address
 
   // Give the addresses from `first` on, `size` bytes of them, to a part
   add(first, size, part) {
     const end = first + size
     for (const p of this.#parts) if (first < p.end && p.first < end) throw new RangeError(`${h(first)} to ${h(end - 1)} is already taken from ${h(p.first)}`)
     this.#parts.push({ first, end, part })
+    if ('base' in part) part.base = first
   }
 
-  // The part that owns this address, or memory for RAM
-  #owner(address) {
+  // Give a stand-in every address of this range that no part owns
+  rest(first, size, part) { this.#rest.push({ first, end: first + size, part }) }
+
+  // For a part of the chip that moves data by itself, such as a transfer: like read and write, but for flash and RAM as well,
+  // and without before(): the clock is already where it should be
+  fetch(address, size) {
+    address >>>= 0
+    const part = this.#owner(address, true)
+    if (part) return part.read(address, size) >>> 0
+    return size === 4 ? this.memory.read32(address) : size === 2 ? this.memory.read16(address) : this.memory.read8(address)
+  }
+
+  store(address, size, value) {
+    address >>>= 0
+    const part = this.#owner(address, true)
+    if (part) return part.write(address, size, value)
+    if (size === 4) this.memory.write32(address, value); else if (size === 2) this.memory.write16(address, value); else this.memory.write8(address, value)
+  }
+
+  // The part that owns this address, or null for RAM (and for flash too, if asked)
+  #owner(address, flash = false) {
     for (const p of this.#parts) if (address >= p.first && address < p.end) return p.part
-    if (this.memory && address >>> 28 === 2) return null
+    for (const p of this.#rest) if (address >= p.first && address < p.end) return p.part
+    if (this.memory && (address >>> 28 === 2 || (flash && address >>> 28 === 0))) return null
     throw new Error(`nothing at ${h(address)}`)
   }
 
@@ -55,6 +77,23 @@ export class Bus {
     if (!bit) return this.#owner(address).write(address, size, value)
     const word = (this.#word(bit[0]) & ~(1 << bit[1]) | (value & 1) << bit[1]) >>> 0, part = this.#owner(bit[0])
     if (part) part.write(bit[0], 4, word); else this.memory.write32(bit[0], word)
+  }
+}
+
+// What a part of the chip is built on. The program may use a register as a byte, a half or a word; the part sees only whole
+// words, counted from its own first address: get(offset) gives a register's value, and set(offset, value, mask) is a write
+// where `mask` marks the bits written and `value` holds them in place, with 0 elsewhere. The bus fills in `base`
+export class Part {
+  base = 0
+
+  read(address, size) {
+    const value = this.get((address - this.base & ~3) >>> 0) >>> (address & 3) * 8
+    return size === 4 ? value >>> 0 : value & (1 << size * 8) - 1
+  }
+
+  write(address, size, value) {
+    const shift = (address & 3) * 8, mask = (size === 4 ? 0xFFFFFFFF : (1 << size * 8) - 1) << shift >>> 0
+    this.set((address - this.base & ~3) >>> 0, (value << shift & mask) >>> 0, mask)
   }
 }
 
