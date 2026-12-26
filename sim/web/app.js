@@ -1,6 +1,8 @@
 // The page: plays recorded rides in the 3D view, shows readings and charts, and can run a controller program live.
 import { Scene } from './scene.js'
 import { gltf } from './gltf.js'
+import { wheelParts } from './wheel.js'
+import { riderParts } from './rider.js'
 import { Recording } from '../engine/recording.js'
 import { available, bytes, parts } from './firmware.js'
 import { dots, lights } from './screen.js'
@@ -12,6 +14,7 @@ import { Suspension, SPRUNG } from '../engine/suspension.js'
 
 const $ = id => document.getElementById(id)
 const scene = new Scene($('view'))
+scene.show([...wheelParts(), ...riderParts()])
 const DEGREES = 180 / Math.PI
 
 let recording = null             // the ride being played
@@ -202,7 +205,7 @@ $('scrub').addEventListener('input', e => { if (recording) { time = e.target.val
 $('rate').addEventListener('click', () => { rate = rate === 1 ? 0.25 : rate === 0.25 ? 2 : 1; $('rate').textContent = `${rate}×` })
 $('export').addEventListener('click', () => {
   const link = document.createElement('a')
-  link.href = URL.createObjectURL(new Blob([JSON.stringify(gltf())], { type: 'model/gltf+json' })); link.download = 'wheel-and-rider.gltf'; link.click()
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(gltf({}, [...wheelParts(), ...riderParts()]))], { type: 'model/gltf+json' })); link.download = 'wheel-and-rider.gltf'; link.click()
 })
 
 // ---- riding it yourself --------------------------------------------------------------------------------------------------

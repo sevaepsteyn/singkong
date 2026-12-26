@@ -4,9 +4,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { box, cylinder, ring, limb, ball } from '../shapes.js'
 import { apply, chain, translate, turnX, turnY, turnZ, multiply, identity, lookAt, perspective } from '../matrix.js'
-import { parts, pose, RADIUS } from '../model.js'
+import { pose, RADIUS } from '../model.js'
+import { wheelParts } from '../wheel.js'
+import { riderParts } from '../rider.js'
 import { gltf } from '../gltf.js'
 
+const parts = () => [...wheelParts(), ...riderParts()]
 const near = (a, b, by = 1e-6) => assert.ok(Math.abs(a - b) <= by, `${a}, expected ${b}`)
 const nearAll = (a, b, by = 1e-6) => a.forEach((x, i) => near(x, b[i], by))
 const bounds = shape => { const low = [1e9, 1e9, 1e9], high = [-1e9, -1e9, -1e9]; shape.positions.forEach((x, i) => { low[i % 3] = Math.min(low[i % 3], x); high[i % 3] = Math.max(high[i % 3], x) }); return [low, high] }
@@ -57,6 +60,16 @@ test('the model is a tyre of the program\'s radius, a shell and a rider, each pa
   for (const p of list) { assert.equal(p.colour.length, 3, p.name); assert.equal(p.place.length, 16, p.name) }
 })
 
+test('the wheel and the rider are two lists: no part of one is in the other, and both can be saved alone', () => {
+  const wheel = wheelParts(), rider = riderParts()
+  assert.deepEqual([...new Set(wheel.map(p => p.group))].sort(), ['fork', 'shell', 'wheel'])
+  assert.deepEqual([...new Set(rider.map(p => p.group))], ['rider'])
+  for (const name of ['tyre', 'left pedal', 'display', 'headlight']) assert.ok(wheel.some(p => p.name === name) && !rider.some(p => p.name === name), name)
+  for (const name of ['helmet', 'left shoe', 'chest']) assert.ok(rider.some(p => p.name === name) && !wheel.some(p => p.name === name), name)
+  for (const list of [wheel, rider]) { const file = gltf({}, list); assert.equal(file.nodes.length, list.length); assert.deepEqual(file.nodes.map(n => n.name), list.map(p => p.name)) }
+  assert.equal(gltf().nodes.length, 0)
+})
+
 test('standing still and upright the tyre touches the ground and the top of the rider\'s helmet is about 1.9 m up', () => {
   const at = pose(), list = parts()
   nearAll(apply(at.wheel, [0, -RADIUS, 0]), [0, 0, 0])
@@ -81,7 +94,7 @@ test('leaning to the right turns about the point where the tyre touches the grou
 })
 
 test('the glTF file is whole: version 2.0, one node for each part, and every list of numbers inside the buffer', () => {
-  const file = JSON.parse(JSON.stringify(gltf({ pitch: 0.1 }))), list = parts()
+  const file = JSON.parse(JSON.stringify(gltf({ pitch: 0.1 }, parts()))), list = parts()
   assert.equal(file.asset.version, '2.0'); assert.equal(file.nodes.length, list.length); assert.equal(file.scenes[0].nodes.length, list.length)
   const bytes = Buffer.from(file.buffers[0].uri.split(',')[1], 'base64')
   assert.equal(bytes.length, file.buffers[0].byteLength)

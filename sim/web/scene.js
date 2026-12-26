@@ -2,7 +2,7 @@
 // lights and display, a soft shadow.
 // Our own small renderer, no library. Axes: x forward, y up, z to the rider's right.
 
-import { parts, pose, RADIUS, DISPLAY } from './model.js'
+import { pose, RADIUS, DISPLAY } from './model.js'
 import { sky } from './sky.js'
 import { box } from './shapes.js'
 import { chain, multiply, translate, scale, perspective, lookAt } from './matrix.js'
@@ -109,11 +109,17 @@ export class Scene {
     this.solid = program(gl, SOLID_VERTEX, SOLID_FRAGMENT, ['model', 'camera', 'colour', 'eye', 'glow', 'sun', 'sunLight', 'low', 'high', 'haze'], ['position', 'normal'])
     this.world = program(gl, WORLD_VERTEX, '#extension GL_OES_standard_derivatives : enable\n' + WORLD_FRAGMENT, ['eye', 'right', 'up', 'ahead', 'lens', 'shadow', 'time', 'sun', 'sunLight', 'haze', 'mid', 'zenith', 'stars', 'ground', 'lamp', 'beam'], ['corner'])
     this.sheet = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.sheet); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
-    this.parts = parts().map(part => ({ ...part, ...this.#load(part.shape) }))
+    this.parts = []
     this.post = { colour: [0.98, 0.45, 0.2], ...this.#load(box(0.06, 0.9, 0.06)) }
     this.dot = { colour: [1, 1, 1], ...this.#load(box(DISPLAY[2] * 0.8, 0.002, DISPLAY[2] * 0.8)) }
     this.bump = { colour: [0.98, 0.45, 0.2], ...this.#load(box(0.5, 0.05, 6.2)) }
     this.lamp = { colour: [1, 0.9, 0.7], ...this.#load(box(0.1, 0.1, 0.1)) }
+  }
+
+  // Draw these parts (wheel.js, rider.js) from now on, in place of the ones shown before
+  show(list) {
+    for (const old of this.parts) for (const name of ['positions', 'normals', 'indices']) this.gl.deleteBuffer(old[name])
+    this.parts = list.map(part => ({ ...part, ...this.#load(part.shape) }))
   }
 
   // Put a shape's numbers on the graphics card

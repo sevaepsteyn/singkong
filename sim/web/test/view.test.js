@@ -7,9 +7,12 @@ import { sky } from '../sky.js'
 import { Meter } from '../meter.js'
 import { History } from '../history.js'
 import { spoken, Heard } from '../sound.js'
-import { parts, pose, RADIUS } from '../model.js'
+import { pose, RADIUS } from '../model.js'
+import { wheelParts } from '../wheel.js'
+import { riderParts } from '../rider.js'
 import { apply, multiply } from '../matrix.js'
 
+const parts = () => [...wheelParts(), ...riderParts()]
 const near = (a, b, by = 1e-6) => assert.ok(Math.abs(a - b) <= by, `${a}, expected ${b}`)
 const RIDING = { screen: 3, kmh: 25, amps: 7, volts: 79, error: 0, battery: [80, 60], percent: true, charging: false, page: 0, voice: 0,
   braking: false, turning: [false, false], alarm: false, padlock: false, stop: false, warning: false, lightsOff: false, miles: false }

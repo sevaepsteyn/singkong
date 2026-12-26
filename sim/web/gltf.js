@@ -1,8 +1,8 @@
-// Saves the wheel and rider as a glTF 2.0 file, so that the model can be opened in other 3D programs and pages.
+// Saves a list of parts (the wheel, the rider or both) as a glTF 2.0 file, so that the model can be opened in other 3D programs and pages.
 // The format is the Khronos Group's open standard. It is written here from memory of that standard, which was not opened;
 // the file was not tried in another program. Everything is put in one text file.
 
-import { parts, pose } from './model.js'
+import { pose } from './model.js'
 import { multiply } from './matrix.js'
 
 // Bytes as base64 text, in Node and in the browser alike
@@ -12,9 +12,9 @@ function base64(bytes) {
   return btoa(text)
 }
 
-// The model in a pose (see model.js) as a glTF document: a plain object, ready for JSON.stringify
-export function gltf(state = {}) {
-  const groups = pose(state), list = parts(), chunks = [], views = [], accessors = [], materials = [], meshes = [], nodes = []
+// A list of parts in a pose (see model.js) as a glTF document: a plain object, ready for JSON.stringify
+export function gltf(state = {}, list = []) {
+  const groups = pose(state), chunks = [], views = [], accessors = [], materials = [], meshes = [], nodes = []
   let offset = 0
   // put an array into the buffer, on a 4-byte boundary, and describe it
   const store = (array, target, describe) => {
