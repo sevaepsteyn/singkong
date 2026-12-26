@@ -7,6 +7,7 @@ Larger work is done on branches, each in its own worktree with its own `PROGRESS
 |---|---|---|---|
 | `rename-app` | `worktrees/rename-app` | Move `app/` to `software/android/softtuner/` | Done and up to date with main at `dd8cec2`. **Parked by the owner**: not important now. Its full verify is owed (a complete run, as the move changes every check's record). After a merge, move the ignored files in the main folder by hand (see its `PROGRESS.md`) |
 | `real-parts` | `worktrees/real-parts` | Running KingSong's battery and display programs in the simulator | Display in the boot probe, decoders and chip parts done. The stages that change the engine's core can start now that main carries `sim-performance` |
+| `architecture` | `worktrees/architecture` | A panel in the 3D view that shows the simulated parts, the links between them, and which paths are active | An agent is building it |
 | `firmware-bugs` | `worktrees/firmware-bugs` | Faults in the controller's program, checked in the emulator and the simulator | Findings committed. **Left out of every merge for now, by the owner's word** |
 
 Next to merge: `real-parts`, stage by stage, each after a full `verify.py` pass, one heavy run at a time. After each merge
