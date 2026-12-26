@@ -1,17 +1,19 @@
-# Progress: main
+# Progress: second-opinion
 
-Larger work is done on branches, each in its own worktree with its own `PROGRESS.md`: see [AGENTS.md](AGENTS.md#worktrees-and-progress).
+## Goal
+A second opinion on the simulator's interrupt rules, from other people's emulators, and notes on Unicorn's fault with hooks.
 
-## Branches in progress
-| Branch | Worktree | What it is for |
-|---|---|---|
-| `firmware-bugs` | `worktrees/firmware-bugs` | Faults in the controller's program, checked in the emulator and the simulator |
-| `3d-models` | `worktrees/3d-models` | Better 3D models, the wheel apart from the rider, a choice of riders with height and weight |
-| `real-parts` | `worktrees/real-parts` | Running KingSong's battery and display programs in the simulator |
-| `web-performance` | `worktrees/web-performance` | Speed of the 3D view |
-| `sim-performance` | `.claude/worktrees/agent-a6c03e61a189180d3` | Speed of the simulator |
+## Where it stands
+This work was done by another session in the main folder and left there uncommitted. It was moved here on 2026-12-26, as it
+was, so that main holds only committed work. Nobody finished or reviewed it after the move.
 
-The last four rows were written from the branch names and commits, not by the agents working on them. Each should correct its own row.
+- **Done:** eleven small programs run on rp2040js 1.4.3 and saved (`sim/rp2040js_reference.mjs`, `sim/engine/test/rp2040js.json`);
+  `sim/engine/test/rp2040js.test.js` runs them on our machine and passed here on 2026-12-26. Docs: the section "A second opinion on
+  the interrupt rules" and "Other emulators" in `docs/simulator.md`, sources [33] to [38], a row in `docs/tools.md`, a new test in
+  `sim/tests/test_probe.py`, and a paragraph on beeps in `docs/controller/tilt-back.md`.
+- **Not checked:** `tools/verify.py` was not run on this branch. `sim/tests/test_probe.py` was not run after the move.
+- **Open:** two gaps in our machine that this work found and did not fix: a part that still holds its interrupt line up is
+  not asked again, and a supervisor call while interrupts are masked runs its handler.
 
-## On main itself
-Not recorded yet. Whoever works here should fill this in.
+## Next
+Run `tools/verify.py`, read the docs once more, and merge into main if it passes.
