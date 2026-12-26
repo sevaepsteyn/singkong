@@ -59,12 +59,12 @@ class DisplayProbe(Probe):
         for timer in TIMERS: effects[timer] = lambda p, v, timer=timer: self.timer_set(timer)
         for channel in STRIPS: effects[TRANSFERS + 20 * (channel - 1)] = lambda p, v, channel=channel: self.strip_set(channel)
         super().__init__(image, BASE, ANSWERS, effects, START)
-        self.story, self.events, self.added, self.running, self.sending = story, [], 0, set(), set()
+        self.story, self.waiting, self.added, self.running, self.sending = story, [], 0, set(), set()
         self.pulses, self.rounds, self.replies, self.messages, self.dropped = {}, {}, [], 0, 0
         self.after(MESSAGE_EVERY, self.message)
 
     # Run this when the probe's clock has gone on by so many cycles
-    def after(self, cycles, run): self.added += 1; heapq.heappush(self.events, (self.cycles() + cycles, self.added, run))
+    def after(self, cycles, run): self.added += 1; heapq.heappush(self.waiting, (self.cycles() + cycles, self.added, run))
 
     # Ask for a chip interrupt, if the program has switched it on
     def ask(self, irq):
@@ -136,7 +136,7 @@ class DisplayProbe(Probe):
 
     # Before each block of code: do what has come due outside the program
     def block(self, u, address, size, _):
-        while self.events and self.events[0][0] <= self.cycles(): heapq.heappop(self.events)[2]()
+        while self.waiting and self.waiting[0][0] <= self.cycles(): heapq.heappop(self.waiting)[2]()
         super().block(u, address, size, _)
 
 
