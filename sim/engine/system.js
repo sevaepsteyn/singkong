@@ -66,6 +66,17 @@ export class System {
     return (this.#priority[best] & this.#group) < running ? best : 0
   }
 
+  // Would the most urgent request end a "wait for interrupt"? As next(), but the mask that holds back every interrupt
+  // (PRIMASK) does not count: the processor wakes and goes on without starting the handler (ARMv7-M manual, B1.5.19)
+  wakes() {
+    if (this.#waiting === 0) return false
+    const core = this.core, best = this.#best()
+    if (best === 0) return false
+    let running = this.#running
+    if (core.basepri && (core.basepri & this.#group) < running) running = core.basepri & this.#group
+    return (this.#priority[best] & this.#group) < running
+  }
+
   // The processor started the handler of interrupt n
   entered(n) { this.#pend(n, 0); this.#active[n] = 1; this.core.attention = true; if (n > this.#top) this.#top = n }
 
