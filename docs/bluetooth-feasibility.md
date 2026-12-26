@@ -1,7 +1,8 @@
 # Could the simulated wheel speak real Bluetooth?
 
-A study, not a plan that was carried out: could a phone app connect to the [simulator](simulator.md) as if it were an S16 Pro?
-Nothing was built. No Bluetooth was used, nothing was installed, and KingSong's servers were not contacted.
+A study: could a phone app connect to the [simulator](simulator.md) as if it were an S16 Pro? Sections 1 to 5 were written
+before anything was built. Since then [a first helper program](#6-the-first-experiment-a-helper-that-replays-a-recording) exists.
+It was started once on this Mac; no phone has connected to it yet. Nothing was installed, and KingSong's servers were not contacted.
 
 **In short: yes, it looks feasible, but not from the web page alone.** A web page cannot be a Bluetooth device. A small helper
 program on the Mac, or a small radio board, has to be the radio. The simulator already has the other half: KingSong's program
@@ -128,11 +129,10 @@ WebSocket, and a worker can open one too (general knowledge).
   question (`BC 01 00 00 13 00`), or ignore it; the status messages do not depend on it (run).
 
 ## 5. Recommendation
-1. **Smallest experiment (a day or less).** A helper in Swift, about a hundred lines, that advertises `KSN-S16P-SIM` with
-   `FFE0` and `FFE1`, answers `9B` and `63` from a recording, and repeats recorded status messages. `sim/bluetooth_line.mjs`
-   already produces such messages. Look at it first with a general Bluetooth scanner app on the phone: that shows the name, the
-   address and the full list of services a Mac presents, which settles the questions above with no wheel app involved. Then try
-   a wheel app and see whether it shows a speed.
+1. **Smallest experiment.** A helper in Swift that advertises `KSN-S16P-SIM` with `FFE0` and `FFE1`, answers `9B` and `63`
+   from a recording, and repeats recorded status messages. **Built: see [section 6](#6-the-first-experiment-a-helper-that-replays-a-recording).**
+   Look at it first with a general Bluetooth scanner app on the phone: that shows the name and the full list of services a Mac
+   presents, which settles the questions above with no wheel app involved. Then try a wheel app and see whether it shows a speed.
 2. **If an app accepts it:** way b (Node, live simulator), then way a (the page's worker).
 3. **If the Mac's extra services or name spoil it:** way c, an ESP32, which can present exactly what a module does.
 
@@ -144,10 +144,92 @@ WebSocket, and a worker can open one too (general knowledge).
 - Installing anything: not needed for the Swift helper; needed for bless, bleno, Bumble or an ESP32 toolchain. Buying a board for way c.
 - Adding the helper to the repository, and whether the simulator's page should offer it.
 
+## 6. The first experiment: a helper that replays a recording
+The owner approved this step. It is in `sim/bluetooth/`:
+
+| File | What it is |
+|---|---|
+| `record.mjs` | Runs controller 2.55 in the simulator with the motor, battery and rider models, and writes what the program sent to the phone during a 14 s ride to `recording.json` |
+| `recording.json` | That recording: the answers to `9B` (model) and `63` (serial number), and 168 status messages with their times. The rider leans 4° forward for six seconds, then back; message `A9` shows up to 14.8 km/h. Simulated, with a made-up serial number; nothing is from a wheel |
+| `Replay.swift` | The logic without the radio: what to answer, which recorded message is due when, cutting long messages into pieces of 20 bytes, and a queue for when the radio is full |
+| `test/main.swift` | 47 checks of that logic and of the recording's shape. No radio |
+| `helper/main.swift` | The Bluetooth device, with Apple's CoreBluetooth. It logs every step and every write from the phone |
+| `run.sh` | Builds, tests and starts it with the Swift that comes with macOS |
+
+**It behaves as controller 2.55 did in the simulator:** silent until the phone sends the model request, then the status messages
+without further asking. With `--unasked` it starts them as soon as a phone switches notifications on, for an app that waits for the
+wheel to speak first. It answers only `9B` and `63`; any other command is logged and gets no answer. It does not run the
+simulator: the ride repeats every 14 s whatever the phone sends.
+
+**What was run, on this Mac (macOS 26.7, Swift 6.3.3):**
+- The tests pass: `sim/bluetooth/run.sh test`, 47 of 47. They were written before the logic.
+- The helper was started once for 15 seconds. Its log: Bluetooth on after 3.5 s, service published, "Advertising as
+  KSN-S16P-SIM", stopped by itself, 0 bytes sent. So macOS accepted the service and the advertising request without an error.
+- macOS's answer to "may this program use Bluetooth" went from "not asked yet" to "allowed" in those 3.5 s. Whether a prompt
+  was shown and answered, or the program that started the helper already had leave, could not be seen from here.
+- **Not checked: whether anything is really on the air.** No phone or other device looked for it or connected, so no write,
+  no notification and no real packet size were seen. A Mac cannot see its own advertising.
+
+### Steps for the owner, with an iPhone
+**On the Mac**
+1. Bluetooth on. In a terminal, in this folder: `sim/bluetooth/run.sh start`. If macOS asks whether the terminal may use
+   Bluetooth, allow it; if it was refused before, the helper says where to change that.
+2. Wait for the line `Advertising as "KSN-S16P-SIM" ...`. Leave it running and keep the log in view. Ctrl-C stops it and takes
+   the service away again.
+
+**On the iPhone, first a general scanner.** nRF Connect for Mobile (Nordic Semiconductor) or LightBlue (Punch Through); both are
+free in the App Store (seen in search summaries of their store pages only). Neither is a wheel app.
+1. Scan. **Look for `KSN-S16P-SIM`.** Note the name shown, and whether service `FFE0` is listed in the advertising data. If the
+   name is missing, look for this Mac's own name: see "What iOS hides" below.
+2. Connect. **Write down every service shown, and the entries of each.** That list is what decides whether WheelLog's kind
+   of exact match could ever work against a Mac. `FFE0` should hold one characteristic, `FFE1`, with read, write, write
+   without response and notify.
+3. Switch notifications on for `FFE1`. The helper's log should say `A phone switched notifications on ... takes up to N bytes`.
+   Note N. Nothing should arrive yet.
+4. Write these 20 bytes to `FFE1` as hex: `AA5500000000000000000000000000009B145A5A`. The log should show the write as
+   `command 9B`. The first notification should be `AA 55 4B 53 2D 53 31 36 50 2D 30 32 35 35 00 00 BB 14 31 FD`
+   (the text `KS-S16P-0255`). **After it, about ten notifications a second should keep coming**, each 20 bytes; the long
+   battery pages come as several pieces.
+5. Write `AA55000000000000000000000000000063145A5A`: one more notification, with the serial number
+   `KSSE6100000000001` in it.
+6. The log prints the bytes sent every five seconds, and how many pieces wait. A waiting count that keeps growing means the
+   radio cannot keep up.
+
+**Then a third-party wheel app.** How each picks out a wheel, as far as its code was read (on GitHub, not run):
+
+| App | For iPhone | How it finds a KingSong wheel | For this test |
+|---|---|---|---|
+| EUC Planet [9] | A beta through Apple's TestFlight, by invitation link; iOS 15 or newer | Its scan list shows only names it knows: for KingSong `KS-`, `KS ` or `KingSong` at the start. **`KSN-` is not among them**; a "show all" switch lists everything. Once connected, a device with service `FFE0` (and without two other services) is treated as KingSong whatever its name. It sends the model request itself, then a small command about once a second | Start the helper with `--name KS-S16P-SIM`, or use "show all" |
+| FreeWheel [13] | No store version found: built from its source with Xcode | Its code came from WheelLog. It first tries WheelLog's exact lists of services; if none fits it goes by the name, and a name that starts `KS` is KingSong. It takes the name iOS gives, which may be the Mac's own | Either name. Needs Xcode and an Apple developer set-up on the owner's side |
+| DarknessBot | In the App Store (search summary only); lists the S16 among its wheels | Not known: its code is not public | Try both names |
+
+- **What should appear:** model KS-S16P, version 2.55, about 79.5 V, a speed that rises to about 15 km/h and falls again,
+  every 14 seconds. If the app connects and stays empty, start the helper with `--unasked` and try again.
+- These apps may use the network for their own purposes (maps, accounts). That was not checked.
+
+**KingSong's own app: only with the phone offline.** Aeroplane mode on, then Bluetooth back on, Wi-Fi and mobile data off, and
+not logged in. Otherwise it would report this made-up wheel, and where the phone is, to KingSong (section 1). That was read in
+the Android versions; **KingSong's iPhone app was not read at all**, so what it sends, and whether it works offline, is not
+known. The safest choice is not to use it for this test.
+
+**What iOS hides, and why it matters here**
+- **No address.** An iPhone app never sees a Bluetooth address, only an identifier that iOS makes up for each device [15]. So
+  this test cannot show which address a Mac presents, or whether an app checks one. That needs an Android phone.
+- **Two names.** A device has the name it advertises and the name in its own data. If iOS knows both, an app is given the
+  second [14]. For a Mac that is likely the computer's name, not `KSN-S16P-SIM`; an iPhone that has met this Mac before may
+  show it from the start. An app that goes by the name could then miss the wheel. What really happens is for this test to show.
+- **iOS remembers** a device's name and its list of services. After a change to the helper, switch Bluetooth off and on
+  on the iPhone, or the old ones may be shown (general knowledge; a search summary of the nRF Connect store page says the same of that app).
+
+**What to report back:** the name before and after connecting, the full list of services, N, whether the notifications
+kept coming, and what each wheel app did. With that, "What a Mac presents to a phone" below can be answered.
+
 ## How to repeat
-`node sim/bluetooth_line.mjs` runs 2.55 in the simulator, prints what section 1 reports, and exits with 1 if it differs. It
-needs the decrypted controller file and takes about four minutes. It is not yet part of `verify.py`: full runs were on hold when
-this was written.
+- `node sim/bluetooth_line.mjs` runs 2.55 in the simulator, prints what section 1 reports, and exits with 1 if it differs. It
+  needs the decrypted controller file and takes about four minutes.
+- `node sim/bluetooth/record.mjs` makes the recording again (needs the same file; under a minute).
+- `sim/bluetooth/run.sh test` builds and runs the helper's tests. No radio, no controller file.
+- None of these is part of `verify.py` yet: full runs were on hold when this was written.
 
 ## Not known
 - Which Bluetooth module the S16 Pro has, what it answers to `BC ... 13`, what it adds to the name, and what `AT+ULKTE` is for.
@@ -155,8 +237,12 @@ this was written.
   unasked. The module may send something when a phone connects. A helper can simply send `9B` itself.
 - The full list of services and their entries on a real S16 Pro, and its advertising data. WheelLog's three lists are for
   KingSong wheels in general.
-- What a Mac presents to a phone: its address, extra services, and the name after connecting.
+- What a Mac presents to a phone: its address, extra services, and the name after connecting. The helper exists; the owner's
+  test with an iPhone (section 6) should give the services and the name. The address needs an Android phone.
+- Whether the helper's advertising is really on the air, and whether it keeps up with ten notifications a second.
+- What KingSong's iPhone app does. Only the Android versions were read.
 - How EUC World, DarknessBot and KingSong's newer app pick out a wheel when scanning, and whether any of them checks the address.
+  EUC Planet and FreeWheel were read: see section 6.
 - Whether any app gives up when messages come more slowly than on a real wheel.
 - Whether a real wheel's Bluetooth link keeps strangers out (also open in [updates.md](updates.md)).
 - How the real module cuts the long battery pages into packets.
@@ -181,3 +267,8 @@ this page's; the second number is the one in [sources.md](sources.md). All were 
 - [10] [Bumble](https://github.com/google/bumble) ([50])
 - [11] [startAdvertising(_:)](https://developer.apple.com/documentation/corebluetooth/cbperipheralmanager/startadvertising(_:)), Apple ([45])
 - [12] [CBPeripheralManager](https://developer.apple.com/documentation/corebluetooth/cbperipheralmanager), Apple ([46])
+- [13] [FreeWheel](https://github.com/nathan234/FreeWheel): `WheelTypeDetector.kt`, `BleManager.ios.kt`, and its front page ([6])
+- [14] [CBPeripheral, name](https://developer.apple.com/documentation/corebluetooth/cbperipheral/name), Apple ([52])
+- [15] [CBPeer, identifier](https://developer.apple.com/documentation/corebluetooth/cbpeer/identifier), Apple ([53])
+
+For [9], the code was read as well as the protocol page: `WheelNames.kt`, `CompositeWheelAdapter.kt`, `KingsongAdapter.kt` and `IosScanPorts.kt`.

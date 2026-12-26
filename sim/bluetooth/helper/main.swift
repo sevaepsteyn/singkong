@@ -88,7 +88,7 @@ final class Wheel: NSObject, CBPeripheralManagerDelegate {
     func peripheralManagerDidStartAdvertising(_ peripheral: CBPeripheralManager, error: Error?) {
         if let error { say("could not advertise: \(error.localizedDescription)"); exit(5) }
         say("Advertising as \"\(name)\" with service FFE0, characteristic FFE1 (read, write, write without response, notify)")
-        say("Status messages start \(unasked ? "when a phone switches notifications on" : "when a phone sends the model request (9B), as on the controller")). Ctrl-C stops")
+        say("Status messages start \(unasked ? "when a phone switches notifications on" : "when a phone sends the model request (9B), as on the controller"). Ctrl-C stops")
     }
 
     // A phone switched notifications on

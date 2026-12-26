@@ -6,36 +6,39 @@ This file is about the branch `bluetooth` only (worktree `worktrees/bluetooth`).
 A feasibility study, not an implementation: could the simulated wheel speak real Bluetooth, so that a real phone app
 (KingSong's own, or WheelLog, EUC World, DarknessBot) connects to it as if it were a wheel?
 
-## Being done now (2026-12-26 14:31)
-The owner approved the first experiment ("start the swift helper") and has an iPhone to test from. Building it in
-`sim/bluetooth/`: a recording of the wheel's messages made by the simulator, the replay logic with its test (no radio needed),
-then the Swift helper that advertises `KSN-S16P-SIM` with `FFE0`/`FFE1`. Then: build it, start it once to see that it
-advertises, stop it, and write the owner's steps for an iPhone.
+## Being done now (2026-12-26 14:39)
+Nothing. The helper is built and waits for the owner's test with an iPhone: the steps are in
+[docs/bluetooth-feasibility.md](docs/bluetooth-feasibility.md#6-the-first-experiment-a-helper-that-replays-a-recording).
+The helper is not running.
 
 ## Done
-- The page: [docs/bluetooth-feasibility.md](docs/bluetooth-feasibility.md), commit `14f717d`. Answer: feasible, but not from the
-  web page alone; a helper program on the Mac or a radio board must be the radio.
+- The study: `docs/bluetooth-feasibility.md`, sections 1 to 5. Answer: feasible, but not from the web page alone.
 - Found on the way, and written into `docs/controller/reference.md`: controller 2.55 asks a separate Bluetooth module for its
-  name and sets it to `KSN-S16P-`.
-- `sim/bluetooth_line.mjs` repeats the simulator runs and checks them against the page. Last run: passed, 2026-12-26 14:23.
-- Sources 41 to 51 in `docs/sources.md`; a link in the README; a row in `docs/tools.md`.
-- The document-link check (`verify.doc_links()`) gives no broken links.
+  name and sets it to `KSN-S16P-`. `sim/bluetooth_line.mjs` repeats those runs.
+- The first experiment, approved by the owner, in `sim/bluetooth/`: `record.mjs` and `recording.json` (a 14 s simulated ride's
+  messages), `Replay.swift` with 47 checks in `test/main.swift` (written first), `helper/main.swift` (the Bluetooth device),
+  `run.sh`. Section 6 of the page has what was run and the owner's steps.
+- Run on this Mac: tests 47 of 47; the helper started once for 15 s, published `FFE0`, said "Advertising as KSN-S16P-SIM",
+  and stopped by itself. macOS's permission went from "not asked yet" to "allowed" during that start; I answered no prompt.
+- Sources 41 to 53; README link; rows in `docs/tools.md`; the document-link check gives no broken links.
 
-## Next (each needs the owner's word first: see the page, section 5)
-1. The smallest experiment: a Swift helper that advertises `KSN-S16P-SIM` with `FFE0`/`FFE1` and replays recorded messages;
-   look at it with a Bluetooth scanner app, then a wheel app.
-2. If an app accepts it: the live simulator in Node behind the helper, then the page's worker.
+## Next
+1. The owner's test with an iPhone (section 6): a scanner app first, then a wheel app. Report the name seen, the full list of
+   services, the packet size in the helper's log, and what each app did.
+2. If an app accepts it: the live simulator in Node behind the helper (a WebSocket), then the page's worker.
 3. If a Mac does not pass as a wheel: an ESP32 as the radio.
 
 ## Open or not checked
 - `tools/verify.py` and the whole engine test folder were NOT run on this branch: full runs were on hold. Only the link check
   and `sim/bluetooth_line.mjs` were run. The branch adds no engine code and changes no test.
 - `sim/bluetooth_line.mjs` is not in `verify.py` yet (about four minutes; `verify.py` is being reworked on another branch).
-- Source numbers 41 to 51 may clash with numbers taken on other branches; renumber at merge if so.
-- No Bluetooth was used, nothing was installed, KingSong's servers were not contacted.
+- Source numbers 41 to 53 may clash with numbers taken on other branches; renumber at merge if so.
+- No phone has connected to the helper: whether it is really on the air, and everything a phone would show, is unchecked.
+- Nothing was installed, KingSong's servers were not contacted.
 - The "Not known" list on the page.
 
 ## Where things are
+- `sim/bluetooth/` (`run.sh test`, `run.sh start`; the built program goes to `sim/bluetooth/build/`, ignored by git).
 - `docs/bluetooth-feasibility.md`, `sim/bluetooth_line.mjs`, `docs/sources.md` ("Bluetooth, for the feasibility study").
 - One ignored file was copied in from the main folder to run the script: `firmware/controller/KS-S16Pt_v255-decrypted.bin`.
 - Not pushed, not merged.

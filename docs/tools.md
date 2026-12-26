@@ -49,6 +49,8 @@ no hashes, so for a new file the manifest records the hash of what was downloade
 | Take the stand-in battery pack's and display's reference replies from KingSong's battery and display programs again (only if those tools change; `--check` compares without writing) | `.venv/bin/python -m sim.pack_frames`, `.venv/bin/python -m sim.display_frames` |
 | Record rides for the 3D view (three rides of 2.55 are kept in `sim/web/rides/`) | `node sim/record.mjs 255` |
 | What the controller puts on its Bluetooth line, with and without a module and a phone: see [bluetooth-feasibility.md](bluetooth-feasibility.md). About four minutes; not part of `verify.py` | `node sim/bluetooth_line.mjs` |
+| The Bluetooth helper for a simulated wheel: its tests (no radio); start it advertising (the owner's step, see [bluetooth-feasibility.md](bluetooth-feasibility.md#6-the-first-experiment-a-helper-that-replays-a-recording)) | `sim/bluetooth/run.sh test`; `sim/bluetooth/run.sh start` |
+| Record the messages the helper replays (kept in `sim/bluetooth/recording.json`) | `node sim/bluetooth/record.mjs` |
 | Open the 3D view | In the top folder: `python3 -m http.server 8000 --bind 127.0.0.1`, then open `http://localhost:8000/sim/web/`. Served from there, the page offers the decrypted controller files it finds in `firmware/controller/` for a live ride |
 | Only start all 20 versions on the JavaScript machine and compare with the probe | `node --test sim/engine/test/controller.test.js` |
 | Record a version's start for the JavaScript core to repeat, then repeat it | `.venv/bin/python -m sim.trace 2.55 20000000 /tmp/t.jsonl`, then `node sim/engine/lockstep.js firmware/controller/KS-S16Pt_v255-decrypted.bin /tmp/t.jsonl` |
