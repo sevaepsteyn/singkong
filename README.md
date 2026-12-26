@@ -130,7 +130,7 @@ rides. Details and limits: [simulator.md](docs/simulator.md#recordings-and-the-3
 | **KingSong's app:** error texts, Bluetooth messages, what it sends to KingSong | [app.md](docs/app.md) |
 | Rebuilding the firmware from source | [rebuilding.md](docs/rebuilding.md) |
 | Simulator: KingSong's controller program riding a simulated wheel, with a 3D view | [simulator.md](docs/simulator.md) |
-| Could the simulated wheel speak real Bluetooth to a phone app? A study | [bluetooth-feasibility.md](docs/bluetooth-feasibility.md) |
+| A simulated wheel that a phone app can connect to over Bluetooth: the study, the helper, and what KingSong's iPhone app wrote to it | [bluetooth-feasibility.md](docs/bluetooth-feasibility.md) |
 | **Tools,** and where the files came from | [tools.md](docs/tools.md) |
 | **Sources and credits** | [sources.md](docs/sources.md) |
 

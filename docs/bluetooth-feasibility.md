@@ -1,14 +1,22 @@
 # Could the simulated wheel speak real Bluetooth?
 
-A study: could a phone app connect to the [simulator](simulator.md) as if it were an S16 Pro? Sections 1 to 5 were written
-before anything was built. Since then [a first helper program](#6-the-first-experiment-a-helper-that-replays-a-recording) exists.
-It was started once on this Mac; no phone has connected to it yet. Nothing was installed, and KingSong's servers were not contacted.
+A study, and what came of it: could a phone app connect to the [simulator](simulator.md) as if it were an S16 Pro? Sections 1
+to 5 were written before anything was built. Since then:
 
-**In short: yes, it looks feasible, but not from the web page alone.** A web page cannot be a Bluetooth device. A small helper
+- [A helper program](#6-the-first-experiment-a-helper-that-replays-a-recording) makes this Mac a Bluetooth device and replays a recording.
+- **KingSong's own iPhone app found it, connected, and showed the recorded ride** (2026-12-26, the owner's test:
+  [section 7](#7-the-owners-test-with-kingsongs-iphone-app)).
+- [The live simulator now runs behind the helper](#8-the-live-simulator-behind-the-helper): the phone talks to KingSong's
+  controller program itself. No phone has connected to that version yet.
+
+Nothing was installed, and nothing in this project contacted KingSong's servers. The phone in the owner's test was online, so
+KingSong's app may have: see section 7.
+
+**In short: yes, and with a Mac as the radio, but not from the web page alone.** A web page cannot be a Bluetooth device. A small helper
 program on the Mac, or a small radio board, has to be the radio. The simulator already has the other half: KingSong's program
 talks to its Bluetooth part over a serial line, and the simulator gives us both ends of that line. A third-party app is the
-safe choice of app, because KingSong's own app reports to KingSong. The largest open risk is whether an app accepts a Mac as a
-wheel; one small experiment answers that.
+safe choice of app, because KingSong's own app reports to KingSong. The largest risk was whether an app accepts a Mac as a
+wheel; KingSong's iPhone app did.
 
 **How sure is this?** "Read" means read in KingSong's code or the app's decompiled code. "Run" means KingSong's controller
 program 2.55 was run in the simulator. "Source" means someone else's page, with its number in [sources.md](sources.md).
@@ -203,8 +211,9 @@ free in the App Store (seen in search summaries of their store pages only). Neit
 | FreeWheel [13] | No store version found: built from its source with Xcode | Its code came from WheelLog. It first tries WheelLog's exact lists of services; if none fits it goes by the name, and a name that starts `KS` is KingSong. It takes the name iOS gives, which may be the Mac's own | Either name. Needs Xcode and an Apple developer set-up on the owner's side |
 | DarknessBot | In the App Store (search summary only); lists the S16 among its wheels | Not known: its code is not public | Try both names |
 
-- **What should appear:** model KS-S16P, version 2.55, about 79.5 V, a speed that rises to about 15 km/h and falls again,
-  every 14 seconds. If the app connects and stays empty, start the helper with `--unasked` and try again.
+- **What should appear:** model KS-S16P, version 2.55, 84.5 V falling to about 84 V, a speed that rises to about 15 km/h
+  (9 mph) and falls again, every 14 seconds. (An earlier version of this page said about 79.5 V. That was wrong: it came from a
+  run without the battery model.) If the app connects and stays empty, start the helper with `--unasked` and try again.
 - These apps may use the network for their own purposes (maps, accounts). That was not checked.
 
 **KingSong's own app: only with the phone offline.** Aeroplane mode on, then Bluetooth back on, Wi-Fi and mobile data off, and
@@ -224,12 +233,143 @@ known. The safest choice is not to use it for this test.
 **What to report back:** the name before and after connecting, the full list of services, N, whether the notifications
 kept coming, and what each wheel app did. With that, "What a Mac presents to a phone" below can be answered.
 
+## 7. The owner's test with KingSong's iPhone app
+On 2026-12-26 the owner connected KingSong's own iPhone app to the replay helper. This is **the owner's report**: two screenshots
+and the helper's log of 360 seconds with three connections, as the coordinator of this work read them out. We did not see
+them ourselves.
+
+**What it showed**
+- The app's "Add Device" list showed `KSN-S16P-SIM` with a KingSong logo. So in the scan list an iPhone app got the advertised
+  name, not the Mac's own, and a name that starts `KSN-` is accepted.
+- It connected, titled the page `KS-S16`, and showed 9 mph, 84.50 V, -0.92 A and a 100 % battery. All three numbers are in the
+  recording's `A9` messages: bytes 4-5 reach 1483 (14.83 km/h, 9.2 mph), bytes 2-3 are 8450 at most, bytes 10-11 run from
+  -1.45 to +5.55 A.
+- The phone took up to 512 bytes in one notification. The helper sent about 375 bytes a second with nothing left waiting.
+  So a Mac's radio keeps up.
+- Its lock button was drawn highlighted. Nothing the helper sent says anything about a lock that we know of, and the app did not
+  send the lock-state request (`5E`). What the highlight means is not known.
+
+**What it settles:** a Mac passes as a wheel for KingSong's iPhone app; the helper is on the air; the recording's messages are
+understood by a real app. **What it does not:** the list of services a Mac shows (no scanner app was used), anything about the
+address (an iPhone app never sees one), any third-party app, and any Android app.
+
+**What the app may have told KingSong.** The phone was online. In the Android versions the app sends the wheel's Bluetooth
+address, then the serial number with the phone's position ([section 1](#kingsongs-server-and-how-to-keep-away-from-it)).
+The iPhone app's code was not read, so whether it did is not known. If it did, the serial number was the recording's
+`KSSE6100000000001`, the model text `KS-S16P-0255` and the name `KSN-S16P-SIM`. That serial number has the form of a real one,
+and we cannot show that no wheel carries it. **The recording and the live wheel now use `KSSE61SIMULATED00`,** which keeps the
+start the controller insists on (`KSSE6` and a digit) and is plainly not a factory number. 2.55 accepts it and balances (run).
+
+### What KingSong's iPhone app writes
+All writes were 20 bytes. Some end `14 5A 5A` as in [app.md](app.md#bluetooth-messages). The others carry a sub-command in
+byte 17 and a checksum in bytes 18-19: CRC-16 with polynomial 1021 over bytes 2 to 17, high byte first. We recomputed eight of
+the logged messages and all fit; it is the checksum of [the battery commands](controller/reference.md#commands-passed-on-to-the-battery).
+
+The last column is what controller 2.55 answered in the simulator, with a pack on each battery line, when the same bytes were
+written through the bridge of section 8 (run; `sim/bluetooth/test/bridge.test.js` checks the main ones).
+
+| Write | What it is | 2.55's answer in the simulator |
+|---|---|---|
+| `9B`, twice at each connection | Model request | `BB` with `KS-S16P-0255`; the status messages start |
+| `63`, about 11 times in half a second | Serial number request | `B3` with the serial number |
+| `45` | Is a connection password set? | `46`, all zero |
+| `F9` sub `01` with `01 00`, year (two bytes), month, day, hour, minute, second | Sets the controller's clock. Not in our pages before | None. A read a moment later gives the new time |
+| `F9` sub `01`, empty | Reads the clock | `F9 01` with the date and time, counting on |
+| `F9` sub `23`, empty | Not known | `F9 23` with `F7 3F F7 3F` |
+| `E5`, `E6` | Version of battery 1 and 2 | The pack's text, `KSS16+A-3062-2.19` |
+| `E1`, `E2` | Serial number of battery 1 and 2 | An empty answer: the simulator's pack has none |
+| `E3`, `E4` sub `B2` with year (one byte), month, day, hour, minute, second | Date and time to the batteries | None |
+| `E3`, `E4` sub `BE` (with 1 and with 2), sub `B1` | Battery commands on our list of those allowed while moving | None |
+| `74`, `75` sub `01` with the text `654321` | The batteries' unlock code, which is fixed and public | `74 01` and `75 01` with `01 00 01`: taken |
+| `74`, `75` sub `D1` | A battery read that needs that unlock | None |
+| `8A` with 8; with 10 | Settings reads, by number | Echo with a value (100 for 8); a plain echo for 10 |
+| `1B` with `BB`; with 2 | In the newer Android app's list; not studied | A plain echo |
+| `54` | Headlight mode read | `54` with a value |
+| `00`, once a second for as long as it is connected | A keep-alive; EUC Planet's code [9] sends one too | None |
+
+- **The app sends the batteries' unlock code at every connection, unasked,** and sets the date and time on the controller
+  and on both batteries.
+- It asks each unanswered question five times, 0.3 s apart, and goes round the list again for as long as it is connected.
+- It sent no lock, password or update command in this session.
+- "None" in the simulator is not "none on a wheel": the simulator's battery pack answers only some commands.
+
+## 8. The live simulator behind the helper
+`sim/bluetooth/run.sh live` runs KingSong's controller program in Node in real time, as the page's worker does, with the motor,
+the battery, a pack on each battery line, the display and a rider. Its Bluetooth line goes to the phone through the helper.
+
+| File | What it is |
+|---|---|
+| `bridge.js` | Joins the controller's serial line 1 to a radio. Out: gathers the controller's bytes into messages, cut where the line goes quiet. Plays the Bluetooth module: answers the name question, and keeps that talk from the phone. In: feeds the phone's writes whole, one at a time, 10 ms of the wheel's time apart. Holds back command `70`. No Node needed, so a page can use it |
+| `live.mjs` | The wheel, the clock, the keys, and the pipe to the helper |
+| `helper/main.swift --pipe` | The helper as a plain radio: the phone's writes come out as lines `write <hex>`, lines `send <hex>` go to the phone in pieces of 20 bytes. It stops when the other program closes the pipe, so it is never left on the air |
+| `test/bridge.test.js`, `test/live.test.js`, `test/fake-helper.mjs` | 13 checks of the bridge, three of them with controller 2.55, one being the iPhone app's opening writes; and the whole live program against a stand-in for the radio |
+
+**The link between Node and the helper is a pipe:** Node starts the helper and talks to it over its input and output. No network
+port is opened, so nothing else on the computer can reach it.
+
+### Steps for the owner
+1. In a terminal, in this folder: `sim/bluetooth/run.sh live`. It builds the helper, starts the wheel (about half a minute
+   the first time) and says `On the air as "KSN-S16P-SIM"`.
+2. Connect with the phone app as before.
+3. Ride with the keys: **up and down** lean the rider forward and back, a degree a press, up to 8°; **space** stands
+   straight; **left and right** tip to the side; **l** lifts the wheel by the handle or puts it down; **p** holds the power
+   button for two seconds; **s** stands a fallen wheel up; **q** stops everything.
+4. Or `sim/bluetooth/run.sh live --script`: the rider leans by itself, to 12 to 18 km/h and back, every 14 seconds.
+5. The bottom line shows the time, speed, lean, battery voltage, what the wheel is doing, `real time` or `SLOW ×0.6`, and
+   the phone's writes and the bytes sent. The helper's own log, with every write, is in `sim/bluetooth/build/helper.log`.
+   For the replay, `run.sh start` now writes that file too.
+
+**What the app should show:** the speed on the bottom line (the app's is the controller's own reading, in the app's units);
+84.5 V at rest, a little less while speeding up and back up while braking; current that follows the lean; the model, the
+serial number `KSSE61SIMULATED00`, both batteries' version; and real answers when a setting is changed. Lifting should stop
+the motor. The app's power button should switch the wheel off when it stands still (bottom line: `switched off`); `p` switches
+it on again.
+
+**Commands that matter, and what the bridge does with them**
+| From the phone | What happens |
+|---|---|
+| `70`, start a controller update | **Held back** and reported on the screen. The real chip would restart into its bootloader, which the simulator does not have. `--all-commands` lets it through |
+| Lock, unlock, passwords (`41` to `47`, `5D`, `5E`) | Passed on. They act on the simulated wheel only. KingSong's server can make the app do this by itself ([app.md](app.md#kingsong-can-lock-a-wheel-through-the-app)) |
+| Power off (`40`) | Passed on; the wheel switches off when stopped |
+| Settings, speed limits, calibration, factory reset | Passed on. The controller writes them to its flash, which here is memory |
+| Battery and display updates, battery commands | Passed on to the simulated pack and display, which ignore most of them. Not tried |
+
+Everything the phone changes is gone when the program stops: each start begins from the same new wheel. No file is written
+but the helper's log.
+
+**What was run:** the tests above pass. The live program ran with the real helper for 8 seconds: on the air, wheel riding in
+real time, stopped cleanly, nothing left running. **Not checked: a phone connected to the live version.**
+
+**If the simulator cannot keep up.** On this Mac it ran at real time with the scripted rider. On a busy computer the wheel's
+time runs slower than the clock; the bottom line says `SLOW ×0.5`. The phone then gets each kind of status message once a
+second, not twice, and sees the ride in slow motion; answers still come within a few hundredths of a second. The radio link
+itself is the helper's and is not slowed. KingSong's iPhone app repeats a question after 0.3 s, so below about a tenth of
+real speed it would start asking twice.
+
+### Design note: the page's worker in place of Node
+Not built. A page cannot start a program or open a pipe; it can open a WebSocket to this computer.
+
+- **How:** the helper gets a third mode that listens on `127.0.0.1` only and speaks the same lines (`write`, `send`,
+  `subscribed`) over a WebSocket. Apple's network library, which is on the Mac already, can do this. The page's worker imports
+  `bridge.js` as it is, makes a `Bridge` at each power-on, opens `ws://127.0.0.1:<port>` and passes lines both ways. The page
+  gets a switch and a line of status. The owner starts the helper by hand first.
+- **Needs:** about a hundred lines of Swift, thirty in `sim/web/worker.js`, a little in the page, and tests with a stand-in
+  socket. Workers can open WebSockets (general knowledge; not tried here).
+- **Risks:**
+  - Any page open in a browser on this computer could connect to that port and talk to the phone. The helper should accept
+    only the simulator page's origin and a one-time word shown when it starts.
+  - The page is served over plain `http` from this computer, so `ws://` is allowed. From an `https` page some browsers refuse it.
+  - The browser ran the simulator at 0.2 to 0.4 of real speed when it was last measured, and slows pages that are not in
+    front. The phone would see slow motion. The speed work on other branches may have changed this.
+  - Two things would then drive one radio if Node's version is also running; the helper should take one at a time.
+
 ## How to repeat
 - `node sim/bluetooth_line.mjs` runs 2.55 in the simulator, prints what section 1 reports, and exits with 1 if it differs. It
   needs the decrypted controller file and takes about four minutes.
 - `node sim/bluetooth/record.mjs` makes the recording again (needs the same file; under a minute).
 - `sim/bluetooth/run.sh test` builds and runs the helper's tests. No radio, no controller file.
-- None of these is part of `verify.py` yet: full runs were on hold when this was written.
+- `node --test sim/bluetooth/test/` runs the bridge's tests and the live program against a stand-in radio (about half a minute).
+- `tools/verify.py` runs the last two, as "Bluetooth helper" and "Simulator engine: Bluetooth, ...".
 
 ## Not known
 - Which Bluetooth module the S16 Pro has, what it answers to `BC ... 13`, what it adds to the name, and what `AT+ULKTE` is for.
@@ -237,10 +377,12 @@ kept coming, and what each wheel app did. With that, "What a Mac presents to a p
   unasked. The module may send something when a phone connects. A helper can simply send `9B` itself.
 - The full list of services and their entries on a real S16 Pro, and its advertising data. WheelLog's three lists are for
   KingSong wheels in general.
-- What a Mac presents to a phone: its address, extra services, and the name after connecting. The helper exists; the owner's
-  test with an iPhone (section 6) should give the services and the name. The address needs an Android phone.
-- Whether the helper's advertising is really on the air, and whether it keeps up with ten notifications a second.
-- What KingSong's iPhone app does. Only the Android versions were read.
+- What a Mac presents to a phone: its address, extra services, and the name after connecting. KingSong's iPhone app took it
+  for a wheel (section 7), but nobody has looked with a scanner app. The address needs an Android phone.
+- What KingSong's iPhone app sends to KingSong, and whether it did in the owner's test. Only the Android versions were read.
+- What `F9` sub `23` and `1B` are, what the app's highlighted lock button means, and what a real wheel answers where the
+  simulator gave nothing (section 7).
+- Whether a phone works with the live simulator (section 8), and whether a third-party app accepts the helper.
 - How EUC World, DarknessBot and KingSong's newer app pick out a wheel when scanning, and whether any of them checks the address.
   EUC Planet and FreeWheel were read: see section 6.
 - Whether any app gives up when messages come more slowly than on a real wheel.

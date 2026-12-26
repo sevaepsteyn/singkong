@@ -90,7 +90,8 @@ are sent low byte first. The battery messages, which have a checksum, end differ
 | `C9` | 15, bit `10`: motor too hot |
 | `F1`, `F2` | Batteries 1 and 2. 1.3.9 expects an older layout. 2.55 sends two longer messages per battery: page `D0` (byte 17) with measurements, 103 bytes, and page `D1` with the status, 71 bytes (`08013c78`) |
 
-The controller adds 0.5 V to the voltage in `A9` and caps it at 84 V. **So the app cannot show a battery voltage above 84 V**, except through the warnings above (read).
+The controller adds 0.5 V to the voltage in `A9` and caps the result at 84.5 V. **So the app cannot show a battery voltage above 84.5 V**, except through the warnings above
+(read; run in the simulator with 2.55: inputs of 83.0, 84.1, 85.8 and 88.1 V were sent as 83.5, 84.5, 84.5 and 84.5 V). An earlier version of this page said 84 V.
 
 ### Phone to wheel
 "No" means that 2.55 ignores the command (read, `08010350`).
@@ -183,6 +184,13 @@ battery firmware 2.19, passed it through controller 2.55, and decoded it with th
 - **There is a "Remote unlock/lock car" page** (`87cf0c`). It finds a wheel by serial number or Bluetooth address, shows its lock state, the reason and its location, and can ask KingSong's server to lock
   or unlock it (`swap/remoteLock`, `swap/remoteUnLock`). Its states "waiting to lock" and "waiting to unlock" fit the check above: the wheel is locked the next time its rider's app connects.
   These requests need a logged-in session. The page is likely for dealers and KingSong staff; the server decides which accounts get it.
+
+## KingSong's iPhone app
+Its code was not read. What it writes to a wheel was seen once, on 2026-12-26, when the owner connected it to this project's
+simulated wheel: the list, and what controller 2.55 answers to each write, is in
+[bluetooth-feasibility.md](bluetooth-feasibility.md#what-kingsongs-iphone-app-writes). In short: it sets the date and time on
+the controller (`F9`, not seen in the Android versions' lists) and on both batteries, sends the batteries' unlock code
+`654321` at every connection, and writes an empty command `00` once a second. What it sends to KingSong is not known.
 
 ## How the older app is organised
 All in `com.kingsong.tune`:
