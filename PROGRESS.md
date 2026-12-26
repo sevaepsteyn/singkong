@@ -18,10 +18,20 @@ bit-identical: the engine's tests are the guard.
 ## Done
 - Benchmark written. Baseline in Node 26 on this computer (Apple M4) when it was quiet: a 20 s ride of 2.55 took 10.3 to
   10.6 s, 1.9 x real time, 68 to 70 million instructions a second.
-- Translation works and gives the same end state of the benchmark ride as before.
+- Hot code in flash is translated to JavaScript functions; `step()` runs the rest. The benchmark ride ends exactly as before.
+- The machine no longer stops the processor for a change of interrupt mask that changes nothing.
+- Tests: `sim/engine/test/translate.test.js` (9 tests, all 20 versions both ways) and one more in `machine.test.js`. They pass.
 
-## Doing
-- See the commit log: this section is brought up to date at each commit.
+## Doing (2026-12-26 13:50)
+- Tuning: how often an address must be reached before it is translated, and how long a function may be. The computer
+  is busy with other agents' work, so the times jump about; waiting for quieter moments to measure.
+
+## Next
+- Remove the tuning switches, run the engine's test files one at a time, write `docs/simulator.md` and `docs/tools.md`.
+- **Owed:** the full `tools/verify.py` and the whole `node --test sim/engine/test/` folder at once. The owner has asked
+  that nobody runs them for now; the main session will say when.
+- Move this worktree to `worktrees/sim-performance` (asked for by the owner; to be done as the last step, because this
+  agent's git commands are tied to the folder it started in).
 
 ## Open, not checked
 - The computer has been very busy with other work (load average over 100), so times taken on the wall clock mean little.
