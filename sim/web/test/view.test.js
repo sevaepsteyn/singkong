@@ -6,6 +6,7 @@ import { dots, text, lights } from '../screen.js'
 import { sky } from '../sky.js'
 import { Meter } from '../meter.js'
 import { History } from '../history.js'
+import { gauge } from '../gauge.js'
 import { spoken, Heard } from '../sound.js'
 import { pose, RADIUS } from '../model.js'
 import { wheelParts } from '../wheel.js'
@@ -122,12 +123,12 @@ test('the suspension lifts the shell and the rider along the shell\'s own uprigh
   const tilted = pose({ rise: 0.05, pitch: 0.3 }), flat = pose({ pitch: 0.3 })
   near(apply(tilted.shell, point)[0] - apply(flat.shell, point)[0], 0.05 * Math.sin(0.3)); near(apply(tilted.shell, point)[1] - apply(flat.shell, point)[1], 0.05 * Math.cos(0.3))
   assert.deepEqual(tilted.fork, flat.fork)
-  for (const group of ['wheel', 'fork', 'shell', 'rider']) near(apply(pose({ ground: 0.04 })[group], point)[1] - apply(still[group], point)[1], 0.04)
+  for (const group of ['wheel', 'fork', 'shell', 'spring', 'rider']) near(apply(pose({ ground: 0.04 })[group], point)[1] - apply(still[group], point)[1], 0.04)
 })
 
-test('the model has light strips on both sides, a display on top, and the sliders the shell rides on', () => {
+test('the model has light strips on both sides, a display on top, four headlights, and the sliders the shell rides on', () => {
   const list = parts(), find = name => list.find(p => p.name === name)
-  for (const name of ['left strip', 'right strip', 'display', 'headlight', 'tail light']) assert.equal(find(name).group, 'shell', name)
+  for (const name of ['left strip', 'right strip', 'display', 'left upper headlight', 'right lower headlight', 'tail light']) assert.equal(find(name).group, 'shell', name)
   for (const name of ['left slider', 'right slider']) assert.equal(find(name).group, 'fork', name)
   assert.ok(apply(find('left strip').place, [0, 0, 0])[2] < -0.1 && apply(find('right strip').place, [0, 0, 0])[2] > 0.1)
   // the slider still reaches into the shell with the suspension fully out
@@ -157,4 +158,10 @@ test('new beeps and voice messages are told apart from old ones', () => {
   assert.deepEqual(heard.take({ beeps: 3, voice: 11 }), { beeps: 0, voice: 11 })            // the same number again after a gap
   assert.deepEqual(heard.take({ beeps: 0, voice: 0 }), { beeps: 0, voice: 0 })              // a new power-on counts from 0
   assert.deepEqual(heard.take({ beeps: 1 }), { beeps: 1, voice: 0 })
+})
+
+test('the suspension\'s bar: 20 mm of 80 mm is a quarter of the way, the rest mark is at the sag, and the ends are kept', () => {
+  const at = gauge({ used: 0.02, sag: 0.026, travel: 0.08 }); near(at.used, 0.25, 1e-12); near(at.rest, 0.325, 1e-12); assert.equal(at.stopped, false)
+  assert.deepEqual(gauge({ used: 0.08, sag: 0.09, travel: 0.08 }), { used: 1, rest: 1, stopped: true })
+  assert.deepEqual(gauge({ used: -0.001, sag: 0, travel: 0.08 }), { used: 0, rest: 0, stopped: false })
 })

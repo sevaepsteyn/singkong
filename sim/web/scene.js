@@ -93,6 +93,7 @@ export class Scene {
   around = 0.9                   // the camera's place: angle around the wheel [rad], 0 = straight behind
   above = 0.22                   // angle above the ground [rad]
   distance = 4.6                 // metres from the wheel
+  aim = 0.95                     // the height the camera looks at [m]
   time = 0
   hour = 17.6                    // the time of day, 0 to 24 (sky.js)
   headlight = 0                  // the headlight's brightness, 0 to 1
@@ -146,7 +147,7 @@ export class Scene {
     const { x = 0, z = 0, heading = 0 } = state, light = sky(this.hour)
     // the camera circles the wheel, measured from the way the wheel is going
     const angle = this.around + heading, level = Math.cos(this.above) * this.distance
-    const target = [x, 0.95, z], eye = [x - Math.cos(angle) * level, 0.95 + Math.sin(this.above) * this.distance, z - Math.sin(angle) * level]
+    const target = [x, this.aim, z], eye = [x - Math.cos(angle) * level, this.aim + Math.sin(this.above) * this.distance, z - Math.sin(angle) * level]
     eye[1] = Math.max(eye[1], 0.15)
     const fov = 0.8, aspect = wide / high, view = lookAt(eye, target), camera = multiply(perspective(fov, aspect, 0.1, 400), view)
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE)
@@ -173,7 +174,7 @@ export class Scene {
       const at = multiply(groups[part.group], part.place)
       // the lights: a strip in its colour or dark, the headlight on or off, the tail light brighter when braking
       if (part.name.endsWith('strip')) { const colour = this.lights?.[part.name.split(' ')[0]]; lit(colour) ? this.#draw(part, at, 1, colour) : this.#draw(part, at, 0, [0.05, 0.05, 0.07]) }
-      else if (part.name === 'headlight') this.#draw(part, at, 0.1 + 0.9 * this.headlight)
+      else if (part.name.endsWith('headlight')) this.#draw(part, at, 0.1 + 0.9 * this.headlight)
       else if (part.name === 'tail light') this.#draw(part, at, this.braking ? 1 : 0.35)
       else this.#draw(part, at)
     }
