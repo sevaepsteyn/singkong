@@ -10,6 +10,7 @@ import { ridden as carrying, RIDERS } from '../engine/rider.js'
 import { Display, connect as show } from '../engine/display.js'
 import { Pack, connect as plug } from '../engine/pack.js'
 import { Suspension, SPRUNG, ROADS } from '../engine/suspension.js'
+import { soon } from './pace.js'
 
 let board, wheel, drive, timer, display, motor, battery
 let ridden = 0                                     // seconds the wheel has lived through, over every power-on
@@ -56,15 +57,16 @@ function ride() {
   const turn = () => {
     const due = from + (performance.now() - began) / 1000
     let ran = 0
-    while (ridden < due && ran < 3) { step(); ran++ }                              // if the computer is too slow, the ride runs slow
-    if (ran) postMessage({ state: state() })
+    while (ridden < due && ran < 3) { step(); ran++; postMessage({ state: state() }) }   // if the computer is too slow, the ride runs slow
     const say = board.machine.stopped ? `The chip stopped: ${board.machine.stopped}`
       : wheel.fallen ? 'The rider is down. "Stand it up" starts again.'
       : !board.powered ? 'Switched off. Hold the power button for two seconds to switch on.'
       : timer.drives(1) ? 'Riding. Lean with the arrow keys.' : 'Switched on, the motor is off.'
     if (say !== told) { told = say; postMessage({ say }) }
     if (board.machine.stopped) return
-    setTimeout(turn, ran ? 0 : 4)
+    // behind the clock: go on at once, after the page's messages; in step with it: sleep until the next 20 ms are due
+    if (ran === 3) soon(turn)
+    else setTimeout(turn, Math.max(0, (ridden - from) * 1000 - (performance.now() - began)))
   }
   turn()
 }

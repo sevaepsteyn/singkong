@@ -29,7 +29,7 @@ All six steps are done and committed. Nothing is pushed or merged.
 | C | Page: choice of rider, view of the wheel alone, suspension bar | Done: the Rider and Wheel panels, the bar in the Suspension panel (`gauge.js`) |
 | D | A wheel like the S16 Pro, as our own model file with a loader | Done: drawn in `wheel.js`, written by `models/build.mjs` to `models/s16-pro.gltf`, read by `read()` in `gltf.js`. New shapes: prism, arc, coil. A spring that moves |
 | E | Recorded rides off in the page | Done. The recording code, tests and files stay |
-| F | Documents | Done: `docs/simulator.md` ("Wheel and rider", "Recordings and the 3D view", "Future", "Not known"), `docs/sources.md` [52] to [54], README, `docs/tools.md` |
+| F | Documents | Done: `docs/simulator.md` ("Wheel and rider", "Recordings and the 3D view", "Future", "Not known"), `docs/sources.md` [54] to [56], README, `docs/tools.md` |
 
 ## Being done now
 **2026-12-26 14:49** Nothing. The riders were changed as the owner asked (below) and committed; waiting for the coordinator: the
@@ -83,7 +83,7 @@ merge of main, then the full verify.
    rides' rider. 2.55 rides both. Should the tests' rider be brought into line later, or left?
 3. **The wheel's own weight** stays at the made-up 30 kg. A review gives 33 kg for the S16; KingSong's page gives none.
 4. **KingSong's page says "32 × 32 Ride Display";** the display program keeps 16 x 16 dots. Written under "Not known".
-5. Sources are numbered [52] to [54] because the `bluetooth` branch was using 41 to 51.
+5. Sources are numbered [54] to [56] because the `bluetooth` branch uses 41 to 53.
 
 ## Future, written in `docs/simulator.md`
 A better stance (arms out, knees bending with the suspension); recorded rides in the page again; more riders.

@@ -19,6 +19,8 @@ nav { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 
 .pill { font: inherit; color: var(--ink); background: var(--glass); border: 1px solid var(--line); border-radius: 50px;
   padding: 8px 16px; cursor: pointer; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); transition: background 0.15s, border-color 0.15s; }
+/* A button inside a panel has only that blurred glass behind it: blurring it again shows nothing and costs a pass */
+.panel .pill { backdrop-filter: none; -webkit-backdrop-filter: none; }
 .pill:hover { background: #2a2756a0; border-color: #ffffff80; }
 .pill.on { background: #fff9f0; color: #15132f; border-color: #fff9f0; }
 .pill.small { padding: 4px 12px; font-size: 13px; }

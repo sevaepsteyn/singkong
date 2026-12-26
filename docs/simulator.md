@@ -409,8 +409,8 @@ shell and gives the values `Wheel` takes, and the mass the suspension carries:
 **All of the scaling is made up and simple.** The rider's centre is taken to be 0.56 of the height above the soles. The
 rider's own inertia is mass × (height / 4)². The shell is 22 kg with its centre 0.1 m above the axle and 0.6 kg m² of its
 own; 8 kg more turn, as in the test rides. The pedals' top is 0.05 m below the axle with the rider at rest: judged from
-KingSong's picture of the wheel from the front [52], not measured. KingSong does not give the S16 Pro's weight on the
-page we read; a review gives 73 lb (33 kg) for the S16 [54]. Our 30 kg is kept so that only the rider differs from the
+KingSong's picture of the wheel from the front [54], not measured. KingSong does not give the S16 Pro's weight on the
+page we read; a review gives 73 lb (33 kg) for the S16 [56]. Our 30 kg is kept so that only the rider differs from the
 test rides.
 
 | Rider | Weight | Height | Mass that tilts | Centre above the axle | Inertia about it | Drag |
@@ -421,7 +421,7 @@ test rides.
 
 - **The default rider** is 73 in × 2.54 = 185.4 cm and 195 lb × 0.4536 = 88.5 kg: the owner's figures.
 - **The average woman** is the mean weight and height of women aged 20 to 29 in the United States, measured from 2015 to
-  2018: 74.9 kg and 162.6 cm, tables 3 and 9 of [53]. **Which country's average is meant was our choice;** the owner said
+  2018: 74.9 kg and 162.6 cm, tables 3 and 9 of [55]. **Which country's average is meant was our choice;** the owner said
   "average 20-29 female" and no country. One figure is drawn for both riders, so hers is the same shape, smaller.
 - **How the default differs from the test rides.** The page's ride is no longer the tests' ride. The default rider is
   8.5 kg heavier than `RIDDEN`'s, the weight's centre is 6 cm higher, and the inertia is 2.8 times `RIDDEN`'s 12 kg m².
@@ -492,7 +492,7 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   amber when turning). The rules are the ones read in the display program ([overview](display/overview.md)); the digits,
   the padlock and the riding and standing colours are our own, and music mode and the moving effects are left out. Which
   turning bit is the left side is not known; the first is drawn on the left. KingSong's product page calls the screen a
-  "32 × 32 Ride Display" [52]; the display program we read keeps 16 x 16 dots ([reference](display/reference.md)). The two
+  "32 × 32 Ride Display" [54]; the display program we read keeps 16 x 16 dots ([reference](display/reference.md)). The two
   disagree and we have not found why: see [Not known](#not-known).
 - **Headlight:** the controller's own doing. The page shows the brightness the program gives timer 4's fourth output
   ([reference](controller/reference.md#the-headlight)), with a pool of light on the road. A short press of the power button
@@ -505,7 +505,7 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
 - **Suspension:** `engine/suspension.js` is one spring and one damper between the wheel and everything on it, with hard
   stops: stiffness, preload, and separate damping going in and coming out, each with a slider, and a smooth, bumpy or rough
   road. `test/suspension.test.js` checks it against hand-worked results (the sag, the period of the bounce, the stops).
-  **All its values are made up.** KingSong's page gives 88 mm of travel and a 750 lb spring [52]; ours has 80 mm and
+  **All its values are made up.** KingSong's page gives 88 mm of travel and a 750 lb spring [54]; ours has 80 mm and
   25 N/mm, as before, and what "750 lb" measures is not said there. It carries the chosen rider and the shell. It moves the
   picture only: the controller's program, the motion sensor and the ride do not feel it, and the road's bumps do not slow
   the wheel. In the picture the shell, the pedals and the rider ride up and down on it, and the spring at the back gets
@@ -515,11 +515,38 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
 - **Performance:** the panel shows how fast the ride runs against the clock, pictures a second and the computer's work
   for each 20 ms of the ride. Below 0.9 of real time the page says "slow motion" at the bottom. A slow ride shows the same
   things happening, only more slowly.
+- **Work the page saves** (branch `web-performance`). The page's own work was looked at apart from the engine's:
+  - *Measured in Node:* one 20 ms step of 2.55 took 10.7 ms, and the rest of the worker's loop next to nothing: the
+    suspension's 20 small steps 0.4 µs, building and copying the state about 10 µs. The page's own arithmetic for one
+    picture (poses, matrices, dots, lights, sky) took 35 to 65 µs against a WebGL that does nothing (12 to 21 µs after
+    the change to the renderer below), out of the 16,700 µs a picture has at 60 a second. The computer was busy with
+    other work, so the times are rough. So neither is what makes a ride slow: that is the engine's speed in the browser.
+  - *The worker's loop:* behind the clock it ran three steps before it sent a state, so the picture moved a third as
+    often as the ride was worked out; it now sends one for each step. Between turns it asked for a timer of 0 ms, which
+    browsers stretch to 4 ms for a timer that keeps asking for itself: it now takes the next turn through a message
+    channel (`pace.js`), after the page's waiting messages. That wait was at most 4 ms in each three steps, about 5 % of
+    a ride at 0.7 of real time; **the gain was reasoned, not measured.** In Node the new loop keeps real time as the old did.
+  - *The renderer:* a shape drawn many times running (the posts, their lamps, the display's dots) is handed to WebGL
+    once, and a colour or glow that has not changed is not sent again. One picture with "25" on the display took 1532
+    WebGL calls and takes 598, counted in Node against a stand-in for WebGL that also checked that the same things are
+    drawn in the same places (`test/scene.test.js`). How much time that saves in a browser was not measured.
+  - *The panels:* a cell, the Display panel's dots and its strips are written only when they change, and the rider's
+    lean is sent to the worker only when it moves. Small, and not measured.
+  - *The glass:* a button inside a panel no longer blurs what is behind it a second time: 14 blurred pieces over the
+    moving view where there were 24. The panels looked the same by eye in Chrome. The cost of a blur was not measured.
+  - *In Chrome:* the changed page was run once with 2.55, through a browser tool, on a computer busy with other work.
+    It rode at 0.67 of real time with 31 ms of work for each step, so the loop lost nothing to waiting; a lean from the
+    keys reached the worker while it was behind; no errors. **The old and new loops were not compared in a browser**:
+    the computer was too busy. In a second try the worker's thread got almost no processor time, at a low priority; the
+    window may not have been in front.
+  - *Left alone:* drawing at the screen's full sharpness and at up to 120 pictures a second, the blur behind the panels
+    themselves, and the charts, drawn whole for every picture while their panel is open. Each costs something; changing the
+    first three changes the look.
 - **The models.** The wheel and the rider are two lists of parts (`wheel.js`, `rider.js`); the view, the pose and the
   saved file take either or both. Each part moves with one of five groups: the tyre's turning, the fork that stays on the
   axle, the shell that rides on the suspension, the spring stretched between those two, and the rider.
   - **The wheel is our own drawing, made to look like the S16 Pro.** It was drawn from the six product pictures on
-    KingSong's page and the figures given there: a 16 x 3.0 tyre, 88 mm of travel, a linkage and a spring [52]. It has the
+    KingSong's page and the figures given there: a 16 x 3.0 tyre, 88 mm of travel, a linkage and a spring [54]. It has the
     battery boxes beside the tyre with their grey caps and light strips, the orange frame with two lamps on each front leg,
     a mudguard, the top with the display and the handle, pedals, and a coil spring with its arms at the back. **Nothing was
     traced or copied, and no model, drawing or picture of KingSong's is in the repository.** The sizes were judged by eye
@@ -535,8 +562,9 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   glass buttons and floating panels. Only its style sheet was looked at; no code or pictures were copied.
 - **How it is checked:** `sim/web/test/` checks the matrices, the shapes (every face looks outward; volumes against sums
   worked by hand), the poses, the spring's ends, the rider's height, the glTF file written and read back, the model file
-  against the drawing, the display's picture and lights, the sky, the rate meter, the suspension's bar and the lists of
-  programs without a browser. On 2026-12-26 the page with the new models was looked at in Chrome with 2.55: the wheel
+  against the drawing, the display's picture and lights, the sky, the rate meter, the suspension's bar, the lists of
+  programs, the renderer's calls (against a stand-in for WebGL) and the helpers of `pace.js` without a browser. On
+  2026-12-26 the page with the new models was looked at in Chrome with 2.55: the wheel
   in the Wheel panel from four sides and in the main view, both riders riding, the bar moving over the bumps, and the
   page with no firmware in reach, with no errors in the console. Saving the glTF file from the page was not tried. **How good the likeness is, is for the owner to judge.**
   Earlier, before these changes, the live mode was run in Chrome with 2.55: riding about 25 s after the file was chosen, the arrow keys leaned
@@ -559,6 +587,60 @@ Wanted, not built:
   from, a recording would need to say which rider it had.
 - **More riders,** or a rider of any height and weight. `ridden()` and `riderParts()` already take any.
 
+## Speed of a ride
+A live ride must run at least as fast as the wheel: 36 million instructions a second, with over 30,000 interrupts a
+second in 2.55, plus the chip's parts, the motor and the wheel. Two things make it fast enough. Neither changes any result.
+
+- **Hot code is translated.** `sim/engine/core.js` still runs one instruction at a time in `step()`, and that stays the
+  description of the processor that is checked against Unicorn. But when `run()` has come to the same address in flash
+  3,000 times, `sim/engine/translate.js` turns the instructions from there on, up to 32 of them, into the text of one
+  JavaScript function, and `run()` calls that function from then on. A function follows a branch or a call to a fixed
+  address and the return from that call, so the program's idle loop, for one, is a single function. Whatever the
+  translator does not know is left to `step()`: the supervisor call, exclusive access, saturation and a few others. A
+  function ends early when an instruction reaches a register of the chip or writes to flash. When flash changes where a
+  function was made from, every function is thrown away. Cores with the same program share the functions.
+- **The processor is not stopped for nothing.** When the program changes an interrupt mask, which KingSong's idle loop
+  does twice in every 13 instructions, the machine used to stop the processor, look for due events and a waiting
+  interrupt, and start it again. Now the core asks the machine first (`core.masked`), and goes on if no interrupt may
+  come and the next clock event is still the one the run was planned up to. In that case stopping changed nothing.
+- Smaller: the search for the next interrupt ends at the highest interrupt ever asked for, and is skipped when none waits.
+
+**How it is checked**
+- `test/translate.test.js`, on all 20 versions: wherever a running program comes to an address in flash, the function
+  made from there is run on a copy of the processor's state and `step()` on another, and the two must end the same,
+  byte for byte: over 1.5 million instructions of a new chip's start and 1.5 million of a ride, each address up to 12 times.
+  Functions that reach a register are not compared this way.
+- The same file rides each version twice, with the display and a pack on each line as in the browser: once the fast way,
+  and once with `step()` alone and a stop at every change of mask, as before. The processor's state, RAM, the clock,
+  the count of each interrupt and the wheel's place are the same at three moments.
+- The single-instruction cases that Unicorn makes for the core (`test/fuzz.test.js`) are run a second time through the
+  translator: of about 30,000 cases it translates over 20,000, and each leaves what Unicorn leaves.
+- Small programs: a run cut into pieces gives the same as one run; a changed instruction or constant in flash is seen;
+  a program that writes its own next instruction; a run never goes past the number of instructions asked for.
+- Every other test of the engine runs on translated code as well, the findings and recordings among them. None needed a new expected value.
+- A browser that forbids making functions from text (a strict content security policy) gets `step()` alone. That path
+  is the old one, but it was not tried in such a browser.
+
+**Measured** with `node sim/bench.mjs 255 20`: a new chip of 2.55 as the browser's worker makes it, switched on, then
+ridden for 20 s with the rider leaning 3° forward and back. The ride ends in the same place, to the last digit, before and after.
+
+| Where | Before | After |
+|---|---|---|
+| Node 26.15, the computer quiet (load average 5) | 10.3 to 10.6 s for the 20 s: 1.9 x real time | not measured: the computer was not that quiet again |
+| Node 26.15, the computer less busy (load average 22), three runs | not measured then | 6.3 to 7.1 s for the 20 s: 2.8 to 3.2 x real time |
+| Node 26.15, the computer busy, one run right after the other | 10.4 to 16.7 ms for each 20 ms | 6.4 to 8.2 ms: about 1.9 times as fast, 2.4 to 3.1 x real time |
+| Chrome 159 without a window, in a worker (`sim/web/bench.html`), the computer busy | 12.7 ms for each 20 ms: 1.6 x real time | 5.9 to 6.4 ms: 3.1 to 3.4 x real time |
+
+The computer was an Apple M4 laptop (4 fast cores, 6 slow) on which other programs were working hard most of the time:
+its load average was between 8 and 250. So these numbers are rough, and the comparison side by side says more than
+any one of them. In Chrome it was the headless browser started from the command line, not a window with the 3D view;
+the page itself was not measured. Making the new chip takes 5 to 6 s in Node, about as before: translating pays only
+after a few seconds.
+
+**What was tried and did not help:** translating an address the fourth time it is reached. The browser's own compiler
+then gets thousands of functions that are run only a few times each, and the whole ride ran five times slower than
+before. Processor time (`node sim/bench.mjs 255 20 cpu`) is a poor measure here: it counts the compiler's threads too.
+
 ## Plan
 Each step starts with a failing test. Expected values come from a formula, a datasheet, or KingSong's own code as these pages describe it.
 
@@ -576,9 +658,13 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 | 9 | Turning and falling sideways | Done, with a simple model of turning |
 
 ## Not known
-- Whether plain JavaScript is fast enough in a browser. A ride runs at about twice real time in Node on the computer used
-  here, but at 0.2 to 0.4 of real time in the one Chrome window tried, where everything ran four times slower than in Node.
-  Why that window was so slow is not known. If browsers stay too slow, the processor core moves to WebAssembly.
+- How fast a ride runs in a browser window with the 3D view, on a quiet computer. Headless Chrome ran the benchmark at
+  about three times real time, close to Node: see [Speed of a ride](#speed-of-a-ride). The one window tried earlier ran
+  at 0.2 to 0.4 of real time, and a plain loop ran four times slower there than in Node; why is not known. The owner saw
+  0.7 of real time in a Chrome window before this work, while the computer was busy with other programs.
+- Why the same ride ends a little differently in Chrome than in Node: 3.902616 against 3.909044 km/h after the 20 s of the
+  benchmark, before this work and after it. Each is the same every time. A likely cause is a mathematical function
+  that the two give a last digit apart; it was not looked for.
 - Whether the interrupt rules are right where neither KingSong's start-up nor [rp2040js](#a-second-opinion-on-the-interrupt-rules)
   uses them: priority grouping, the BASEPRI and FAULTMASK registers, a group of conditional instructions cut by an interrupt.
   Only our own tests check these.
@@ -592,7 +678,7 @@ Each step starts with a failing test. Expected values come from a formula, a dat
   made-up inputs, not what a wheel does.
 - What a rider's and the wheel's real figures are: where the weight's centre is, the inertia, the drag, the shell's weight
   and where it sits. All are made up, and the page's riders give 1.9 and 2.8 times the inertia of the test rides' rider.
-- Why KingSong's page calls the screen 32 × 32 [52] when the display program keeps 16 x 16 dots. The page may count
+- Why KingSong's page calls the screen 32 × 32 [54] when the display program keeps 16 x 16 dots. The page may count
   something else, or the program may drive more than we read.
 - Whether the wheel's drawing has the real wheel's sizes. They were judged by eye from pictures.
 - How a real rider changes a ride. The model rider is stiff and does not react, which matters most for tilt-back.
@@ -608,5 +694,5 @@ Our own code and runs. The chip parts follow ST's manual RM0008: [31] in [source
 choice of 2 cycles an instruction follow EUC Studio: [30] in [sources.md](sources.md#related-projects). Its documents were read; no code was copied.
 The second opinion on the interrupt rules is rp2040js: [33] in [sources.md](sources.md#tools). It was run, and what it did is saved; no code was copied.
 The other emulators are [34] to [38] in [sources.md](sources.md#related-projects).
-The wheel's look and KingSong's figures for it are from KingSong's product page [52]; the average woman's weight and height from the CDC's
-tables [53]; the S16's weight from a review [54]: all in [sources.md](sources.md#the-wheels-look-and-the-riders).
+The wheel's look and KingSong's figures for it are from KingSong's product page [54]; the average woman's weight and height from the CDC's
+tables [55]; the S16's weight from a review [56]: all in [sources.md](sources.md#the-wheels-look-and-the-riders).

@@ -5,7 +5,7 @@
 import { pose, RADIUS, DISPLAY } from './model.js'
 import { sky } from './sky.js'
 import { box } from './shapes.js'
-import { chain, multiply, translate, scale, perspective, lookAt } from './matrix.js'
+import { multiply, translate, perspective, lookAt } from './matrix.js'
 
 const SOLID_VERTEX = `
 attribute vec3 position; attribute vec3 normal;
@@ -129,13 +129,20 @@ export class Scene {
     return { positions: make(gl.ARRAY_BUFFER, shape.positions), normals: make(gl.ARRAY_BUFFER, shape.normals), indices: make(gl.ELEMENT_ARRAY_BUFFER, shape.indices), count: shape.indices.length }
   }
 
+  #last = {}                     // the shape, colour and glow of the last thing drawn: not sent again while they stay the same
+
   // Draw one loaded shape where the matrix puts it; glow 1 shines by itself, whatever the light
   #draw(item, model, glow = item.glow ?? 0, colour = item.colour) {
-    const gl = this.gl, { at } = this.solid
-    gl.uniformMatrix4fv(at.model, false, model); gl.uniform3fv(at.colour, colour); gl.uniform1f(at.glow, glow)
-    gl.bindBuffer(gl.ARRAY_BUFFER, item.positions); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0)
-    gl.bindBuffer(gl.ARRAY_BUFFER, item.normals); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0)
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, item.indices); gl.drawElements(gl.TRIANGLES, item.count, gl.UNSIGNED_SHORT, 0)
+    const gl = this.gl, { at } = this.solid, last = this.#last
+    gl.uniformMatrix4fv(at.model, false, model)
+    if (last.colour !== colour) { gl.uniform3fv(at.colour, colour); last.colour = colour }
+    if (last.glow !== glow) { gl.uniform1f(at.glow, glow); last.glow = glow }
+    if (last.item !== item) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, item.positions); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0)
+      gl.bindBuffer(gl.ARRAY_BUFFER, item.normals); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0)
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, item.indices); last.item = item
+    }
+    gl.drawElements(gl.TRIANGLES, item.count, gl.UNSIGNED_SHORT, 0)
   }
 
   // Draw one picture of the ride in this state (see model.js for the state)
@@ -164,7 +171,7 @@ export class Scene {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     // solid things
     gl.enable(gl.DEPTH_TEST); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.CULL_FACE)
-    gl.useProgram(this.solid.p)
+    gl.useProgram(this.solid.p); this.#last = {}
     gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1)
     gl.uniformMatrix4fv(this.solid.at.camera, false, camera); gl.uniform3fv(this.solid.at.eye, eye)
     for (const name of ['sun', 'sunLight', 'low', 'high', 'haze']) gl.uniform3fv(this.solid.at[name], light[name])
@@ -184,11 +191,10 @@ export class Scene {
     // the bumps of the bumpy road: one every 20 m
     if (this.bumps) for (let bx = Math.floor((x - 60) / 20) * 20 + 10; bx < x + 140; bx += 20) this.#draw(this.bump, translate(bx, 0, 0), 0.25)
     // posts every 10 m on both sides of the road, each with a small lamp, so that speed can be seen
+    // (all the posts, then all the lamps: a shape drawn many times running is handed over once)
     const first = Math.floor((x - 60) / 10) * 10
-    for (let px = first; px < x + 140; px += 10) for (const pz of [-3.4, 3.4]) {
-      this.#draw(this.post, translate(px, 0.45, pz), 0.15)
-      this.#draw(this.lamp, chain(translate(px, 0.95, pz), scale(1, 1, 1)), 1)
-    }
+    for (let px = first; px < x + 140; px += 10) for (const pz of [-3.4, 3.4]) this.#draw(this.post, translate(px, 0.45, pz), 0.15)
+    for (let px = first; px < x + 140; px += 10) for (const pz of [-3.4, 3.4]) this.#draw(this.lamp, translate(px, 0.95, pz), 1)
   }
 }
 

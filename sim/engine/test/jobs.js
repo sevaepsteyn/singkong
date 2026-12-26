@@ -11,6 +11,8 @@ import { Drive, FreeWheel, Roller } from '../drive.js'
 import { Wheel, RIDDEN } from '../wheel.js'
 import { Pack, connect } from '../pack.js'
 import { Display, connect as show } from '../display.js'
+import { translate } from '../translate.js'
+import { build } from '../core.js'
 
 // The flash of a wheel that has been through the factory step, and what happened in it. It takes 12 s of the wheel's time,
 // so it is kept in the computer's temporary folder, under a name made from the controller file and every engine file the board is
@@ -310,6 +312,81 @@ export function limited(file, how) {
   return { ...out, warnings: out.warnings >>> 0, startBeeps, beeps: beeps.slice(startBeeps).map(([t, speed]) => [t - start, speed]), voices,
            endLimit: v('LimitSpeed') / 1000, endLowered: v('g_winespeed_lv') / 1000, endVolts: v('TotalVoltage') / 100, volts: drive.volts,
            fallen: wheel.fallen, kmh: wheel.velocity * 3.6, motionstep: v('motionstep') }
+}
+
+// The translated functions against step(), on a program as it runs: wherever the processor comes to an address in flash,
+// outside a conditional group, the function made from there is run on a copy of the processor's state and step() is run
+// as many times on another; the two must end the same. A function that reaches a register is not compared: its effect
+// cannot be undone. Each address is tried up to `times` times, over `steps` instructions. Returns how many were
+// compared and the first difference, if any
+function compared(board, steps, times, done) {
+  const core = board.machine.core, bus = board.machine.bus, seen = new Map(), made = new Map(), reached = new Error('a register')
+  const text = state => JSON.stringify({ ...state, ram: null })
+  for (let i = 0; i < steps; i++) {
+    const pc = core.r[15], tried = seen.get(pc) ?? 0
+    if (core.it === 0 && pc >>> 19 === 0x8000000 >>> 19 && tried < times) {
+      seen.set(pc, tried + 1)
+      if (!made.has(pc)) { const found = translate(core.flash, pc); made.set(pc, found && { ...found, run: build(found.source) }) }
+      const found = made.get(pc)
+      if (found) {
+        const before = core.state(), { watch, flashGuard, masked } = core, { read, write } = bus, limit = found.fits + (i * 7) % 40
+        core.watch = null; core.masked = i & 1 ? null : () => false
+        bus.read = bus.write = core.flashGuard = () => { throw reached }
+        let count = 0, after = null
+        try { count = found.run(core, core.r, core.ram, core.flash, limit); after = core.state() } catch (e) { if (e !== reached) throw e }
+        core.restore(before)
+        if (after) {
+          for (let k = 0; k < count; k++) { core.step(); if (core.attention && k + 1 < count) break }
+          const wanted = core.state()
+          if (count > limit || text(wanted) !== text(after) || wanted.ram.some((byte, a) => byte !== after.ram[a])) {
+            return { ...done, different: { pc: pc.toString(16), count, limit, source: found.source, step: text(wanted), function: text(after) } }
+          }
+          done.compared++
+        }
+        core.restore(before); core.watch = watch; core.flashGuard = flashGuard; core.masked = masked; bus.read = read; bus.write = write
+      }
+    }
+    board.machine.run(1)
+  }
+  return done
+}
+
+// compared() over a new chip's first second, and over a ride with a rider who leans forward and back
+export function translated(file) {
+  const done = { version: version(file), compared: 0, different: null }
+  const fresh = new Board(image(file))
+  fresh.hall(1, 0, 1); fresh.button(true)
+  if (compared(fresh, 1_500_000, 12, done).different) return done
+  const board = new Board(prepared(file).flash), wheel = new Wheel(RIDDEN)
+  new Drive(board, { motor: new Motor(S16.motor), battery: new Battery(S16.battery), load: wheel })
+  wheel.held = true; board.button(true); board.run(1.5); board.button(false); board.run(2.5); wheel.held = false
+  wheel.lean = 3 * Math.PI / 180; compared(board, 1_000_000, 12, done)
+  if (!done.different) { wheel.lean = -3 * Math.PI / 180; compared(board, 500_000, 12, done) }
+  return done
+}
+
+// The same ride twice, as the browser's worker sets it up: once with what makes it fast (translated functions, and no
+// stop for a change of interrupt mask that changes nothing) and once with step() alone and a stop at every such change.
+// Returns a hash of the processor's state and what the wheel did, for each, at several moments
+export function bothWays(file) {
+  const ride = translating => {
+    const board = new Board(prepared(file).flash), wheel = new Wheel(RIDDEN), core = board.machine.core, moments = []
+    core.translating = translating; core.hot = 50
+    if (!translating) core.masked = null                    // and stop at every change of interrupt mask, as the machine did before
+    show(board, new Display({}))
+    for (const line of [3, 4]) connect(board, line, new Pack({}))
+    const drive = new Drive(board, { motor: new Motor(S16.motor), battery: new Battery(S16.battery), load: wheel })
+    const moment = () => {
+      // `attention` is left out: it only says whether the last instruction of the run asked the machine to look, and the
+      // machine clears it before it sets the processor running again
+      const state = core.state(), hash = createHash('sha256').update(state.ram).update(JSON.stringify({ ...state, ram: null, attention: null })).digest('hex')
+      moments.push({ hash, clock: board.machine.clock.now, taken: [...board.machine.taken].join(), metres: wheel.position, pitch: wheel.pitch, amps: drive.current })
+    }
+    wheel.held = true; board.button(true); board.run(1.5); board.button(false); board.run(2.5); wheel.held = false; moment()
+    for (const lean of [3, -3]) { wheel.lean = lean * Math.PI / 180; for (let i = 0; i < 25; i++) board.run(0.02); moment() }
+    return { moments, translated: core.translated }
+  }
+  return { version: version(file), with: ride(true), without: ride(false) }
 }
 
 // Standing switched on with a display, the power button pressed briefly four times, with the light sensor at half and then

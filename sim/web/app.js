@@ -9,6 +9,7 @@ import { sky } from './sky.js'
 import { Meter } from './meter.js'
 import { History } from './history.js'
 import { spoken, Heard, Speaker } from './sound.js'
+import { differs } from './pace.js'
 import { Suspension, SPRUNG } from '../engine/suspension.js'
 import { ridden, RIDERS } from '../engine/rider.js'
 import { gauge } from './gauge.js'
@@ -77,7 +78,8 @@ const READINGS = [
 // A list of names and values in a panel: rows of [name, text(state), warn(state)]. Returns the function that fills it in
 function readout(id, rows) {
   const cells = rows.map(([name]) => { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = name; $(id).append(dt, dd); return dd })
-  return () => rows.forEach(([, text, warn], k) => { cells[k].textContent = text(state); cells[k].classList.toggle('warn', Boolean(warn?.(state))) })
+  const fresh = rows.map(() => differs())            // a cell is written only when its text changes
+  return () => rows.forEach(([, text, warn], k) => { const words = text(state); if (fresh[k](words)) cells[k].textContent = words; cells[k].classList.toggle('warn', Boolean(warn?.(state))) })
 }
 const showReadings = readout('reading-list', READINGS)
 
@@ -107,15 +109,22 @@ function showPace() {
 const SCREENS = { 0: 'battery', 1: 'starting', 4: 'locked', 7: 'off', 9: 'switching off' }
 const css = colour => `rgb(${colour.map(v => Math.round(Math.min(1, v) * 255)).join()})`
 
-// Draw the dots and the strips in the Display panel, and say in words what the controller's message holds
+const freshDots = differs(), freshLeft = differs(), freshRight = differs()
+
+// Draw the dots and the strips in the Display panel, and say in words what the controller's message holds. The dots and
+// the strips are drawn again only when they change
 function showDisplay(shown, rows, strips) {
-  const c = $('dots').getContext('2d'), step = 352 / 16
-  c.clearRect(0, 0, 352, 352)
-  for (let row = 0; row < 16; row++) for (let column = 0; column < 16; column++) {
-    c.fillStyle = rows[row] >> column & 1 ? '#fff9f0' : '#ffffff12'
-    c.beginPath(); c.arc((column + 0.5) * step, (row + 0.5) * step, step * 0.36, 0, 7); c.fill()
+  if (freshDots(rows.join())) {
+    const c = $('dots').getContext('2d'), step = 352 / 16
+    c.clearRect(0, 0, 352, 352)
+    for (let row = 0; row < 16; row++) for (let column = 0; column < 16; column++) {
+      c.fillStyle = rows[row] >> column & 1 ? '#fff9f0' : '#ffffff12'
+      c.beginPath(); c.arc((column + 0.5) * step, (row + 0.5) * step, step * 0.36, 0, 7); c.fill()
+    }
   }
-  $('strip-left').style.background = css(strips.left); $('strip-right').style.background = css(strips.right)
+  const left = css(strips.left), right = css(strips.right)
+  if (freshLeft(left)) $('strip-left').style.background = left
+  if (freshRight(right)) $('strip-right').style.background = right
   const flags = shown ? [['braking', 'braking'], ['alarm', 'third alarm speed'], ['padlock', 'padlock'], ['stop', 'stop mode'], ['warning', 'battery warning'], ['charging', 'charging'], ['lightsOff', 'lights off']]
     .filter(([key]) => shown[key]).map(([, name]) => name) : []
   if (shown?.turning[0] || shown?.turning[1]) flags.push('turning')
@@ -293,12 +302,16 @@ addEventListener('keyup', e => { const key = e.key.toLowerCase(); keys.delete(ke
 
 const LEAN = 20, TIP = 40                           // how far the keys lean the rider: forward and back, and to the side [degrees]
 
-// Move the rider's lean with the keys held down, and tell the worker
+let told = {}                                       // the lean last sent, and the worker it was sent to
+
+// Move the rider's lean with the keys held down, and tell the worker when it has changed
 function steer(seconds) {
   const held = (...names) => names.some(n => keys.has(n))
   const ahead = (held('arrowup', 'w') ? 1 : 0) - (held('arrowdown', 's') ? 1 : 0), side = (held('arrowright', 'd') ? 1 : 0) - (held('arrowleft', 'a') ? 1 : 0)
   live.lean = Math.max(-LEAN, Math.min(LEAN, live.lean + ahead * 15 * seconds)); live.tip = side ? Math.max(-TIP, Math.min(TIP, live.tip + side * 50 * seconds)) : live.tip * Math.exp(-seconds * 4)
   if (held(' ')) { live.lean *= Math.exp(-seconds * 6) }
+  if (told.worker === live.worker && told.lean === live.lean && told.tip === live.tip) return
+  told = { worker: live.worker, lean: live.lean, tip: live.tip }
   live.worker.postMessage({ lean: live.lean / DEGREES, tip: live.tip / DEGREES })
 }
 
