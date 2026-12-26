@@ -56,3 +56,6 @@ footer { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); 
 #banner { position: fixed; left: 50%; top: 84px; transform: translateX(-50%); background: #ff7a3de0; color: #15132f; border-radius: 50px; padding: 8px 18px; font-weight: 600; }
 #banner[hidden] { display: none; }
 @media (max-width: 760px) { .mark small { display: none; } .panel { max-width: calc(100vw - 32px); } }
+
+select.pill { appearance: none; padding-right: 14px; cursor: pointer; }
+select.pill option { color: #15132f; }

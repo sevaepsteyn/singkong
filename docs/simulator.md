@@ -351,22 +351,28 @@ Step 8 of the plan. `sim/record.mjs` runs rides and writes them to `sim/web/ride
 (`engine/recording.js`). `sim/web/` is a page that plays them:
 
     node sim/record.mjs            # needs the controller files; three rides of 2.55 are already in the repository
-    cd sim && python3 -m http.server 8000
-    # then open http://localhost:8000/web/
+    python3 -m http.server 8000 --bind 127.0.0.1     # in the top folder of the repository
+    # then open http://localhost:8000/sim/web/
 
 - **What it shows:** the wheel and rider on a road at dusk, with readings, charts, a bar to move through the ride, and a
   camera to drag around. Our own small WebGL renderer and our own drawing of a wheel and rider; no library and nothing of
   KingSong's design.
-- **Ride it yourself:** the page can run a controller program live, in a worker. It asks for a decrypted controller file
-  from your own copy, because KingSong's programs are not in this repository. The arrow keys lean the rider. The file
-  stays in the browser.
+- **Ride it yourself:** the page can run a controller program live, in a worker. KingSong's programs are not in this
+  repository. Served from the top folder of a copy that has fetched and decrypted them, the page lists the versions it
+  finds in `firmware/controller/` (from `manifest-decrypted.csv`) and rides the one you pick. Otherwise it asks for a
+  decrypted controller file. The arrow keys lean the rider. The program stays in the browser. **Serve it only to your own
+  computer** (`--bind 127.0.0.1`): the server gives out the whole folder, KingSong's files included.
 - **The model as a file:** "Save it as a glTF file" in the About panel writes the wheel and rider for other 3D programs.
   The format is written from memory of the standard and the file was not opened in another program.
 - **The look** follows a page the project's owner liked, [40] in [sources.md](sources.md#related-projects): a dusk sky,
   glass buttons and floating panels. Only its style sheet was looked at; no code or pictures were copied.
 - **How it is checked:** `sim/web/test/` checks the matrices, the shapes (every face looks outward), the poses and the
   glTF file without a browser. The page itself was looked at in Chrome: the three rides played, with no errors in the
-  console. The live mode's worker was run in Node with 2.55 and rode. It was not tried in Firefox or Safari, or on a phone.
+  console. The live mode was run in Chrome with 2.55: riding about 25 s after the file was chosen, the arrow keys leaned
+  the rider and the wheel sped up, with no errors. **It ran in slow motion, at 0.2 to 0.4 of real speed;** the page now says so
+  when it cannot keep up. A plain loop took 4.2 times as long in a worker of that Chrome window as in Node on the same
+  computer, so the browser, not the page, was slow. The window was driven by a browser tool and may not have been in front;
+  whether a window in front is faster was not tried. It was not tried in Firefox or Safari, or on a phone.
 
 **Broken on purpose.** The motor, drive, wheel, rider, recording and 3D-model code, and the faster interrupt bookkeeping, were
 broken in 43 places. Tests caught 37. Four of the six misses showed gaps: the ground under a wheel falling sideways, looking up a
@@ -390,8 +396,9 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 | 9 | Turning and falling sideways | Done, with a simple model of turning |
 
 ## Not known
-- Whether plain JavaScript is fast enough in a browser on a slow computer. A ride runs at about twice real time in Node on the
-  computer used here; a browser was only tried for playing recordings. If it is too slow, the processor core moves to WebAssembly.
+- Whether plain JavaScript is fast enough in a browser. A ride runs at about twice real time in Node on the computer used
+  here, but at 0.2 to 0.4 of real time in the one Chrome window tried, where everything ran four times slower than in Node.
+  Why that window was so slow is not known. If browsers stay too slow, the processor core moves to WebAssembly.
 - Whether the interrupt rules are right where KingSong's start-up does not use them. Nothing but our own tests checks them.
 - Whether timer 1's update really comes at the bottom of the count. The manual gives a rule for the timer's repeat count but not
   the mechanism behind it. Our reading of the mechanism fits the rule and puts the update at the bottom; a chip was not measured.

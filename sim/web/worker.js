@@ -10,7 +10,7 @@ let board, wheel, drive, timer
 // The state the 3D view draws
 const state = () => ({ x: wheel.place[0], z: wheel.place[1], heading: wheel.heading, roll: wheel.roll, pitch: wheel.pitch, lean: wheel.lean,
   spin: wheel.position / wheel.radius, kmh: wheel.velocity * 3.6, torque: drive.torque, amps: drive.current, volts: drive.volts,
-  driven: timer.drives(1) && timer.drives(2) && timer.drives(3), fallen: wheel.fallen })
+  driven: timer.drives(1) && timer.drives(2) && timer.drives(3), fallen: wheel.fallen, time: board.time })
 
 // Keep the wheel's time in step with the clock on the wall, a fiftieth of a second at a time
 function ride() {

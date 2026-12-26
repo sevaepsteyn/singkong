@@ -39,8 +39,13 @@
 
 <section class="panel" id="live" style="left:24px; top:300px; width:340px" hidden>
   <h2>Ride it yourself <button class="close" aria-label="Close">×</button></h2>
-  <p>Runs a controller program in this page. KingSong's programs are not part of this project: choose a decrypted
-  controller file from your own copy (<code>firmware/controller/…-decrypted.bin</code>).</p>
+  <p>Runs a controller program in this page.</p>
+  <div id="local" hidden>
+    <p class="quiet">Controller programs found in this copy of the project:</p>
+    <p><select id="version" class="pill small" aria-label="Controller version"></select> <button class="pill small" id="ride">Ride</button></p>
+  </div>
+  <p class="quiet" id="own">KingSong's programs are not part of this project: choose a decrypted controller file from your own
+  copy (<code>firmware/controller/…-decrypted.bin</code>).</p>
   <label class="pill file">Choose a controller file<input type="file" id="firmware" accept=".bin"></label>
   <p id="live-state" class="quiet">Nothing loaded.</p>
   <p class="quiet">Lean with <kbd>↑</kbd> <kbd>↓</kbd> or <kbd>W</kbd> <kbd>S</kbd>, steer with <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd>. <kbd>Space</kbd> stands the rider upright.</p>

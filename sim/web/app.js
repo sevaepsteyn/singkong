@@ -2,6 +2,7 @@
 import { Scene } from './scene.js'
 import { gltf } from './gltf.js'
 import { Recording } from '../engine/recording.js'
+import { available, bytes } from './firmware.js'
 
 const $ = id => document.getElementById(id)
 const scene = new Scene($('view'))
@@ -10,7 +11,9 @@ const DEGREES = 180 / Math.PI
 let recording = null             // the ride being played
 let time = 0, playing = true, rate = 1
 let live = null                  // the worker that runs a controller program, and its latest state
-let state = { x: 0, z: 0, heading: 0, roll: 0, pitch: 0, lean: 0, spin: 0, kmh: 0, torque: 0, amps: 0, volts: 84, driven: false, fallen: false }
+// A wheel standing still and switched off: what is shown before a ride is chosen, and while a live one switches on
+const STANDING = { x: 0, z: 0, heading: 0, roll: 0, pitch: 0, lean: 0, spin: 0, kmh: 0, torque: 0, amps: 0, volts: 84, driven: false, fallen: false }
+let state = { ...STANDING }
 
 // ---- panels: open and close from the buttons, drag by the heading ------------------------------------------------------
 
@@ -124,19 +127,40 @@ const banner = text => { $('banner').hidden = !text; $('banner').textContent = t
 
 function stopLive() { if (live) { live.worker.terminate(); live = null; banner(null); $('live-state').textContent = 'Stopped.' } }
 
-$('firmware').addEventListener('change', async e => {
-  const file = e.target.files[0]; if (!file) return
-  stopLive(); recording = null
+// Start a live ride with a controller program: its name for the title, and its bytes
+function startLive(name, firmware) {
+  stopLive(); recording = null; playing = false; time = 0
+  state = { ...STANDING }                          // not the last picture of the recorded ride
+  for (const button of document.querySelectorAll('#ride-list button')) button.classList.remove('on')
+  $('scrub').value = 0; $('clock').textContent = ''
   const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
   live = { worker, lean: 0, tip: 0 }
-  $('subtitle').textContent = `Live · ${file.name}`
+  $('subtitle').textContent = `Live · ${name}`
   worker.onmessage = ({ data }) => {
     if (data.say) { $('live-state').textContent = data.say; banner(data.busy ? data.say : null) }
-    if (data.state) state = data.state
+    if (data.state) {
+      state = data.state
+      // how fast the wheel's time runs against the clock on the wall, over the last two seconds or more
+      const now = performance.now() / 1000
+      if (!live.since) live.since = [now, state.time]
+      else if (now - live.since[0] >= 2) { live.pace = (state.time - live.since[1]) / (now - live.since[0]); live.since = [now, state.time]; window.pace = live.pace
+        if (live.pace < 0.9) $('live-state').textContent = `Riding in slow motion, at ${live.pace.toFixed(1)} of real speed: this computer cannot keep up.` }
+    }
   }
   worker.onerror = error => { $('live-state').textContent = `It stopped: ${error.message}`; banner(null) }
-  worker.postMessage({ firmware: new Uint8Array(await file.arrayBuffer()) })
-})
+  worker.postMessage({ firmware })
+}
+$('firmware').addEventListener('change', async e => { const file = e.target.files[0]; if (file) startLive(file.name, new Uint8Array(await file.arrayBuffer())) })
+$('ride').addEventListener('click', async () => { const option = $('version').selectedOptions[0]; if (option) startLive(option.textContent, await bytes(option.value)) })
+
+// Offer the controller files that this copy of the project holds, if the page is served from one
+async function offerLocal() {
+  const files = await available()
+  if (!files.length) return
+  for (const { file, label } of files) { const option = document.createElement('option'); option.value = file; option.textContent = label; $('version').append(option) }
+  $('local').hidden = false
+  $('own').textContent = 'Or choose another decrypted controller file:'
+}
 addEventListener('keydown', e => { if (live && !e.repeat) keys.add(e.key.toLowerCase()); if (live && [' ', 'arrowup', 'arrowdown'].includes(e.key.toLowerCase())) e.preventDefault() })
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase()))
 
@@ -169,4 +193,5 @@ function frame(now) {
 }
 
 listRides()
+offerLocal()
 requestAnimationFrame(frame)
