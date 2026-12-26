@@ -12,6 +12,20 @@ commands and setup are in [docs/tools.md](docs/tools.md).
 - These scripts contact KingSong's server: `fetch_firmware.py`, `fetch_release_notes.py` and `fetch_error_codes.py`. Run them only when needed.
   Give a new kind of request its own script, and add it here and to [docs/tools.md](docs/tools.md).
 
+## Worktrees and progress
+Several agents work on this project at once, and the main folder is shared between them.
+
+- **Do anything larger than a small fix on its own branch, in its own worktree**: `git worktree add worktrees/<name> -b <name> main`.
+  Git ignores the firmware, the decompiled code and `.venv`, so a new worktree lacks them. Copy the ignored files from the main folder,
+  and link `.venv`, `.tools` and the files in `app/` to the ones there.
+- **Keep a `PROGRESS.md` at the top of each worktree**, committed on its branch. It gives the goal, the plan or a link to it, what is done,
+  what is being done, what is next, what is open or not checked, and where things are: files, commands, the last `verify.py` result.
+- **The main branch has one too.** It lists the branches in progress, one line each, and any work being done on main itself.
+- **Read `PROGRESS.md` before starting.** It should be enough to pick the work up without the chat it came from.
+- **At the end of each piece of work,** write down what matters in `docs/`, as the next section says, then bring `PROGRESS.md` up to date
+  and commit both. Findings go in `docs/`; `PROGRESS.md` only says where the work stands.
+- **When a branch is merged,** keep main's `PROGRESS.md`, and take the branch off its list.
+
 ## Document every finding
 Write a finding down in `docs/` as part of the same change. One that exists only in a chat or a commit message is lost.
 
