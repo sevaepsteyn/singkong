@@ -376,7 +376,9 @@ export function bothWays(file) {
     for (const line of [3, 4]) connect(board, line, new Pack({}))
     const drive = new Drive(board, { motor: new Motor(S16.motor), battery: new Battery(S16.battery), load: wheel })
     const moment = () => {
-      const state = core.state(), hash = createHash('sha256').update(state.ram).update(JSON.stringify({ ...state, ram: null })).digest('hex')
+      // `attention` is left out: it only says whether the last instruction of the run asked the machine to look, and the
+      // machine clears it before it sets the processor running again
+      const state = core.state(), hash = createHash('sha256').update(state.ram).update(JSON.stringify({ ...state, ram: null, attention: null })).digest('hex')
       moments.push({ hash, clock: board.machine.clock.now, taken: [...board.machine.taken].join(), metres: wheel.position, pitch: wheel.pitch, amps: drive.current })
     }
     wheel.held = true; board.button(true); board.run(1.5); board.button(false); board.run(2.5); wheel.held = false; moment()

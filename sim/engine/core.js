@@ -208,6 +208,12 @@ export class Core {
   // The same, for translated functions
   jump(value) { this.#jump(value) }
 
+  // For translated functions: a shift as the core does it, with the bit shifted out last left in `carry`; and a
+  // 32 x 32 -> 64 bit multiplication, with the high half left in `high`
+  carry = 0; high = 0
+  shift(value, type, amount) { const result = this.#shift(value, type, amount); this.carry = this.#carry; return result }
+  multiply(a, b) { const low = this.#multiply(a, b); this.high = this.#high; return low }
+
   // The program changed an interrupt mask: ask for attention, unless whoever decides about interrupts says there is no need
   #masks() { if (this.masked === null || this.masked()) this.attention = true }
 

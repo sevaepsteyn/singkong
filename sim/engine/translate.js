@@ -16,7 +16,7 @@
 
 const FLASH = 0x08000000, FLASH_SIZE = 0x80000, RAM = 0x20000000, RAM_SIZE = 0x20000
 const LONGEST = 32                                   // the most instructions in one function
-const PIECE = 8                                      // the most instructions before it looks at the limit again
+const PIECE = 4                                      // the most instructions before it looks at the limit again
 
 // Each condition as the core's holds() works it out, from the flags
 const CONDITIONS = ['c.z !== 0', 'c.z === 0', 'c.c !== 0', 'c.c === 0', 'c.n !== 0', 'c.n === 0', 'c.v !== 0', 'c.v === 0',
@@ -205,10 +205,15 @@ function branch(at, target, link) {
   return { text: `${text}r[15] = ${target}; ${leave(at)}`, ends: true }
 }
 
-// The sixteen register-to-register operations of the short set. Shifts by a register are left to step()
+// The sixteen register-to-register operations of the short set
 function alu16(at, hw) {
   const { set } = at, d = `r[${hw & 7}]`, b = `r[${hw >> 3 & 7}]`, logic = text => ({ text: `w = ${text}; ${d} = w;` + (set ? ` ${NZ}` : '') })
+  const shifted = type => ({ text: `w = c.shift(${d}, ${type}, ${b} & 255); ${d} = w;` + (set ? ` ${NZ} c.c = c.carry;` : '') })
   switch (hw >> 6 & 15) {
+    case 2: return shifted(0)
+    case 3: return shifted(1)
+    case 4: return shifted(2)
+    case 7: return shifted(3)
     case 0: return logic(`${d} & ${b}`)
     case 1: return logic(`${d} ^ ${b}`)
     case 5: return { text: add(d, b, 'c.c', set, d) }
@@ -372,7 +377,9 @@ function wide(at, hw1, hw2) {
   if ((hw1 & 0xFE00) === 0xF800) return single(at, hw1, hw2)
 
   if ((hw1 & 0xFF80) === 0xFA00) {
-    if (!(hw2 & 0x80) || d === 15 || m === 15) return null       // shifts by a register are left to step()
+    if (d === 15 || m === 15) return null
+    if (!(hw2 & 0xF0)) return { text: `w = c.shift(${rn}, ${hw1 >> 5 & 3}, r[${m}] & 255); r[${d}] = w;` + (hw1 & 0x10 ? ` ${NZ} c.c = c.carry;` : '') }
+    if (!(hw2 & 0x80)) return null
     const by = (hw2 >> 4 & 3) * 8, kind = ['<< 16 >> 16', '& 65535', null, null, '<< 24 >> 24', '& 255'][hw1 >> 4 & 7]
     if (!kind) return null
     return { text: `x = ${by ? `r[${m}] >>> ${by} | r[${m}] << ${32 - by}` : `r[${m}]`}; r[${d}] = ${n === 15 ? '' : `${rn} + `}(x ${kind});` }
@@ -391,7 +398,15 @@ function wide(at, hw1, hw2) {
     return null
   }
 
-  if ((hw1 & 0xFF80) === 0xFB80 && (hw2 & 0xF0) === 0xF0) {      // divide. The long multiplies are left to step()
+  if ((hw1 & 0xFF80) === 0xFB80 && !(hw2 & 0xF0) && !(hw1 & 0x10)) {       // long multiply
+    const low = hw2 >> 12
+    if (n === 15 || m === 15 || d === 15 || low === 15) return null
+    return { text: `x = r[${n}]; y = r[${m}]; w = c.multiply(x, y); u = c.high;` +
+      (hw1 & 0x20 ? '' : ' u = (u - (x >>> 31 ? y : 0) - (y >>> 31 ? x : 0)) >>> 0;') +
+      (hw1 & 0x40 ? ` k = w + r[${low}]; w = k >>> 0; u = (u + r[${d}] + (k > 4294967295 ? 1 : 0)) >>> 0;` : '') + ` r[${low}] = w; r[${d}] = u;` }
+  }
+
+  if ((hw1 & 0xFF80) === 0xFB80 && (hw2 & 0xF0) === 0xF0) {      // divide
     if (n === 15 || m === 15 || d === 15) return null
     if ((hw1 >> 4 & 7) === 1) return { text: `y = r[${m}]; r[${d}] = y === 0 ? 0 : (r[${n}] | 0) / (y | 0);` }
     if ((hw1 >> 4 & 7) === 3) return { text: `y = r[${m}]; r[${d}] = y === 0 ? 0 : r[${n}] / y;` }
