@@ -13,14 +13,27 @@
 // repeat count of 1 written before the start, the update comes at the top of the count, as the manual says (14.3.3). But if
 // the program forces an update before the start, as KingSong does, the counter is loaded and the update comes at the bottom.
 // The manual states the rule, not this mechanism: the mechanism is our reading, and it fits the rule.
+//
+// Transfers (DMA requests), as KingSong's display uses them for its light strips (manual, 14.4.4, 14.4.19 and 14.4.20): a
+// compare match or an update can ask for a transfer, and `ask` is the wiring to the transfer controller: it is called with the
+// channel's number, or with 'update'. A match is the moment the count equals the compare value in use. Only counting up is
+// covered; the first match of a value comes when the count reaches it, so not at the start if the count is already there;
+// the compare interrupt is still left out. A transfer written to the burst address (DMAR) goes to the register the burst
+// setting (DCR) names, and the timer then asks again until the whole burst has come: the manual says the index is "controlled
+// by the DMA transfer", and one request bringing all of the burst is its own example. Reading through the burst address is
+// not here.
 
 import { Part } from './bus.js'
 
-const CR1 = 0x00, CR2 = 0x04, SMCR = 0x08, DIER = 0x0C, SR = 0x10, EGR = 0x14, CCMR1 = 0x18, CCMR2 = 0x1C, CCER = 0x20, CNT = 0x24, PSC = 0x28, ARR = 0x2C, RCR = 0x30, CCR1 = 0x34, CCR4 = 0x40, BDTR = 0x44
+const CR1 = 0x00, CR2 = 0x04, SMCR = 0x08, DIER = 0x0C, SR = 0x10, EGR = 0x14, CCMR1 = 0x18, CCMR2 = 0x1C, CCER = 0x20, CNT = 0x24, PSC = 0x28, ARR = 0x2C, RCR = 0x30, CCR1 = 0x34, CCR4 = 0x40, BDTR = 0x44, DCR = 0x48, DMAR = 0x4C
 
 export class Timer extends Part {
   trigger = null                 // called when the trigger output fires: the wiring to another part
   updated = null                 // called on every update
+  ask = null                     // called with 1 to 4 or 'update' when that event asks for a transfer: the wiring to the transfer controller
+  #matches = [null, null, null, null]    // the event for the next compare match of each channel that asks for a transfer
+  #asking = null                 // the event whose transfer is being asked for now, and how many values of its burst have come
+  #burst = 0
   #r = new Uint16Array(0x54 >> 2)        // the registers, by word number
   #live = [0, 0, 0, 0]           // the compare values in effect: a buffered one waits here for the next update
   #phase = 0                     // where the count is in its cycle, at time #since
@@ -58,20 +71,45 @@ export class Timer extends Part {
     return this.#bothWays() && this.#phase > this.#top() ? 2 * this.#top() - this.#phase : this.#phase
   }
 
-  // Set the event for the next turn-round
-  #plan() {
+  // Set the event for the next turn-round. now: a compare match at this very moment still counts
+  #plan(now = false) {
     if (this.#event) this.clock.cancel(this.#event)
     this.#event = null
     this.#settle()
     for (const n of this.#watched.keys()) this.#planEdge(n)
+    for (let n = 1; n <= 4; n++) this.#planMatch(n, now)
     if (!this.#on() || !this.#top()) return
     if (this.#phase >= this.#cycle()) this.#phase %= this.#cycle()
     const top = this.#top(), counts = this.#bothWays() && this.#phase < top ? top - this.#phase : this.#cycle() - this.#phase
     this.#event = this.clock.at(this.#since + counts * this.#tick(), () => {
       this.#event = null
       if (this.#left === 0) this.#update(); else this.#left--
-      this.#plan()
+      this.#plan(true)                                         // the count is 0 now: a compare value of 0 matches, after the update
     })
+  }
+
+  // Ask for a transfer because of an event: 1 to 4 for a compare match, or 'update'
+  #request(event) {
+    this.#asking = event; this.#burst = 0
+    this.ask?.(event)
+    this.#asking = null
+  }
+
+  // Does channel n's compare match ask for a transfer by itself? Not if the program chose "ask at the update" (CR2 bit 3)
+  #asksAtMatch(n) { return (this.#r[DIER >> 2] >> 8 + n & 1) === 1 && !(this.#r[CR2 >> 2] & 8) }
+
+  // Set the event for the next compare match of channel n, if it asks for a transfer. Call after #settle()
+  #planMatch(n, now = false) {
+    if (this.#matches[n - 1]) this.clock.cancel(this.#matches[n - 1])
+    this.#matches[n - 1] = null
+    const compare = this.#live[n - 1], cycle = this.#cycle()
+    if (!this.#on() || !this.#top() || this.#bothWays() || !this.#asksAtMatch(n) || compare > this.#top()) return
+    const match = () => { this.#matches[n - 1] = null; this.#r[SR >> 2] |= 2 << n - 1; this.#request(n); this.#settle(); this.#planMatch(n) }
+    // A value of 0 matches at the turn-round. That event calls here with `now` once its update is done, so that the match
+    // comes after the update, as on the chip, where the transfer takes a few cycles
+    if (compare === 0) { if (now) this.#matches[n - 1] = this.clock.at(this.clock.now, match); return }
+    const counts = (compare - this.#phase % cycle + cycle) % cycle || cycle
+    this.#matches[n - 1] = this.clock.at(this.#since + counts * this.#tick(), match)
   }
 
   // Call run() each time output n (1 to 4) rises: the wiring to a part that is triggered by it
@@ -122,7 +160,12 @@ export class Timer extends Part {
     if (r[DIER >> 2] & 1) this.system.request(this.update)
     if ((r[CR2 >> 2] >> 4 & 7) === 2) this.trigger?.()
     this.updated?.()
+    if (r[DIER >> 2] & 0x100) this.#request('update')
+    if (r[CR2 >> 2] & 8) for (let n = 1; n <= 4; n++) if (r[DIER >> 2] >> 8 + n & 1) this.#request(n)
   }
+
+  // The compare value of channel n (1 to 4) that is in use now: a buffered one changes only at an update
+  compare(n) { return this.#live[n - 1] }
 
   // The mode bits of output n (1 to 4), and whether its compare value is buffered
   #mode(n) { const bits = this.#r[(n < 3 ? CCMR1 : CCMR2) >> 2] >> (n & 1 ? 0 : 8); return { mode: bits >> 4 & 7, buffered: (bits & 8) !== 0 } }
@@ -151,11 +194,18 @@ export class Timer extends Part {
       if (value & 1) { this.#phase = 0; this.#since = this.clock.now; this.#update(); this.#plan() }
       return
     }
+    if (offset === DMAR) {                                   // the burst address: on to the register the burst setting names
+      const first = r[DCR >> 2] & 31, more = r[DCR >> 2] >> 8 & 31, index = this.#asking === null ? 0 : this.#burst
+      this.set((first + index) * 4, value, mask)
+      if (this.#asking !== null && index < more) { this.#burst = index + 1; this.ask?.(this.#asking) }
+      return
+    }
     this.#settle()                                           // the count so far was made under the old settings
     r[i] = r[i] & ~mask | value
     if (offset === CNT) { this.#phase = r[i]; r[i] = 0; this.#since = this.clock.now; this.#plan() }
     else if (offset === CR1 || offset === PSC || offset === ARR) this.#plan()
-    else if (offset >= CCR1 && offset <= CCR4) { const n = (offset - CCR1 >> 2) + 1; if (!this.#mode(n).buffered) { this.#live[n - 1] = r[i]; if (this.#watched.has(n)) this.#planEdge(n) } }
+    else if (offset === DIER || offset === CR2) { for (let n = 1; n <= 4; n++) this.#planMatch(n) }
+    else if (offset >= CCR1 && offset <= CCR4) { const n = (offset - CCR1 >> 2) + 1; if (!this.#mode(n).buffered) { this.#live[n - 1] = r[i]; if (this.#watched.has(n)) this.#planEdge(n); this.#planMatch(n) } }
     else if ((offset === CCMR1 || offset === CCMR2) && this.#watched.size) for (const n of this.#watched.keys()) this.#planEdge(n)
   }
 }
