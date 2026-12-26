@@ -29,6 +29,17 @@ func commandNumber(_ write: [UInt8]) -> UInt8? {
     write.count == 20 && write[0] == 0xAA && write[1] == 0x55 ? write[16] : nil
 }
 
+// With --pipe another program is the wheel: each line "send <hex>" on the helper's input is a message for the phone.
+// Returns its bytes, or nothing for any other line
+func pipeMessage(_ line: String) -> [UInt8]? {
+    let parts = line.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: " ", maxSplits: 1)
+    guard parts.count == 2, parts[0] == "send", let message = bytes(hex: String(parts[1])), !message.isEmpty else { return nil }
+    return message
+}
+
+// A line for the other end of the pipe: a word and bytes as hex without spaces
+func pipeLine(_ word: String, _ bytes: [UInt8]) -> String { word + " " + bytes.map { String(format: "%02x", $0) }.joined() }
+
 struct BadRecording: Error { let why: String }
 
 // What sim/bluetooth/record.mjs wrote: the answers to single commands, and the status messages of a ride with their times

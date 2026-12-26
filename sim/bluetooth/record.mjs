@@ -28,7 +28,7 @@ function messages(out) {
 const wanted = process.argv[2] ?? '255', file = files.find(f => f.includes(`_v${wanted}`))
 if (!file) { console.error(`no controller file for version ${wanted}`); process.exit(1) }
 // A serial number that is plainly made up, in case an app passes it on: the program only wants KSSE6 and a digit first
-export const SERIAL = 'KSSE61SIMULATED00'
+const SERIAL = 'KSSE61SIMULATED00'
 const board = new Board(prepared(file, SERIAL).flash), wheel = new Wheel(RIDDEN), out = []
 new Drive(board, { motor: new Motor(S16.motor), battery: new Battery(S16.battery), load: wheel })
 board.machine.parts.serial1.sent = byte => out.push([board.time, byte])

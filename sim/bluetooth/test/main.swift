@@ -103,5 +103,13 @@ if CommandLine.arguments.count > 1, let data = FileManager.default.contents(atPa
     check("recording: the wheel moves", speeds.max()! > 500, true)
 }
 
+// The lines a program on the other end of the pipe gives the helper (--pipe)
+check("a line to send", pipeMessage("send aa5501"), [0xAA, 0x55, 0x01])
+check("with spaces and a line end", pipeMessage("send aa 55 01\r"), [0xAA, 0x55, 0x01])
+check("another word is nothing", pipeMessage("stop aa55"), nil)
+check("bad hex is nothing", pipeMessage("send aa5"), nil)
+check("nothing to send is nothing", pipeMessage("send "), nil)
+check("a line for the other end", pipeLine("write", [0xAA, 0x05]), "write aa05")
+
 print("\(passed) passed, \(failed) failed")
 exit(failed == 0 ? 0 : 1)
