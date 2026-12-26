@@ -24,7 +24,7 @@ def calibrated(probe, value): return value & ~0xC
 # Flash control: "start" (bit 6) with "erase page" (bit 1) blanks the 2,048-byte page named in the address register.
 # Writing to flash needs no help here: flash is plain memory in the probe. A real chip can only turn 1 bits into 0
 def flash_erase(probe, value):
-    if value & 0x42 == 0x42: probe.u.mem_write(probe.word(0x40022014) & ~0x7FF, b'\xff' * 0x800)
+    if value & 0x42 == 0x42: probe.fill(probe.word(0x40022014) & ~0x7FF, b'\xff' * 0x800)
 
 
 # SPI status: always ready to send (bit 1) and always holding a received byte (bit 0). The byte itself reads as 0: no sensor is modelled

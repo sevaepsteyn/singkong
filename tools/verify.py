@@ -1,4 +1,4 @@
-"""Check the whole project: files, documentation links, and every result that can be re-run. Takes under a minute.
+"""Check the whole project: files, documentation links, and every result that can be re-run. Takes about two minutes.
 
 Usage: .venv/bin/python tools/verify.py
 Works offline and changes nothing in the project. Exits with 1 if any check fails.

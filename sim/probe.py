@@ -90,6 +90,9 @@ class Probe:
         if self.memory(a): self.u.mem_write(a, struct.pack('<I', v & 0xFFFFFFFF))
         else: self.registers[a] = v & 0xFFFFFFFF
 
+    # Change memory from outside the program, as an effect may do
+    def fill(self, address, data): self.u.mem_write(address, bytes(data))
+
     # Add one use of a register to the log
     def note(self, register, read, value=None):
         a = self.log.get(register) or Access(0, 0, self.at, [])
