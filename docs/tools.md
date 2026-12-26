@@ -135,6 +135,11 @@ no hashes, so for a new file the manifest records the hash of what was downloade
 | Measure how fast the simulator runs a ride: the wheel's seconds for each second of the computer's, in Node. Add `cpu` to count processor time | `node sim/bench.mjs 255 20` |
 | The same in a browser, in a worker as the 3D view runs it | Serve the top folder as for the 3D view, then open `http://localhost:8000/sim/web/bench.html?version=255&seconds=20` |
 | Only the check of the simulator's translated code against its one-instruction-at-a-time core, all 20 versions | `node --test sim/engine/test/translate.test.js` |
+| What the controller puts on its Bluetooth line, with and without a module and a phone: see [bluetooth-feasibility.md](bluetooth-feasibility.md). About four minutes; not part of `verify.py` | `node sim/bluetooth_line.mjs` |
+| The Bluetooth helper for a simulated wheel, replaying a recording; its tests (no radio). See [bluetooth-feasibility.md](bluetooth-feasibility.md#6-the-first-experiment-a-helper-that-replays-a-recording) | `sim/bluetooth/run.sh start`; `sim/bluetooth/run.sh test` |
+| The live simulated wheel that a phone app can connect to: keys to ride, or `--script`. See [bluetooth-feasibility.md](bluetooth-feasibility.md#8-the-live-simulator-behind-the-helper) | `sim/bluetooth/run.sh live` |
+| The tests of the bridge between the simulator and the radio (also run by `verify.py Bluetooth`) | `node --test sim/bluetooth/test/` |
+| Record the messages the helper replays (kept in `sim/bluetooth/recording.json`) | `node sim/bluetooth/record.mjs` |
 | Open the 3D view | In the top folder: `python3 -m http.server 8000 --bind 127.0.0.1`, then open `http://localhost:8000/sim/web/`. Served from there, the page offers the decrypted controller files it finds in `firmware/controller/` for a live ride |
 | Only start all 20 versions on the JavaScript machine and compare with the probe | `node --test sim/engine/test/controller.test.js` |
 | Record a version's start for the JavaScript core to repeat, then repeat it | `.venv/bin/python -m sim.trace 2.55 20000000 /tmp/t.jsonl`, then `node sim/engine/lockstep.js firmware/controller/KS-S16Pt_v255-decrypted.bin /tmp/t.jsonl` |

@@ -137,6 +137,12 @@ def engine(file, threads):
     return [] if r.returncode == 0 else [l for l in r.stdout.split('\n') if l.startswith(('✖', 'not ok'))][:12] or r.stderr.strip().split('\n')[-6:]
 
 
+def bluetooth_helper():
+    """The Bluetooth helper's replay logic passes its own tests, built with the Swift on this computer. No radio is used."""
+    r = subprocess.run(['sh', 'sim/bluetooth/run.sh', 'test'], capture_output=True, text=True, cwd=R)
+    return [] if r.returncode == 0 else (r.stdout + r.stderr).strip().split('\n')[-12:]
+
+
 def javascript_reads(files):
     """Node.js can read each of these files: they have no mistakes of grammar. It does not run them."""
     bad = []
@@ -243,25 +249,30 @@ def checks(jobs):
     return all_
 
 
-# One check for each test file of the simulator's JavaScript engine (sim/engine/test/) and of its 3D view (sim/web/test/).
+# One check for each test file of the simulator's JavaScript engine (sim/engine/test/), of its 3D view (sim/web/test/) and of
+# the Bluetooth bridge (sim/bluetooth/test/).
 # Each reads the JavaScript files it imports, the other files in its part of sim/, and the firmware and analysis. Those
 # that start Python read the simulator's Python scripts too. Those that run every controller version get `jobs` threads
 def engine_checks(jobs, py, scripts):
     node = subprocess.run(['node', '--version'], capture_output=True, text=True).stdout.strip()
-    other = lambda folder: [p.relative_to(R).as_posix() for p in (R / folder).glob('**/*') if p.is_file() and p.suffix not in ('.js', '.mjs')]
+    other = lambda folder: [p.relative_to(R).as_posix() for p in (R / folder).glob('**/*') if p.is_file() and p.suffix not in ('.js', '.mjs') and 'build' not in p.relative_to(R).parts]
     probe = sorted(L.python_needs(R, [p for p in scripts if p.startswith('sim/') and not p.startswith('sim/tests/')]))
     found = []
-    for folder, prefix in (('sim/engine/test', ''), ('sim/web/test', '3D view, ')):
+    for folder, prefix in (('sim/engine/test', ''), ('sim/web/test', '3D view, '), ('sim/bluetooth/test', 'Bluetooth, ')):
         for p in sorted((R / folder).glob('*.test.js')):
             file, text = p.relative_to(R).as_posix(), p.read_text()
             needs = [*L.js_needs(R, [file]), *other('sim/engine'), *DATA, *COMMON]
-            if prefix: needs += other('sim/web')
+            if prefix: needs += other('sim/bluetooth' if 'bluetooth' in folder else 'sim/web')
             if '.venv' in text: needs += probe
             starts = jobs if re.search(r"import \{[^}]*\beach\b[^}]*\} from '\./versions\.js'", text) else 6 if 'sim.trace' in text else 1
             found.append(Check(f'Simulator engine: {prefix}{p.name.removesuffix(".test.js")}', lambda file=file: engine(file, jobs), needs, starts, about=f'{py} node {node} {file}', code=[engine]))
     # the files that no test loads, such as the page's own script, get the one check that can be made without a browser
     loaded = {n for c in found for n in c.needs}
     rest = sorted(q.relative_to(R).as_posix() for q in (R / 'sim').glob('**/*') if q.suffix in ('.js', '.mjs') and q.relative_to(R).as_posix() not in loaded)
+    # the helper's own tests are in Swift, which comes with macOS; elsewhere they are left out
+    if shutil.which('swiftc') and (R / 'sim/bluetooth/run.sh').exists():
+        swift = subprocess.run(['swiftc', '--version'], capture_output=True, text=True).stdout.strip().split('\n')[0]
+        found.append(Check('Bluetooth helper', bluetooth_helper, [*other('sim/bluetooth'), *COMMON], 1, about=swift, code=[bluetooth_helper]))
     return [Check('JavaScript that no test loads', lambda: javascript_reads(rest), [*rest, *COMMON], quick=True), *found]
 
 
