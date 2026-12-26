@@ -3,8 +3,8 @@
 A plan, and its first step. The aim is to run KingSong's whole controller program in an emulator, against a simulated motor, battery,
 wheel and rider, so that findings such as [late tilt-back](controller/tilt-back.md) can be watched and tested as rides.
 
-**Only the first steps exist: the boot probe, the clock, the processor core, the machine that joins them, and the parts of the
-chip that KingSong's program uses.** There is no motor, battery, wheel or rider yet. Nothing here says how a real wheel behaves.
+**Only the first steps exist: the boot probe, the clock, the processor core, the machine that joins them, the parts of the
+chip that KingSong's program uses, and the motion sensor.** There is no motor, battery, wheel or rider yet. Nothing here says how a real wheel behaves.
 
 The simulator itself is written in JavaScript, in `sim/engine/`, so that it can run in a browser. It needs no packages; the tests run
 in Node.js 22 or newer. The probe stays in Python: it is the reference that the JavaScript code is checked against.
@@ -27,7 +27,9 @@ sensor's bus. All 20 controller versions start in it and set the board up the sa
 - **The hardware.** A register keeps what was written to it and does nothing. The exceptions are six answers in `sim/controller.py`,
   each with its reason: clocks are ready at once, flash is never busy and erases a page when asked, converter calibration ends at
   once, and the SPI bus is always ready.
-- **The motion sensor never answers** (every byte reads as 0), so the program waits for it and goes no further.
+- **The slow crystal never reports ready,** so the program waits for it and does not finish starting in the probe's 4 seconds.
+  The motion sensor never answers either (every byte reads as 0). This page used to say that the program waits for its sensor.
+  That was wrong: it [starts without one](controller/reference.md#board-wiring).
 - **Interrupts.** Only the task switch, the supervisor call and the 100-a-second tick are delivered. The motor, serial and transfer
   interrupts are not, so no motor or message code runs.
 - **Time.** Every instruction takes 2 processor cycles. On the real chip it is 1 to 12.
@@ -99,7 +101,7 @@ a part takes a range of addresses on the bus, sets events on the clock, and asks
 | `system.js` | The interrupt controller and the tick timer. It decides which interrupt comes next by ARM's rules: asked for, switched on, not masked, and more urgent than every handler now running |
 | `bus.js` | Passes each address to the part that owns it. Also the Cortex-M3's bit-band addresses, and plain registers for parts not yet modelled |
 | `machine.js` | Runs the processor up to the next clock event, or until something changes which interrupt is due |
-| `controller.js` | KingSong's program on the machine, with the same six made-up answers as the probe |
+| `controller.js` | KingSong's program on the machine. Asked for `plain`, it models no part of the chip and uses the same six made-up answers as the probe |
 
 **What it does that the probe does not:** all interrupts, with priorities. A more urgent interrupt breaks into a handler; a less
 urgent one waits. The three mask registers and priority grouping work. An interrupt starts right after the instruction that asked
@@ -143,17 +145,20 @@ stand in for the rest. Done so far:
 
 With these, KingSong's program gets what it set up: [one current measurement in every PWM period](controller/reference.md#board-wiring),
 with the interrupt that runs its motor code, and converter 1's nine inputs in its table in memory. The inputs are numbers that a
-test sets; there is no motor behind them yet. Nothing is connected to the serial lines or the SPI bus yet either: what the
-program sends can be seen, and nothing answers.
+test sets; there is no motor behind them yet. The [motion sensor](#devices-on-the-board) can be connected. Nothing is connected
+to the serial lines or to SPI bus 3 yet: what the program sends can be seen, and nothing answers.
 
 **How it is checked**
 - Each part has tests with values worked out by hand: so many cycles for a count, so many for a conversion, this result for that input.
 - All 20 versions run on the machine with the parts. In a tenth of a second there must be exactly 1,600 current measurements and
-  1,600 timer interrupts (1,200 before 2.42), the two current results must be inputs 3 and 2, and the nine levels given to
+  1,600 timer interrupts (1,200 before 2.42), the two current results must be those of the two inputs in the program's list, and the nine levels given to
   converter 1 must be in the program's table, in the order the program asked for.
-- The same 20 runs check the newer parts: the pins end up set as the probe found, the motion sensor gets the same first bytes,
-  each pair with its select pin low, and both battery lines send the same 60 bytes at 9,600 baud. On a blank chip the program
-  erases its six settings pages and writes its first settings with no write refused. A change on a Hall pin is seen by timer 3.
+- The same 20 runs check the newer parts: the pins end up set the same way in every version, the motion sensor gets the same
+  first bytes as in the probe, always with its select pin low, and both battery lines first send the same 60 bytes at 9,600 baud. On a blank chip the program
+  erases seven settings pages and writes its first settings with no write refused. A change on a Hall pin is seen by timer 3.
+  The display gets a well-formed message every 20 ms, and the watchdog is served.
+- Clock control and the real-time clock have 13 tests from the manual: the speeds KingSong's settings give, a count of exactly
+  one a second, flags, the alarm.
 - The parts were broken on purpose in 60 places. Tests caught 59. The one miss showed that no test used a transfer with
   different sizes on its two sides; one was added.
 
@@ -168,9 +173,13 @@ Not every sentence of those chapters was compared, and the chip is only likely t
 **What is made up or left out**
 - The levels of the analogue inputs: all at half unless a test sets them.
 - Calibrating a converter takes no time. A transfer takes no time.
-- With no device on the SPI bus every byte reads 0, so the program still waits for its motion sensor. It never serves the
-  watchdog while it waits, so the machine stops after about 5 s of the wheel's time. The watchdog's clock is exact here; on the chip
-  it is a rough one.
+- A clock source is ready the moment it is switched on. On the chip the slow crystal can take a second or more. A write to the
+  real-time clock is done at once.
+- The speeds that clock control works out are not used by the other parts: they are built for 72 MHz, which is what KingSong sets.
+- The watchdog's clock is exact here; on the chip it is a rough one. The real-time clock and the backup registers start empty,
+  as after the first power-on: a chip that kept its backup power would remember them.
+- This page used to say that with no sensor the program never serves the watchdog. That was wrong. The program was waiting for
+  the slow crystal, which was then a plain register. With clock control modelled it starts with or without a sensor.
 - The serial lines have no parity, noise or framing errors.
 - How long flash takes: 55 millionths of a second for a half-word and 30 thousandths for a page, picked inside the range
   remembered from the chip's datasheet, which was not opened. Flash starts blank, as on a chip that has never run.
@@ -184,8 +193,38 @@ Not every sentence of those chapters was compared, and the chip is only likely t
 **Speed:** about 100 million instructions a second with 16,000 current measurements and 16,000 timer interrupts a second, close to
 three times the real chip. The motor code that runs in the interrupt is the code for a wheel standing still with its motor off.
 
-**Still plain registers:** the clock set-up, with the two made-up answers that are left: the clocks are ready at once, and the
-chosen clock is in use. Also the few registers the program only touches once: pin remapping, power control and the backup area.
+**No made-up answers are left** when the parts are used. **Still plain registers:** pin remapping, power control, the backup
+registers, and timers 4 and 8, which the program sets up for [outputs not yet modelled](controller/reference.md#board-wiring).
+
+## Devices on the board
+Step 4 of the plan: what sits outside the chip. Done so far:
+
+| File | Device | What it does |
+|---|---|---|
+| `sensor.js` | The motion sensor, as an ICM-42688-P or as the older MPU-6500 kind | Answers on SPI bus 1 while pin A4 is low: its identity, its settings, and 14 bytes of readings in the order and scale of its kind. A test or, later, the wheel model gives it the pull along each axis in g, the turning rates and the temperature |
+
+**How it is checked**
+- Eight tests of the sensor alone, with values worked out from the ICM-42688-P's datasheet ([39] in [sources.md](sources.md#chip-documents)).
+- From end to end, in all 20 versions: the sensor is tilted 10° forward and 5° to one side, and the program's own variables
+  must show it: the identity it found, the pull along each axis (4096 = 1 g), pitch and roll (4096 = 1°), and then the turning rates.
+  The variables are found by name in each version's [table of named variables](controller/reference.md). The newest version
+  gets the same readings from the older kind of sensor.
+- The new parts and their wiring were broken on purpose in 28 places. Tests caught 23. The five misses were all in clock
+  control, in clock choices KingSong's program does not make; tests for them were added and now catch all five.
+- The same runs check that every version keeps running: 2,000 beats a second for the tasks, the watchdog served, a request to
+  each battery pack, 72 MHz from the clock settings, and the real-time clock counting seconds.
+
+**What is made up or left out**
+- The older kind's registers are from memory of the MPU-6500's register list, which was not opened. Only what KingSong's program
+  uses is there. The sensor has no noise, no offset and no delay, and no filter of its own.
+- Which way the sensor is mounted in the wheel is not known. "Forward" here means along the sensor's x axis.
+- The batteries, the display, the memory chip and the phone are not there yet, so the program runs with its warnings for them.
+
+**Found on the way:** the program [starts without a sensor, but not without the slow crystal](controller/reference.md#board-wiring);
+[how the controller reaches the display](controller/reference.md#board-wiring); a memory chip on the same bus; and a fault in our own transfer
+controller. A serial line with nothing on the wire asks for its next byte while the first is still being stored, and got the
+first byte twice. The first 60 bytes to the batteries hid it, being runs of equal bytes. The battery request showed it: its
+second character was wrong and its checksum, which the program had worked out for the right text, did not fit.
 
 ## Plan
 Each step starts with a failing test. Expected values come from a formula, a datasheet, or KingSong's own code as these pages describe it.
@@ -196,7 +235,7 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 | 1 | One clock counted in processor cycles; events in order; the same run twice gives the same result | Done |
 | 2 | The chip's core in JavaScript: every instruction, checked against Unicorn; then all interrupts with priorities, and the core, clock and bus joined into one machine | Done |
 | 3 | The chip parts the probe showed are used: PWM timer, converters, transfers, serial lines, SPI, flash, watchdog | Done |
-| 4 | Motion sensor, batteries, display and phone as simple devices; the program reaches "ready" | |
+| 4 | Motion sensor, batteries, display and phone as simple devices; the program reaches "ready" | Motion sensor done; all versions start and keep running |
 | 5 | Motor and battery, checked against formulas | |
 | 6 | Wheel and rider, forwards and backwards only; the program balances a rider | |
 | 7 | Rides with a pass or fail check for each finding; the same ride on all 20 versions | |
@@ -207,13 +246,17 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 - Whether plain JavaScript is fast enough for a ride. The machine is two to three times as fast as the chip on start-up code, with no chip
   parts and no motor interrupt. If it is too slow with them, the processor core moves to WebAssembly and nothing else changes.
 - Whether the interrupt rules are right where KingSong's start-up does not use them. Nothing but our own tests checks them.
+| `timer.js` again | Timer 5 | The program's beat: 2,000 interrupts a second |
+| `spi.js` again | SPI bus 3 | The bus of the display and a memory chip. Neither is modelled yet: every byte reads 0 |
+| `clocks.js` | Clock control | Each clock source is ready when switched on, if the board has its crystal. Works out the speeds the program's settings give |
+| `clocks.js` | The real-time clock | Divider and counter on the slow clock; second, alarm and overflow flags with their interrupt; values change only in set-up mode |
 - Whether timer 1's update really comes at the bottom of the count. The manual gives a rule for the timer's repeat count but not
   the mechanism behind it. Our reading of the mechanism fits the rule and puts the update at the bottom; a chip was not measured.
 - Whether the chip parts match the chip where KingSong's program does not use them.
-- Why the program leaves the tick at the most urgent priority. It may set it later than the first half second.
+- Why the program leaves the tick at the most urgent priority. It is still so two seconds after power-on, with everything started (2.55).
 - The motor's and the current sensors' real values. Until they are measured, a simulated ride can show what the program does with
   made-up inputs, not what a wheel does.
 
 ## Source
-Our own code and runs. The chip parts follow ST's manual RM0008: [31] in [sources.md](sources.md#chip-documents). The idea of running whole firmware against a simulated wheel, a log for registers that are not modelled, and the
+Our own code and runs. The chip parts follow ST's manual RM0008: [31] in [sources.md](sources.md#chip-documents). The motion sensor follows its datasheet [39]. The idea of running whole firmware against a simulated wheel, a log for registers that are not modelled, and the
 choice of 2 cycles an instruction follow EUC Studio: [30] in [sources.md](sources.md#related-projects). Its documents were read; no code was copied.

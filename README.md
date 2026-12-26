@@ -100,7 +100,7 @@ The documentation and the decompiled code of the battery and display can be read
 | **Changelog, 1.04 to 1.13, compared with KingSong's notes** | [display/changelog.md](docs/display/changelog.md) |
 | **KingSong's app:** error texts, Bluetooth messages, what it sends to KingSong | [app.md](docs/app.md) |
 | Rebuilding the firmware from source | [rebuilding.md](docs/rebuilding.md) |
-| Simulator: the plan, and the controller's first half second after power-on | [simulator.md](docs/simulator.md) |
+| Simulator: the plan, and the controller's start after power-on | [simulator.md](docs/simulator.md) |
 | **Tools,** and where the files came from | [tools.md](docs/tools.md) |
 | **Sources and credits** | [sources.md](docs/sources.md) |
 

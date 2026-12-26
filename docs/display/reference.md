@@ -24,6 +24,8 @@ Plaintext, not encrypted. Small RTOS with a startup task (`0x08004A70`) and thre
 
 ## Link to the controller
 SPI2, display as slave, 8-bit, DMA, 21 bytes per transfer. No UART use was found.
+The controller's side agrees: started in the [simulator](../simulator.md), all 20 controller versions send such a message every 20 ms
+on their SPI bus 3, with pin PD2 low. See the controller's [board wiring](../controller/reference.md#board-wiring).
 The receiver looks for `A5 55` at any bit offset, so it tolerates a misaligned start.
 
 | Direction | Frame |

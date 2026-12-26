@@ -161,11 +161,13 @@ The motor code runs from the current-sensor interrupt, ahead of all tasks. The p
 | Communication | 50, or when data arrives | Bluetooth, battery, display |
 | Slow | 20, shared over 4 turns | Lights, battery polling and ride modes, each 5 times a second |
 
-The rates come from the timer setup at `0801ac1c`, assuming the usual clock arrangement for this chip.
+The rates come from the timer setup at `0801ac1c`. Run on the simulator's machine, that timer (timer 5) interrupts exactly 2,000 times a second in all 20 versions.
 
 ## Board wiring
-What the program sets up in its first half second, in all 20 versions. **How it is known:** each program was started from its reset
+What the program sets up when it starts, in all 20 versions. **How it is known:** each program was started from its reset
 address in an emulator that logs every hardware register it uses (`sim/probe.py`, the [boot probe](../simulator.md#boot-probe)).
+The probe stops part of the way through the start. The rows marked "full start" are from the simulator's
+[machine](../simulator.md#chip-parts), where the program starts completely; they were looked at 0.9 to 2 s after power-on.
 The register values are what the program wrote. What a value means is from general knowledge of the STM32F103 family. The chip's
 manual was opened later, for the parts the simulator models; read every "use" below as likely. No board was looked at.
 
@@ -175,31 +177,62 @@ manual was opened later, for the parts the simulator models; read every "use" be
 | Timer 1 | PA8, PA9, PA10 | PWM, counting up and down to 2,250 (3,000 before 2.42): 16,000 periods a second (12,000). The pin settings are locked | The three motor phases |
 | | PB13, PB14, PB15 | Plain outputs, low at start, locked. The timer could drive these pins itself, but that is not switched on | Likely the enable inputs of the three motor driver stages |
 | | PB12 | Input, pulled down. It is the timer's emergency-stop pin, but that function is off at start | Not known |
-| Converter 2 | PA3, then PA2 | Measured once in every PWM period, started by timer 1's fourth compare output one count before the top of the count. When done, the interrupt runs the Hall code `0800b79c` and the motor code `0800b1a0` (handler `0800863c`) | Likely the two phase currents |
-| Converter 1 | PB1, PB0, PA0, PC5, PC1, PC3, the chip's reference voltage, PC0, the chip's temperature | Measured over and over in this order and copied to `20003350` without the program's help | Which input is which was not worked out |
+| Converter 2 | PA3, then PA2 or PA1 | Measured once in every PWM period, started by timer 1's fourth compare output one count before the top of the count. When done, the interrupt runs the Hall code `0800b79c` and the motor code `0800b1a0` (handler `0800863c`) | Likely two of three phase currents. The program rewrites the list as it runs (`0800be40`). With the motor off, 2.48 and later measure PA3 and PA2; earlier versions PA3 and PA1 (full start) |
+| Converter 1 | PB1, PB0, PA0, PC5, PC1, PC3, the chip's reference voltage, PC0, the chip's temperature | Measured over and over in this order and copied to `20003350` without the program's help | Which input is which was not worked out. PC1 is later made an output (`08016c08`, full start), so its place in the list reads the pin's own level |
 | Timer 3 | PC6, PC7, PC8 | Hall-sensor mode: the three inputs are combined and the counter restarts at every change. It counts 72 MHz / 401 | Hall sensors |
 | SPI 1 | PA5, PA6, PA7; select on PA4 | Master, 4.5 MHz at first, 18 MHz later | Motion sensor |
+| SPI 3 (full start) | PB3, PB4, PB5; select on PD2 | Master, 18 MHz. 21 bytes every 20 ms | The display: see below |
+| | Select on PA15 | Command `90`, then command `03` with a 3-byte address and 4 bytes read, every 20 ms at first | A memory chip: see below |
+| Timer 5 (full start) | | 2,000 interrupts a second | The beat for the tasks |
+| Timer 4 (full start) | PB9 | PWM, 500 periods a second, off at start | Not known |
+| Timer 8 (full start) | PC9 | PWM with a period of 89 processor cycles, about 809,000 a second, with a transfer at every period | Likely the light strips: this is the usual way to drive LEDs that take their data at 800,000 bits a second. Not followed in the code |
+| Real-time clock (full start) | | On a 32,768 Hz crystal, counting seconds. A mark `5050` in backup register 1 says it is set (`0800de58`) | |
+| Outputs (full start) | PB2, PC1, PC2 | | Not known |
 | Serial 1 | PB6 out, PB7 in | 115,200 baud | Bluetooth: its send routine `08009744` is called by the status-message code `0800a0f8` |
 | Serial 3 | PB10 out, PB11 in | 9,600 baud | One battery pack: send routine `0800979c`, called by the battery code `08014800` |
 | Serial 4 | PC10 out, PC11 in | 9,600 baud | The other pack: send routine `080097fc`, same caller. Which pack is on which line is not known |
-| Outputs | PA12, PB8, PD2 | PD2 is set high | Not known |
+| Outputs | PA12, PB8 | | Not known |
 | Input | PC13 | Pulled down | Not known |
 | Watchdog | | Restarts the chip if not served for about 4.4 s. Its clock is a rough one: the chip's manual allows 3 to 6 s for this setting | |
-| Flash | | Six 2 KB pages are erased when the chip is new: `0803B000`, `0803B800` and the four from `0803E000` to `0803FFFF`. The program then writes a few half-words (27 in 2.55), follows the chip's rules for flash, and locks flash again | Saved settings. So the chip has at least 256 KB of flash |
+| Flash | | Seven 2 KB pages are erased when the chip is new: `0803B000`, `0803B800`, the four from `0803E000` to `0803FFFF` and, later in the start, `0803A000`. The program then writes a few half-words (27 in 2.55), follows the chip's rules for flash, and locks flash again | Saved settings. So the chip has at least 256 KB of flash |
 
 - **Motion sensor.** The program reads the sensor's ID from register `75`. For ID `47` it sets registers `11`, `4E`, `50` and `4F`; for any other
   ID it sets `6B`, `19`, `1A`, `1C`, `1B` and `38`. It then checks that the ID reads the same again and is not zero (`0800c160`).
-  Likely an ICM-42688-P (ID `47`) or a chip of the MPU-6000/6500 kind, set to ±500°/s and ±2 g. This is from memory of those chips'
-  register lists; their datasheets were not opened.
+  Likely an ICM-42688-P (ID `47`) or a chip of the MPU-6000/6500 kind, set to ±500°/s and ±2 g. The ICM-42688-P's datasheet
+  ([39] in [sources.md](../sources.md#chip-documents)) agrees for that chip. For the other kind this is from memory of its
+  register list, which was not opened.
+- **What the program makes of the sensor's readings.** Run on the simulator's machine with a model of the sensor, all 20
+  versions: the pull along each axis is kept as 4096 for 1 g (`mpu_accx`, `mpu_accy`, `mpu_accz`) and the turning rates as 65.5
+  for 1°/s, with x and y swapped and one turned round (`mpu_gyrox` is minus the sensor's y). Pitch comes from the sensor's x
+  axis and roll from its y axis, each as the angle of that axis above level, 4096 for 1°. With the sensor held still the
+  programs read a little low: 9.93° for 10°, 19.76° for 20°, 29.28° for 30° (2.55). Both kinds of sensor give the same
+  values. How the sensor is mounted in the wheel is not known, and a real sensor adds noise and offsets.
+- **With no motion sensor the program still starts.** It sets the sensor up twice, then keeps reading it anyway,
+  and sets one more bit (6) in its warning word `allwarnbit`. Run on the simulator's machine, 2.55. An earlier version of this page
+  said the chip restarts every few seconds in this case. That was wrong: the wait seen then was for the slow crystal, next.
+- **If the 32,768 Hz crystal does not start, the chip likely restarts about every 5 seconds.** When backup register 1 does not
+  hold `5050`, the program switches the crystal on and waits for it up to 250 times 0.1 s (`0800de58`). It does not serve the
+  watchdog while it waits, and the watchdog runs out after 4.4 s (3 to 6 s on a chip). Run on the simulator's machine with the
+  crystal taken away, 2.55: stopped by the watchdog 4.44 s after the watchdog was started, 4.9 s after power-on. With the
+  watchdog held off, the program gave up after 25 s and then started normally, without the real-time clock. With the mark in
+  place the program does not wait. Whether the mark survives a power-off depends on the board, which was not looked at.
 - **Interrupts on after half a second:** converter (18), timer 1 update (25), the three serial lines (37, 39, 52) and their send
-  transfers (12, 14, 59). The system tick comes 100 times a second.
-- **If the motion sensor does not answer, the chip likely restarts every few seconds.** The program waits for the sensor and
-  never serves the watchdog while it waits: the only reload is the one before the watchdog is started. Run on the simulator's
-  machine with no sensor on the bus: the watchdog ran out 4.44 s after it was started, in 2.55; the other 19 versions also did
-  not serve it in their first 0.9 s. What the wheel shows while this happens was not looked at.
+  transfers (12, 14, 59). The system tick comes 100 times a second. After the full start also timer 5 (50), at priority 4, and
+  a transfer of the second controller (56), at priority 3, likely timer 8's (2.55).
 - **Each battery line sends 60 bytes about 0.6 s after power-on:** three times eleven `FF` then nine `00`, at 9,600 baud, 62 ms in
   all. The 0.6 s is for a new chip, which first spends about 0.2 s erasing its settings pages; that time is an estimate. The same in all 20 versions, on both lines at once. Likely a signal to wake the packs; the battery's code was not
   checked for it. The Bluetooth line sends nothing in the first 0.9 s.
+- **Then each pack is asked for its measurements:** `~25014642E00201FD30` and a carriage return, the
+  [battery's message format](../bms/reference.md#serial-protocol) with command `42`. Seen on both lines on the simulator's machine,
+  with no pack there to answer. The checksum fits the text. In 2.55 the first request leaves 0.48 s after the 60 bytes.
+- **The display is on SPI bus 3, selected by PD2.** Every 20 ms the program sends 21 bytes: `A5 55`, 15 bytes, their sum as two
+  bytes, low byte first, and two zeros. That is the message the [display's own program](../display/reference.md) expects, found
+  there separately. The first messages are all zeros. Run on the simulator's machine, all 20 versions; the display's answer is not modelled.
+- **A memory chip shares that bus, selected by PA15.** At start the program sends command `90` and reads two bytes, then every
+  20 ms sends command `03` with a 3-byte address and reads 4 bytes. The addresses halve their step each time, starting at
+  `07FFC0`, and move up or down with what was read: a search through 1 MB in records of 64 bytes, likely for the end of a log.
+  `90` and `03` are the "identity" and "read" commands of common serial flash chips, from memory; no datasheet was opened and
+  the code was not read. All 20 versions.
 - **When the currents are measured.** Timer 1's fourth output is set to compare at 2,249, one count below the top, and its rising
   edge starts converter 2. With the PWM mode the program chooses, the three phase outputs are low around the top of the count, so
   the currents are measured in the middle of that low time. Each of the two inputs takes 26 periods of the converter's 12 MHz
@@ -222,17 +255,18 @@ manual was opened later, for the parts the simulator models; read every "use" be
   The send transfers of serial 3 and 4 (12, 59): 5. The task switch: 15, so it waits for all of them. The tick and the supervisor
   call hold 0, the value after reset. Read from the interrupt controller's registers after half a second on the
   [machine](../simulator.md#machine); the same in all 20 versions. The converter's handler is the one that runs the motor code.
-- **Handlers that exist but were not switched on in the first 4 seconds:** RTC, timer 5, timer 1 emergency stop, and four more transfers.
+- **Handlers that exist but were not switched on in the first 4 seconds of the probe:** RTC, timer 5, timer 1 emergency stop, and four more transfers. Timer 5 is switched on later in the start. The real-time clock's interrupt was still off after 2 s.
 - **PD2 is used,** so the chip has 64 pins or more.
 - **The chip-ID check does not stop the start.** With blank memory at `08008304`, the first-run function stores its sum there and clears
   its own pointer at `08008300`, as the [header](#header) table says. Run in the probe with a chip ID of all zeros.
 - **Before 2.42 the PWM count is 3,000.** Nothing else in this table differs between the 20 versions.
 
 The probe leaves a great deal out: see [what is made up](../simulator.md#what-is-made-up). Above all, no interrupt except the tick
-is delivered and the motion sensor never answers, so the program does not get further than waiting for its sensor.
+is delivered and the slow crystal never reports ready, so the program does not get further than waiting for it.
 `tools/verify.py` repeats the probe run for all 20 versions and checks the values in this table. It then starts all 20 on the
 simulator's own machine, written separately in JavaScript, which must give the same values. With the timer and the converters
-modelled there, it also checks that the current measurement and its interrupt come once in every PWM period.
+modelled there, it also checks that the current measurement and its interrupt come once in every PWM period, and the
+"full start" facts above: the display's messages, the memory chip's commands, the battery requests and the sensor's readings.
 
 ## Where to find it in the code
 Addresses are for 2.55. Function names are not in the file. In the code, 4096 = 1°, 1000 = 1 km/h, 100 = 1 V and
@@ -275,9 +309,11 @@ The starting values of RAM hold 7 pointers into the program: see [rebuilding.md]
 - Whether the bootloader uses the size and checksum in the header.
 - Charging, calibration, lights and parts of the battery messages were only skimmed.
 - How the controller accepts its own updates: that is in the bootloader, which has not been seen.
-- How the controller reaches the display. In the first 4 seconds in the probe it sets up no port for it.
+- What the display answers and what the controller does with it. What the memory chip on the display's bus holds.
+- What PB9's 500 Hz output drives, and whether timer 8 drives the light strips.
+- Whether a wheel's board keeps the real-time clock running with the power off.
 - What each input of converter 1 measures, and what PA12, PB8, PB12, PC13 and PD2 are for.
 - Which battery pack is on which serial line. Also, both lines start at 9,600 baud, while the battery's
   [changelog](../bms/changelog.md) says packs from 2.88 on talk at 115,200. Whether the controller changes the speed later was not traced.
 - The crystal's frequency: 8 MHz is assumed.
-- Whether the tick keeps priority 0, the most urgent. The program had not changed it after half a second on the simulator's machine.
+- Why the tick keeps priority 0, the most urgent. It still had it 2 s after power-on on the simulator's machine, with everything started (2.55).

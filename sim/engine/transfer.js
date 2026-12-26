@@ -29,8 +29,8 @@ export class Transfers extends Part {
     if (!(c.control & EN) || c.count === 0) return false
     const near = 1 << (c.control >> 8 & 3), far = 1 << (c.control >> 10 & 3)              // bytes for the register and for memory
     const register = c.register + (c.control & PINC ? c.done * near : 0), memory = c.memory + (c.control & MINC ? c.done * far : 0)
-    if (c.control & DIR) this.bus.store(register, near, this.bus.fetch(memory, far))
-    else this.bus.store(memory, far, this.bus.fetch(register, near))
+    // The counting is done before the value is moved: storing it can make the part ask again at once
+    const out = (c.control & DIR) !== 0
     c.done++; c.count--
     const shift = 4 * (n - 1)
     if (c.count === c.whole >> 1) { this.#flags |= HTIF << shift; if (c.control & HTIE) this.system.request(this.irqs[n - 1]) }
@@ -39,6 +39,8 @@ export class Transfers extends Part {
       if (c.control & TCIE) this.system.request(this.irqs[n - 1])
       if (c.control & CIRC) { c.count = c.whole; c.done = 0 }
     }
+    if (out) this.bus.store(register, near, this.bus.fetch(memory, far))
+    else this.bus.store(memory, far, this.bus.fetch(register, near))
     return true
   }
 

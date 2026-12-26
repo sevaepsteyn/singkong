@@ -71,6 +71,7 @@ Two more DVC1006 pages were only seen as search summaries, because they did not 
 and [Easypower](https://www.easypowerinc.com/col22/14).
 
 ## Tools
+| [39] | ICM-42688-P datasheet, DS-000347 revision 1.2, TDK InvenSense. Read on 2026-12-26 in a copy on a parts dealer's site, [chipdip.ru](https://static.chipdip.ru/lib/617/DOC014617647.pdf), not TDK's own; not copied | The simulator's [motion sensor](simulator.md#devices-on-the-board): identity, the register layout, the scales of the readings. The MPU-6500's product specification was opened too ([a dealer's copy](https://cdn.eicom.ru/media/PDF/8196992.pdf)), but it does not list the registers, and the register map was not found |
 | | Tool | Used for |
 |---|---|---|
 | [21] | [Ghidra](https://github.com/NationalSecurityAgency/ghidra) 12.2, with [Eclipse Temurin](https://adoptium.net/) JDK 25 | Decompiling all three parts |
@@ -86,7 +87,8 @@ and [Easypower](https://www.easypowerinc.com/col22/14).
 - The findings about what the firmware does are our own reading of the files, unless a page says otherwise.
 - What the registers of the controller's chip mean, in the [board wiring](controller/reference.md#board-wiring), is general knowledge of the
   STM32F103 family, written down before the chip's manual [31] was opened. The parts since checked against the manual say so. The
-  datasheets of the motion sensor chips named there were not opened.
+  ICM-42688-P's datasheet [39] was opened later; the register list of the MPU-6500 kind was not. The commands of the
+  memory chip named there are from memory of common serial flash chips.
 - Some background is general knowledge, not taken from a page we can cite. Examples are the Pylontech message format, the PEC15 check
   used by LTC68xx chips, and how CBC mode works.
 

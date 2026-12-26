@@ -98,3 +98,15 @@ test('whoever asked is told when a channel is switched on: a part with a byte to
   t.set(CCR(4), EN); t.set(CCR(4), EN | STEP); t.set(CCR(4), 0); t.set(CCR(2), EN)
   assert.deepEqual(seen, [4, 2])
 })
+
+test('a part that asks again while its value is being stored gets the next value, not the same one twice', () => {
+  // a serial line with nothing on the wire has room again as soon as a byte is written to it, and asks at once
+  const t = setup(), sent = []
+  for (let i = 0; i < 4; i++) t.held.set(0x20003552 + i, 0x41 + i)
+  t.set(COUNT(4), 4); t.set(REGISTER(4), 0x40013804); t.set(MEMORY(4), 0x20003552); t.set(CCR(4), EN | DONE_INTERRUPT | FROM_MEMORY | STEP)
+  const store = t.dma.bus.store
+  t.dma.bus.store = (a, size, v) => { store(a, size, v); sent.push(v); if (sent.length === 1) t.dma.request(4) }
+  t.dma.request(4); t.dma.request(4); t.dma.request(4)
+  assert.deepEqual(sent, [0x41, 0x42, 0x43, 0x44])
+  assert.deepEqual([t.get(COUNT(4)), t.asked], [0, [14]])
+})

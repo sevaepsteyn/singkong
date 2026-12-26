@@ -13,6 +13,8 @@ import { Serial } from './serial.js'
 import { Spi } from './spi.js'
 import { Watchdog } from './watchdog.js'
 import { Flash } from './flash.js'
+import { MotionSensor } from './sensor.js'
+import { Clocks, Calendar } from './clocks.js'
 
 export const BASE = 0x8008000                        // where the controller program sits in the chip
 const FLASH_ADDRESS = 0x40022014, PAGE = 0x800
@@ -56,11 +58,13 @@ const HZ = 72_000_000                                // processor cycles a secon
 // A machine with this controller program loaded and ready to start.
 //   more.answers, more.effects: added to the made-up ones, for a test
 //   more.plain: model no part of the chip, as the probe does
+//   more.slowCrystal: false for a board without the 32,768 Hz crystal
+//   more.sensor: the kind of motion sensor on the board, 'icm42688' or 'mpu6500'. Without it there is none: machine.sensor is null
 // machine.registers is the block of plain registers. machine.parts has the modelled parts by name.
 // machine.analog[n] is the level of converter input n, from 0 (0 V) to 1 (the reference voltage): all start at half
 export function controller(image, more = {}) {
   const machine = new Machine(), { bus, clock, system } = machine
-  const registers = machine.registers = new Registers({ answers: { ...(more.plain ? PLAIN_ANSWERS : ANSWERS), ...more.answers }, effects: { ...(more.plain ? PLAIN_EFFECTS : EFFECTS), ...more.effects }, start: START })
+  const registers = machine.registers = new Registers({ answers: { ...(more.plain ? PLAIN_ANSWERS : {}), ...more.answers }, effects: { ...(more.plain ? PLAIN_EFFECTS : EFFECTS), ...more.effects }, start: START })
   registers.machine = machine
   bus.rest(0x40000000, 0x30000, registers)
   bus.add(0x1FFFF000, 0x1000, new Registers())                   // the chip's identity and flash size: all 0 here
@@ -94,6 +98,9 @@ export function controller(image, more = {}) {
     transfers2.enabled = n => { if (n === 5) serial4.offer() }
     const spi1 = new Spi({ clock, system, irq: 35, scale: 1 })
     bus.add(0x40013000, 0x400, spi1)
+    // SPI bus 3, on the half-speed bus: the display and a memory chip (see docs/controller/reference.md)
+    const spi3 = new Spi({ clock, system, irq: 51, scale: 2 })
+    bus.add(0x40003C00, 0x400, spi3)
     const watchdog = new Watchdog({ clock, hz: HZ })
     bus.add(0x40003000, 0x400, watchdog)
     watchdog.expired = () => machine.stop('watchdog')
@@ -105,7 +112,18 @@ export function controller(image, more = {}) {
     const timer3 = new Timer({ clock, system, update: 29, plain: true })
     bus.add(0x40000400, 0x400, timer3)
     for (const pin of [6, 7, 8]) pinsC.sense(pin, () => timer3.edge())
-    machine.parts = { timer1, timer3, converter1, converter2, transfers1, transfers2, pinsA, pinsB, pinsC, pinsD, serial1, serial3, serial4, spi1, watchdog, flash }
+    // Clock control and the real-time clock. The board's crystals are taken to be 8 MHz and 32,768 Hz (see docs/simulator.md)
+    const clocks = new Clocks({ crystal: 8_000_000, slowCrystal: more.slowCrystal ?? true })
+    const calendar = new Calendar({ clock, system, irq: 3, hz: HZ, source: () => clocks.calendarHz() })
+    clocks.changed = () => calendar.retime()
+    bus.add(0x40021000, 0x400, clocks); bus.add(0x40002800, 0x400, calendar)
+    // Timer 5 gives the program its regular beat
+    const timer5 = new Timer({ clock, system, update: 50, plain: true })
+    bus.add(0x40000C00, 0x400, timer5)
+    // The board: the motion sensor is on SPI bus 1, selected by pin A4
+    machine.sensor = more.sensor ? new MotionSensor({ kind: more.sensor }) : null
+    if (machine.sensor) { spi1.exchange = byte => machine.sensor.exchange(byte); pinsA.watch(4, level => machine.sensor.select(level)) }
+    machine.parts = { clocks, calendar, timer1, timer3, timer5, converter1, converter2, transfers1, transfers2, pinsA, pinsB, pinsC, pinsD, serial1, serial3, serial4, spi1, spi3, watchdog, flash }
   }
   machine.load(BASE, image); machine.reset(BASE)
   return machine
