@@ -460,12 +460,40 @@ Step 8 of the plan. `sim/record.mjs` runs rides and writes them to `sim/web/ride
 - **Performance:** the panel shows how fast the ride runs against the clock, pictures a second and the computer's work
   for each 20 ms of the ride. Below 0.9 of real time the page says "slow motion" at the bottom. A slow ride shows the same
   things happening, only more slowly.
+- **Work the page saves** (branch `web-performance`). The page's own work was looked at apart from the engine's:
+  - *Measured in Node:* one 20 ms step of 2.55 took 10.7 ms, and the rest of the worker's loop next to nothing: the
+    suspension's 20 small steps 0.4 µs, building and copying the state about 10 µs. The page's own arithmetic for one
+    picture (poses, matrices, dots, lights, sky) took 35 to 65 µs against a WebGL that does nothing (12 to 21 µs after
+    the change to the renderer below), out of the 16,700 µs a picture has at 60 a second. The computer was busy with
+    other work, so the times are rough. So neither is what makes a ride slow: that is the engine's speed in the browser.
+  - *The worker's loop:* behind the clock it ran three steps before it sent a state, so the picture moved a third as
+    often as the ride was worked out; it now sends one for each step. Between turns it asked for a timer of 0 ms, which
+    browsers stretch to 4 ms for a timer that keeps asking for itself: it now takes the next turn through a message
+    channel (`pace.js`), after the page's waiting messages. That wait was at most 4 ms in each three steps, about 5 % of
+    a ride at 0.7 of real time; **the gain was reasoned, not measured.** In Node the new loop keeps real time as the old did.
+  - *The renderer:* a shape drawn many times running (the posts, their lamps, the display's dots) is handed to WebGL
+    once, and a colour or glow that has not changed is not sent again. One picture with "25" on the display took 1532
+    WebGL calls and takes 598, counted in Node against a stand-in for WebGL that also checked that the same things are
+    drawn in the same places (`test/scene.test.js`). How much time that saves in a browser was not measured.
+  - *The panels:* a cell, the Display panel's dots and its strips are written only when they change, and the rider's
+    lean is sent to the worker only when it moves. Small, and not measured.
+  - *The glass:* a button inside a panel no longer blurs what is behind it a second time: 14 blurred pieces over the
+    moving view where there were 24. The panels looked the same by eye in Chrome. The cost of a blur was not measured.
+  - *In Chrome:* the changed page was run once with 2.55, through a browser tool, on a computer busy with other work.
+    It rode at 0.67 of real time with 31 ms of work for each step, so the loop lost nothing to waiting; a lean from the
+    keys reached the worker while it was behind; no errors. **The old and new loops were not compared in a browser**:
+    the computer was too busy. In a second try the worker's thread got almost no processor time, at a low priority; the
+    window may not have been in front.
+  - *Left alone:* drawing at the screen's full sharpness and at up to 120 pictures a second, the blur behind the panels
+    themselves, and the charts, drawn whole for every picture while their panel is open. Each costs something; changing the
+    first three changes the look.
 - **The model as a file:** "Save it as a glTF file" in the About panel writes the wheel and rider for other 3D programs.
   The format is written from memory of the standard and the file was not opened in another program.
 - **The look** follows a page the project's owner liked, [40] in [sources.md](sources.md#related-projects): a dusk sky,
   glass buttons and floating panels. Only its style sheet was looked at; no code or pictures were copied.
 - **How it is checked:** `sim/web/test/` checks the matrices, the shapes (every face looks outward), the poses, the
-  glTF file, the display's picture and lights, the sky, the rate meter and the lists of programs without a browser. The page itself was looked at in Chrome: the three rides played, with no errors in the
+  glTF file, the display's picture and lights, the sky, the rate meter, the lists of programs, the renderer's calls
+  (against a stand-in for WebGL) and the helpers of `pace.js` without a browser. The page itself was looked at in Chrome: the three rides played, with no errors in the
   console. The live mode was run in Chrome with 2.55: riding about 25 s after the file was chosen, the arrow keys leaned
   the rider and the wheel sped up, with no errors. **It ran in slow motion, at 0.2 to 0.4 of real speed;** the page now says so
   when it cannot keep up. A plain loop took 4.2 times as long in a worker of that Chrome window as in Node on the same
