@@ -1,43 +1,30 @@
-# Progress: verify-speed
+# Progress: main
 
-Branch `verify-speed`, worktree `worktrees/verify-speed`. Rules for these notes: [AGENTS.md](AGENTS.md#worktrees-and-progress).
+Larger work is done on branches, each in its own worktree with its own `PROGRESS.md`: see [AGENTS.md](AGENTS.md#worktrees-and-progress).
 
-## Goal
-Make `tools/verify.py` cheaper to run: only the checks a change calls for, no repeat of a check whose files are the same,
-a limit on the processors it keeps busy, and never two full runs on the computer at once.
+## Branches in progress
+| Branch | Worktree | What it is for | State on 2026-12-26 |
+|---|---|---|---|
+| `web-performance` | `worktrees/web-performance` | Speed of the 3D view | Done; waits for its full verify, then merge. First in the merge order |
+| `rename-app` | `worktrees/rename-app` | Move `app/` to `software/android/softtuner/` | Done; waits for its full verify, then merge. After it, move the ignored files in the main folder by hand (see its `PROGRESS.md`) and set `APP` in `tools/verify.py` |
+| `bluetooth` | `worktrees/bluetooth` | Whether a real phone app could connect to the simulator over Bluetooth | Study written (`docs/bluetooth-feasibility.md` there). An agent is building a Swift helper for a first trial with the owner's iPhone |
+| `sim-performance` | `worktrees/sim-performance` | Speed of the simulator's engine | Done; waits for its full verify, then merge. Last in the merge order |
+| `3d-models` | `worktrees/3d-models` | Better 3D models, the wheel apart from the rider, a choice of riders with height and weight | An agent is building it |
+| `real-parts` | `worktrees/real-parts` | Running KingSong's battery and display programs in the simulator | Plan in `docs/real-parts-plan.md` there. An agent is building the display stages; the stages that change the engine's core wait for `sim-performance` |
+| `firmware-bugs` | `worktrees/firmware-bugs` | Faults in the controller's program, checked in the emulator and the simulator | Findings committed. **Left out of every merge for now, by the owner's word** |
 
-## Being done now (26 December 2026, 14:37)
-- Nothing: the work is finished and reported. The branch waits to be merged.
+Merge order agreed with the owner: `web-performance`, `rename-app`, `bluetooth`, then `sim-performance`. Each needs a full
+`verify.py` pass first, one at a time. After each merge the other branches are brought up to date by merging main into them.
+Branches stay on this computer; only main is pushed.
 
-## Done
-- Timed each Python check on its own (CPU time, wall time, load). The table will be in `docs/tools.md`.
-- `tools/verify_lib.py`, written test-first, with `tools/verify_tests.py` (36 tests pass): which files a check reads,
-  which checks a change calls for, the key for re-using a pass, the limit on processes, the lock.
-- `tools/verify.py`: `--changed`, names, `--list`, `--full`, `--jobs`, `--no-cache`, `--no-wait`; one check for each
-  JavaScript test file; times at the end, slowest first; a lock file in the shared git folder for heavy runs.
-- The lock tried with two real runs: the second waited and named the first; `--no-wait` stopped with exit code 2.
-- Pages: the rule in `AGENTS.md`, and "Checking" in `docs/tools.md` with the table of where the time goes.
-- Main merged in (to `8598f63`).
-- `sim/engine/test/versions.js`: the number of worker threads follows the `KS_JOBS` setting that `verify.py` gives.
+## Merged
+- `second-opinion` on 2026-12-26: the rp2040js second opinion on the interrupt rules and the notes on Unicorn. Checked before the merge: its engine test (12 pass), its new probe test, the doc links.
+- `verify-speed` on 2026-12-26: `verify.py` runs only what a change calls for, remembers passes, limits its processes, and lets one heavy run go at a time. See [Checking](docs/tools.md#checking).
 
-- **First full run of the new script, cache off, default 5 of 10 processors: all 64 checks passed in 19.6 minutes**
-  (13:57 to 14:17, load 11 to 15, commit `1c1182b`). The old script took about 8 minutes with some 30 threads busy.
-  The same run again took 1 second, as every pass was remembered.
-- After that run: passes are shared between worktrees (in git's own folder), one file for each check; a change to `verify.py`
-  outside a check's own functions no longer starts every check again. `.gitignore` is left as it is on main.
+## On main itself
+Main is the copy the owner tests in the browser: keep it committed and passing. Only small fixes are made here directly.
 
-- **Second full run, of the final script (commit `b8e98ce`), `--no-cache --jobs 8`: all 64 checks passed in 13.1 minutes**
-  (14:21 to 14:34, load 5 to 26). Every check again after it: 2 seconds, all 57 heavy checks remembered. Times by check: `docs/tools.md`.
-
-## Next
-- Merge into main. The commits after `b8e98ce` change only pages and the top comment of `verify.py`.
-
-## Open, or not checked
-- When this branch meets the move of the app's folder: set `APP` near the top of `verify.py` to the new folder.
-- Questions for the owner are in the report: the default number of processors, and whether a merge needs `--no-cache`.
-
-## Where things are
-- Run the tests of the choosing: `.venv/bin/python tools/verify_tests.py`
-- List the checks: `.venv/bin/python tools/verify.py --list`
-- Last `verify.py` result: all 64 checks passed, 26 December 2026 14:34, commit `b8e98ce`, cache off.
-- The lock and the remembered passes: `verify.lock` and `verify-cache/` in the main folder's `.git/`.
+- **Last full verify:** all 65 checks passed on 2026-12-26 (13.6 minutes, `--jobs 8`), with `second-opinion` and `verify-speed` merged in.
+- **Pushed:** `17f826d` is on GitHub.
+- **The 3D view** (`sim/web/`) starts a live ride by default. The last round (headlight from the controller, live chart, sound) was
+  checked by tests and in Node, not yet looked at in a browser.
