@@ -117,3 +117,26 @@ test('with PD04 high at the start 2.19 sets up other pins, and the last field of
   const reply = Buffer.from(out).toString(), low = Buffer.from(kept.fast['42'], 'hex').toString()
   assert.equal(low.slice(-9, -5), '3C41'); assert.equal(reply.slice(0, -9), low.slice(0, -9)); assert.equal(reply.slice(-9, -5), '0000')
 })
+
+// Everything a run leaves: the processor, all of RAM, both flashes, and each byte sent with its time
+function trace(machine, asks) {
+  const { serial0, serial1, data, converter, interrupts } = machine.parts, sent = [], states = []
+  for (const [n, serial] of [serial0, serial1].entries()) serial.sent = b => sent.push([n, machine.clock.now, b])
+  for (const [steps, ask] of asks) {
+    if (ask) serial1.feed(request(ask))
+    machine.run(steps)
+    const { ram, r, ...rest } = machine.core.state()
+    states.push([machine.clock.now, createHash('sha256').update(ram).digest('hex'), [...r], rest, machine.taken.join(), converter.conversions, interrupts.counted.join()])
+  }
+  return { sent, states, data: createHash('sha256').update(data.bytes).digest('hex') }
+}
+
+test('passing over the idle loop changes nothing: every state in 2 s of it is the same as when each round is run', { skip }, () => {
+  // Slices of odd lengths, so that the states are taken in the middle of the loop too, some with a request in them
+  const asks = Array.from({ length: 1500 }, (_, i) => [1 + i * 7919 % 32_003, i % 200 === 150 ? ['42', '44', 'C1', 'C2'][i / 200 | 0] : null])
+  const slow = start(), quick = start(); slow.parts.idle.on = false
+  const a = trace(slow, asks), b = trace(quick, asks)
+  assert.ok(a.sent.length > 300, `${a.sent.length}`); assert.deepEqual(b, a)
+  assert.equal(slow.parts.idle.proofs, 0); assert.ok(quick.slept > 0.8 * quick.core.steps, `${quick.slept} of ${quick.core.steps}`)
+  assert.ok(quick.parts.idle.proofs < 20, `${quick.parts.idle.proofs}`)
+})
