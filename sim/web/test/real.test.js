@@ -8,6 +8,8 @@ import { led, count, average, sides, drawStrips } from '../real.js'
 const MANIFEST = `kind,name,version,id,model,compiled,created,intro,file,sha256,url
 display,KS-S16DIS,113,41,KS-S16PRO,,2025-08-19 11:42:55,findmy,KS-S16DIS_v113_id41.bin,2fd8,https://example.invalid/a$1.bin
 display,KS-S16DISdb,108,18,KS-S16,,2023-11-01 10:00:00,"a, b",KS-S16DISdb_v108_id18.bin,6fa4,https://example.invalid/b.bin
+display,KS-S16DIS,107,15,KS-S16,,2023-10-09 14:37:42,"two lines,;
+of words.",KS-S16DIS_v107_id15.bin,e2bd,https://example.invalid/d.bin
 bms,KSS16+B_Temp1_2,318,1041,KS-S16PRO,3062,2026-11-09 13:45:51,Temp1_2,KSS16+B_Temp1_2_v318_id1041.bin,ddc1,https://example.invalid/c.bin
 `
 
@@ -15,6 +17,7 @@ test('a manifest gives each program\'s file and a name to show, in its order', (
   assert.deepEqual(programs(MANIFEST), [
     { file: 'KS-S16DIS_v113_id41.bin', label: '1.13 (KS-S16DIS)' },
     { file: 'KS-S16DISdb_v108_id18.bin', label: '1.08 (KS-S16DISdb)' },
+    { file: 'KS-S16DIS_v107_id15.bin', label: '1.07 (KS-S16DIS)' },       // its words go over two lines of the file, in quotes
     { file: 'KSS16+B_Temp1_2_v318_id1041.bin', label: '3.18 (KSS16+B_Temp1_2)' },
   ])
   assert.deepEqual(programs(''), [])

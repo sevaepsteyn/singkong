@@ -42,13 +42,12 @@ export function released(manifest) {
   return found
 }
 
-// The program files a manifest of this project names, in its order: [{ file, label }], the label as "1.13 (KS-S16DIS)"
+// The program files a manifest of this project names, in its order: [{ file, label }], the label as "1.13 (KS-S16DIS)".
+// A record starts a line with kind, name and a version number; its words may run over several lines, in quotes
 export function programs(manifest) {
   const found = []
-  for (const line of manifest.split('\n').slice(1)) {
-    const file = line.match(/,([\w+.-]+\.bin),[0-9a-f]+,/)?.[1], [, name, version] = line.split(',')
-    if (file && /^\d+$/.test(version ?? '')) found.push({ file, label: `${Math.floor(version / 100)}.${String(version % 100).padStart(2, '0')} (${name})` })
-  }
+  for (const [, name, version, file] of manifest.matchAll(/^\w+,([^,\n]+),(\d+),[^]*?,([\w+.-]+\.bin),[0-9a-f]+,/gm))
+    found.push({ file, label: `${Math.floor(version / 100)}.${String(version % 100).padStart(2, '0')} (${name})` })
   return found
 }
 
