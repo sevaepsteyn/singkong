@@ -1,9 +1,9 @@
 # Progress: suspension
 
-**Now (2026-12-27, 04:30):** left of the paved road, a strip of level grass (to 12 m), then hills with moguls, real ground: built, looked at in Chrome and written up ("The hills" in `docs/simulator.md`). `verify.py --changed` is running.
+**Now (2026-12-27, 04:40), ready to merge:** left of the paved road, a strip of level grass (to 12 m), then hills with moguls, real ground: built, looked at in Chrome and written up ("The hills" in `docs/simulator.md`). Nothing else is being done.
 - `sim/engine/hills.js` (the shape, the grass's hold), `track.js`, one line in `wheel.js` (a sideways fall on grass and sand starts at 43 degrees, as on the road), two in `crash.js` (`floor`: ground may be high), `sim/web/land.js`, `scene.js`.
 
-The soft patches are ready to merge at 7a7493b (coordinator told).
+The soft patches were ready to merge at 7a7493b.
 
 The desert and the grass are merged into main (bc29682).
 
@@ -16,6 +16,7 @@ The desert and the grass are merged into main (bc29682).
 - `sim/engine/knees.js`, `sim/web/crouch.js`: the knees in the ride and in the picture.
 
 ## Checked
+- The hills: `verify.py --changed` with main merged in: all 67 checks passed.
 - The soft patches: `verify.py --changed` with main (`bb0dd28`) merged in: all 64 checks passed.
 - The desert and the grass: `verify.py --changed` with main (`7d21802`) merged in: all 34 checks passed.
 - `verify.py --changed` with main (`bb5b94e`) merged in: all 27 checks passed.
