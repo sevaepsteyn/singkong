@@ -21,7 +21,11 @@ export const KINDS = {
   model: 'Our model of a part',
   input: 'An input: yours, made up or fixed',
   absent: 'Not modelled, or not connected',
+  outside: 'Real, outside the simulator',
 }
+
+// A part or a link as it is drawn while the page's phone link is on: with the changes it names under `linked`, if it has any
+export const as = (item, linked) => linked && item.linked ? { ...item, ...item.linked } : item
 
 const rate = text => ({ text })                                       // a count, said as so many a second
 const level = say => ({ say })                                        // a level, said in its own words
@@ -32,6 +36,7 @@ const DEGREES = 180 / Math.PI
 export const SIGNALS = {
   steps: rate('instructions a second'),
   serial1Out: rate('bytes a second from the program'), serial1In: rate('bytes a second from the far end'),
+  radioIn: rate('bytes a second written by the phone'), radioOut: rate('bytes a second sent to the phone'),
   serial3Out: rate('bytes a second from the program'), serial3In: rate('bytes a second from the pack'),
   serial4Out: rate('bytes a second from the program'), serial4In: rate('bytes a second from the pack'),
   pack3Requests: rate('requests a second answered'), pack4Requests: rate('requests a second answered'),
@@ -39,6 +44,7 @@ export const SIGNALS = {
   displayBytes: rate('bytes a second each way'), displayMessages: rate('messages a second taken by the display'),
   otherBytes: rate('bytes a second from the program, each answered with 0'),
   phaseSamples: rate('measurements a second of the phase currents'), batterySamples: rate("measurements a second of the battery's current and voltage"),
+  chargeSamples: rate("measurements a second of the charger's current"),
   lightSamples: rate('measurements a second of the light sensor'), fixedSamples: rate('measurements a second of the fixed inputs'),
   spareSamples: rate('measurements a second of input 0 by converter 2, which the program does not read'),
   hallEdges: rate('Hall changes a second'),
@@ -50,6 +56,8 @@ export const SIGNALS = {
   stripRounds: rate('rounds of colours a second taken by the four strips'), micSamples: rate('measurements a second of the microphone'),
   displayTransferInterrupts: rate('transfer interrupts a second'), displaySoundInterrupts: rate('timer 2 interrupts a second'),
   displayBeatInterrupts: rate('timer 6 interrupts a second'),
+  plugged: level(v => v ? 'The charger is in' : 'The charger is out'), chargeAmps: level(v => `${v.toFixed(1)} A from the charger`),
+  chargeStopped: level(v => v ? "Pin C1 high: the program stops the charger's current" : "Pin C1 low: the program lets the charger's current through"),
   supply: level(v => v ? 'Supply pin B1 high: screen and strips on' : 'Supply pin B1 low: screen and strips dark'),
   driven: level(v => v ? 'The motor outputs are on' : 'The motor outputs are off'),
   torque: level(v => `${v.toFixed(1)} N·m`), amps: level(v => `${v.toFixed(1)} A`), volts: level(v => `${v.toFixed(1)} V`),
@@ -60,7 +68,7 @@ export const SIGNALS = {
 }
 
 // A level lights a part only when it is further from zero than this
-export const thresholds = () => ({ torque: 0.05, amps: 0.05, kmh: 0.05 })
+export const thresholds = () => ({ torque: 0.05, amps: 0.05, kmh: 0.05, chargeAmps: 0.05 })
 
 // What the last message on a line was, in words
 const REQUESTS = { 42: 'measurements', 44: 'status and faults', C1: 'its name', C2: '20 more bytes' }
@@ -103,10 +111,10 @@ export const PARTS = [
     source: [M + 'timer.js'], about: 'Timer 1, the motor timer: PWM for the three motor phases, 16,000 periods a second from 2.42 on and 12,000 before. Its fourth output starts a current measurement in every period.' },
   { id: 'timer3', kind: 'model', chip: ['timer3'], box: [576, 240, 84, 30], name: ['Timer 3: Hall'], title: 'Timer 3, the Hall timer', signals: ['hallEdges'],
     source: [M + 'timer.js'], about: 'Timer 3 in Hall-sensor mode: at every change on one of the three Hall pins it keeps the count so far and starts again.' },
-  { id: 'converters', kind: 'model', chip: ['converter1', 'converter2'], box: [576, 312, 84, 48], name: ['Converters', '1 and 2'], title: 'The two converters', signals: ['converterInterrupts'], also: ['phaseSamples', 'batterySamples', 'lightSamples', 'fixedSamples', 'spareSamples'],
+  { id: 'converters', kind: 'model', chip: ['converter1', 'converter2'], box: [576, 312, 84, 48], name: ['Converters', '1 and 2'], title: 'The two converters', signals: ['converterInterrupts'], also: ['phaseSamples', 'batterySamples', 'chargeSamples', 'lightSamples', 'fixedSamples', 'spareSamples'],
     source: [M + 'converter.js'], about: 'The two analogue-to-digital converters. Converter 1 goes round nine inputs over and over. Converter 2 measures two phase currents once in every PWM period, started by timer 1, and ends with the interrupt that runs the program\'s motor code. What each input shows comes from a model, or is fixed.' },
-  { id: 'pins', kind: 'model', chip: ['pinsA', 'pinsB', 'pinsC', 'pinsD'], box: [242, 404, 200, 34], name: ['Pins: ports A to D'], title: 'The pins', signals: ['button', 'lifted', 'beeps'], also: ['powered'],
-    source: [M + 'pins.js', M + 'board.js'], about: 'Ports A to D of the chip, each pin as the program set it up. The simulator drives the button, the lift switch and the Hall pins, and follows the outputs it has a use for: two select pins, the power hold and the beeper. Other outputs go nowhere.' },
+  { id: 'pins', kind: 'model', chip: ['pinsA', 'pinsB', 'pinsC', 'pinsD'], box: [242, 404, 200, 34], name: ['Pins: ports A to D'], title: 'The pins', signals: ['button', 'lifted', 'beeps', 'plugged'], also: ['powered', 'chargeStopped'],
+    source: [M + 'pins.js', M + 'board.js'], about: 'Ports A to D of the chip, each pin as the program set it up. The simulator drives the button, the lift switch, the Hall pins and the charger\'s pin B12, and follows the outputs it has a use for: two select pins, the power hold, the beeper and C1, which stops the charger. Other outputs go nowhere.' },
   { id: 'plain', kind: 'absent', box: [479, 404, 106, 34], name: ['Timers 4 and 8:', 'plain registers'], title: 'Parts of the chip that are not modelled', signals: ['headlight'],
     source: [M + 'bus.js', M + 'controller.js'], about: 'Timers 4 and 8, pin remapping, power control and the backup registers are not modelled: plain registers that keep what the program writes and do nothing. Timer 8 likely sends the light strips their data, which is not followed. The headlight is read from what the program wrote for timer 4.' },
 
@@ -156,22 +164,24 @@ export const PARTS = [
     source: [M + 'displaychip.js'], about: "The voice chip behind pins A0 and A1 of the display's chip and the Find My module on pins A7 and A8 are not modelled: the program's pulses go nowhere and are not counted. What the voice chip says is not known." },
 
   // ---- on the serial lines ----
-  { id: 'phone', kind: 'absent', box: [14, 171, 150, 44], name: ['Phone or Bluetooth', 'module: not connected'], title: 'The phone', also: ['serial1Out', 'serial1In'],
-    source: [M + 'board.js', 'bluetooth_line.mjs'], about: "The wheel's Bluetooth module and a phone behind it. Not connected in the page: what the program sends goes nowhere and nothing answers. The serial number was given on this line before the ride began. From the terminal, sim/bluetooth/ lets a phone app talk to a simulated wheel." },
+  { id: 'phone', kind: 'model', box: [14, 171, 150, 44], name: ['Bluetooth module:', 'our stand-in'], title: 'The Bluetooth module and the phone', also: ['serial1Out', 'serial1In'],
+    source: ['bluetooth/bridge.js', 'web/phone.js'], about: "A stand-in for the wheel's Bluetooth module, with the App settings panel as the phone. Not connected until that panel is first opened in a ride: until then what the program sends goes nowhere and nothing answers. The serial number was given on this line before the ride began. From the terminal, sim/bluetooth/ lets a phone app talk to a simulated wheel.",
+    linked: { kind: 'outside', name: ['Phone app, by this', "computer's own radio"], title: 'The phone app', signals: ['radioIn', 'radioOut'], also: ['serial1Out', 'serial1In'],
+      about: "A real phone and its app, not ours and not simulated, reached through this computer's own Bluetooth radio: sim/bluetooth/run.sh page runs the radio, and the page talks to it over a socket on this computer. The update command (70) is held back; every write is in the audit log." } },
   { id: 'pack3', choice: 'pack', line: 1, kind: 'model', box: [14, 239, 150, 44], name: ['Battery pack, line 3:', 'our model'], title: 'The battery pack on line 3', signals: ['pack3Requests'], last: ['pack3', 'Last request answered', REQUESTS],
-    source: [M + 'pack.js'], about: "Our small model of a battery pack. It answers the controller's four requests with the layout of KingSong's battery program 2.19, 5 ms after each (a made-up delay). Its readings are fixed: 20 cells at 4.2 V, 25 °C, no current, no faults. It is not joined to the battery model that feeds the motor, and it protects nothing." },
+    source: [M + 'pack.js'], about: "Our small model of a battery pack. It answers the controller's four requests with the layout of KingSong's battery program 2.19, 5 ms after each (a made-up delay). It reports the battery model's voltage spread evenly over 20 cells, half of its current and its level; 25 °C, no faults. It protects nothing." },
   { id: 'pack4', choice: 'pack', line: 1, kind: 'model', box: [14, 299, 150, 44], name: ['Battery pack, line 4:', 'our model'], title: 'The battery pack on line 4', signals: ['pack4Requests'], last: ['pack4', 'Last request answered', REQUESTS],
-    source: [M + 'pack.js'], about: 'A second copy of the same pack model, with the same fixed readings. The controller asks for pack number 1 on both lines, and both answer as pack 1.' },
+    source: [M + 'pack.js'], about: 'A second copy of the same pack model, reporting the same. The controller asks for pack number 1 on both lines, and both answer as pack 1.' },
 
   // ---- the motor and the world ----
   { id: 'motor', kind: 'model', box: [730, 171, 100, 44], name: ['Motor:', 'our model'], title: 'The motor', signals: ['driven'], also: ['torque'],
     source: [M + 'motor.js', M + 'drive.js'], about: 'Our model of the motor: three phases with resistance, inductance, flux and pole pairs, and three Hall sensors. Resistance, flux and pole pairs are the values the program itself works with; the inductance is made up. No saturation, no losses in the iron, no dead time, and nothing heats up.' },
-  { id: 'battery', kind: 'model', box: [730, 336, 100, 48], name: ['Battery:', 'our model'], title: 'The battery', signals: ['amps'], also: ['volts'],
-    source: [M + 'motor.js', M + 'drive.js'], about: 'Our model of the battery that feeds the motor: 20 cells in a row, 84 V full, with one made-up resistance. Its voltage falls with the charge taken out and the current drawn. It is a different thing from the two packs the controller talks to, which report fixed readings.' },
+  { id: 'battery', choice: 'battery', line: 1, kind: 'model', box: [730, 336, 100, 48], name: ['Battery:', 'our model'], title: 'The battery', signals: ['amps', 'chargeAmps'], also: ['volts'],
+    source: [M + 'motor.js', M + 'drive.js'], about: 'Our model of the battery that feeds the motor: 20 cells in a row, 84 V full, with one made-up resistance. Its voltage falls with the charge taken out and the current drawn, and the charger\'s current goes into it. The two packs the controller talks to report its state and do nothing else.' },
   { id: 'wheel', kind: 'model', box: [878, 171, 110, 44], name: ['Wheel and rider:', 'our physics'], title: 'The wheel and the rider', signals: ['kmh'], also: ['torque'],
     source: [M + 'wheel.js', M + 'rider.js'], about: "Our model of the wheel on the road with a rider on it: a body that tilts on a wheel, with drag, rolling resistance, turning and falling over. The rider's weight and height come from the Rider panel. The scaling, the tyre and the wheel's own weight are made up." },
   { id: 'suspension', kind: 'model', box: [878, 281, 110, 44], name: ['Suspension:', 'our model'], title: 'The suspension', signals: ['suspensionMoves'],
-    source: [M + 'suspension.js'], about: "Our model of the suspension: one spring and one damper with made-up values, not the S16 Pro's parts, over the road chosen in the Suspension panel. Nothing leads back from it: the controller's program does not feel it, and neither does the wheel model." },
+    source: [M + 'suspension.js', M + 'linkage.js'], about: "Our model of the suspension: one spring and one damper behind a linkage, over the road chosen in the page. The travel, the shock's travel and the spring are KingSong's published figures; the linkage's shape and the damping are made up, and none of it was measured on a wheel. Nothing leads back from it: the controller's program does not feel it, and neither does the wheel model." },
   { id: 'lean', kind: 'input', box: [878, 40, 110, 44], name: ["Rider's lean:", 'your keys'], title: "The rider's lean", signals: ['leanChanges'], also: ['lean'],
     source: [W + 'app.js', W + 'worker.js'], about: 'Your input. The arrow keys lean the rider, up to 20° forward or back and 40° to the side; the limits are made up. The rider model then brings its weight there.' },
 
@@ -189,14 +199,17 @@ export const PARTS = [
   { id: 'light', kind: 'input', box: [589, 500, 100, 44], name: ['Light sensor:', 'made-up levels'], title: 'The light sensor', also: ['light', 'lightSamples'],
     source: [M + 'board.js', W + 'app.js'], about: 'A made-up input on converter input 15 (pin C5): one of two levels, dark or bright, from the time of day in the Scene panel. Low is dark to the program.' },
   { id: 'fixed', kind: 'input', box: [700, 500, 120, 44], name: ['Other inputs:', 'fixed levels'], title: 'Converter inputs with nothing behind them', also: ['fixedSamples'],
-    source: [M + 'controller.js', M + 'drive.js'], about: "Fixed inputs. The driver's temperature (input 8), the motor's (13), the chip's (16) and two of unknown use (10, 11) stay at half of the range; the chip's reference (17) at 1.2 V. Nothing heats up in the simulator, so no ride here shows what the program does when hot." },
+    source: [M + 'controller.js', M + 'drive.js'], about: "Fixed inputs. The driver's temperature (input 8), the motor's (13), the chip's (16) and input 11, which is pin C1 that the program also drives as an output, stay at half of the range; the chip's reference (17) at 1.2 V. Nothing heats up in the simulator, so no ride here shows what the program does when hot." },
+  { id: 'charger', choice: 'charger', line: 1, kind: 'input', box: [832, 500, 110, 44], name: ['Charger:', 'not plugged in'], title: 'The charger', signals: ['plugged'], also: ['chargeAmps'],
+    source: [M + 'charger.js', M + 'drive.js', W + 'worker.js'], about: "Your input: the Charger button that shows when this box is clicked. A made-up charger: up to 5 A, less as the battery nears 84 V, and nothing taken back. KingSong's charger was not looked at. Plugged into a wheel that is off, it starts the chip: that the charger powers the board is likely, not known." },
 ]
 
 // A link runs from a side of one box to a side of another: [part, side, how far along that side from 0 to 1]. `via` are
 // the corners between. `label` is the short text drawn beside it: [x, y, text, 'start', 'middle' or 'end']
 export const LINKS = [
   { id: 'line1', from: ['serial1', 'left'], to: ['phone', 'right'], label: [203, 187, 'serial 1', 'middle'], title: 'Serial line 1, to the Bluetooth module', signals: ['serial1Out', 'serial1In'],
-    about: 'Serial line 1 at 115,200 baud: pin B6 out, B7 in. In 2.55 the program asks the Bluetooth module for its name every 0.8 s, then tries a text command. In the page nothing is on the line, so nothing comes back.' },
+    about: 'Serial line 1 at 115,200 baud: pin B6 out, B7 in. In 2.55 the program asks the Bluetooth module for its name every 0.8 s, then tries a text command. Nothing comes back until the App settings panel is opened; then our stand-in answers, and what that panel sends goes in.',
+    linked: { title: 'Serial line 1, to the phone link', about: "Serial line 1 at 115,200 baud: pin B6 out, B7 in. With the phone link on, our bridge stands where the wheel's Bluetooth module would: it answers the program's question for the module's name, passes the phone's writes on one at a time with a pause, and sends the program's messages to the phone." } },
   { id: 'line3', from: ['serial3', 'left'], to: ['pack3', 'right'], label: [203, 255, 'serial 3', 'middle'], title: 'Serial line 3, to a battery pack', signals: ['serial3Out', 'serial3In'], also: ['pack3Requests'], last: ['pack3', 'Last request answered', REQUESTS],
     about: 'Serial line 3 at 9,600 baud: pin B10 out, B11 in. The program asks the pack for its measurements, its status, its name and one more message, in turn, and the pack model answers each.' },
   { id: 'line4', from: ['serial4', 'left'], to: ['pack4', 'right'], label: [203, 315, 'serial 4', 'middle'], title: 'Serial line 4, to the other battery pack', signals: ['serial4Out', 'serial4In'], also: ['pack4Requests'], last: ['pack4', 'Last request answered', REQUESTS],
@@ -225,6 +238,16 @@ export const LINKS = [
     about: 'Three bytes for each of the 4 times 80 LEDs, as the decoder last took them, sent to the page with each state of the ride. With the supply pin low the page is given dark strips.' },
   { id: 'sound', when: 'real', from: ['microphone', 'left'], to: ['displaySound', 'right'], title: 'The microphone, converter input 3', signals: ['micSamples'],
     about: "Converter input 3 of the display's chip, pin A3. Lit when the program's converter measures it, which it does all the time; what it reads never changes." },
+  { id: 'charge', from: ['charger', 'top'], to: ['battery', 'right'], via: [[887, 360]], label: [893, 430, 'charge current', 'start'], title: "The charger's current, into the battery", signals: ['chargeAmps'], also: ['chargeStopped'],
+    about: "The charger model's current goes into the battery model while the charger is in and the program holds pin C1 low. That C1 switches the charging path is likely: the program raises it when it stops charging. Lit while more than 0.05 A flows." },
+  { id: 'chargeSense', from: ['charger', 'top', 0.2], to: ['converters', 'bottom', 0.88], via: [[854, 456], [649.92, 456]], label: [760, 451, 'input 10', 'middle'], title: "The charger's current, converter input 10", signals: ['chargeSamples'], also: ['chargeAmps'],
+    about: "Converter input 10, pin C0: the charger's current as the program measures it, 17 mA for each step above the level it found at rest (read in 2.55). The level at rest is made up: half of the range. Lit when the program measures it, which it does all the time." },
+  { id: 'port', from: ['charger', 'bottom'], to: ['pins', 'bottom', 0.725], via: [[887, 549], [387, 549]], label: [381, 462, 'B12, C1', 'end'], title: "The charging port's pins, B12 and C1", signals: ['plugged'], also: ['chargeStopped'],
+    about: 'Pin B12 is high while a charger is in the port: after about 0.8 s the program counts it as in, or as out (read in 2.55, and run in all 20 versions). Pin C1 is the program\'s output: high to stop the charger\'s current. Lit while the charger is in.' },
+  { id: 'reported', from: ['battery', 'bottom'], to: ['pack4', 'bottom'], via: [[780, 398], [89, 398]], label: [722, 394, 'what the packs report', 'middle'], title: 'The battery model\'s state, to the pack models', signals: ['amps', 'chargeAmps'], also: ['volts'],
+    about: "Our own join, not a wire of the wheel: after each 20 ms the worker gives both pack models the battery model's voltage, current and level, and they report those when the controller asks. Lit while current flows into or out of the battery model." },
+  { id: 'reported3', from: ['pack4', 'top'], to: ['pack3', 'bottom'], title: 'The same, to the other pack model', signals: ['amps', 'chargeAmps'],
+    about: 'The other pack model is given the same voltage, half of the current and the same level.' },
   { id: 'pwm', from: ['timer1', 'right'], to: ['motor', 'left'], label: [695, 187, 'PWM', 'middle'], title: 'PWM to the motor', signals: ['driven'], also: ['timer1Interrupts'],
     about: "Timer 1's three outputs, pins A8, A9 and A10. Once in every PWM period the simulator takes the part of the time each output is high, times the battery's voltage, as that phase's voltage. Lit while the program has the three outputs switched on." },
   { id: 'hall', from: ['motor', 'left', 0.8], to: ['timer3', 'right'], via: [[700, 206.2], [700, 255]], label: [705, 236, 'Hall', 'start'], title: 'The Hall signals', signals: ['hallEdges'],
@@ -255,8 +278,8 @@ export const LINKS = [
     about: "No signal is modelled here: the simulator reads the compare value and the top value the program wrote to timer 4's registers. Lit while they give a brightness above nothing." },
   { id: 'daylight', from: ['light', 'top'], to: ['converters', 'bottom', 0.25], via: [[639, 486], [597, 486]], label: [591, 474, 'input 15', 'end'], title: 'The light level, converter input 15', signals: ['lightSamples'], also: ['light'],
     about: 'Converter input 15, pin C5. Lit when the program measures it, which it does all the time.' },
-  { id: 'levels', from: ['fixed', 'top'], to: ['converters', 'bottom', 0.75], via: [[760, 468], [639, 468]], label: [700, 462, 'six inputs', 'middle'], title: 'Six fixed converter inputs', signals: ['fixedSamples'],
-    about: 'Converter inputs 8, 10, 11, 13, 16 and 17. Lit when the program measures them, which it does all the time; what it reads never changes.' },
+  { id: 'levels', from: ['fixed', 'top'], to: ['converters', 'bottom', 0.75], via: [[760, 468], [639, 468]], label: [700, 462, 'five inputs', 'middle'], title: 'Five fixed converter inputs', signals: ['fixedSamples'],
+    about: 'Converter inputs 8, 11, 13, 16 and 17. Lit when the program measures them, which it does all the time; what it reads never changes.' },
 ]
 
 // The point on a side of a part's box, part of the way along it: from the left for top and bottom, from the top for left and right
