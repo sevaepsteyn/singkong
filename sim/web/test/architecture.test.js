@@ -47,7 +47,7 @@ test('the three kinds the owner asked for are there, with one more for what is m
   assert.deepEqual(parts('real').filter(p => ['display', 'picture'].includes(p.id)), [])
   assert.deepEqual(parts('model').filter(p => p.dchip || p.id.startsWith('display') && p.id !== 'display'), [])
   assert.match(part('heard').about, /answers nothing/); assert.match(part('microphone').about, /not built/)
-  assert.equal(part('phone').kind, 'absent'); assert.match(part('phone').about, /[Nn]ot connected in the page/)
+  assert.equal(part('phone').kind, 'model'); assert.match(part('phone').about, /[Nn]ot connected until that panel is first opened/)
 })
 
 test('honest: each part names files of the simulator that exist', () => {

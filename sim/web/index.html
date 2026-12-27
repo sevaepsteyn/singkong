@@ -18,6 +18,7 @@
     <button class="pill" data-panel="readings">Readings</button>
     <button class="pill" data-panel="shown">Display</button>
     <button class="pill" data-panel="springs">Suspension</button>
+    <button class="pill" data-panel="remote">App settings</button>
     <button class="pill" data-panel="world">Scene</button>
     <button class="pill" data-panel="speed">Performance</button>
     <button class="pill" data-panel="charts">Charts</button>
@@ -82,6 +83,15 @@
   <div class="travel-ends quiet"><span>fully out</span><span>on the stop</span></div>
   <p class="quiet">One spring and one damper with made-up values, not the S16 Pro's parts. The controller's program does
   not feel it here: it changes the picture, not the ride.</p>
+</section>
+
+<section class="panel" id="remote" style="left:380px; top:132px; width:340px" hidden>
+  <h2>App settings <button class="close" aria-label="Close">×</button></h2>
+  <p id="remote-say" class="quiet"></p>
+  <div id="remote-list"></div>
+  <p class="quiet">Each control sends the Bluetooth command of KingSong's app to the controller's program in this ride, and shows
+  what the program answers. The wheel keeps them when it is switched off; a new ride starts with a new wheel.
+  Not here: the lock, passwords, the serial number, the ageing test and updates.</p>
 </section>
 
 <section class="panel" id="world" style="right:300px; top:520px; width:300px" hidden>

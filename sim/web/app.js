@@ -19,6 +19,8 @@ import { Activity } from './activity.js'
 import { thresholds } from './architecture.js'
 import { CHOICES, carriers, label, told as says, fit } from './choices.js'
 import { popouts } from './windows.js'
+import { Remote } from './remote.js'
+import { controls } from './remotepanel.js'
 
 // An element of the page by its id. A panel can be in a window of its own (windows.js): its elements are found there
 const $ = popouts({ say: text => { $('banner').hidden = !text; $('banner').textContent = text ?? '' } })
@@ -239,6 +241,22 @@ function showBuilt(now) {
   if (open) drawing.light(activity, now / 1000, Boolean(live))
 }
 
+// ---- the settings of KingSong's app --------------------------------------------------------------------------------------
+
+// The App settings panel: remote.js knows what to send and what the wheel said, remotepanel.js draws it
+let line = 'ours'                                  // whether this page has the wheel's Bluetooth line, or a real phone has
+const remote = new Remote(commands => live?.worker.postMessage({ phone: commands }))
+const showControls = controls($('remote-list'), remote, () => state.time ?? 0)
+function showRemote() {
+  const open = !$('remote').hidden, powered = Boolean(live) && state.time !== undefined && state.powered
+  remote.tick(state.time ?? 0, { open: open && line === 'ours', powered })
+  if (!open) return
+  showControls(powered && line === 'ours')
+  const words = !live ? 'No ride is running.' : line !== 'ours' ? 'A real phone is connected to this wheel, so the settings are changed there.'
+    : state.time === undefined ? 'The ride is starting…' : !powered ? 'The wheel is switched off. Hold the power button for two seconds to switch it on.' : 'Connected to the wheel in this ride.'
+  if ($('remote-say').textContent !== words) $('remote-say').textContent = words
+}
+
 // ---- the model as a file ------------------------------------------------------------------------------------------------
 
 $('export').addEventListener('click', () => {
@@ -296,7 +314,7 @@ function startLive(name, firmware) {
   stopLive(); last = { name, firmware }; mount(chosen()); sayRider()
   state = { ...STANDING, rise: sprung.travel - sprung.sag }      // not the last picture of the ride before
   const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
-  live = { worker, lean: 0, tip: 0 }; pace.clear(); history.clear(); activity.clear(); watching = false
+  live = { worker, lean: 0, tip: 0 }; pace.clear(); history.clear(); activity.clear(); watching = false; remote.forget(); line = 'ours'
   // the Architecture panel draws the display as this ride has it: our model, or KingSong's program on its own chip,
   // and its boxes show what this ride was started with
   const parts = chosenParts()
@@ -306,6 +324,8 @@ function startLive(name, firmware) {
   $('subtitle').textContent = `Live · ${name}`
   worker.onmessage = ({ data }) => {
     if (data.say) { $('live-state').textContent = data.say; banner(data.busy ? data.say : null) }
+    if (data.heard) remote.heard(data.heard)
+    if (data.line) line = data.line
     if (data.activity) activity.take(data.activity, performance.now() / 1000)
     if (data.made) {                                 // what the models in this ride call themselves
       for (const id of ['pack3', 'pack4']) drawing.detail(id, `In this ride it reports as ${data.made.pack}.`)
@@ -402,7 +422,7 @@ function frame(now) {
   if (!$('speed').hidden) showSpeed()
   if (!$('springs').hidden) { showSprings(); showTravel() }
   if (!$('shown').hidden) showDisplay(shown, rows, strips, real)
-  showBuilt(now)
+  showBuilt(now); showRemote()
   scene.draw(state)
   // the wheel alone: the same ride and the same lights, drawn again without the rider
   if (!$('alone').hidden) { Object.assign(alone, { time: scene.time, hour: scene.hour, bumps: scene.bumps, shown: rows, lights: strips, braking: scene.braking, headlight: scene.headlight }); alone.draw(state) }
