@@ -32,7 +32,7 @@ All six steps are done and committed. Nothing is pushed or merged.
 | F | Documents | Done: `docs/simulator.md` ("Wheel and rider", "Recordings and the 3D view", "Future", "Not known"), `docs/sources.md` [54] to [56], README, `docs/tools.md` |
 
 ## Being done now
-**2026-12-26 21:20** Main (`439aa95`) merged in again. The first `verify.py --changed` had 2 failures, linkage and "3D view, worker": both still expected the 30 kg wheel, and main has corrected them. Running `verify.py --changed --jobs 8` again.
+**2026-12-26 21:22** **Done and ready to merge.** Nothing is running. With main (`439aa95`) merged in, `verify.py --changed --jobs 8` passed: 33 checks, 31 run and 2 passed before. No full run was made, by the owner's word.
 
 ## In hand: the fall picture and two more riders (2026-12-26)
 The owner's words: **"on a fall show the wheel on the side and no rider, also enable no rider and average male rider"**.
@@ -77,8 +77,9 @@ man rides on all 20 (2.9 to 3.4 km/h after 3 s on a 2° lean).
    the page for good (`said` in `worker.js`; that fault was there before; test in `stand.test.js`).
 4. `docs/simulator.md` and `docs/sources.md` [55].
 
-**Not checked:** the average woman's fall, and a stand-up with no rider, in the browser (the worker's test covers the
-second); the Rider panel's text on a small window; the ride at full speed.
+After the second merge of main: the average woman's fall and stand-up, no errors.
+
+**Not checked:** a stand-up after a fall with no rider in the browser (the worker's test covers it); the Rider panel's text on a small window; the ride at full speed.
 
 **Scratch files, outside the repository, may be gone:** `/private/tmp/claude-501/s/201266315565/scratchpad/rides/`:
 `norider.mjs` (the 20-version run above: `node norider.mjs <worktree path>`), and the files of the 33 kg work below.
@@ -160,7 +161,7 @@ not changed), `sim/bench.js`, the findings in `docs/controller/reference.md`.
    tried; (c) take all of it, accept that 2.37 to 2.53 swing at speed in the simulator, and make the findings' rides
    again, with new numbers in the tests and in `docs/controller/reference.md`. A fourth, larger: a rider whose ankles
    give, so that the pedals do not have to turn all of the rider.
-2. **The page's riders swing on 2.37 to 2.53 at speed** today, for the same reason. Leave it, or give the page's riders
+2. **The page's riders swing on 2.37 to 2.53 at speed** today, for the same reason. The average man (30.6 kg m²) is between the other two. Leave it, or give the page's riders
    a smaller inertia until the rider is modelled better?
 3. **KingSong's page says "32 × 32 Ride Display";** the display program keeps 16 x 16 dots. Written under "Not known".
 
@@ -192,4 +193,4 @@ Commands, from the top folder:
     node sim/web/models/build.mjs                                    # after changing sim/web/wheel.js
     python3 -m http.server 8000 --bind 127.0.0.1                     # then open http://localhost:8000/sim/web/
 
-**Last `verify.py` result on this branch:** all 69 checks passed, 2026-12-26 15:38, at `8665ce4`. **Nothing since has had a full run:** `9f77f6b` (the 33 kg wheel) was merged into main at the owner's word without one, and the two commits after it had only their own test files run.
+**Last `verify.py` result on this branch:** `--changed --jobs 8`, all 33 chosen checks passed, 2026-12-26 21:22, at the second merge of main (`439aa95`). The last full run on the branch was at `8665ce4`.
