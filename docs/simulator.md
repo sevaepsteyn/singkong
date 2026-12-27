@@ -1106,6 +1106,7 @@ A picture 2,726 dots wide took about as long as before by the clock (5 to 10 ms,
 **Checked:** `engine/test/desert.test.js` (no step at any edge, the slopes, the softness by a sum worked by hand, the rides at 15 and 25 km/h, sand against pavement), `web/test/land.test.js` (drawn height against ridden height,
 no holes, nothing moves when the sheet is made anew, a ride in the page's worker from the paved road onto the sand and back). Looked at in Chrome on 2026-12-27 with 2.55 by day, at dusk and at night with the headlight, onto the sand and
 back over dirt and grass; there the lean went further than meant and she rode the sand at up to 48 km/h, 0.30 s in the air, without falling.
+A fall on the sand is in the worker test too, and was seen in Chrome: the wheel lay on the dunes and the rider stood on them, with both shadows.
 
 ### A crash
 `engine/crash.js` (the wheel) and `engine/faller.js` (the rider), since 2026-12-27; `web/fallen.js` draws them. **This is a picture of a fall, our own model. It does not say

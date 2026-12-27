@@ -1,7 +1,7 @@
 # Progress: suspension
 
-**Now (2026-12-27, 02:45):** the desert to the right of the dirt road and the grass to the left are built, looked at in Chrome by day and night, and written up ("The desert" in `docs/simulator.md`).
-Files: `sim/engine/desert.js`, `track.js`, `dirt.js` (soft ground, no figures added to the last obstacle on sand), `sim/web/land.js`, the world's part of `scene.js`. `verify.py --changed` is running.
+**Now (2026-12-27, 02:50):** the desert and the grass are ready to merge. Next, on top of them: patches of soft sand that stop the wheel (the owner's wish of the same day).
+Files of the desert: `sim/engine/desert.js`, `track.js`, `dirt.js` (soft ground, no figures added to the last obstacle on sand), `sim/web/land.js`, the world's part of `scene.js`.
 
 ## Done
 - `sim/engine/track.js` (the shape), `sim/engine/dirt.js` (slopes, flight, landing), `sim/web/dirtroad.js` (mounds and signs),
@@ -12,6 +12,7 @@ Files: `sim/engine/desert.js`, `track.js`, `dirt.js` (soft ground, no figures ad
 - `sim/engine/knees.js`, `sim/web/crouch.js`: the knees in the ride and in the picture.
 
 ## Checked
+- The desert and the grass: `verify.py --changed` with main (`7d21802`) merged in: all 34 checks passed.
 - `verify.py --changed` with main (`bb5b94e`) merged in: all 27 checks passed.
 - In Chrome, before that merge: a kept lean of three taps, 10 to 34 cm at 22 to 28 km/h ridden over, thrown off at 46 cm.
 
