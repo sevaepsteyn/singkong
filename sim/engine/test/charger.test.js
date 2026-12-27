@@ -66,7 +66,7 @@ test('the time to full: by hand at the full current, and against the models step
     while (battery.charge < 0.999) { battery.step(1, -charger.current(battery.volts(0), battery.resistance, true)); seconds++ }
     assert.ok(Math.abs(seconds - told) < 5, `${kind.id} from ${from}: ${told} s, stepped ${seconds} s`)
   }
-  // from empty the stock charger takes 4.2 h, inside the 4 to 5 h that KingSong Europe gives
+  // from empty the stock charger takes 4.2 h, inside the 4 to 5 h that KingSong gives
   battery.charge = 0; charger.become(CHARGERS[0]); const hours = timeLeft(charger, battery) / 3600
   assert.ok(hours > 4 && hours < 5, `${hours} h`)
   charger.volts = 83; assert.equal(timeLeft(charger, battery), null)          // it never gets there

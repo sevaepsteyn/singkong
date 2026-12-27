@@ -45,6 +45,7 @@ let rig = null, real = null                        // with a display file: the r
 let who = RIDERS[0], aboard = true                 // the ride's rider (a mass of 0: nobody), and whether they are on the wheel now
 let lift = false, picked = false                   // the lift switch is held; the wheel was brought upright by hand since it was last pressed
 let asleep = false                                 // the chip is ready and has not been started yet: the wheel is switched off since the ride began
+let fault = 0                                      // why the program stopped the charging: the last error it showed since, 0 for none
 let calm = 0                                       // seconds that the motor has hardly pushed against that hand
 let ridden = 0                                     // seconds the wheel has lived through, over every power-on
 let cost = 0                                       // milliseconds of this computer's time for 20 ms of the wheel's, smoothed
@@ -67,11 +68,11 @@ const link = new Link({ open: url => new WebSocket(url), tell: status => postMes
 
 // The state the 3D view draws
 const state = () => ({ x: wheel.place[0], z: wheel.place[1], heading: wheel.heading, roll: wheel.roll, pitch: wheel.pitch, lean: wheel.lean,
-  spin: wheel.position / wheel.radius, kmh: wheel.velocity * 3.6, torque: drive.torque, amps: drive.current, volts: drive.volts,
+  spin: wheel.position / wheel.radius, kmh: wheel.velocity * 3.6, torque: drive.torque, amps: drive.current, volts: asleep ? battery.volts(0) : drive.volts,
   driven: timer.drives(1) && timer.drives(2) && timer.drives(3), fallen: wheel.fallen, parked: wheel.parked, aboard, held: wheel.held, time: ridden, cost,
   powered: board.powered, shown: board.powered ? display.status : null, real: real && board.powered ? real.picture() : null, headlight: board.powered ? board.headlight : 0, beeps,
   ground: road(wheel.place[0]), rise: suspension.rise, used: suspension.used, hits: suspension.hits,
-  plugged: charger.plugged, charging: drive.charging, stopped: !board.charging, level: battery.charge })
+  plugged: charger.plugged, charging: drive.charging, stopped: !board.charging, fault, level: battery.charge })
 
 // Power-on: a board with this flash, the display and a pack on each battery line, the motor between it and the wheel,
 // the light sensor at the page's daylight, and a count of the beeper's beeps
@@ -107,7 +108,7 @@ function supply(id) {
   const kind = CHARGERS.find(k => k.id === id)
   if (!kind) { charger.plugged = false; return }
   if (!wheel.parked || charger.plugged) return
-  charger.become(kind); charger.plugged = true
+  charger.become(kind); charger.plugged = true; fault = 0
   if (!board.powered) { if (asleep) asleep = false; else power(board.flash()) }                     // a charger wakes a wheel that is off: likely the board gets its supply from it
 }
 
@@ -160,6 +161,8 @@ function step() {
   link.step(ridden); if (!asleep) inbox.step()                    // the link first: its answer to the program's question for the module's name goes ahead
   cost += (performance.now() - began - cost) * 0.1
   handle()
+  // the program takes an error off the display for about a second in every ten: it is kept while the current stays stopped
+  fault = !charger.plugged ? 0 : (board.powered && display.status?.error) || (board.charging ? 0 : fault)
 }
 
 // While the page's App settings panel is open: tell the page what the wheel's memory holds, when that has changed

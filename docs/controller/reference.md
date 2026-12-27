@@ -130,6 +130,8 @@ The code runs 50 times a second.
 | A pack reports "cell voltage too high" | The pack's flag, with more than 0.6 A going in | About 5.5 s | **No error.** 2.53 to 2.55 only: up to 2.49 the flag gives error 26 and charging goes on; 2.50 to 2.52 do nothing | Run, all 20 |
 | Above 83.50 V for about 90 minutes | 270,500 passes | | No error | Read only |
 
+- After a stop with error 23 the current stays stopped while the charger is in. The display is told error 23, but for about 1 s in every 10 s
+  it is told no error (run in 2.55 with 15 A for 40 s; why was not looked into).
 - **The controller does not stop charging for a pack's "cold while charging", "charge current" or "pack voltage high":** it shows
   error 26 and the current flows on (run, four versions, 7 s). The pack has its own switch for these: [bms/overview.md](../bms/overview.md#5-charging).
 - A second cause of error 25 was read and not run: bit 0 of byte 39 of a pack's status, likely a fault of its charge switch.

@@ -66,11 +66,12 @@ The owner answered the plan's eight questions (they are in the plan with the ans
   `system.js`, `bus.js`; cases `sim.fuzz … m0plus`; `sim.trace battery`; 2.19's first 40 million instructions in lock-step
   (`test/lockstep.test.js`). Broken on purpose in 24 places (`scratch/scripts/break-b1.py`). Source [63].
 
-## Being done now (26 December 2026, evening)
-**The charger panel**, asked for by the owner: the Charger row leaves the Readings; a Charger panel with a stock charger, two stock
-chargers and a fast charger, to be used only when the wheel is parked. Main merged in at `6d62d4e`.
-Steps: find the chargers' figures (docs/sources.md from [64]); chargers in `sim/engine/charger.js`; `worker.js`; the panel; Chrome; docs.
-B0 and B1 were merged into main before this.
+## Being done now (26 December 2026, 23:00)
+Nothing is running. **The charger panel is done and ready to merge**, with main merged in at `6d62d4e`: `sim/engine/charger.js` (`CHARGERS`,
+`timeLeft()`), `sim/web/charging.js`, `worker.js` `supply()`, the panel in `index.html` and `app.js`; docs/simulator.md "Charging", sources [64] to [67].
+Tests run, one file at a time, all pass: engine `charger`; page `charging`, `choices`, `architecture`, `park`, `worker`; the documentation links.
+Whoever merges runs `--changed`. Open: whether a fast charger for the S16 Pro's GX12 port exists; the panel in its own window was
+not seen in Chrome (pop-ups blocked); why the program takes error 23 off the display for a second in every ten.
 
 ## Next
 1. B2: the chip parts in JavaScript, in the order `sim/battery.py` has them (it is the specification to copy: every part

@@ -16,6 +16,7 @@
     <button class="pill" data-panel="riders">Rider</button>
     <button class="pill" data-panel="live">Controls</button>
     <button class="pill" data-panel="readings">Readings</button>
+    <button class="pill" data-panel="charging">Charger</button>
     <button class="pill" data-panel="shown">Display</button>
     <button class="pill" data-panel="springs">Suspension</button>
     <button class="pill" data-panel="remote">App settings</button>
@@ -64,6 +65,20 @@
 <section class="panel" id="readings" style="right:24px; top:132px; width:250px" hidden>
   <h2>Readings <button class="close" aria-label="Close">×</button></h2>
   <dl id="reading-list"></dl>
+</section>
+
+<section class="panel" id="charging" style="right:300px; top:132px; width:330px" hidden>
+  <h2>Charger <button class="close" aria-label="Close">×</button></h2>
+  <label class="row">Charger <select id="plug-kind" class="pill small"></select></label>
+  <p><button class="pill small" id="plug">Plug it in</button> <span id="plug-say" class="quiet"></span></p>
+  <dl id="charging-list"></dl>
+  <p id="plug-doing"></p>
+  <label class="row">Set the battery's level by hand <output id="fill-say">100 %</output><input type="range" id="fill" min="0" max="100" value="100"></label>
+  <p class="quiet" id="plug-source"></p>
+  <p class="quiet">A charger goes in only while the wheel is parked on its stand, and must come out before the wheel is stood
+  up. That is this page's rule. The current near full and the time to full come from our made-up battery model. The program stops the
+  current above 12 A, above 86 V or at your charge limit; a real battery pack has limits of its own, which are not simulated.
+  Nothing here was tried on a real wheel or charger.</p>
 </section>
 
 <section class="panel" id="shown" style="right:24px; top:420px; width:250px" hidden>
@@ -159,11 +174,12 @@
       <span class="note" id="note-microphone"></span>
     </div>
     <div class="choice" data-choice="charger" hidden>
-      <button class="pill small" id="charger">Charger</button>
+      <label class="row">Charger <select id="charger-kind" class="pill small"></select></label>
+      <button class="pill small" id="charger">Plug it in</button>
       <span class="note" id="note-charger"></span>
-      <span class="quiet more">The charger is made up: up to 5 A, less as the battery nears 84 V. It works at once, in the ride
-      that is running. What the controller's program does with it is its own doing: it tells the display, and stops the
-      current above 12 A, above 86 V or at your charge limit. No pack protects anything here.</span>
+      <span class="quiet more">The same charger as in the Charger panel, which shows how the charging goes. What the controller's
+      program does with it is its own doing: it tells the display, and stops the current above 12 A, above 86 V or at
+      your charge limit. No pack protects anything here.</span>
     </div>
     <div class="choice" data-choice="battery" hidden>
       <label class="row">Battery level <input type="range" id="level" min="0" max="100" value="100"> <span id="level-say">100 %</span></label>

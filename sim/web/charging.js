@@ -21,10 +21,10 @@ export function refusal(state, ready) {
 }
 
 // What KingSong's program does about the charger, in words, and whether something is wrong.
-// state.stopped: the program holds pin C1 high, by which it stops the current. The error numbers are in docs/troubleshooting.md
+// state.stopped: the program holds pin C1 high, by which it stops the current. state.fault: the error it showed. The error numbers are in docs/troubleshooting.md
 export function doing(state) {
   if (!state.plugged) return { text: 'no charger in', warn: false }
-  const error = state.shown?.error ?? 0, stopped = Boolean(state.stopped)
+  const error = state.fault ?? 0, stopped = Boolean(state.stopped)
   const why = { 23: 'more than 12 A, or above 86 V', 24: 'your charge limit is reached', 25: 'a battery is too hot to charge' }[error]
   if (error) return { text: `error ${error}${why ? `: ${why}` : ''}. ${stopped ? 'It stopped the current' : 'The current is not stopped'}`, warn: error !== 24 }
   if (!state.powered) return { text: 'starting', warn: false }
@@ -44,7 +44,7 @@ export function remaining(state, kind) {
   const seconds = timeLeft({ volts: kind.volts, amps: kind.amps * kind.count }, battery)
   if (seconds === 0) return 'full'
   if (state.plugged && !(state.charging > 0)) return 'not charging'
-  return seconds === null ? 'never: its voltage is too low' : `about ${clock(seconds)}${state.plugged ? '' : ' with this one'}`
+  return seconds === null ? 'never: its voltage is too low' : `about ${clock(seconds)}`
 }
 
 // The rows of the panel: [name, text(state), whether it is a warning(state)]. chosen(): the charger picked
@@ -55,6 +55,5 @@ export const rows = chosen => [
   ['Battery level', s => `${((s.level ?? 1) * 100).toFixed(2)} %`],
   ['Battery voltage', s => `${s.volts.toFixed(2)} V`],
   ['Time to full', s => remaining(s, chosen())],
-  ['The program', s => doing(s).text, s => doing(s).warn],
   ['Motor', s => s.driven ? 'driving' : 'off'],
 ]

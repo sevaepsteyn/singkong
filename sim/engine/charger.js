@@ -1,13 +1,13 @@
 // Chargers on the wheel's two charging ports, as one supply: up to a set current together, and less as the battery's
-// terminals come up to their set voltage. The volts and amperes are those that KingSong's importers and a shop give
+// terminals come up to their set voltage. The volts and amperes are those that KingSong and a shop give
 // (docs/simulator.md, "Charging"); how the current falls off near full is made up. It takes nothing back, has no start-up, no
 // ripple and no cut-off of its own.
 
 // The chargers to choose from. volts and amps: of each one. count: how many are plugged in at once, one to a port.
 // source: where the figures come from; null: made up
 export const CHARGERS = [
-  { id: 'stock', name: 'Stock charger', short: 'stock', volts: 84, amps: 5, count: 1, source: "84 V and 5 A: KingSong Europe's page for the S16 Pro" },
-  { id: 'dual', name: 'Two stock chargers', short: 'two stock', volts: 84, amps: 5, count: 2, source: "84 V and 5 A each, one in each of the wheel's two ports: KingSong Europe's page for the S16 Pro" },
+  { id: 'stock', name: 'Stock charger', short: 'stock', volts: 84, amps: 5, count: 1, source: "84 V and 5 A: KingSong's pages for the S16 Pro" },
+  { id: 'dual', name: 'Two stock chargers', short: 'two stock', volts: 84, amps: 5, count: 2, source: "84 V and 5 A each, one in each of the wheel's two ports. KingSong gives up to 10 A with two" },
   { id: 'fast', name: 'Fast charger, 10 A', short: 'fast 10 A', volts: 84, amps: 10, count: 1, source: 'a FreeMotion 84 V, 10 A charger, as a shop lists it. Not sold as fitting the S16 Pro, and its plug is another kind (GX16; the wheel has GX12)' },
   { id: 'strong', name: 'Too strong, 15 A', short: '15 A', volts: 84, amps: 15, count: 1, source: null },
 ]

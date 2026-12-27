@@ -64,21 +64,26 @@ test('a ride in the worker: samples come only when asked for, and show what the 
     assert.equal(now.counts.leanChanges, 1); assert.equal(now.levels.lifted, 1); assert.equal(now.levels.lean, 0.05)
     assert.ok(now.counts.motionChanges > last.counts.motionChanges)
 
-    // the charger: with the battery model set to half, 5 A go in while the wheel rolls on, and the packs report the level
+    // the charger: refused while the wheel balances; parked, with the battery model set to half, 5 A go in, and the packs report the level
     assert.equal(now.levels.plugged, 0); assert.equal(now.levels.chargeAmps, 0); assert.ok(now.counts.chargeSamples > 0)
     // first the switch is let go, and the wheel is stood still and upright with a restart
     worker.postMessage({ lifted: false, lean: 0, stand: true })
     await Promise.race([failed, until(() => got.samples.at(-1).levels.driven === 1 && got.samples.at(-1).levels.lifted === 0)])
     const sofar = got.samples.length
     // (the level the display is told followed the packs 9 to 25 s later in two runs of 2.55, so the wait is long)
-    worker.postMessage({ level: 0.5 }); worker.postMessage({ charger: true })
+    worker.postMessage({ charger: 'stock' }); await Promise.race([failed, until(() => got.samples.length >= sofar + 5)])
+    assert.equal(got.samples.at(-1).levels.plugged, 0)
+    worker.postMessage({ lifted: true }); await Promise.race([failed, until(() => got.last.parked)]); worker.postMessage({ lifted: false })
+    worker.postMessage({ level: 0.5 }); worker.postMessage({ charger: 'stock' })
     await Promise.race([failed, until(() => got.samples.length >= sofar + 15 && Math.max(...got.last.shown.battery) < 100 || got.samples.length >= sofar + 400)])
     const charging = got.samples.at(-1)
     assert.deepEqual([charging.levels.plugged, charging.levels.chargeStopped], [1, 0])
     assert.ok(Math.abs(charging.levels.chargeAmps - 5) < 1e-9, `${charging.levels.chargeAmps}`)
     assert.ok(got.last.plugged && got.last.level > 0.5 && got.last.level < 0.502, `${got.last.level}`)
     assert.equal(got.last.shown.charging, true); assert.deepEqual(got.last.shown.battery, [50, 50])
-    assert.deepEqual([charging.levels.driven, got.last.fallen], [1, false])   // it goes on balancing
+    assert.deepEqual([charging.levels.driven, got.last.fallen], [0, false])
+    // out again and stood up, the rider is back
+    worker.postMessage({ charger: null }); worker.postMessage({ upright: true }); await Promise.race([failed, until(() => got.last.aboard && got.last.driven)])
 
     // The panel is closed. The worker hears of it between two of its turns, and on a busy computer that can be several
     // turns later, so a sample or two may still come: wait for six states in a row with no sample among them (while
