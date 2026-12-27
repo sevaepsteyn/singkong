@@ -264,7 +264,7 @@ def engine_checks(jobs, py, scripts):
             needs = [*L.js_needs(R, [file]), *other('sim/engine'), *DATA, *COMMON]
             if prefix: needs += other('sim/bluetooth' if 'bluetooth' in folder else 'sim/web')
             if '.venv' in text: needs += probe
-            starts = jobs if re.search(r"import \{[^}]*\beach\b[^}]*\} from '\./versions\.js'", text) else 6 if 'sim.trace' in text else 1
+            starts = jobs if re.search(r"import \{[^}]*\beach\b[^}]*\} from '[./a-z]*/versions\.js'", text) else 6 if 'sim.trace' in text else 1
             found.append(Check(f'Simulator engine: {prefix}{p.name.removesuffix(".test.js")}', lambda file=file: engine(file, jobs), needs, starts, about=f'{py} node {node} {file}', code=[engine]))
     # the files that no test loads, such as the page's own script, get the one check that can be made without a browser
     loaded = {n for c in found for n in c.needs}

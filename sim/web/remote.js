@@ -1,55 +1,54 @@
-// The state behind the App settings panel: what the wheel has said, what to ask it next, and whether it took a change.
+// The state behind the App settings panel: what the wheel's memory holds, what was sent, and whether the program took it.
 // No page and no worker here, so that it can be tested alone. Times are seconds of the wheel's time.
-import { SETTINGS, setting, action, opening, take, same } from './settings.js'
+import { setting, action, same } from './settings.js'
 
-const AGAIN = 2                                      // unanswered questions are asked again after this long
-const WAIT = 1.5                                     // how long the wheel has to say the new value: the slowest come with a status message
-const AFTER_ALL = 1                                  // after an action that changes everything, wait this long before asking
+const WAIT = 1.5                                     // how long a change has to show in the wheel's memory
 
 export class Remote {
-  known = {}                                         // what the wheel said last: { id: value }, and speedPassword
-  #send; #asked = -Infinity; #changes = new Map()    // id: { value, time, refused }
+  known = {}                                         // what the wheel holds: { id: value }, as store.js reads it; empty while not known
+  #send; #changes = new Map()                        // id: { value, time, refused }
 
   // send(commands): gives a list of commands to the wheel
   constructor(send) { this.#send = send }
 
-  forget() { this.known = {}; this.#asked = -Infinity; this.#changes.clear() }
+  forget() { this.known = {}; this.#changes.clear() }
 
-  // Messages from the wheel, as they came
-  heard(messages) {
-    for (const message of messages) Object.assign(this.known, take(message))
+  // What the wheel's memory holds now, or null if that cannot be read
+  has(settings) {
+    this.known = settings ?? {}
     for (const [id, change] of this.#changes) if (same(this.known[id], change.value)) this.#changes.delete(id)
   }
 
-  // Call this with every picture of the ride. While the panel is open and the wheel is on, it asks for what is not known
-  tick(time, { open, powered }) {
-    if (!powered) { this.forget(); return }
+  // Call this with every picture of the ride: a change that has not shown by now was not taken. Switching off ends the waiting
+  tick(time, powered) {
+    if (!powered) this.#changes.clear()
     for (const change of this.#changes.values()) if (time - change.time > WAIT) change.refused = true
-    if (!open || time - this.#asked < AGAIN) return
-    const missing = new Set(SETTINGS.filter(s => this.known[s.id] === undefined).map(s => String(s.read ?? '')))
-    if (!missing.size) return
-    // 9B starts the status messages, which carry the settings that have no question of their own; 99 asks for the speed password
-    const [status, password, ...questions] = opening()
-    this.#asked = time
-    this.#send([...missing.has('') ? [status] : [], ...this.known.speedPassword ? [] : [password], ...questions.filter(q => missing.has(String(q)))])
   }
 
-  // A control was changed: send it, and ask the wheel what it has now
+  // A control was changed: send it
   set(id, value, time) {
-    const one = setting(id), commands = one.write(value, this.known)
+    const commands = setting(id).write(value, this.known)
     this.#changes.set(id, { value, time, refused: !commands.length })
-    if (commands.length) this.#send([...commands, ...one.read ? [one.read] : []])
+    if (commands.length) this.#send(commands)
   }
 
   // A button was pressed
-  press(id, time) {
-    const one = action(id)
-    this.#send([one.bytes])
-    if (one.again) { this.forget(); this.#asked = time + AFTER_ALL - AGAIN }
-  }
+  press(id) { this.#send([action(id).bytes]) }
 
   // How the last change of a setting stands: 'sent', 'refused', or nothing to say
   word(id) { const change = this.#changes.get(id); return !change ? '' : change.refused ? 'refused' : 'sent' }
-  // The value to show: the one just chosen while it is on its way, else what the wheel said
+  // The value to show: the one just chosen while it is on its way, else what the wheel holds
   value(id) { const change = this.#changes.get(id); return change && !change.refused ? change.value : this.known[id] }
+}
+
+// What the panel says above its controls. riding: a ride is there; state: its last picture; version: the program's, null if store.js
+// does not know its memory; known: what the wheel holds
+export function sentence({ riding, state, version, known }) {
+  if (!riding) return 'No ride is running.'
+  if (state.time === undefined) return 'The ride is starting…'
+  const off = 'The wheel is switched off. Hold the power button for two seconds to switch it on.'
+  if (version === null) return `${state.powered ? '' : off + ' '}Where this controller program keeps its settings is not known here, so they cannot be shown or changed. The buttons work.`
+  if (!state.powered) return `${off} These are the settings it kept.`
+  return 'Read from the memory of the simulated chip.' + (known.lock ? ' The wheel is locked.' : '')
+    + (known.password ? ' It has a connection password: until a phone has logged in, the program takes no changes.' : '')
 }

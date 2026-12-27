@@ -47,7 +47,13 @@ test('the three kinds the owner asked for are there, with one more for what is m
   assert.deepEqual(parts('real').filter(p => ['display', 'picture'].includes(p.id)), [])
   assert.deepEqual(parts('model').filter(p => p.dchip || p.id.startsWith('display') && p.id !== 'display'), [])
   assert.match(part('heard').about, /answers nothing/); assert.match(part('microphone').about, /not built/)
-  assert.equal(part('phone').kind, 'model'); assert.match(part('phone').about, /[Nn]ot connected until that panel is first opened/)
+  // the App settings panel is an input of yours, on the line with nothing between; the module is not there
+  assert.deepEqual([part('phone').kind, part('phone').name[1], part('phone').signals], ['absent', 'not connected', undefined]); assert.match(part('phone').about, /unless the phone link .* is on/)
+  assert.equal(part('settings').kind, 'input'); assert.match(part('settings').about, /no Bluetooth module between/)
+  const link = id => LINKS.find(l => l.id === id)
+  assert.deepEqual([link('commands').from[0], link('commands').to[0], link('commands').signals], ['settings', 'serial1', ['settingsSent']])
+  assert.deepEqual([link('remembered').from[0], link('remembered').to[0], link('remembered').signals], ['core', 'settings', ['settingsRead']])
+  assert.ok(!link('line1').signals.includes('serial1In'), 'what the panel sends does not light the line to the module')
 })
 
 test('honest: each part names files of the simulator that exist', () => {
@@ -178,12 +184,15 @@ test('the phone: not connected unless the link to a real radio is on; then it is
   // honest about whose it is: the radio is this computer's, the app is the phone's own, and neither is simulated
   assert.match(linked.about, /this computer's (own )?Bluetooth radio/); assert.match(linked.about, /app.*not ours|not ours.*app/); assert.doesNotMatch(linked.about, /[Nn]ot connected/)
   assert.ok(linked.name.length <= 3 && linked.name.length === phone.name.length, 'as many lines, so that the drawing only changes their text')
-  assert.deepEqual(linked.signals, ['radioIn', 'radioOut']); assert.deepEqual(wire.signals, line.signals)
-  assert.match(wire.about, /bridge/); assert.doesNotMatch(wire.about, /nothing is on the line/)
+  assert.deepEqual(linked.signals, ['radioIn', 'radioOut']); assert.deepEqual(wire.signals, ['serial1Out', 'radioIn'])
+  assert.match(wire.about, /bridge/); assert.doesNotMatch(wire.about, /nothing is connected/)
   for (const item of [linked, wire]) { assert.ok(item.about.length <= 420, `${item.id}: ${item.about.length}`); for (const name of [...item.signals ?? [], ...item.also ?? []]) assert.ok(SIGNALS[name], name) }
   // only these two have another face
   assert.deepEqual([...PARTS, ...LINKS].filter(i => i.linked).map(i => i.id).sort(), ['line1', 'phone'])
   // the worker counts the two signals itself, where the link is
   const worker = readFileSync(new URL('../worker.js', import.meta.url), 'utf8')
   assert.match(worker, /note: \(name, by\) => counters\.note\(name, by\)/)
+  // and the settings panel's two; both writers have the one queue, and there is no bridge but the link's
+  assert.match(worker, /inbox\.put\(bytes\); counters\.note\('settingsSent', bytes\.length\)/); assert.match(worker, /counters\.note\('settingsRead'\)/)
+  assert.match(worker, /new Link\(\{[^\n]*\binbox\b/); assert.doesNotMatch(worker, /bridge\.js|\.phone\(/)
 })

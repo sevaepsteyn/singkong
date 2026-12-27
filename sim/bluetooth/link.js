@@ -25,8 +25,9 @@ export class Link {
 
   // open(url): gives a socket. tell(status): called when the state changes, and a few times a second while bytes pass.
   // note(name, by): counts for the Architecture panel, radioIn and radioOut. about: what the session's line in the audit
-  // log should say of the wheel (controller, serial)
-  constructor({ open, tell = null, note = null, clock = () => new Date(), about = {} }) { Object.assign(this, { open, tell, note, clock, about }) }
+  // log should say of the wheel (controller, serial). inbox: the queue into the wheel's line, if others write there too (inbox.js):
+  // whoever made it attaches it to the board and steps it, after this link's step()
+  constructor({ open, tell = null, note = null, clock = () => new Date(), about = {}, inbox = null }) { Object.assign(this, { open, tell, note, clock, about, inbox }) }
 
   // The board, at each power-on
   attach(board) {
@@ -51,7 +52,7 @@ export class Link {
     this.#socket = socket
     socket.onopen = () => {
       if (socket !== this.#socket) return
-      this.#bridge = new Bridge(this.#board, { wire: false, report: (what, bytes) => {
+      this.#bridge = new Bridge(this.#board, { wire: false, inbox: this.inbox, report: (what, bytes) => {
         if (what === 'held back') { this.status.held++; this.status.last = `Held back, not passed to the wheel: ${hex(bytes).slice(32, 34).toUpperCase()}, the command that starts a controller update` }
         else if (what.startsWith('dropped')) this.status.last = 'A write was dropped: too many were waiting'
       } })
@@ -72,13 +73,13 @@ export class Link {
       this.#socket = null
       try { socket.close() } catch {}
     }
-    this.#bridge = this.#audit = null; this.#phones.clear()
+    this.#bridge?.close(); this.#bridge = this.#audit = null; this.#phones.clear()
     Object.assign(this.status, { state: 'off', phones: 0, why: '' })
     if (!quiet) this.#say()
   }
 
   #lost(why) {
-    this.#socket = null; this.#bridge = this.#audit = null; this.#phones.clear()
+    this.#socket = null; this.#bridge?.close(); this.#bridge = this.#audit = null; this.#phones.clear()
     Object.assign(this.status, { state: 'no helper', phones: 0, why }); this.#say()
   }
 
