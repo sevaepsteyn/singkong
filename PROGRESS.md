@@ -7,9 +7,14 @@ A simulated wheel that a real phone app connects to over Bluetooth as if it were
 the owner then approved the helper and the live link. Everything found is in
 [docs/bluetooth-feasibility.md](docs/bluetooth-feasibility.md).
 
-## Being done now (2026-12-26 15:07)
-Nothing. The live simulator behind the helper is built and waits for the owner to connect a phone to it:
-`sim/bluetooth/run.sh live` (steps in section 8 of the page). No helper is running.
+## Being done now (2026-12-26 18:03)
+The branch was merged into main, and main (`4268769`) merged back here (`96dde36`). New work asked by the owner:
+1. An audit log of every write from the phone, for the replay and the live wheel (`sim/bluetooth/audit.js`, tests first), with
+   a reader, `sim/bluetooth/run.sh log`.
+2. What survives: which phone commands write the controller's flash, what factory reset erases, where the lock and the
+   passwords are kept; shown by running lock, a settings change and a reset through the bridge against 2.55. Then an option
+   to keep the wheel's flash between runs of `run.sh live`.
+3. `verify.py --changed`, then the full `verify.py --jobs 8`.
 
 ## Done
 - The study (sections 1 to 5): feasible, with a helper program as the radio; a web page alone cannot be a Bluetooth device.
