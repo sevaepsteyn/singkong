@@ -36,7 +36,12 @@ emulator and in the simulator, public datasheets and one repair video. "Likely" 
    `python3 tools/check_serial.py SERIAL` tells you. See [controller/reference.md](docs/controller/reference.md#region-limit).
 3. **Do not turn tilt-back off on 2.54 or 2.55.** It also removes most of the low-battery slowdown. See
    [controller/changelog.md](docs/controller/changelog.md#254-tilt-back-off).
-4. **Do not install battery firmware meant for another pack.** The battery accepts it without checking. See the list below.
+4. **On 2.51 to 2.54, do not count on tilt-back to warn you of a low battery.** Below 60 V while riding, the program asks for
+   a forced tilt-back only once, 4 s later; above 3 km/h at that moment the request is lost until the wheel is restarted
+   (run in the emulator on single functions, not on a ride; nothing was tested on a wheel). A serious fault forces a tilt-back
+   at any speed in 2.37 to 2.50, only below 3 km/h in 2.51 to 2.54, and only below 20 km/h in 2.55. See
+   [controller/changelog.md](docs/controller/changelog.md) and [controller/reference.md](docs/controller/reference.md).
+5. **Do not install battery firmware meant for another pack.** The battery accepts it without checking. See the list below.
 
 ### Builds to avoid on a normal wheel
 | Build | Reason |

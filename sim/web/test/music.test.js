@@ -48,7 +48,7 @@ test('needs: each missing thing has its own words and its button', () => {
 function page() {
   const made = [], view = { listeners: {}, focused: 0, focus() { view.focused++ }, addEventListener(name, run) { view.listeners[name] = run }, setTimeout: run => run() }
   const doc = { defaultView: view, activeElement: null, createElement(tag) {
-    const element = { tag, ownerDocument: doc, children: [], over: false, replaceChildren(...more) { this.children = more }, setAttribute() {}, blur() {}, matches(what) { return what === ':hover' && this.over } }
+    const element = { tag, ownerDocument: doc, children: [], replaceChildren(...more) { this.children = more }, setAttribute() {}, blur() {} }
     made.push(element); return element
   } }
   const place = doc.createElement('div'); made.length = 0
@@ -66,8 +66,9 @@ test('the player: a click in the frame gives the keyboard back to the ride; the 
   const p = page(), player = new Player(p.place); player.open()
   const [frame] = p.made
   p.view.listeners.blur(); assert.equal(p.view.focused, 0)               // another window was chosen
-  p.doc.activeElement = frame; p.view.listeners.blur(); assert.equal(p.view.focused, 0)
-  frame.over = true; p.view.listeners.blur(); assert.equal(p.view.focused, 1)
+  p.doc.activeElement = frame; p.view.listeners.blur(); assert.equal(p.view.focused, 1)
+  p.view.listeners.keydown({ key: 'Tab' }); p.view.listeners.blur(); assert.equal(p.view.focused, 1)
+  p.view.listeners.pointerdown(); p.view.listeners.blur(); assert.equal(p.view.focused, 2)
 })
 
 test('the player: moved into another window it is opened afresh there', () => {

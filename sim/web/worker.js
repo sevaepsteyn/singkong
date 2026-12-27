@@ -216,9 +216,9 @@ function ride() {
       : wheel.parked && charger.plugged ? 'The charger is in, and the motor is off. Take the charger out before you stand the wheel up.'
       : wheel.parked && !board.powered ? 'The wheel is off, resting on its stand. Hold the power button for two seconds to switch it on.'
       : wheel.parked ? `The wheel is on its stand. ${lift ? 'Let go of the lift switch, then stand it up' : 'Stand it up'} to ride.`
-      : wheel.held && picked && !board.powered ? 'The wheel is off, and a hand holds it upright. Hold the power button for two seconds to switch it on.'
-      : wheel.held && picked && lift ? 'A hand holds the wheel upright. Let go of the lift switch, and it balances.'
-      : wheel.held && picked ? 'A hand holds the wheel until it balances…'
+      : wheel.held && picked && !board.powered ? 'The wheel is off and upright. Hold the power button for two seconds to switch it on.'
+      : wheel.held && picked && lift ? 'The wheel is upright. Let go of the lift switch, and it balances.'
+      : wheel.held && picked ? 'Standing the wheel up…'
       : refused ? 'The lift switch is held, but the program keeps driving: it stops the motor only if the switch is pressed at a standstill.'
       : wheel.fallen ? 'The wheel is down. "Stand it up" starts again.'
       : !board.powered ? 'The wheel is off. Hold the power button for two seconds to switch it on, or the lift switch to put it on its stand.'

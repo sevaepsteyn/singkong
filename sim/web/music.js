@@ -52,7 +52,9 @@ export class Player {
     frame.setAttribute('frameborder', 'no'); frame.setAttribute('scrolling', 'no')
     this.#place.replaceChildren(frame)
     // a click in the frame takes the keyboard with it: it goes back to the ride. Who came with the Tab key keeps it
-    view.addEventListener('blur', () => view.setTimeout(() => { if (document.activeElement === frame && frame.matches(':hover')) { frame.blur(); view.focus() } }, 200))
+    let tab = false                                  // the last thing pressed in this page was the Tab key
+    view.addEventListener('keydown', event => { tab = event.key === 'Tab' }, true); view.addEventListener('pointerdown', () => { tab = false }, true)
+    view.addEventListener('blur', () => view.setTimeout(() => { if (document.activeElement === frame && !tab) { frame.blur(); view.focus() } }, 200))
   }
 
   // Call this now and then: a panel that was moved to another window has lost what its frame played, and is to be opened
