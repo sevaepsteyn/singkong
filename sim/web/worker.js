@@ -2,6 +2,7 @@
 // battery pack on each line, the display, the wheel, a rider and the suspension. The page sends the controller file once,
 // then the rider's lean, the buttons and the settings; this sends back the state of the ride. The rider's weight and
 // height come with the controller file: the wheel and the suspension's load are made for that rider when a ride starts.
+// While the page's Architecture panel is open it also sends, ten times a second of the wheel's time, what passed between the parts.
 import { Board, factory } from '../engine/board.js'
 import { Motor, Battery, S16 } from '../engine/motor.js'
 import { Drive } from '../engine/drive.js'
@@ -11,6 +12,7 @@ import { Display, connect as show } from '../engine/display.js'
 import { Pack, connect as plug } from '../engine/pack.js'
 import { Suspension, SPRUNG, ROADS } from '../engine/suspension.js'
 import { soon } from './pace.js'
+import { Counters } from './counters.js'
 
 let board, wheel, drive, timer, display, motor, battery
 let ridden = 0                                     // seconds the wheel has lived through, over every power-on
@@ -19,6 +21,9 @@ let parts = {}                                     // what the battery and the d
 let road = ROADS.smooth
 let daylight = 0.5                                 // the light sensor's level, from the page's time of day
 let beeps = 0                                      // how many times the beeper's pin went high
+const counters = new Counters()                    // what passes between the parts, for the Architecture panel
+let watched = false, since = 0                     // whether that panel is open, and steps since the last sample was sent
+const SAMPLE = 5                                   // a sample every so many steps: ten a second
 const suspension = new Suspension(SPRUNG); suspension.settle()
 
 // The state the 3D view draws
@@ -33,10 +38,13 @@ const state = () => ({ x: wheel.place[0], z: wheel.place[1], heading: wheel.head
 function power(flash) {
   board = new Board(flash); timer = board.machine.parts.timer1
   display = show(board, new Display(parts.display ? { version: parts.display } : {}))
-  for (const line of [3, 4]) plug(board, line, new Pack(parts.pack ? { name: parts.pack } : {}))
+  const packs = {}
+  for (const line of [3, 4]) packs[line] = plug(board, line, new Pack(parts.pack ? { name: parts.pack } : {}))
   drive = new Drive(board, { motor, battery, load: wheel })
   board.daylight(daylight)
-  board.machine.parts.pinsB.watch(8, level => { if (level === 1) beeps++ })       // the beeper, on pin B8
+  board.machine.parts.pinsB.watch(8, level => { if (level === 1) { beeps++; counters.note('beeps') } })       // the beeper, on pin B8
+  counters.attach(board, { display, packs, drive, wheel, suspension })
+  postMessage({ made: { pack: packs[3].name, display: display.version } })       // what the models call themselves
 }
 
 // 20 ms of the wheel's time: the chip and the wheel, then the suspension over the road covered in that time
@@ -57,7 +65,10 @@ function ride() {
   const turn = () => {
     const due = from + (performance.now() - began) / 1000
     let ran = 0
-    while (ridden < due && ran < 3) { step(); ran++; postMessage({ state: state() }) }   // if the computer is too slow, the ride runs slow
+    while (ridden < due && ran < 3) {                // if the computer is too slow, the ride runs slow
+      step(); ran++; postMessage({ state: state() })
+      if (watched && ++since >= SAMPLE) { since = 0; postMessage({ activity: counters.sample(ridden) }) }
+    }
     const say = board.machine.stopped ? `The chip stopped: ${board.machine.stopped}`
       : wheel.fallen ? 'The rider is down. "Stand it up" starts again.'
       : !board.powered ? 'Switched off. Hold the power button for two seconds to switch on.'
@@ -85,7 +96,9 @@ self.onmessage = ({ data }) => {
     wheel.held = true; board.button(true); board.run(1.5); board.button(false); board.run(2.5); wheel.held = false; ridden = 4
     ride()
   }
+  if (data.watch !== undefined) watched = data.watch
   if (!wheel) return
+  if (data.lean !== undefined || data.tip !== undefined) counters.note('leanChanges')
   if (data.lean !== undefined) wheel.lean = data.lean
   if (data.tip !== undefined) wheel.tip = data.tip
   if (data.lifted !== undefined) board.lifted(data.lifted)

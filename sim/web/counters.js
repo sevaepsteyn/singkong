@@ -1,0 +1,124 @@
+// Counts what passes between the parts of a running board, for the Architecture panel. The worker puts these counters on
+// the board it rides. They only look: each one stands in front of a call that the engine makes anyway, adds one, and
+// passes the call on unchanged, so the ride is the same with them and without them. Nothing in sim/engine/ knows of them.
+//
+// A count is a total since the ride began; the page works out what was added between two samples. A level is a value
+// at the moment of the sample. `last` holds a few words: the kind of the last message on a line.
+
+// What each count is. The names are used by the drawing (architecture.js), and a test checks that every name there is here
+export const COUNTS = [
+  'steps',                                           // instructions of KingSong's program that the core ran
+  'serial1Out', 'serial1In',                         // bytes on the Bluetooth line: sent by the program, put on the line by the far end
+  'serial3Out', 'serial3In', 'serial4Out', 'serial4In',    // the same on the two battery lines
+  'pack3Requests', 'pack4Requests',                  // whole, sound requests that the pack on that line answered
+  'imuBytes',                                        // bytes exchanged on SPI bus 1, the motion sensor's
+  'displayBytes', 'displayMessages',                 // bytes on SPI bus 3 while the display is selected, and sound messages it took
+  'otherBytes',                                      // bytes on SPI bus 3 while the display is not selected: nothing answers them
+  'phaseSamples', 'batterySamples', 'lightSamples', 'fixedSamples',     // measurements by the two converters, by what is behind the input
+  'hallEdges',                                       // changes of the three Hall pins
+  'timer1Interrupts', 'converterInterrupts', 'beatInterrupts', 'transferInterrupts',     // handlers of the program that were started
+  'flashWrites', 'watchdogServed',
+  'motionChanges', 'suspensionMoves',                // samples in which the motion sensor's readings, or the suspension, had changed
+  'leanChanges', 'beeps',                            // noted by the worker itself: messages from the page that change the lean, and beeps
+]
+export const LEVELS = ['driven', 'torque', 'amps', 'volts', 'kmh', 'lean', 'powered', 'button', 'lifted', 'headlight', 'light']
+
+// Converter inputs by what the simulator puts behind them (drive.js, board.js): the three phase currents; the battery's
+// current and voltage; the light sensor. The rest stay at fixed levels: 8, 10, 11, 13 and 16 at half, 17 at the reference
+const INPUTS = new Array(18).fill('fixedSamples')
+for (const n of [1, 2, 3]) INPUTS[n] = 'phaseSamples'
+for (const n of [0, 9]) INPUTS[n] = 'batterySamples'
+INPUTS[15] = 'lightSamples'
+
+const STILL = 2e-5                                   // metres: the suspension counts as moved when it changed by more than this between two samples
+
+// The program's handlers by interrupt number (controller.js): which count each belongs to. The machine counts handlers
+// by the processor's own numbering, in which the chip's interrupts come after the processor's 16
+const HANDLERS = { timer1Interrupts: [25], converterInterrupts: [18], beatInterrupts: [50], transferInterrupts: [11, 12, 13, 14, 15, 16, 17, 56, 57, 58, 59] }
+const FIRST = 16
+
+export class Counters {
+  totals = Object.fromEntries(COUNTS.map(name => [name, 0]))
+  last = {}                      // pack3, pack4: the command of the last request answered; display: the kind of its last message
+  #now = null                    // the board being counted, with the models around it
+  #read = {}                     // what the board's own counts showed when they were last added to the totals
+  #seen = { motion: '', used: null }
+  #measured = new Float64Array(18)                   // measurements of each converter input
+
+  // Put the counters on a board that has its display, its packs and its motor already: { display, packs: { 3, 4 }, drive,
+  // wheel, suspension }. A new board after a power-off goes on with the same totals
+  attach(board, around) {
+    if (this.#now) this.#gather()                    // what the old board did since the last sample
+    this.#now = { board, ...around }; this.#read = {}
+    const { parts } = board.machine, totals = this.totals
+    for (const line of [1, 3, 4]) {
+      const serial = parts[`serial${line}`], sent = serial.sent, feed = serial.feed.bind(serial), out = `serial${line}Out`, back = `serial${line}In`
+      serial.sent = byte => { totals[out]++; sent?.(byte) }
+      serial.feed = bytes => { totals[back] += bytes.length; feed(bytes) }
+    }
+    for (const line of [3, 4]) {
+      const pack = around.packs?.[line]
+      if (!pack) continue
+      const receive = pack.receive.bind(pack), name = `pack${line}`
+      // an answer starts "~", version, number, 46, and then the command as two characters
+      pack.receive = byte => { const answer = receive(byte); if (answer) { totals[`${name}Requests`]++; this.last[name] = String.fromCharCode(answer[7], answer[8]) } return answer }
+    }
+    const sensor = parts.spi1.exchange
+    parts.spi1.exchange = byte => { totals.imuBytes++; return sensor ? sensor(byte) : 0 }
+    const display = around.display, bus = parts.spi3.exchange
+    let selected = false
+    if (display) {
+      const select = display.select.bind(display)
+      display.select = level => {
+        const before = display.messages
+        select(level); selected = level === 0
+        if (display.messages > before) { totals.displayMessages++; this.last.display = display.last[0].toString(16).toUpperCase().padStart(2, '0') }
+      }
+    }
+    parts.spi3.exchange = byte => { if (selected) totals.displayBytes++; else totals.otherBytes++; return bus ? bus(byte) : 0 }
+    // the busiest of them, about 330,000 measurements a second in 2.55: counted by input in an array, and sorted when sampled
+    const measured = this.#measured
+    for (const converter of [parts.converter1, parts.converter2]) {
+      const input = converter.input
+      converter.input = n => { measured[n]++; return input(n) }
+    }
+    const hall = board.hall.bind(board)
+    board.hall = (a, b, c) => { totals.hallEdges++; hall(a, b, c) }
+    const program = parts.flash.program.bind(parts.flash)
+    parts.flash.program = (address, size, value) => { totals.flashWrites++; program(address, size, value) }
+  }
+
+  // Something the worker itself saw: add to a count by name
+  note(name, by = 1) {
+    if (!(name in this.totals)) throw new RangeError(`no count called ${name}`)
+    this.totals[name] += by
+  }
+
+  // Add what a count kept by the board itself has grown by since it was last read
+  #grown(name, value) { this.totals[name] += value - (this.#read[name] ?? 0); this.#read[name] = value }
+
+  // Bring the totals up to date with the counts the engine keeps anyway: instructions, handlers started, watchdog
+  #gather() {
+    const { machine } = this.#now.board
+    this.#grown('steps', machine.core.steps)
+    this.#grown('watchdogServed', machine.parts.watchdog.served)
+    for (const name of new Set(INPUTS)) this.totals[name] = 0
+    for (let n = 0; n < INPUTS.length; n++) this.totals[INPUTS[n]] += this.#measured[n]
+    for (const [name, numbers] of Object.entries(HANDLERS)) this.#grown(name, numbers.reduce((sum, n) => sum + machine.taken[FIRST + n], 0))
+  }
+
+  // The totals and the levels now, at this time of the wheel [s]
+  sample(time) {
+    const { board, drive, wheel, suspension } = this.#now, { parts } = board.machine, timer = parts.timer1
+    this.#gather()
+    const motion = `${board.sensor.accel} ${board.sensor.gyro}`
+    if (this.#seen.motion && motion !== this.#seen.motion) this.totals.motionChanges++
+    if (this.#seen.used !== null && Math.abs(suspension.used - this.#seen.used) > STILL) this.totals.suspensionMoves++
+    this.#seen = { motion, used: suspension.used }
+    const powered = board.powered
+    return { time, counts: { ...this.totals }, last: { ...this.last }, levels: {
+      driven: timer.drives(1) && timer.drives(2) && timer.drives(3) ? 1 : 0, torque: drive.torque, amps: drive.current, volts: drive.volts,
+      kmh: wheel.velocity * 3.6, lean: wheel.lean, powered: powered ? 1 : 0, button: parts.pinsC.level(13), lifted: parts.pinsA.level(11),
+      headlight: powered ? board.headlight : 0, light: board.analog[15] } }
+  }
+}

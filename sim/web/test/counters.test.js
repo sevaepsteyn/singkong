@@ -1,0 +1,118 @@
+// The counters the worker puts on a board for the Architecture panel. They are tried here on a real board with an empty
+// program: nothing runs, and each part is used by hand, so that every count is known.
+// Run: node --test sim/web/test/
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Counters, COUNTS, LEVELS } from '../counters.js'
+import { Board } from '../../engine/board.js'
+import { Display, connect as show, message } from '../../engine/display.js'
+import { Pack, connect as plug, frame } from '../../engine/pack.js'
+import { Suspension, SPRUNG } from '../../engine/suspension.js'
+
+// A board as the worker makes it, without a motor: the display, a pack on each line, and stand-ins for the rest
+function made() {
+  const board = new Board(new Uint8Array(64)), display = show(board, new Display({}))
+  const packs = { 3: plug(board, 3, new Pack({})), 4: plug(board, 4, new Pack({})) }
+  const drive = { torque: 0, current: 0, volts: 84 }, wheel = { velocity: 0, lean: 0 }, suspension = new Suspension(SPRUNG)
+  return { board, display, packs, drive, wheel, suspension, parts: board.machine.parts }
+}
+const request = command => frame('250146', command, [])                // what the controller sends a pack, with a sound checksum
+
+test('every count starts at nothing, and a sample holds every count and every level by name', () => {
+  const m = made(), c = new Counters(); c.attach(m.board, m)
+  const s = c.sample(1.5)
+  assert.equal(s.time, 1.5)
+  assert.deepEqual(Object.keys(s.counts).sort(), [...COUNTS].sort()); assert.deepEqual(Object.keys(s.levels).sort(), [...LEVELS].sort())
+  for (const name of COUNTS) assert.equal(s.counts[name], 0, name)
+  for (const name of LEVELS) assert.equal(typeof s.levels[name], 'number', name)
+})
+
+test('bytes on the serial lines: each byte the program sends, and each byte the far end puts on the line', () => {
+  const m = made(), c = new Counters(); c.attach(m.board, m)
+  for (const byte of request(0x42)) m.parts.serial3.sent(byte)          // the pack on line 3 hears a whole request and answers
+  for (const byte of [1, 2, 3]) m.parts.serial1.sent(byte)              // nothing listens on the phone's line; it is counted all the same
+  m.board.phone([9, 9])
+  const s = c.sample(0), answer = new Pack({}).measurements().length
+  assert.equal(s.counts.serial3Out, request(0x42).length); assert.equal(s.counts.serial3In, 0)   // the answer leaves the pack 5 ms later
+  assert.equal(s.counts.pack3Requests, 1); assert.equal(s.last.pack3, '42')
+  assert.equal(s.counts.serial1Out, 3); assert.equal(s.counts.serial1In, 2)
+  assert.equal(s.counts.serial4Out, 0); assert.equal(s.counts.pack4Requests, 0); assert.equal(s.last.pack4, undefined)
+  m.board.machine.clock.advance(m.board.machine.clock.now + 360_000)
+  assert.equal(c.sample(0).counts.serial3In, answer)
+  // the counters changed nothing: the pack was asked once, and its answer is on its way into the chip
+  assert.equal(m.packs[3].asked.get(0x42), 1)
+})
+
+test('bytes on the two SPI buses: the motion sensor, the display while pin D2 is low, and whole messages with their kind', () => {
+  const m = made(), c = new Counters(); c.attach(m.board, m)
+  const { spi1, spi3 } = m.parts
+  assert.equal(spi1.exchange(0xF5), 0); spi1.exchange(0)                // counted whether or not the sensor is selected
+  m.display.select(0); for (const byte of message([0x23])) spi3.exchange(byte); m.display.select(1)
+  spi3.exchange(0x90)                                                   // not for the display: its select pin is high
+  const s = c.sample(0)
+  assert.equal(s.counts.imuBytes, 2); assert.equal(s.counts.displayBytes, 21); assert.equal(s.counts.displayMessages, 1)
+  assert.equal(s.last.display, '23'); assert.equal(s.counts.otherBytes, 1)
+  assert.equal(m.display.messages, 1)                                   // the display still took its message
+})
+
+test('converter inputs: each measurement is counted under what is behind that input', () => {
+  const m = made(), c = new Counters(); c.attach(m.board, m)
+  const { converter1, converter2 } = m.parts
+  m.board.analog[9] = 0.25
+  assert.equal(converter1.input(9), 0.25)                               // the level is passed on unchanged
+  for (const n of [3, 2, 3, 1]) converter2.input(n)                     // phase currents
+  converter1.input(0); converter1.input(15); converter1.input(15)
+  for (const n of [8, 10, 11, 13, 16, 17]) converter1.input(n)
+  const s = c.sample(0)
+  assert.equal(s.counts.phaseSamples, 4); assert.equal(s.counts.batterySamples, 2); assert.equal(s.counts.lightSamples, 2); assert.equal(s.counts.fixedSamples, 6)
+})
+
+test('Hall changes, flash writes, the watchdog, interrupts and instructions', () => {
+  const m = made(), c = new Counters(); c.attach(m.board, m)
+  m.board.hall(1, 0, 1); m.board.hall(1, 0, 0)
+  m.parts.flash.program(0x0803B000, 2, 0x1234)                          // refused, as flash is locked, but the program asked
+  m.parts.watchdog.set(0, 0xAAAA); m.parts.watchdog.set(0, 0xAAAA); m.parts.watchdog.set(0, 0xAAAA)
+  // the machine counts handlers by the processor's numbering: the chip's interrupt 25 (timer 1's update) is number 16 + 25.
+  // 14 and 15 are the processor's own task switch and tick, which belong to no part of the chip
+  const { taken } = m.board.machine
+  taken[16 + 25] += 7; taken[16 + 18] += 5; taken[16 + 50] += 2; taken[16 + 12] += 1; taken[16 + 59] += 3; taken[14] += 100; taken[15] += 100
+  const s = c.sample(0)
+  assert.equal(s.counts.hallEdges, 2); assert.equal(s.counts.flashWrites, 1); assert.equal(s.counts.watchdogServed, 3)
+  assert.equal(s.counts.timer1Interrupts, 7); assert.equal(s.counts.converterInterrupts, 5); assert.equal(s.counts.beatInterrupts, 2); assert.equal(s.counts.transferInterrupts, 4)
+  assert.equal(m.parts.flash.refused, 1)
+})
+
+test('what the worker itself sees is noted by name; an unknown name is a mistake', () => {
+  const c = new Counters()
+  c.note('beeps'); c.note('leanChanges'); c.note('leanChanges')
+  assert.equal(c.totals.beeps, 1); assert.equal(c.totals.leanChanges, 2)
+  assert.throws(() => c.note('nothing'), RangeError)
+})
+
+test('levels are read from the board and the models at the moment of the sample', () => {
+  const m = made(), c = new Counters(); c.attach(m.board, m)
+  m.board.button(true); m.board.lifted(true); m.board.daylight(0.05)
+  Object.assign(m.drive, { torque: 12, current: 3.5, volts: 80.5 }); m.wheel.velocity = 5; m.wheel.lean = 0.1
+  const { levels } = c.sample(0)
+  assert.equal(levels.button, 1); assert.equal(levels.lifted, 1); assert.equal(levels.light, 0.05)
+  assert.equal(levels.torque, 12); assert.equal(levels.amps, 3.5); assert.equal(levels.volts, 80.5); assert.equal(levels.kmh, 18); assert.equal(levels.lean, 0.1)
+  assert.equal(levels.driven, 0); assert.equal(levels.powered, 0); assert.equal(levels.headlight, 0)
+})
+
+test('the motion sensor\'s readings and the suspension count as moved only when they changed between two samples', () => {
+  const m = made(), c = new Counters(); c.attach(m.board, m)
+  assert.equal(c.sample(0).counts.motionChanges, 0)
+  m.board.sensor.accel = [0.1, 0, 0.99]
+  assert.equal(c.sample(0.1).counts.motionChanges, 1); assert.equal(c.sample(0.2).counts.motionChanges, 1)
+  m.suspension.used += 0.001
+  assert.equal(c.sample(0.3).counts.suspensionMoves, 1); assert.equal(c.sample(0.4).counts.suspensionMoves, 1)
+})
+
+test('a new board after a power-off goes on counting where the old one stopped', () => {
+  const first = made(), c = new Counters(); c.attach(first.board, first)
+  first.parts.serial4.sent(1); first.board.machine.taken[16 + 25] += 10; first.parts.watchdog.set(0, 0xAAAA)
+  const second = made(); c.attach(second.board, second)                 // what the old board did since the last sample is not lost
+  second.parts.serial4.sent(1); second.board.machine.taken[16 + 25] += 5
+  const s = c.sample(0)
+  assert.equal(s.counts.serial4Out, 2); assert.equal(s.counts.timer1Interrupts, 15); assert.equal(s.counts.watchdogServed, 1)
+})
