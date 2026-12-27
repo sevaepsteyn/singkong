@@ -18,9 +18,9 @@ const wentOn = (states, says) => {
 
 test('rolling below 4 km/h a heavier and then a lighter rider take over at once: the wheel rolls on, the spring goes to the new load', more, () => ride(RIDER, async ({ send, until, pass, last, states, says, swaps }) => {
   rests(last(), RIDER); send({ lean: 0.02 }); await until(s => s.kmh > 2); const from = states.length, told = says.length
-  for (const rider of [HEAVY, LIGHT]) {
-    const before = last(); send({ swap: rider }); await until(() => swaps.at(-1)?.rider.name === rider.name, 1)
-    assert.deepEqual(swaps.at(-1), { rider, done: true })
+  for (const [k, rider] of [HEAVY, LIGHT].entries()) {
+    const before = last(); send({ swap: rider, number: k + 1 }); await until(() => swaps.at(-1)?.rider.name === rider.name, 1)
+    assert.deepEqual(swaps.at(-1), { rider, done: true, number: k + 1 })      // the answer says which request it answers
     // the speed does not jump: a push of some newton metres on 73 kg or more gives well under 1 km/h in a tenth of a second
     await pass(0.1); assert.ok(Math.abs(last().kmh - before.kmh) < 1, `${before.kmh} to ${last().kmh} km/h`); assert.equal(last().aboard, true)
     send({ lean: 0 }); await pass(2); rests(last(), rider); send({ lean: -0.01 }); await until(s => s.kmh < 2.5)
@@ -30,10 +30,10 @@ test('rolling below 4 km/h a heavier and then a lighter rider take over at once:
 
 test('at 4 km/h and faster it is refused and nothing changes; slowed down, it is taken', more, () => ride(RIDER, async ({ send, until, pass, last, states, says, swaps }) => {
   send({ lean: 0.03 }); await until(s => s.kmh > 5); const from = states.length
-  send({ swap: HEAVY }); await pass(0.3); assert.deepEqual(swaps, [{ rider: HEAVY, done: false }])
+  send({ swap: HEAVY, number: 1 }); await pass(0.3); assert.deepEqual(swaps, [{ rider: HEAVY, done: false, number: 1 }])
   await pass(0.5); rests(last(), RIDER); assert.ok(last().kmh > 4 && last().aboard)
-  send({ lean: -0.04 }); await until(s => s.kmh < 3); send({ swap: HEAVY, lean: 0 }); await pass(2)
-  assert.deepEqual(swaps.at(-1), { rider: HEAVY, done: true }); rests(last(), HEAVY); wentOn(states.slice(from), says.slice(1))
+  send({ lean: -0.04 }); await until(s => s.kmh < 3); send({ swap: HEAVY, number: 2, lean: 0 }); await pass(2)
+  assert.deepEqual(swaps.at(-1), { rider: HEAVY, done: true, number: 2 }); rests(last(), HEAVY); wentOn(states.slice(from), says.slice(1))
 }))
 
 test('no rider and back at a standstill: the program balances the wheel alone, and goes on when somebody steps on', more, () => ride(RIDER, async ({ send, pass, last, states, says, swaps }) => {
