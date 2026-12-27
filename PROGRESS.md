@@ -90,5 +90,8 @@ Ends: controller alone 3.909044 km/h, 35.984297 m, pitch -0.013232633 (Node), as
   settings, phone in the page.
 - Looked at in Chrome after the merge, controller 2.54 with display 1.13: tone, sweep, the music-light switch off and on (App
   settings followed it), the Architecture panel; no page errors.
+- After main's later work (`41a2364`) was merged in too: worker, worker-settings, worker-link and the doc links by name, and the
+  page tests microphone, architecture, choices, remote, settings, store, sound, one file at a time: all passed. The engine
+  tests above were not repeated: that merge changed only `rider.js` and its test in `sim/engine/`. The tone and the switch were looked at again in Chrome.
 - Last full `verify.py` result on this branch, before that: the full run, all 89 checks passed, 2026-12-26 20:39, at commit `a23b3ad`.
 - `node sim/bench.mjs 255 20 wall 113 slow`: the ride with the strip timers the old way, to compare.
