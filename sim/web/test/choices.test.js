@@ -33,11 +33,11 @@ test('the page has the controls of every choice in the Architecture panel, under
 
 test('label: a choice in a few words for the box, and in full for a sentence', () => {
   assert.deepEqual(label('controller', { name: '2.55 (KS-S16Pt)' }), { short: '2.55 (KS-S16Pt)', long: '2.55 (KS-S16Pt)' })
-  assert.deepEqual(label('display', { kind: 'model', version: [1, 13] }), { short: 'our model, as 1.13', long: 'our model, reporting as 1.13' })
-  assert.deepEqual(label('display', { kind: 'model', version: [1, 7] }), { short: 'our model, as 1.07', long: 'our model, reporting as 1.07' })
-  assert.deepEqual(label('display', { kind: 'model' }), { short: 'our model', long: 'our model' })      // no list of versions in reach
+  assert.deepEqual(label('display', { kind: 'model', version: [1, 13] }), { short: 'emulated, as 1.13', long: 'emulated, reporting as 1.13' })
+  assert.deepEqual(label('display', { kind: 'model', version: [1, 7] }), { short: 'emulated, as 1.07', long: 'emulated, reporting as 1.07' })
+  assert.deepEqual(label('display', { kind: 'model' }), { short: 'emulated', long: 'emulated' })      // no list of versions in reach
   assert.deepEqual(label('display', { kind: 'real', file: '1.13 (KS-S16DIS)' }), { short: '1.13 (KS-S16DIS)', long: "KingSong's program 1.13 (KS-S16DIS)" })
-  assert.deepEqual(label('pack', { kind: 'model', version: [2, 19] }), { short: 'our model, as 2.19', long: 'our model, reporting as 2.19' })
+  assert.deepEqual(label('pack', { kind: 'model', version: [2, 19] }), { short: 'emulated, as 2.19', long: 'emulated, reporting as 2.19' })
   assert.equal(label('controller', {}), null); assert.equal(label('display', { kind: 'real' }), null)   // nothing chosen yet
 })
 
@@ -49,13 +49,13 @@ test('told: with a ride running the box shows what the ride has', () => {
 
 test('told: a choice that differs from the ride is said to wait for the next new ride, and the box still shows the ride', () => {
   const now = label('display', { kind: 'model', version: [1, 13] }), next = label('display', { kind: 'real', file: '1.13 (KS-S16DIS)' })
-  assert.deepEqual(told('display', { running: now, picked: next }), { text: 'our model, as 1.13', note: "Chosen: KingSong's program 1.13 (KS-S16DIS). It applies from the next new ride." })
-  assert.deepEqual(told('display', { running: next, picked: now }), { text: '1.13 (KS-S16DIS)', note: 'Chosen: our model, reporting as 1.13. It applies from the next new ride.' })
+  assert.deepEqual(told('display', { running: now, picked: next }), { text: 'emulated, as 1.13', note: "Chosen: KingSong's program 1.13 (KS-S16DIS). It applies from the next new ride." })
+  assert.deepEqual(told('display', { running: next, picked: now }), { text: '1.13 (KS-S16DIS)', note: 'Chosen: emulated, reporting as 1.13. It applies from the next new ride.' })
 })
 
 test('told: before any ride the box shows the choice; with nothing to choose from it keeps its own words', () => {
   const next = label('pack', { kind: 'model', version: [2, 19] })
-  assert.deepEqual(told('pack', { running: null, picked: next }), { text: 'our model, as 2.19', note: 'It applies when a ride starts.' })
+  assert.deepEqual(told('pack', { running: null, picked: next }), { text: 'emulated, as 2.19', note: 'It applies when a ride starts.' })
   assert.deepEqual(told('pack', { running: null, picked: null }), { text: null, note: '' })
 })
 
@@ -79,10 +79,10 @@ test('the charger works at once: its box says whether it is plugged in, and noth
 
 test('fit: a text too long for its box is cut, with a mark that it was', () => {
   assert.equal(fit('2.55 (KS-S16Pt)', 200), '2.55 (KS-S16Pt)')
-  assert.equal(fit('our model, as 1.13', 120), 'our model, as 1.13')                       // 18 letters in the display's box
+  assert.equal(fit('emulated, as 1.13', 120), 'emulated, as 1.13')                       // 17 letters in the display's box
   const cut = fit('a-very-long-file-name-of-a-controller-program-decrypted.bin', 200)
   assert.equal(cut.length, 32); assert.ok(cut.endsWith('…')); assert.ok(cut.length * 5.9 <= 200 - 6)
   // every box that carries a choice of program or model has room for the shortest thing it may have to show
   // (the charger's box is checked with its own words above; the battery's box keeps its words)
-  for (const p of PARTS) if (['controller', 'display', 'pack'].includes(p.choice)) assert.equal(fit('our model, as 1.13', p.box[2]), 'our model, as 1.13', p.id)
+  for (const p of PARTS) if (['controller', 'display', 'pack'].includes(p.choice)) assert.equal(fit('emulated, as 1.13', p.box[2]), 'emulated, as 1.13', p.id)
 })

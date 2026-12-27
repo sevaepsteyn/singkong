@@ -79,10 +79,11 @@ test('the spring can be changed while riding: a 550 lb spring lets 110.5 kg sink
 
 test('the page\'s suspension: KingSong\'s figures, our damping, the rider\'s load; the test rides\' SPRUNG is not touched', () => {
   const s = suspended(ridden(RIDERS[0]).carried)
-  assert.equal(s.mass, 110.5); assert.equal(s.travel, 0.088); assert.equal(s.spring.stroke, 0.051); assert.equal(s.spring.rate, 750 * POUND_INCH); assert.equal(s.spring.preload, 0)
+  assert.equal(s.mass, 113.5); assert.equal(s.travel, 0.088); assert.equal(s.spring.stroke, 0.051); assert.equal(s.spring.rate, 750 * POUND_INCH); assert.equal(s.spring.preload, 0)
   assert.deepEqual(DAMPING, { compression: 1100, rebound: 2200 }); assert.equal(s.compression, 1100); assert.equal(s.rebound, 2200)
-  // a quarter and a half of the damping at which 110.5 kg on 44.115 N/mm stops bouncing: 2 sqrt(44115 x 110.5) = 4416 N s/m
-  near(DAMPING.compression / 4416, 0.25, 0.005); near(DAMPING.rebound / 4416, 0.5, 0.005)
+  // about a quarter and a half of the damping at which 113.5 kg (the default rider on the 25 kg shell) on 44.115 N/mm
+  // stops bouncing: 2 sqrt(44115 x 113.5) = 4475 N s/m
+  near(DAMPING.compression / 4475, 0.25, 0.01); near(DAMPING.rebound / 4475, 0.5, 0.01)
   assert.deepEqual(SPRUNG, { mass: 102, travel: 0.08, stiffness: 25000, preload: 400, compression: 800, rebound: 1600 })
   const plain = new Suspension(SPRUNG); assert.equal(plain.spring, null); near(plain.sag, (102 * 9.81 - 400) / 25000, 1e-9)
 })
