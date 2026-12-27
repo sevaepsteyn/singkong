@@ -1,0 +1,136 @@
+// The page's microphone control (microphone.js): what it says in each state, what it sends to the worker, that it asks
+// for the computer's microphone only when "this computer's microphone" is chosen, and that without one, or without
+// permission, the fixed level stays and the page says so. The browser's parts are stood in for here: an element, a
+// media source that grants or refuses, an audio context. No real microphone is asked for.
+// Run: node --test sim/web/test/microphone.test.js
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { SOUNDS, shown, music, MicrophoneControl } from '../microphone.js'
+import { FEED } from '../../engine/microphone.js'
+
+// A stand-in for an element of the page: it keeps its children, its properties and its listeners
+class Element {
+  children = []; listeners = {}; hidden = false; disabled = false; textContent = ''; value = ''; checked = false; className = ''
+  constructor(tag) { this.tag = tag }
+  append(...more) { this.children.push(...more) }
+  addEventListener(kind, run) { this.listeners[kind] = run }
+  fire(kind) { return this.listeners[kind]?.({ target: this }) }
+}
+const page = { createElement: tag => new Element(tag) }
+
+// A stand-in for the browser's media: it counts the askings, and grants a stream or refuses
+function media(grant) {
+  const asked = [], stopped = []
+  return { asked, stopped, getUserMedia: async wanted => { asked.push(wanted); if (!grant) throw new Error('NotAllowedError'); return { getTracks: () => [{ stop: () => stopped.push(1) }] } } }
+}
+
+// A stand-in for an audio context at 48,000 samples a second: `hear(samples)` plays a piece of sound to whoever listens
+function audio() {
+  const made = { closed: 0, node: null }
+  class Context {
+    sampleRate = 48000; destination = {}
+    createMediaStreamSource() { return { connect() {} } }
+    createScriptProcessor() { return made.node = { connect() {}, disconnect() {}, onaudioprocess: null } }
+    createGain() { return { gain: { value: 1 }, connect() {} } }
+    close() { made.closed++ }
+  }
+  made.Context = Context
+  made.hear = samples => made.node.onaudioprocess({ inputBuffer: { getChannelData: () => samples } })
+  return made
+}
+
+function control({ grant = true } = {}) {
+  const sent = [], element = new Element('div'), sound = audio(), source = media(grant)
+  const made = new MicrophoneControl(element, { send: message => sent.push(message), document: page, media: source, Context: sound.Context })
+  return { made, sent, element, sound, source }
+}
+
+test('shown: what the Architecture box and the page say for each state, and whose the input is', () => {
+  assert.deepEqual(SOUNDS.map(([mode]) => mode), ['off', 'tone', 'sweep', 'live'])
+  assert.deepEqual(shown({ real: true, mode: 'off' }), { box: 'a fixed level', whose: 'fixed', listening: false, words: 'A fixed level: half of the range, so the display hears nothing.' })
+  assert.deepEqual([shown({ real: true, mode: 'tone' }).box, shown({ real: true, mode: 'tone' }).whose], ['a test tone', 'made up'])
+  assert.deepEqual([shown({ real: true, mode: 'sweep' }).box, shown({ real: true, mode: 'sweep' }).whose], ['a test sweep', 'made up'])
+  const live = shown({ real: true, mode: 'live' })
+  assert.deepEqual([live.box, live.whose, live.listening], ['yours: listening', 'yours', true])
+  assert.match(live.words, /Listening.*Nothing is recorded, stored or sent/)
+  // with our model of the display nothing listens, whatever was chosen
+  const model = shown({ real: false, mode: 'tone' })
+  assert.deepEqual([model.box, model.whose, model.listening], ['a fixed level', 'fixed', false])
+  assert.match(model.words, /Only KingSong's display program listens/)
+  // a refusal is said, and the level is the fixed one
+  const refused = shown({ real: true, mode: 'off', failed: 'no permission' })
+  assert.equal(refused.box, 'a fixed level'); assert.match(refused.words, /could not be used.*no permission.*fixed level stays/)
+})
+
+test('music: the phone\'s command 7D as the controller takes it, with 1 for on and 0 for off', () => {
+  // AA 55, 14 bytes of which the first is the value, the command, and the three bytes KingSong's app ends a message with
+  assert.deepEqual(music(true), [0xAA, 0x55, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x7D, 0x14, 0x5A, 0x5A])
+  assert.equal(music(false)[2], 0); assert.equal(music(false).length, 20)
+})
+
+test('the control is off at first, asks for nothing, and is disabled with a reason while our display model runs', () => {
+  const c = control()
+  assert.equal(c.made.mode, 'off'); assert.deepEqual(c.source.asked, []); assert.deepEqual(c.sent, [])
+  assert.equal(c.made.select.disabled, true); assert.match(c.made.words.textContent, /Only KingSong's display program listens/)
+  c.made.ride(true)
+  assert.equal(c.made.select.disabled, false); assert.match(c.made.words.textContent, /fixed level/)
+  assert.deepEqual(c.sent, [{ microphone: { mode: 'off' } }])
+})
+
+test('a test tone and a sweep are sent to the worker and need no microphone', async () => {
+  const c = control(); c.made.ride(true); c.sent.length = 0
+  await c.made.choose('tone'); await c.made.choose('sweep')
+  assert.deepEqual(c.sent, [{ microphone: { mode: 'tone' } }, { microphone: { mode: 'sweep' } }])
+  assert.deepEqual(c.source.asked, [])
+  assert.equal(c.made.stop.hidden, false)
+})
+
+test('the computer\'s microphone is asked for only when chosen; its sound goes to the worker at the chip\'s rate; Stop ends it', async () => {
+  const c = control(); c.made.ride(true); c.sent.length = 0
+  await c.made.choose('live')
+  assert.equal(c.source.asked.length, 1); assert.deepEqual(Object.keys(c.source.asked[0]), ['audio'])
+  assert.deepEqual(c.sent, [{ microphone: { mode: 'live' } }])
+  assert.equal(c.made.light.hidden, false); assert.match(c.made.words.textContent, /Listening/)
+  c.sound.hear(new Float32Array(4800).fill(0.5))             // a tenth of a second at 48,000 a second
+  assert.equal(c.sent.length, 2); assert.equal(c.sent[1].sound.length, FEED / 10); assert.ok(Math.abs(c.sent[1].sound[7] - 0.5) < 1e-6)
+  c.made.stop.fire('click')
+  assert.deepEqual(c.sent.at(-1), { microphone: { mode: 'off' } })
+  assert.deepEqual([c.source.stopped.length, c.sound.closed, c.made.mode, c.made.light.hidden, c.made.select.value], [1, 1, 'off', true, 'off'])
+})
+
+test('without permission, or without a microphone, the fixed level stays and the page says so', async () => {
+  const c = control({ grant: false }); c.made.ride(true); c.sent.length = 0
+  await c.made.choose('live')
+  assert.equal(c.made.mode, 'off'); assert.equal(c.made.select.value, 'off'); assert.equal(c.made.light.hidden, true)
+  assert.match(c.made.words.textContent, /could not be used.*fixed level stays/)
+  assert.deepEqual(c.sent, [{ microphone: { mode: 'off' } }])
+  // a browser with no way to ask at all
+  const none = new MicrophoneControl(new Element('div'), { send: () => {}, document: page, media: undefined, Context: undefined }); none.ride(true)
+  await none.choose('live')
+  assert.equal(none.mode, 'off'); assert.match(none.words.textContent, /could not be used/)
+})
+
+test('a new ride gets the sound that is chosen; a ride with our display model stops the listening', async () => {
+  const c = control(); c.made.ride(true); await c.made.choose('live'); c.sent.length = 0
+  c.made.ride(true)                                          // a new worker, KingSong's display again
+  assert.deepEqual(c.sent, [{ microphone: { mode: 'live' } }])
+  c.made.ride(false)                                         // our model: nothing listens, so the microphone is let go
+  assert.deepEqual([c.made.mode, c.source.stopped.length, c.made.select.disabled], ['off', 1, true])
+})
+
+test('the music light switch sends the phone\'s command; a change is told to the page', async () => {
+  const c = control(); let told = 0
+  c.made.changed = () => told++
+  c.made.ride(true); c.sent.length = 0
+  c.made.music.checked = false; c.made.music.fire('change')
+  assert.deepEqual(c.sent, [{ phone: music(false) }])
+  await c.made.choose('tone')
+  assert.ok(told >= 2)
+})
+
+test('the page: the control has its place in the Architecture panel, and the worker takes its three messages', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), worker = readFileSync(new URL('../worker.js', import.meta.url), 'utf8')
+  assert.match(html, /<div class="choice" data-choice="microphone" hidden>\s*<div id="microphone"><\/div>/)
+  for (const message of ['data.microphone', 'data.sound', 'data.phone']) assert.ok(worker.includes(message), message)
+})

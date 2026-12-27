@@ -35,8 +35,20 @@ Two things for KingSong's display program on its own simulated chip (`sim/engine
   fence) passes; `sim/engine/test/ahead.test.js` (all 11 display files with 2.55 both ways, the two benchmark ends).
 
 ## Being done now
-- 2026-12-26 19:42: resumed at the owner's word. Main (`ba040ff`, with the Architecture panel's choices and pop-out
-  panels) is merged in. Running `verify.py ahead feed`, then `--changed`.
+- 2026-12-26 20:00: `verify.py --changed` is running (nearly every engine test, since `core.js` changed). Then the
+  docs for both tasks, a look in Chrome, the measurements, the full verify.
+
+## Done since the pause
+- Main (`ba040ff`) merged in.
+- **The equality test passes on all 11 display files** (`verify.py ahead`, 99 s). It first failed on 1.11 and 1.12, and
+  that was a find: a write into flash took its time from the last clock event, not from its instruction, so the wait
+  for it depended on how often the clock had events. Fixed in `displaychip.js` for the display's chip only (the
+  controller's is untouched).
+- **Microphone, built:** `sim/engine/microphone.js` (tone, sweep, resampling, the queue; tests first in
+  `test/microphone.test.js`), `machine.sound` in `displaychip.js`, the worker's three messages, the page's control
+  `sim/web/microphone.js` in the Architecture panel's `.choice` div of the microphone's box, with its tests.
+  Run with 2.55 and 1.13: music mode is on as the wheel comes (message byte 13 bit 1); a tone of 1 % of the range
+  starts it; the 16 columns are the bands of 156 Hz from 156 to 2,500 Hz; phone command `7D` with 0 switches it off.
 
 ## Where it stood at the pause of 18:31
 - **Task 1 (speed) is built but not fully checked.** Committed: `sim/engine/feed.js` (new), `timer.js`, `transfer.js`,

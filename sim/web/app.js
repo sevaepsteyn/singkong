@@ -19,6 +19,7 @@ import { Activity } from './activity.js'
 import { thresholds } from './architecture.js'
 import { CHOICES, carriers, label, told as says, fit } from './choices.js'
 import { popouts } from './windows.js'
+import { MicrophoneControl } from './microphone.js'
 
 // An element of the page by its id. A panel can be in a window of its own (windows.js): its elements are found there
 const $ = popouts({ say: text => { $('banner').hidden = !text; $('banner').textContent = text ?? '' } })
@@ -275,14 +276,18 @@ function picks() {
     controller: label('controller', { name: $('version').selectedOptions[0]?.textContent }),
     display: label('display', real ? { kind: 'real', file: $('screen-file').selectedOptions[0]?.textContent } : { kind: 'model', version: picked.get($('screen').value)?.version }),
     pack: label('pack', { kind: 'model', version: picked.get($('pack').value)?.version }),
+    microphone: { short: microphone.state.box, long: microphone.state.box },
   }
 }
+// The microphone of KingSong's display program: its own control, in its own element (microphone.js)
+const microphone = new MicrophoneControl($('microphone'), { send: message => live?.worker.postMessage(message) })
 let running = {}                                   // the same for the ride that is running: what it was started with
 // Write each choice on the boxes that carry it, and say under the drawing when a choice waits for the next ride
 function showChoices() {
   const now = picks()
   for (const choice of Object.keys(CHOICES)) {
-    const { text, note } = says(choice, { running: running[choice] ?? null, picked: now[choice] })
+    // the microphone's sound takes effect at once: what is chosen is what the ride has
+    const { text, note } = says(choice, { running: choice === 'microphone' ? now[choice] : running[choice] ?? null, picked: now[choice] })
     if (text !== null) for (const part of carriers(choice)) drawing.name(part.id, part.line, fit(text, part.box[2]))
     $(`note-${choice}`).textContent = note
   }
@@ -320,7 +325,9 @@ function startLive(name, firmware) {
   }
   worker.onerror = error => { $('live-state').textContent = `It stopped: ${error.message}`; banner(null) }
   worker.postMessage({ firmware, rider: { mass: rider.mass, height: rider.height }, parts, suspension: Object.fromEntries(SETTINGS.map(([name]) => [name, sprung[name]])), road: $('road').value, daylight: daylight() })
+  microphone.ride(Boolean(parts.displayFile))         // the new worker is told the sound that is chosen
 }
+microphone.changed = () => showChoices()
 $('firmware').addEventListener('change', async e => { const file = e.target.files[0]; if (file) startLive(file.name, new Uint8Array(await file.arrayBuffer())) })
 $('ride').addEventListener('click', async () => { const option = $('version').selectedOptions[0]; if (option) startLive(option.textContent, await bytes(option.value)) })
 

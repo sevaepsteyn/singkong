@@ -13,6 +13,7 @@ export const CHOICES = {
   controller: { controls: ['version', 'firmware'] },
   display: { controls: ['screen-kind', 'screen', 'screen-file'] },
   pack: { controls: ['pack-kind', 'pack'] },
+  microphone: { controls: ['microphone'] },         // one element, filled by microphone.js; it takes effect at once, not at the next ride
 }
 
 // The boxes that carry a choice

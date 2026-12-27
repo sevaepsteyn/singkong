@@ -4,6 +4,9 @@
 // display file, KingSong's display program runs too, on a second simulated chip joined to the controller's by their wire
 // (engine/rig.js, engine/displaychip.js), in place of our small model of the display. The rider's weight and
 // height come with the controller file: the wheel and the suspension's load are made for that rider when a ride starts.
+// With that program, the page may also choose the sound on the display chip's microphone input: a test tone, a sweep, or
+// samples from the computer's microphone, which the page sends as they come (engine/microphone.js). They are kept for a
+// quarter of a second at most, and go nowhere but to the simulated chip.
 // While the page's Architecture panel is open it also sends, ten times a second of the wheel's time, what passed between the parts.
 import { Board, factory } from '../engine/board.js'
 import { Motor, Battery, S16 } from '../engine/motor.js'
@@ -15,6 +18,7 @@ import { Pack, connect as plug } from '../engine/pack.js'
 import { Suspension, SPRUNG, ROADS } from '../engine/suspension.js'
 import { Rig } from '../engine/rig.js'
 import { attach } from '../engine/displaychip.js'
+import { Microphone } from '../engine/microphone.js'
 import { soon } from './pace.js'
 import { Counters } from './counters.js'
 
@@ -26,6 +30,7 @@ let parts = {}                                     // what the battery and the d
 let road = ROADS.smooth
 let daylight = 0.5                                 // the light sensor's level, from the page's time of day
 let beeps = 0                                      // how many times the beeper's pin went high
+const microphone = new Microphone()                // the sound on the real display's microphone input: off unless the page says
 const counters = new Counters()                    // what passes between the parts, for the Architecture panel
 let watched = false, since = 0                     // whether that panel is open, and steps since the last sample was sent
 const SAMPLE = 5                                   // a sample every so many steps: ten a second
@@ -44,7 +49,7 @@ function power(flash) {
   board = new Board(flash); timer = board.machine.parts.timer1
   // The display: KingSong's program on its own chip if the page gave a file, started together with the controller; else our
   // model. With the program, `display` is our model all the same, only listening: it reads the controller's messages for the page's words
-  if (parts.displayFile) { rig = new Rig(); rig.add(board.machine); real = attach(rig, board, parts.displayFile); display = real.heard }
+  if (parts.displayFile) { rig = new Rig(); rig.add(board.machine); real = attach(rig, board, parts.displayFile); display = real.heard; real.machine.sound = seconds => microphone.level(seconds) }
   else { rig = real = null; display = show(board, new Display(parts.display ? { version: parts.display } : {})) }
   const packs = {}
   for (const line of [3, 4]) packs[line] = plug(board, line, new Pack(parts.pack ? { name: parts.pack } : {}))
@@ -106,6 +111,8 @@ function ride() {
 }
 
 self.onmessage = ({ data }) => {
+  if (data.sound) { microphone.push(data.sound); return }
+  if (data.microphone) microphone.set(data.microphone.mode, data.microphone.sound)
   if (data.firmware) {
     parts = data.parts ?? {}
     if (data.daylight !== undefined) daylight = data.daylight
@@ -130,6 +137,7 @@ self.onmessage = ({ data }) => {
     board.button(data.button)
   }
   if (data.stand) stand()
+  if (data.phone) board.phone(data.phone)                                        // bytes as a phone would send them, on the Bluetooth line
   if (data.suspension) Object.assign(suspension, data.suspension)
   if (data.daylight !== undefined) { daylight = data.daylight; board?.daylight(daylight) }
   if (data.road) road = ROADS[data.road] ?? ROADS.smooth

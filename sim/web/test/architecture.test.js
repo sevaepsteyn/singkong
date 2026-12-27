@@ -46,7 +46,7 @@ test('the three kinds the owner asked for are there, with one more for what is m
   // with KingSong's display program, our display model is not drawn as the display; with our model, none of the second chip is
   assert.deepEqual(parts('real').filter(p => ['display', 'picture'].includes(p.id)), [])
   assert.deepEqual(parts('model').filter(p => p.dchip || p.id.startsWith('display') && p.id !== 'display'), [])
-  assert.match(part('heard').about, /answers nothing/); assert.match(part('microphone').about, /not built/)
+  assert.match(part('heard').about, /answers nothing/); assert.match(part('microphone').about, /fixed level, half of the range, unless you choose/); assert.equal(part('microphone').kind, 'input')
   assert.equal(part('phone').kind, 'absent'); assert.match(part('phone').about, /[Nn]ot connected in the page/)
 })
 

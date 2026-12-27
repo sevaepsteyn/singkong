@@ -14,6 +14,7 @@ import { Motor, Battery, S16 } from '../motor.js'
 import { Drive } from '../drive.js'
 import { Wheel, RIDDEN } from '../wheel.js'
 import { Pack, connect as plug } from '../pack.js'
+import { Microphone } from '../microphone.js'
 
 export const FIRMWARE = join(ROOT, 'firmware/display')
 // The display files, oldest first: 1.04 to 1.13, with the "db" copy of 1.08
@@ -268,4 +269,35 @@ export function aheadOrNot(shows, options) {
     return { moments, late: [timer1.coasted, timer3.coasted], hits: machine.feeds?.hits ?? 0, frames: machine.strips.map(s => s.frames), stopped: [board.machine.stopped, machine.stopped] }
   }
   return { version: version(shows), with: ride(true), without: ride(false) }
+}
+
+// Music mode: controller 2.55 and this display file from power-on, with sound on the display chip's microphone input
+// (microphone.js). Returns, for each sound: whether the program's own music flag is set (1.13: the byte at 20001A3E),
+// the last byte of its reply to a live-status message (200 while music mode is active), the screen's rows, and the
+// column where the bars stand highest. `options` is byte 13 of the controller's live-status message
+export function music(shows) {
+  const ride = (sound, light = 1) => {
+    const board = new Board(prepared(controllers.at(-1)).flash), rig = new Rig()
+    rig.add(board.machine)
+    const real = attach(rig, board, image(shows)), machine = real.machine, microphone = new Microphone()
+    let out = [], back = [], options = null, reply = null
+    const heard = real.wire.watch, select = real.wire.select
+    real.wire.watch = (o, b) => { heard(o, b); out.push(o); back.push(b) }
+    real.wire.select = level => {
+      select(level)
+      if (level !== 1) return
+      if (out[0] === 0xA5 && out[1] === 0x55 && out[2] === 1) options = out[15]
+      if (back[1] === 0xA5 && back[2] === 0x55 && back[3] === 1) reply = back[12]
+      out = []; back = []
+    }
+    board.hall(1, 0, 1); board.button(true); rig.run(1.5); board.button(false); rig.run(2.5)
+    if (!light) board.phone([0xAA, 0x55, 0, ...new Array(13).fill(0), 0x7D, 0x14, 0x5A, 0x5A])       // the phone: music light off
+    if (sound) { machine.sound = seconds => microphone.level(seconds); microphone.set('tone', sound) }
+    rig.run(2.5)
+    const rows = machine.screen.rows(), heights = Array.from({ length: 16 }, (_, x) => rows.filter(row => row >> x & 1).length)
+    return { options, reply, music: machine.core.read8(0x20001A3E), rows, peak: heights.indexOf(Math.max(...heights)) }
+  }
+  const silent = ride(null)
+  return { version: version(shows), options: silent.options, silent, tone: ride({ hz: 1000, amplitude: 0.2 }), high: ride({ hz: 2000, amplitude: 0.2 }),
+    faint: ride({ hz: 1000, amplitude: 0.002 }), off: ride({ hz: 1000, amplitude: 0.2 }, 0) }
 }

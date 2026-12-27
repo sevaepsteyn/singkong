@@ -123,6 +123,10 @@ body.popped #built:has(#arch-choices:not([hidden])) #arch { max-height: calc(100
 .choice .note { color: var(--accent); }
 .choice .note:empty { display: none; }
 .choice > .more { flex-basis: 100%; }
+#microphone { display: contents; }
+#microphone .listening { color: #e5484d; font-weight: 600; }
+#microphone .listening[hidden], #microphone button[hidden] { display: none; }
+#arch-choices:has(.choice[data-choice="microphone"]:not([hidden])) #ride { display: none; }
 #arch-choices:has(#local[hidden]) #ride { display: none; }
 #arch-words { min-height: 104px; font-size: 13px; }
 #arch-words p { margin: 3px 0; color: var(--quiet); }

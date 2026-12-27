@@ -37,6 +37,7 @@ export const PLAIN = [[0x40006C00, 0x400], [0x40007000, 0x400], [0x40010000, 0x4
 // A machine with this display program loaded and ready to start.
 // machine.parts has the chip's parts by name. machine.registers is the plain blocks. machine.analog[n] is the level of
 // converter input n, from 0 to 1: the microphone's is input 3, and rests at half (made up).
+// machine.sound, if set, gives the microphone's level instead: sound(seconds of the chip's time), from 0 to 1 (microphone.js).
 // machine.screen is the screen's four LED drivers; machine.strips the four light strips, as the wire sees them.
 // machine.supply() tells whether the program has switched the screen's and strips' supply on.
 // quick: the strip timers work ahead of the clock (feed.js), which changes no result; false keeps them to one clock event
@@ -50,10 +51,13 @@ export function display(image, { quick = true } = {}) {
 
   const clocks = new Clocks({ crystal: 0, slowCrystal: false })  // the program switches no crystal on; whether the board has one is not known
   const flash = new Flash({ clock, memory: machine.core, hz: HZ })
-  machine.core.flashGuard = (address, size, value) => flash.program(address, size, value)
+  // A write into flash is not a register: the clock is first brought to the instruction that makes it, so that the time
+  // the write takes is counted from there and not from whatever clock event came last
+  machine.core.flashGuard = (address, size, value) => { bus.before(); return flash.program(address, size, value) }
   const pinsA = new Pins({ high: PINS_A_HIGH }), pinsB = new Pins({ low: PINS_B_LOW })
   const transfers = new Transfers({ system, bus, irqs: [11, 12, 13, 14, 15, 16, 17] })
-  const converter = new Converter({ clock, system, irq: 18, input: n => machine.analog[n], period: CONVERTER_PERIOD })
+  machine.sound = null
+  const converter = new Converter({ clock, system, irq: 18, input: n => n === MICROPHONE && machine.sound !== null ? machine.sound(clock.now / HZ) : machine.analog[n], period: CONVERTER_PERIOD })
   const timer1 = new Timer({ clock, system, update: 25 })
   const timer2 = new Timer({ clock, system, update: 28, plain: true }), timer3 = new Timer({ clock, system, update: 29, plain: true })
   const timer6 = new Timer({ clock, system, update: 54, plain: true })
