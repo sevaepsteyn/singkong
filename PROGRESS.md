@@ -13,7 +13,7 @@ the same, sometime i've seen unicycles flip before they stop for example".
 4. Docs: `docs/simulator.md`, sources from 150 on.
 
 ## State
-- 2026-12-27 02:40: steps 1 to 4 are built, tested by file, looked at in Chrome and written up. **Being done:** main merged in, then `verify.py --changed`.
+- 2026-12-27 02:30: steps 1 to 4 are built and written up. Main (with the new wheel drawing) is merged in, the corners are read off that drawing, and the touched tests pass one by one. **Being done:** `verify.py --changed`.
 
 ## Where things are
 - Engine: `sim/engine/crash.js` (wheel), `sim/engine/faller.js` (rider); hooks in `wheel.js` (`crash`: `speed`, `step`, `#down`, `sensor`).

@@ -1,10 +1,12 @@
-// The wheel's settings, read straight from the simulated chip's memory: no Bluetooth, and nothing is written here. KingSong's
+// The wheel's settings and counters, read straight from the simulated chip's memory: no Bluetooth, and nothing is written here. KingSong's
 // program keeps one block of 272 bytes, twice in flash and once in RAM as its working copy (docs/controller/reference.md,
 // "Where the settings are kept"). While the wheel is on, the working copy says what the program works with now; while it is off, flash
 // says what it kept. So a change by a real phone, or a factory reset, is seen here like any other.
 //
 // Where the block lies in RAM differs from version to version, so each controller file is known by its checksum: the 20 files
 // from 2.37 to 2.55, each checked against the program's own answers (test/store.test.js). For any other file, nothing is read.
+
+import { record } from './odometer.js'
 
 // By CRC-32 of the decrypted file: the version, the block in RAM, and the headlight's mode, which is outside the block
 export const PROGRAMS = {
@@ -34,6 +36,10 @@ const FLASH = 0x0803C000                             // the first of the two cop
 const SIZE = 0x108                                   // the block without the sum that follows it in flash
 const FIRST = 0x5465, LAST = 0x20220430              // what the program writes in the first two bytes and the last four
 
+// The counters: metres and seconds, and the top speed in thousandths of a km/h; each 4 bytes, this far before the block in all 20 versions
+const COUNTERS = 0x98, TOTAL = 4, TRIP = 8, ON = 0xC, ALL = 0x14, TOP = 0x18
+const HOURS = 0x0803A000                             // how long each earlier power-on lasted, 2 bytes each, in tens of seconds
+
 const signed = v => v << 16 >> 16
 const colour = b => `#${b.map(v => v.toString(16).padStart(2, '0')).join('')}`
 const text = b => String.fromCharCode(...b)
@@ -61,6 +67,13 @@ export function crc32(bytes) {
   return ~c >>> 0
 }
 
+// The highest alarm or tilt-back speed that this version's program takes from a phone [km/h]: `below` until the odometer is past
+// `over` metres, from then on `above`, which hangs on the sixth character of the serial number (08019c38 and 0800dfcc in 2.55)
+export function speeds(version, serial) {
+  const [below, over] = version >= '2.54' ? [50, 5000] : version >= '2.52' ? [40, 5000] : version >= '2.46' ? [40, 2000] : [33, 2000]
+  return { below, over, above: '34'.includes(serial[5]) ? 60 : 50 }
+}
+
 export class Store {
   #block; #light
 
@@ -81,5 +94,17 @@ export class Store {
     // these two do not outlast a power-off, so they are known only while the wheel is on
     if (on) { all.headlight = core.read8(this.#light); all.flash = b.byte(0x7A) & 0xF }
     return all
+  }
+
+  // The wheel's counters: odometer and trip in metres, seconds switched on this time (on) and ever (all), top speed this time in km/h,
+  // and the speeds it takes (caps). While it is off only what flash holds: the odometer and `all`. null as read()
+  counters(board) {
+    if (!this.read(board)) return null
+    const { core } = board.machine, on = board.powered, settings = on ? this.#block : FLASH, start = this.#block - COUNTERS
+    const caps = speeds(this.version, text(Array.from({ length: 17 }, (_, i) => core.read8(settings + 0x62 + i))))
+    if (on) return { odometer: core.read32(start + TOTAL) >>> 0, trip: core.read32(start + TRIP) >>> 0, on: core.read32(start + ON) >>> 0, all: core.read32(start + ALL) >>> 0, top: core.read32(start + TOP) / 1000, caps }
+    const saved = record(core); let all = core.read16(FLASH + 0x5E) + core.read16(FLASH + 0x60) * 65536
+    for (let k = 0; k < 0x400 && core.read16(HOURS + 2 * k) !== 0xFFFF; k++) all += core.read16(HOURS + 2 * k) * 10
+    return { odometer: saved ? new DataView(new Uint8Array(saved).buffer).getUint32(4, true) : 0, all, caps }
   }
 }

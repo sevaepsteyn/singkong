@@ -194,6 +194,8 @@ no hashes, so for a new file the manifest records the hash of what was downloade
 | Only the rides: balancing a rider, the findings, the limits and warnings, turning and falling | `node --test sim/engine/test/ride.test.js sim/engine/test/findings.test.js sim/engine/test/limits.test.js sim/engine/test/turning.test.js` |
 | Only charging: the charger model, then what all 20 versions do with a charger | `node --test sim/engine/test/charger.test.js`, `.venv/bin/python tools/verify.py charging` |
 | Start a battery program in the boot probe (2.19, 1.91, `boot`), and its tests | `.venv/bin/python -m sim.probe --part battery 2.19`, `.venv/bin/python -m unittest sim.tests.test_battery_probe` |
+| Record battery 2.19 from power-on for the simulator's battery chip (`--check` only compares); about a minute | `.venv/bin/python -m sim.battery_boot` |
+| Only the battery's simulated chip: its parts one by one, then KingSong's programs on it | `node --test sim/engine/test/bat32.test.js`, `node --test sim/engine/test/batterychip.test.js` |
 | Only the battery packs and the display with all 20 versions | `node --test sim/engine/test/packs.test.js sim/engine/test/shown.test.js` |
 | Take the stand-in battery pack's and display's reference replies from KingSong's battery and display programs again (only if those tools change; `--check` compares without writing) | `.venv/bin/python -m sim.pack_frames`, `.venv/bin/python -m sim.display_frames` |
 | Set aside for now, to come back (see [simulator.md](simulator.md#future)): record rides. Three rides of 2.55 are kept in `sim/web/rides/`; the page does not play them | `node sim/record.mjs 255` |
@@ -320,6 +322,23 @@ Building needs the [Arm GNU toolchain](https://developer.arm.com/downloads/-/arm
 
 Names in the source keep the original address: `F_08004bd4` is `FUN_08004bd4` in `decompiled.c`. After an edit the real address can differ.
 What the scripts know about each file, such as where its tables are, is in `tools/images.py`. Add an entry there for another version.
+
+## TLA+ models
+`tla/` holds TLA+ models of the state machines in our own code: the page, its worker and `verify.py`. What they are and what
+they found: [state-machines.md](state-machines.md).
+
+| Task | Command |
+|---|---|
+| Check every model with TLC | `python3 tools/tla_check.py` |
+| Only some | `python3 tools/tla_check.py Ride Swap` |
+| TLC's shortest example of a property that fails | `python3 tools/tla_check.py --trace Hold NoRideWithoutItsRider` |
+| The same in the code before its repairs | add `--old` |
+
+It needs `tla2tools.jar` 1.7.4 in `.tools/tla/` (2.3 MB, from the [TLA+ releases](https://github.com/tlaplus/tlaplus/releases/tag/v1.7.4),
+SHA-256 `936a2620...1e050e88`) and the Java in `.tools/`, or any Java on the path. Without the file `verify.py` skips the
+"TLA+ models" check and says so. The models, their constants and what each property should give are listed in
+`tools/tla_check.py`; a property marked `fails` is one that TLC breaks, and the check passes while it still
+does: a fault in the code before its repair, or something that is not true of the code as it is. About 20 seconds for all of them.
 
 ## Where the files came from
 KingSong's own server, `https://www.kingsong.site/index.php/api/`. Its address was found by reading KingSong's SoftTuner Android app: see

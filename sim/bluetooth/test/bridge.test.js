@@ -152,7 +152,7 @@ test('the checksum of the app\'s longer commands is the one in the log', () => {
 test('controller 2.55 answers the iPhone app\'s opening writes through the bridge', { skip }, async () => {
   const { Display, connect: show } = await import('../../engine/display.js')
   const { Pack, connect: plug } = await import('../../engine/pack.js')
-  const board = new Board(prepared(file, 'KSSE61SIMULATED00').flash), bridge = new Bridge(board)
+  const board = new Board(prepared(file, 'KSSE63SIMULATED00').flash), bridge = new Bridge(board)
   show(board, new Display()); for (const n of [3, 4]) plug(board, n, new Pack())
   let got = []
   const run = seconds => { for (let i = 0; i < seconds / 0.02; i++) { board.run(0.02); got.push(...bridge.step()) } }
@@ -166,7 +166,7 @@ test('controller 2.55 answers the iPhone app\'s opening writes through the bridg
   const words = m => String.fromCharCode(...m.slice(2, 16), ...m.slice(17)).replace(/\0/g, '')
   assert.equal(words(answer(0xBB)).slice(0, 12), 'KS-S16P-0255', 'the model')
   assert.ok(answer(0x46), 'the answer to "is a password set"')
-  assert.equal(String.fromCharCode(...answer(0xB3).slice(2, 16), ...answer(0xB3).slice(17)), 'KSSE61SIMULATED00', 'the serial number: one that is plainly made up')
+  assert.equal(String.fromCharCode(...answer(0xB3).slice(2, 16), ...answer(0xB3).slice(17)), 'KSSE63SIMULATED00', 'the serial number: one that is plainly made up')
   // the clock is asked a little later: asked 30 ms after it was set, it still gave the old time
   bridge.write(summed(0xF9, 0x01)); run(0.5)
   const clock = answer(0xF9, 0x01)

@@ -115,7 +115,7 @@ What battery program 2.19 sets up and uses on its chip, **run from power-on in t
 (`.venv/bin/python -m sim.probe --part battery`, [simulator.md](../simulator.md#the-battery-in-the-probe)), 2.5 s of its time, with
 the bootloader's bytes below it as in a pack. `sim/tests/test_battery_probe.py` compares the table of pins with the run.
 
-**How far this can be trusted.** No manual for the chip was found. The names are from the maker's register list for the
+**How far this can be trusted.** The chip's own manual was not found; that of two sister chips was, later ([chips.md](chips.md#microcontroller)). The names are from the maker's register list for the
 BAT32G157, and how a register is used is from the maker's driver code, which KingSong's program repeats nearly word for word
 ([sources](../sources.md) [60]). The probe's answers are made up from those two. Nothing was measured on a board, and the
 chip itself was not seen. The devices on the pins were all silent in this run.
@@ -130,7 +130,7 @@ chip itself was not seen. The devices on the pins were all silent in this run.
 | Converter (`ADC`, `0x40045000`) | Measures inputs 0, 1, 2 and 26, and input 129 (an inside source, by its number; which was not looked up). Each conversion is started and waited for | Run; read, `0x08003710` |
 | Timer unit 1 (`TM81`, `0x40042180`) | Channel 0 as an interval timer: 60,000 counts of the clock / 32,768, about 41 s. Its source (27) stays masked in this run | Run; driver code |
 | Flash (`FMC`, `0x40020000`) | Writes its settings to the data flash byte by byte at the first start, as the driver's `ProgramPage` does | Run; read, `0x080118B4` |
-| Watchdog (`0x40021001`) | Served with `AC` from the idle task | Run |
+| Watchdog (`0x40021001`) | Served with `AC` from the idle task. The bootloader file's option byte at `0x080000C0` (`FE`) switches it on with its longest wait, 65,536 counts of a slow clock: **about 4.4 s** at the usual 15,000 a second, 3.3 to 6.6 s over the 10,000 to 20,000 the datasheet [61] allows | Run; byte read; its meaning from the sister chips' manual [140], table 14-3 |
 | Battery chip (DVC1124) | **No bus part of the chip is used.** The program moves two pins itself: clock PD05, data PD06 (table at `0x20000684`: port 3 pin 5, port 3 pin 6). Address `40` to write, `41` to read | Read, `0x08003BF0`; run |
 
 **Pins.** The program numbers the ports 0 to 3; the register list calls them A to D (read: its pin functions at `0x08007F98`,
@@ -177,9 +177,25 @@ Pins PA00 to PA02 are left as analog inputs (the reset state) and are the conver
   then `Rease+write`), then moves PC00, PC01 and PB06 by hand with waits between (likely its SPI battery chips). It answered no request within 3 s; why was not traced.
 - **The bootloader alone** (no program above it) sets unit 1 to 115,200, sends ` ff ff Ver=1c` there (1c is 28, its version) and stays in its loop.
 
+**What the second chip showed** (27 December 2026: run from power-on on the simulator's [battery chip](../simulator.md#the-batterys-chip), whose parts are
+written from the sister chips' manual; 2.19 unless named; `sim/engine/test/batterychip.test.js`)
+- **PD04 chooses the wiring at the start.** Low (DVC1124 pack): the pins are as in the table above. High: PB06, PC00 and PC01 are set up as outputs and PC02 as an input with
+  pull-up, and PA04, PD05 and PD06 are left alone. PB06, PC00 and PC01 are the pins 1.91 moves too, so these are likely the wires to the SPI battery chips.
+- **With every device silent the last field of the `42` reply** (four digits before the check sum) is `3C41` when PD04 is low and `0000` when it is high. What it is was not traced.
+- **Flash it writes at a start.** The first start with empty settings writes the pages `0x0803B800`, `0x0803BC00`, `0x0803C800` and `0x0803CC00` (with the pages behind each) and
+  the data flash at `0x08500200` and `0x08500A00`. A second start, with all of it kept, still erases and writes `0x0803C800` and `0x0803CC00`, 288 writes each,
+  and nothing else. Run in the probe and on the simulator's chip alike. What is kept there was not traced.
+- **How long a flash write holds the program up.** The datasheet [61] gives 24 millionths of a second for a write and 4 ms for erasing a page, and by the
+  manual [140] a program that runs from flash stands still for that time.
+- **Which programs start.** The eleven files 2.03, 2.14, 2.17, 2.18, `KSS16pA`, 2.19, 3.04, 3.14, 3.16, 3.17 and 3.18 start and give their name when asked (`C1`). The older
+  nine use parts that 2.19 does not: 1.72, 1.90, 1.91, 1.92, 2.88, 2.89, 2.90 and 2.92 the edges of outside pins (`INTM`, `0x40045B38`), and KSFL6 1.16 timer unit 0 (`TM40`, `0x40041D80`).
+- **Two packs on one line (read, 2.19).** Pack 1 passes a frame for pack 2 on to its slow line with `A5` before it (`0x08004B50`). An answer that comes back there, with `AA` before `~`,
+  goes on to the fast line (`0x080094E4`, `0x08004C10`). So the slow line likely joins the two packs. Not run with two packs.
+
 ## Open questions
 - Exact microcontroller and SPI battery chip (candidates in [bms/chips.md](chips.md)).
 - Full decode of commands `90`-`E7`. Which ones a phone can send is in [controller/reference.md](../controller/reference.md#commands-passed-on-to-the-battery).
 - What is on pins PA03, PA04, PB04, PB05, PC05 to PC10 and PD07 to PD11 of 2.19 ([Chip wiring](#chip-wiring)), and which converter input measures what.
-- What serial unit 0 (9,600 baud, frames with `A5` or `AA` before them, pack number 2) is joined to on a wheel.
+- Whether serial unit 0 (9,600 baud, frames with `A5` or `AA` before them, pack number 2) joins the two packs on a wheel, as the code suggests.
+- What the last field of the `42` reply is, and what 2.19 keeps at `0x0803C800` and `0x0803CC00`, which it writes again at every start.
 - The one status flag a pack with silent devices sets beyond the 17 named ones.

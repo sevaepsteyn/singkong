@@ -288,6 +288,31 @@ class Locking(Case):
         p.kill(); p.wait(); a.join(20); b.join(20)
         self.assertEqual(order, ['main', 'branch'])
 
+    def test_a_run_that_goes_first_keeps_its_place_between_its_first_try_and_its_wait(self):
+        other = L.Lock(self.root / 'lock', 'another'); self.assertTrue(other.take(wait=False))
+        main, later = L.Lock(self.root / 'lock', 'main', first=True), L.Lock(self.root / 'lock', 'a branch')
+        self.assertFalse(main.take(wait=False)); other.release()
+        self.assertFalse(later.take(wait=False), 'a branch took the lock while main waited')
+        main.release(); self.assertTrue(later.take(wait=False)); later.release()      # main gave up: nobody is held back
+
+    def test_main_cannot_come_between_a_branchs_look_and_its_try(self):
+        other = L.Lock(self.root / 'lock', 'another'); self.assertTrue(other.take(wait=False))
+        main, later = L.Lock(self.root / 'lock', 'main', first=True), L.Lock(self.root / 'lock', 'a branch')
+        got, grab = [], later.grab
+        t = threading.Thread(target=lambda: got.append(main.take(wait=False)))
+        # the branch has looked: main comes, and has to wait until the branch has tried
+        def tries(): t.start(); time.sleep(0.2); self.assertEqual(got, []); other.release(); return grab()
+        later.grab = tries
+        self.assertTrue(later.take(wait=False)); t.join(20); self.assertEqual(got, [False])
+        later.release(); later.grab = grab
+        self.assertFalse(later.take(wait=False)); self.assertTrue(main.take(wait=False)); main.release()
+
+    def test_main_marks_its_place_also_while_a_branch_looks(self):
+        main, later = L.Lock(self.root / 'lock', 'main', first=True), L.Lock(self.root / 'lock', 'a branch')
+        look = open(main.ahead, 'a+'); L.fcntl.flock(look, L.fcntl.LOCK_EX)
+        t = threading.Timer(0.1, look.close); t.start(); main.announce(); t.join()
+        self.assertFalse(later.take(wait=False)); main.release(); self.assertTrue(later.take(wait=False)); later.release()
+
     def test_a_run_that_goes_first_and_is_gone_does_not_hold_the_others_back(self):
         main = L.Lock(self.root / 'lock', 'main', first=True); self.assertTrue(main.take(wait=False)); main.release()
         mine = L.Lock(self.root / 'lock', 'a branch'); self.assertTrue(mine.take(wait=False)); mine.release()

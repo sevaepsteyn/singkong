@@ -26,7 +26,7 @@
     <button class="pill" data-panel="charging">Charger</button>
     <button class="pill" data-panel="shown">Display</button>
     <button class="pill" data-panel="springs">Suspension</button>
-    <button class="pill" data-panel="remote">App settings</button>
+    <button class="pill" data-panel="remote">Wheel settings</button>
     <button class="pill" data-panel="world">Scene</button>
     <button class="pill" data-panel="speed">Performance</button>
     <button class="pill" data-panel="charts">Charts</button>
@@ -46,7 +46,7 @@
   To the right, across the grass, is a dirt road with bumps and jumps.
   The lean forward or back stays when the key is let go: forward gains speed, back brakes and then rides backwards. <kbd>Space</kbd> stands the rider upright at once: the
   wheel then rolls out slowly. <b>Hold <kbd>Space</kbd> to stop:</b> the rider brakes until the wheel stands still. Above the wheel's speed limit (20 km/h
-  when new, plus 4) the program tilts the pedals back to slow you down. <kbd>Space</kbd> also brings a wheel that rests on its stand upright. The lift switch, held at a
+  when new, plus 4) the program tilts the pedals back to slow you down, and the rider gives way to them unless you hold the forward key. <kbd>Space</kbd> also brings a wheel that rests on its stand upright. The lift switch, held at a
   standstill, makes the program stop the motor: the rider steps off and the wheel leans back onto its stand. Switching off with the power button at a standstill does the same; while riding the program refuses both. With no rider the same keys push the wheel. Hold <kbd>P</kbd> or the button for the power button, and <kbd>L</kbd> or
   its button for the switch under the handle. A short press of the power button changes the headlight.</p>
   <div id="radio"></div>
@@ -102,7 +102,7 @@
   Nothing here was tried on a real wheel or charger.</p>
 </section>
 
-<section class="panel" id="shown" style="right:24px; top:420px; width:250px" hidden>
+<section class="panel" id="shown" data-foot="18" style="right:18px; bottom:18px; width:250px">
   <h2>Display <button class="close" aria-label="Close">×</button></h2>
   <canvas id="dots" width="352" height="352"></canvas>
   <div class="strips" id="strips-drawn"><span id="strip-left"></span><span id="strip-right"></span></div>
@@ -130,11 +130,12 @@
 </section>
 
 <section class="panel" id="remote" style="left:380px; top:132px; width:340px" hidden>
-  <h2>App settings <button class="close" aria-label="Close">×</button></h2>
+  <h2>Wheel settings <button class="close" aria-label="Close">×</button></h2>
   <p id="remote-say" class="quiet"></p>
   <div id="remote-list"></div>
   <p class="quiet">Each control sends the Bluetooth command of KingSong's app to the controller's program in this ride, and shows
-  what the program answers. The wheel keeps them when it is switched off; a new ride starts with a new wheel.
+  what the program then holds in its memory. The wheel keeps them when it is switched off; a new ride starts with a new wheel. The
+  odometer is the one thing that is not set by a command.
   Not here: the lock, passwords, the serial number, the ageing test and updates.</p>
 </section>
 
@@ -145,7 +146,7 @@
   <label class="row">Road <select id="road" class="pill small"><option value="smooth">Smooth</option><option value="bumps">A bump every 20 m</option><option value="rough">Rough</option></select></label>
   <p class="quiet">The road choice is for the paved road. Beside it, 8 m to the right across the grass, runs a dirt road: steer over to it.
   On it is a bump and then a jump of each size, 10 to 70 cm high, every 20 m; the sign beside each gives the height. At 15 km/h, with the average female and
-  the suspension as it starts, 58 cm is too big: the landing throws the rider off. After one size more the series starts again.</p>
+  the suspension as it starts, 58 cm is too big: the landing throws the rider off. At 20 km/h and more it is 46 cm. After one size more the series starts again.</p>
   <p class="quiet">The headlight is the controller's own doing in a live ride: a short press of the power button steps
   through its modes. The light sensor it reads follows the time of day set here: dark at night, bright by day (the two levels are made up).</p>
 </section>

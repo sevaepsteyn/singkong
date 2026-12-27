@@ -22,7 +22,7 @@ function rig() {
   r.link = new Link({
     open: url => { const socket = { url, sent: [], closed: false, send(line) { this.sent.push(line) }, close() { this.closed = true; this.onclose?.() } }; r.sockets.push(socket); return socket },
     tell: status => r.told.push(status), note: (name, by) => { r.notes[name] = (r.notes[name] ?? 0) + by },
-    clock: () => new Date('2026-12-26T12:00:00Z'), about: { controller: file, serial: 'KSSE61SIMULATED00' },
+    clock: () => new Date('2026-12-26T12:00:00Z'), about: { controller: file, serial: 'KSSE63SIMULATED00' },
   })
   r.power = flash => {
     r.board = new Board(flash); show(r.board, new Display()); for (const line of [3, 4]) plug(r.board, line, new Pack())
@@ -32,7 +32,7 @@ function rig() {
   r.run = seconds => { for (let t = 0; t < seconds; t += 0.02) { r.board.run(0.02); r.time += 0.02; r.link.step(r.time) } }
   r.sends = socket => socket.sent.filter(l => l.startsWith('send ')).map(l => l.slice(5).match(/../g).map(h => parseInt(h, 16)))
   r.logs = socket => socket.sent.filter(l => l.startsWith('log ')).map(l => JSON.parse(l.slice(4)))
-  r.power(prepared(file, 'KSSE61SIMULATED00').flash)
+  r.power(prepared(file, 'KSSE63SIMULATED00').flash)
   return r
 }
 
@@ -70,7 +70,7 @@ test('KingSong\'s iPhone app\'s opening writes are answered by 2.55 through the 
   r.run(1.5)
   const sent = r.sends(socket), kind = n => sent.filter(m => m.length === 20 && m[16] === n)
   assert.equal(String.fromCharCode(...kind(0xBB)[0].slice(2, 14)), 'KS-S16P-0255')
-  assert.equal(String.fromCharCode(...kind(0xB3)[0].slice(2, 16), ...kind(0xB3)[0].slice(17)), 'KSSE61SIMULATED00')
+  assert.equal(String.fromCharCode(...kind(0xB3)[0].slice(2, 16), ...kind(0xB3)[0].slice(17)), 'KSSE63SIMULATED00')
   assert.ok(kind(0xA9).length >= 4, `the status messages started: ${kind(0xA9).length}`)
   assert.ok(sent.every(m => m[0] === 0xAA && m[1] === 0x55))
   const { status } = r.link
@@ -82,7 +82,7 @@ test('KingSong\'s iPhone app\'s opening writes are answered by 2.55 through the 
   r.link.disconnect()
   assert.ok(socket.closed); assert.equal(r.link.status.state, 'off')
   const logs = r.logs(socket), writes = logs.filter(l => l.event === 'write')
-  assert.deepEqual([logs[0].event, logs[0].mode, logs[0].serial, logs[0].flash, logs.at(-1).event], ['session', 'page', 'KSSE61SIMULATED00', 'not kept: the page saves nothing', 'end'])
+  assert.deepEqual([logs[0].event, logs[0].mode, logs[0].serial, logs[0].flash, logs.at(-1).event], ['session', 'page', 'KSSE63SIMULATED00', 'not kept: the page saves nothing', 'end'])
   assert.equal(writes.reduce((n, l) => n + l.count, 0), 29, 'every write is in the log')
   assert.deepEqual(writes.filter(l => l.command === '9B').map(l => l.answer[0].kind), ['BB'])
   assert.deepEqual(writes.filter(l => l.command === '70').map(l => [l.bridge, l.answer]), [['held', 'not passed on']])

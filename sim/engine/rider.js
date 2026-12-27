@@ -54,8 +54,9 @@ export const RIDERS = [
 // quickness [1/s]: how fast the ankles answer pedals that tilt; reach [rad]: how far they bend, 12 degrees, so pedals that
 // tilt back further take the rider's weight back with them; still [rad for each m/s]: upright at walking pace, how much they
 // lean against the way the wheel rolls; creep [m/s]: at and above this speed they do not; straight [rad]: a lean asked for of half a degree or more is no longer upright;
-// brake [rad]: how far back the rider leans at most when asked to stop (`stopping`), 5 degrees
-export const POISE = { quickness: 4, reach: Math.PI / 15, still: 0.08, creep: 1.4, straight: Math.PI / 360, brake: Math.PI / 36 }
+// brake [rad]: how far back the rider leans at most when asked to stop (`stopping`), 5 degrees;
+// heed [rad]: how far the pedals tilt back, above the speed `fast` [m/s] (15 km/h), before a forward lean that is only kept has given way altogether, 4 degrees
+export const POISE = { quickness: 4, reach: Math.PI / 15, still: 0.08, creep: 1.4, straight: Math.PI / 360, brake: Math.PI / 36, heed: Math.PI / 45, fast: 15 / 3.6 }
 
 // What a rider makes of the ride. Returns { wheel: the values Wheel takes, carried: the mass on the suspension [kg] }.
 // With no rider (mass 0) it is the shell alone, with the shell's own drag

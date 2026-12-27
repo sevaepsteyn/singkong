@@ -42,10 +42,11 @@ test('a wheel lying on its side slides speed^2 / (2 x friction x g)', () => {
   fall({ wheel, crash }); near(crash.place[0] - from, 16 / (2 * 0.45 * G), 0.08, 'metres')
 })
 
+// but for the push that tips a wheel standing on an edge over to its side, which is counted (`helped`)
 test('without the motor energy only goes down, in the air and on the ground', () => {
   for (const how of [{ kmh: 25, pitch: 0.785, rate: 3 }, { kmh: 25, roll: 0.75, rollRate: 1 }, { kmh: 15, pitch: -0.785, rate: -3 }]) {
     const it = over(how), first = it.crash.energy(); let before = first, most = 0
-    fall(it, crash => { const now = crash.energy(); most = Math.max(most, now - before); before = Math.min(before, now) })
+    fall(it, crash => { const now = crash.energy() - crash.helped; most = Math.max(most, now - before); before = Math.min(before, now) })
     assert.ok(most < 0.004 * first, `${JSON.stringify(how)}: rose by ${most} J of ${first}`)
   }
 })

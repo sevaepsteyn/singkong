@@ -3,8 +3,8 @@
 // `crash` is what the worker sends in its state while the wheel is down.
 
 import { joints, along } from './rider.js'
-import { PEDAL, FOOT, SHOCK } from './model.js'
-import { multiply, chain, translate, scale, turnX, turnY, turnZ, apply, identity } from './matrix.js'
+import { PEDAL, FOOT, stretched } from './model.js'
+import { multiply, chain, translate, turnX, turnY, turnZ, apply, identity } from './matrix.js'
 
 const CENTRE = 0.56                                  // the weight's centre above the soles, as a part of the height (engine/rider.js)
 const HINGE = FOOT - 0.07                            // where a pedal folds, out from the middle of the wheel
@@ -14,7 +14,7 @@ const HEAD = 0.13                                    // about half a helmet [m]
 export function groups({ crash, rise = 0 }, who) {
   const { axle, axes: [ahead, up, right], spin, rider } = crash, at = [...ahead, 0, ...up, 0, ...right, 0, ...axle, 1], shell = multiply(at, translate(0, rise, 0))
   const body = rider && who ? standing(rider, who) : identity()
-  return { wheel: multiply(at, turnZ(-spin)), fork: at, shell, spring: chain(at, translate(SHOCK.x, SHOCK.low, 0), scale(1, SHOCK.high - SHOCK.low + rise, 1)), feet: body, rider: body }
+  return { wheel: multiply(at, turnZ(-spin)), fork: at, shell, spring: multiply(at, stretched(rise)), feet: body, rider: body }
 }
 
 // The right or left limbs' joints of this rider, bent so, with the origin between the soles and the body upright: [x, y, z] of each,

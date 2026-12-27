@@ -48,6 +48,7 @@ export class Wheel {
   lean = 0                       // radians: how far the weight is ahead of the shell's upright line
   asked = 0                      // radians: with `poise`, how far the rider wants the weight ahead of the vertical
   stopping = false               // with `poise`: the rider brings the wheel to a standstill, whatever `asked` says
+  pushing = false                // with `poise`: the rider leans forward on purpose just now, also against pedals that tilt back
   poise = null                   // how the rider keeps their own balance (POISE in rider.js); null: stiff, `lean` stays as it is set
   acceleration = 0               // metres a second squared, in the last step
   held = false                   // a hand holds the wheel still and at its angle
@@ -155,11 +156,13 @@ export class Wheel {
 
   // The rider's own balance over dt: the lean from the shell follows what puts the weight where the rider wants it
   #balance(dt) {
-    const { quickness, reach, still, creep, straight, brake } = this.poise, v = this.velocity
+    const { quickness, reach, still, creep, straight, brake, heed, fast } = this.poise, v = this.velocity
     if (this.stopping) { this.#towards(Math.max(-brake, Math.min(brake, -still * v)), quickness, reach, dt); return }
     // upright and slow: against the way it rolls, less and less towards the speed `creep` and the lean `straight`
     const calm = Math.max(0, 1 - (v / creep) ** 2) * Math.max(0, 1 - Math.abs(this.asked) / straight)
-    this.#towards(this.asked - still * v * calm, quickness, Math.max(reach, Math.abs(this.asked)), dt)       // on level pedals any lean can be asked for
+    // at speed, pedals that tilt back are heeded: a lean that is only kept gives way, all of it once they are back by `heed`
+    const kept = this.asked > 0 && v > fast && !this.pushing ? Math.max(0, Math.min(1, 1 + this.pitch / heed)) : 1
+    this.#towards(this.asked * kept - still * v * calm, quickness, Math.max(reach, Math.abs(this.asked)), dt)       // on level pedals any lean can be asked for
   }
 
   // Bring the weight towards this angle ahead of the vertical, with ankles that bend no further than `most`

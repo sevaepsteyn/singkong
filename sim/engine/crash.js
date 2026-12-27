@@ -35,15 +35,16 @@ const BEARING = 0.5                                  // what the hub's own drag 
 const SLIP = 0.05                                    // friction has its full force from this speed on [m/s]
 const FINEST = 1e-4                                  // the longest step it is worked out in [s]
 const KICK = 2                                       // how fast the leaving rider's feet tip the wheel to a side [rad/s], made up
-const PUSH = 25                                      // and how much rider and wheel push one another aside [N s], at 3 m/s and faster; so that they do not lie on one spot. Made up
+const PUSH = 45                                      // and how much rider and wheel push one another aside [N s], at 3 m/s and faster; so that they do not lie on one spot. Made up
 const LYING = 0.8                                    // the wheel lies on its side when its axle stands this steep (1: straight up)
 const LONG = 12                                      // seconds after which a fall is brought to an end by a growing drag: so that it always ends
 export const SIDE = 0.75                                   // the lean to the side at which a ridden wheel counts as going over [rad]: 43 degrees, just past the 40 at which KingSong's program cuts the motor
 
 // The shell's corners [ahead, up, out], for both sides: `up` from the axle with the suspension pushed right in. From web/wheel.js
 const CORNERS = [
-  [0.13, -0.123, 0.123], [-0.13, -0.123, 0.123], [0.132, 0.27, 0.13], [-0.13, 0.27, 0.13], [0.105, 0.337, 0.125], [-0.13, 0.337, 0.125],      // the battery boxes and their caps
-  [0.056, 0.38, 0.04], [-0.09, 0.38, 0.04], [0.178, 0.329, 0.05], [0.19, 0.137, 0.108], [-0.28, 0.322, 0.03], [-0.21, -0.148, 0.042],       // handle, front bar, lamps, tail, mudguard
+  [0.137, -0.113, 0.11], [-0.088, -0.093, 0.108], [0.115, 0.272, 0.109], [-0.172, 0.25, 0.109], [-0.176, 0.033, 0.114],       // the front leg, the battery box, its cap with the point at the back, the speaker
+  [0.082, 0.315, 0.064], [-0.06, 0.315, 0.064], [0.134, 0.304, 0.057], [0.206, 0.235, 0.09], [0.176, 0.134, 0.101], [0.172, 0.02, 0.101],       // the top, the trolley handle, the front bar, the lamps
+  [-0.272, -0.134, 0.065], [-0.322, -0.084, 0.065], [-0.295, 0.057, 0.054], [-0.233, -0.144, 0.042],       // the stand, the shock's lower end, the rear mudguard
 ]
 const PEDAL = { up: -0.124, hinge: 0.125, long: 0.14, half: 0.12, thick: 0.011 }
 
@@ -68,6 +69,7 @@ export class Crash {
   furthest = 0                   // the most of that, either way
   began = null                   // { kmh, way, thrown }: how it started
   slid = 0                       // metres covered since
+  helped = 0                     // what the push that tips a balancing wheel to its side has put in [J]
   #accel = [0, 0, 1]
   #still = 0
   #worn = 0                      // what rubbing has taken off the shell's corners [J]
@@ -87,7 +89,7 @@ export class Crash {
   // The wheel goes over: take its place, speed, tilt and spin as they are, and let the rider go
   begin(wheel, thrown = false) {
     const { heading, pitch, roll } = wheel, dirt = wheel.terrain, flying = dirt?.air > 0
-    this.time = this.slid = this.#worn = this.#still = this.#tipping = this.#balanced = 0; this.settled = false; this.folds = [0, 0]; this.over = this.furthest = pitch
+    this.time = this.slid = this.helped = this.#worn = this.#still = this.#tipping = this.#balanced = 0; this.settled = false; this.folds = [0, 0]; this.over = this.furthest = pitch
     this.heading = heading
     const half = (a, k) => { const q = [Math.cos(a / 2), 0, 0, 0]; q[k] = Math.sin(a / 2); return q }
     this.turn = product(product(half(-heading, 2), half(roll, 1)), half(-pitch, 3)); this.#turned()
@@ -231,7 +233,7 @@ export class Crash {
     // a wheel that stands still by itself on some edge is tipped over to the side, gently
     if (this.#tipping) {
       const to = cross(right, [0, this.#tipping, 0]), push = 80 * this.#balanced * h
-      this.rates = this.rates.map((r, k) => r + push * dot(to, this.#axes[k]))
+      this.rates = this.rates.map((r, k) => { const more = push * dot(to, this.#axes[k]); this.helped += inertia[k] * (r + more / 2) * more; return r + more })
     }
     const [a, b, c] = this.rates, q = this.turn, moved = product(q, [0, a, b, c]).map((d, k) => q[k] + d * h / 2), size = Math.hypot(...moved)
     this.turn = moved.map(d => d / size); this.#turned()

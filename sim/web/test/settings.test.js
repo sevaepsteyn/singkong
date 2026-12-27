@@ -1,4 +1,4 @@
-// The App settings panel's pure part: the commands it sends. Also the tests' own reader of the wheel's answers (answers.js), on which
+// The Wheel settings panel's pure part: the commands it sends. Also the tests' own reader of the wheel's answers (answers.js), on which
 // store.test.js leans. The expected bytes were written down from KingSong's app 1.3.9 (ConstantBle builds the commands,
 // BleDataParse reads the answers), not from these files.
 import test from 'node:test'

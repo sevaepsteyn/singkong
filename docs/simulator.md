@@ -36,7 +36,7 @@ This is the first stage of [running the display's own program](real-parts-plan.m
 
 ### The battery in the probe
 `python -m sim.probe --part battery [2.19 | 1.91 | boot | another version]` starts a battery program on what is likely its
-chip, a CMSemicon BAT32G157 (`sim/battery.py`). **No manual for that chip was found.** Where a register is and what its
+chip, a CMSemicon BAT32G157 (`sim/battery.py`). **It was written before any manual was found**; the engine's own [battery chip](#the-batterys-chip) follows one. Where a register is and what its
 bits are called is from the maker's register list; how it is used is from the maker's driver code, which KingSong's
 program repeats nearly word for word ([sources](sources.md) [60]). Every answer below is made up from those two, and
 none says how the chip behaves in time:
@@ -362,7 +362,7 @@ Step 4 of the plan: what sits outside the chip. Done so far:
   to end. The battery packs and the display are [separate devices](#battery-packs-and-display) that a test connects when it
   wants them. The program rides without all three: two seconds after a press its warning word is 0 in every version. What it
   does after a longer silence from the packs was not run.
-- The serial number is made up: `KSSE6100000000001` in the engine's tests, and `KSSE61SIMULATED00` in the page and wherever a real phone can connect, so that it cannot be a real wheel's. The phone is only a way to put bytes on the Bluetooth line.
+- The serial number is made up: `KSSE6100000000001` in the engine's tests, and `KSSE63SIMULATED00` in the page and wherever a real phone can connect, so that it cannot be a real wheel's. The phone is only a way to put bytes on the Bluetooth line.
 
 **Reaching "ready"** (`test/ready.test.js`, all 20 versions). A new chip calibrates its sensor at the first power-on and
 switches itself off. With a serial number and that calibration in flash, a press of the button brings every version to
@@ -581,7 +581,7 @@ hear. What the program does with it is in [display/reference.md](display/referen
   is recorded, stored, sent or played. Without a microphone or without permission the fixed level stays, and the
   control says why. With the small emulated display the control is disabled, with the reason. A switch beside it turns
   the wheel's music light on or off; the wheel has it on as it comes. It is the "Music spectrum" of the
-  [App settings panel](#the-app-settings-panel) and goes out the same way, as the phone's command `7D` through the same
+  [Wheel settings panel](#the-wheel-settings-panel) and goes out the same way, as the phone's command `7D` through the same
   queue. It does not follow a change made in that panel or by a real phone.
 - **Checked:** `test/microphone.test.js` (engine): the tone, the sweep, the scaling, the resampling and the queue
   against values worked by hand; then controller 2.55 and display 1.13 from power-on: silent, a 1 kHz tone, a 2 kHz
@@ -641,6 +641,46 @@ its two strip timers turn round 719,000 times a second each, and each turn is a 
 About a quarter of the time goes into the program's instructions. The controller's ride alone is as fast as before, and ends
 in the same place to the last digit. With the real display the ride ends a little elsewhere (3.893531 against 3.885876 km/h; before the [two faults](#two-faults-of-time) were put right 3.896520 against 3.909044):
 the display's replies come at other moments than the model's.
+
+## The battery's chip
+KingSong's battery program runs in the engine too, on a chip of its own, from power-on. Stage B2 of [the plan](real-parts-plan.md).
+**The page does not use it yet:** the packs there are still our small [`Pack`](#battery-packs-and-display). Around this chip there is nothing: no battery chip, no cells, no controller.
+Nothing was tested on a battery, and that the chip is a BAT32G157 is [likely, not certain](bms/chips.md#microcontroller).
+
+`batterychip.js`: `battery(image, { below, data })` gives a machine with a smaller processor at 48 MHz. `below` is the bootloader's file, whose option bytes the program and the
+watchdog need; `data` is the data flash of an earlier life. `machine.parts` holds the parts, `machine.analog[n]` the level of a converter input.
+
+What each part rests on. "Manual" is that of two sister chips ([sources](sources.md) [140]); the registers' places are from the BAT32G157's own list [60].
+
+| File | Part | Rests on | Made up, or left out |
+|---|---|---|---|
+| `bat32-interrupts.js` | 64 sources with a flag and a mask each, sharing 32 interrupts | Manual, chapter 26; that an interrupt whose line stays up comes again: ARM's guide [63] | |
+| `bat32-flash.js` | Flash and data flash: the steps to write and erase, the processor standing still meanwhile | Manual, chapter 35; times from the BAT32G157's datasheet [61] | That writing only turns 1 into 0 is general knowledge. No errors, no wear |
+| `bat32-pins.js` | Ports A to D and H | Register list; manual, chapter 2 | **Made up:** an open-drain pin that nobody pulls down reads 1, as with a pull-up on the board |
+| `bat32-serial.js` | Two serial units as serial lines | Manual, chapter 19 | 8 bits without parity only |
+| `bat32-transfer.js` | The transfer controller | Manual, chapter 24; which entry serves which source: driver code [60] | **Made up:** how a program asks for a transfer itself; only the registers' names and KingSong's use are known. A transfer takes no time |
+| `bat32-converter.js` | The converter, one input at a time | Manual, chapter 15 | No longer sampling, no settling time. Every input reads half of its range until told otherwise |
+| `bat32-timer.js` | Timer unit 1, as interval timers | Manual, chapter 6 | Other modes stop the run |
+| `bat32-watchdog.js` | The watchdog | Manual, chapter 14; its clock's usual speed from the datasheet | The wait can be a third shorter or longer on a chip. A restart is not modelled: the run stops |
+
+Clock control, noise filters and the choice of a serial line's pins only keep what is written. The 48 MHz are given, not worked out. An instruction takes 2 cycles, a guess, as elsewhere.
+A setting that is not modelled stops the run with a message, and so does an address no part owns.
+
+**How it is checked**
+- `test/bat32.test.js`: each part alone, with values worked by hand from the manual.
+- `test/batterychip.test.js`: 2.19 from power-on against `test/battery-boot.json`, a recording of the same program in the [boot probe](#the-battery-in-the-probe), made by
+  `python -m sim.battery_boot`. The same: every pin's setting, both line speeds, the saved settings, the flash pages written at a first and at a second start, all four
+  replies on both lines byte for byte, and the bootloader's greeting. The probe's chip was written before, without a manual, and answers at once, so the two are different
+  code; but both rest on the same register list and driver code, so this cannot show a mistake in those.
+- For that comparison the pins the program reads are held at 0, because the probe has no pull-ups. It matters for PD04 ([what it changes](bms/reference.md#chip-wiring)).
+- The watchdog stops the run 4.37 s after the idle task is held up. The other ten newer programs start and give their names; the older nine stop at parts that are not here.
+- The parts were broken on purpose in 49 places. The tests caught 37 at first; tests were added until all were caught.
+
+**Two additions to the engine it shares with the other chips.** `machine.stall(cycles)`: the processor stands still while time goes on. `system.line`: a chip can say that an
+interrupt's line is still up. Neither is used by the controller's or the display's chip, and the 20 s benchmark ends at the same digits as before.
+
+**Speed:** 20 s of the battery's time took about 4 s in Node 26.15, 5 times real time, on a computer busy with other work. The program never sleeps when idle. On the same busy computer the controller
+alone ran at 1.7 times real time, so by these figures a ride with two such packs would only just keep up there. It was not tried.
 
 ## Motor and battery
 Step 5 of the plan.
@@ -757,8 +797,14 @@ Now the page's lean is how far the weight is ahead of the **vertical**. The equa
 **made-up behaviour, not physics**, and none of it was measured on a rider:
 - **Ankles:** when the pedals tilt, the rider answers within about a quarter of a second, as far as 12°.
 - **Tilt-back beyond 12° takes the weight back.** So a rider who leans on is slowed. We chose this because a rider who stayed
-  upright on any pedals would not be slowed by tilt-back at all: only weight behind the axle brakes. A rider who never stops
-  leaning goes up and down between about 20 and 30 km/h on a new wheel (3° lean, 2.55), as the program raises and lowers the pedals.
+  upright on any pedals would not be slowed by tilt-back at all: only weight behind the axle brakes. A rider who leans on
+  against it (the forward key held) goes up and down between about 20 and 30 km/h on a new wheel (3° lean, 2.55), as the program raises and lowers the pedals.
+- **A lean that is only kept gives way to tilt-back.** Above 15 km/h, pedals that come back take away a forward lean with no key held, all of it at 4° back.
+  Any forward lean gains speed on and on, so before this one press of the key ended in that up and down. Now it settles at about 25 km/h
+  with the pedals 3° to 4° back (3° and 4.2° leans, 2.55; 2.40 alike). A 9° lean still swings for over a minute, more and more gently.
+- **After a stop out of tilt-back the pedals are still back,** 7° at 2 km/h, and come level over some 15 s (2.55, about 0.5° a second). The rider
+  stands upright, the wheel stands still and the motor pushes only 1 N·m, so this is the program's own tilt running out and not our rider: read in the code and run alone, it takes
+  25 s from 8° to level at any speed ([how fast the tilt-back goes away](controller/reference.md#how-fast-the-tilt-back-goes-away)). The pedals then stand about 1° forward for a while: the program's too.
 - **Upright at walking pace** (below 5 km/h) the rider leans a little against the roll until the wheel stands still.
 - **Asked to stop** (Space held) the rider leans up to 5° back until it stands still, and does not roll back.
 - **Upright at speed it only rolls out,** by drag and the made-up rolling resistance: about 0.1 km/h less each second at 6 km/h, 0.2 at 14 and 0.7 at 40 (run, 2.55). To
@@ -958,14 +1004,17 @@ rule is made up.** With the average female it comes at about 3.4 m/s, a fall of 
 | | Speed onto it | In the air | Comes down at | Suspension used, of 88 mm | Knees bent, of 163 mm | Pedals tilt up to |
 |---|---|---|---|---|---|---|
 | Bump, jump of 10 cm | 17.9, 15.9 km/h | 0.17, 0.17 s | 1.0, 0.9 m/s | 43, 49 mm | 83, 90 mm | 2, 2° |
-| 22 cm | 14.9, 14.8 | 0.34, 0.37 | 2.1, 2.2 | 59, 60 | 116, 118 | 4, 4 |
-| 34 cm | 15.4, 15.4 | 0.46, 0.46 | 2.8, 2.8 | 73, 74 | 142, 142 | 6, 4 |
-| 46 cm | 16.0, 16.0 | 0.53, 0.51 | 3.3, 3.3 | 83, 83 | 160, 159 | 10, 5 |
-| **58 cm: too big** | 16.1, 16.9 | 0.58, 0.57 | 3.7, 3.7 | 88, 88 | right through: thrown off | 13, 7 |
+| 22 cm | 15.1, 15.1 | 0.34, 0.37 | 2.1, 2.2 | 59, 60 | 116, 118 | 4, 4 |
+| 34 cm | 15.1, 15.2 | 0.45, 0.46 | 2.8, 2.8 | 73, 73 | 141, 142 | 6, 4 |
+| 46 cm | 15.1, 15.1 | 0.52, 0.48 | 3.3, 3.2 | 83, 81 | 159, 156 | 8, 3 |
+| **58 cm: too big** | 15.1, 17.1 | 0.57, 0.57 | 3.7, 3.7 | 88, 88 | right through: thrown off | 9, 7 |
 | 70 cm: one size past it | 16.5, 16.8 | 0.60, 0.57 | 4.0, 3.9 | 88, 88 | right through: thrown off | 22, 6 |
 
-(After each fall the ride began again behind the obstacle.) It depends on the speed. At 10 km/h she stayed on over everything but the jump of 70 cm; at 20 km/h she was thrown off from 46 cm on,
-met at 17 to 19 km/h after a new start. The average male at 15 km/h: from 58 cm on too.
+(After each fall the ride began again behind the obstacle.) **It depends on the speed.** At 10 km/h she stayed on over everything but the jump of 70 cm. At 20 and 25 km/h 34 cm still went well and
+46 cm threw her off, bump and jump. The average male at 15 km/h: thrown off from 58 cm on too.
+
+**With a lean that is kept, as the page's keys give it.** 10 and 22 cm, bump and jump, one at a time, with leans of 2°, 5° and 10° kept, and with 5° let go just before: at 20, 25 and about 30 km/h the 22 cm ones
+were ridden over every time, 24 of 24. `web/test/jumps.test.js` rides the four small ones in the page's worker, with the lean kept and with Space before them.
 
 **What is physics.** On the dirt road the wheel (8 kg), the shell (25 kg) and the rider move up and down each on its own, with the
 suspension and the knees between them, in steps of one PWM period.
@@ -973,7 +1022,9 @@ suspension and the knees between them, in steps of one PWM period.
 - *Leaving the ground.* The ground can only push. When it falls away faster than the weight and the suspension bring the wheel down, the wheel is in the
   air. The suspension pushes it down until it hangs at the end of its travel.
 - *In the air* everything falls together, and gravity turns nothing. Nothing holds the tyre, so the motor spins the wheel freely. It turns the **shell alone** the other way (0.85 kg m²
-  about the axle, made up): a weightless rider's feet hold no pedal, so the rider goes on tilting as they did when the wheel left the ground.
+  about the axle, made up): a weightless rider's feet hold no pedal.
+- *The rider in the air* leaves the lip still turning forward, 60° a second on a jump of 22 cm at 25 km/h. **Made up:** they bring the legs back under their weight, to the lean they ride with, as a swing
+  does that just does not swing past (12 a second: most of it is done after a quarter of a second). That takes no ground: the feet go one way and the weight the other.
 - *Landing.* The wheel's own fall ends at once; the rest goes into the suspension and the knees. The feet have the pedals again: rider and shell tilt as one.
 - The wheel is round: it rolls over a lip and does not reach into a corner.
 
@@ -993,11 +1044,16 @@ That was our made-up rider's fault, not KingSong's program's. With the feet weig
 | Bump, at 15 km/h, average female, 2.55 | Pedals tilt, rider stiff in the air | Pedals tilt now | Wheel's speed in the air, before and now |
 |---|---|---|---|
 | 12 cm, by itself | -5° to 2° | -1° to 2° | 30, 18 km/h |
-| 34 cm, in the series | -8° to 17° | -6° to 6° | 51, 25 |
-| 46 cm, in the series | -12° to 37° | -5° to 10° | 70, 33 |
+| 34 cm, in the series | -8° to 17° | up to 6° | 51, 25 |
+| 46 cm, in the series | -12° to 37° | up to 8° | 70, 33 |
 
-At 20 km/h the pedals stayed within 8° up to 34 cm. The 12 cm bump's 22° to 45° that a script had shown for such a rider, before the knees and with quicker ankles, is not seen: 2° at 10, 15 and 20 km/h.
+At 20 km/h the pedals stayed within 10° up to 34 cm. The 12 cm bump's 22° to 45° that a script had shown for such a rider, before the knees and with quicker ankles, is not seen: 2° at 10, 15 and 20 km/h.
 Tried and left out: a tyre that skids when it has to push harder than 0.7 of its load. By itself it did not help; with the weightless feet it changed the pedals by a few degrees at most and "too big" not at all.
+**The rider who fell on jumps** (mended 2026-12-27, reported by the owner from the page). With only the shell turning in the air, the rider went on turning as they had left the lip and did nothing about it.
+Over the 22 cm jump at 25 km/h with a kept lean of 5° they went from 11° to 38° ahead of the wheel in 0.43 s. The pedals were level as it landed and the program did all it could (180 N·m), but no motor catches
+that: the pedals reached 45° and the wheel was down. It happened from 20 to 25 km/h on, on the 22 cm bump too with more lean; the knees were never bent through. The series test, at a steady 15 km/h, did not show it.
+The legs above mend it: the same jump now keeps the pedals within 9° and the rider within 11°.
+
 **None of this is measured on a wheel or a rider,** and it is not a warning or a promise for riders. The other versions were not tried.
 
 **In the page.** The Suspension panel's last rows give the last obstacle: its kind, size and the speed onto it; the longest time in the air there and how far
@@ -1008,10 +1064,11 @@ The wheel's soft shadow is not drawn on the obstacles.
 **Checked:** `test/dirt.test.js` against sums worked by hand: the flight off a lip 0.4 m high going up at 1 m/s (0.398 s, 1.59 m, down at
 2.91 m/s); energy kept over a long hill; how far a fall pushes an undamped spring in, and that it reaches the stop from 1.30 m/s
 on; the wheel's spin and the body's turning in the air, and how spin and speed meet on landing; level dirt rides as the paved road does; and off the dirt every number is the
-same to the last bit; gravity turns nothing in the air; there the motor turns the shell and not the rider; how far a landing bends the knees, the three weights' common movement in the air, and that a hard one throws the rider off. `test/dirtride.test.js` has the 12 cm kerb,
+same to the last bit; gravity turns nothing in the air; there the motor turns the shell and not the rider, who brings the legs back under the weight; how far a landing bends the knees, the three weights' common movement in the air, and that a hard one throws the rider off. `test/dirtride.test.js` has the 12 cm kerb,
 and the ride of the table, about a minute: the rider must first be thrown off one size before the last, and on the smaller sizes the pedals stay within the 12° that her ankles bend. `web/test/obstacle.test.js`
 steers from the paved road over the grass to the first bump and back in the page's worker. `web/test/scene.test.js` checks that what is drawn has the shape that is ridden.
-**Looked at in Chrome** on 2026-12-26, before the rider's own balance and the weightless feet, with 2.55, the page's keys pressed by a script, at a tenth to a third of real time: the rider stayed on
+**Looked at in Chrome** on 2026-12-27 with 2.55 and the average female: the up key tapped three times and the lean kept, steered along the dirt by a script that pressed the side keys. She rode over all six
+bumps and jumps of 10, 22 and 34 cm at 22 to 28 km/h and was thrown off by the 46 cm bump at 24 km/h. Before that, on 2026-12-26 and before the rider's own balance and the weightless feet, with 2.55, the page's keys pressed by a script, at a tenth to a third of real time: the rider stayed on
 over the bumps and jumps of 10 to 46 cm and was thrown off at the 58 cm bump (16.2 km/h, 0.58 s in the air, down at 3.7 m/s). The Suspension panel said why, the wheel lay
 on its side without a rider, and "Stand it up" put both back, riding. The drawn knees bent on landing and were almost straight in the air. No errors came from the page.
 
@@ -1024,21 +1081,22 @@ starts at 43° to the side in place of 80°: just past the 40° at which KingSon
 inside the road. The test rides give the wheel no crash, and there it still stops dead.
 
 **The wheel** is one stiff body of 33 kg, free in all directions, with the tyre turning in it on its axle: Euler's equations of a turning body, with the tyre's own turning in them. The
-motor pushes the tyre one way and the shell the other for as long as KingSong's program drives it. The road pushes on the tyre's lowest point and on 32 corners of the shell and pedals,
+motor pushes the tyre one way and the shell the other for as long as KingSong's program drives it. The road pushes on the tyre's lowest point and on 38 corners of the shell, the stand and the pedals,
 each as a stiff spring with a damper, and friction rubs against the way each point slips. So it rolls on, skids, bounces, spins, or goes end over end. A pedal pushed from below folds up.
 - **From sources:** the shell's friction on the road is 0.45. Motorcycles that slid on asphalt slowed by 0.45 g on average in 15 crashes and 0.48 g in 14 tests [151].
   That a falling machine **digs in** when it strikes, and that what sticks out wears down as it slides, is also seen with motorcycles [150].
 - **Made up:** how much a hard strike digs in (up to 2 more on the friction) and how it wears off. **The flips come from this figure:** without it our wheel only skids along on its nose. Also made up: the
   tyre's friction (0.8), the corners (read off our own drawing), the stiffness and damping, what a corner loses as the wheel turns over it, how the
-  shell's inertia is shared out, the hub's drag (0.5 N·m), and the small push (25 N·s) with which rider and wheel part.
+  shell's inertia is shared out, the hub's drag (0.5 N·m), and the small push (45 N·s) with which rider and wheel part.
 - **Left out:** the suspension's movement, parts that break, the posts beside the road, and rider and wheel hitting one another. A wheel that stops on an edge is tipped to its side, and one still
   moving after 12 s is slowed more and more, so that a fall always ends.
 
 **The rider** is a stiff rod with a weight that tips over and slides, with friction 0.6 (a paper on simulated pedestrian throws uses that figure [152]). Up to 12.6 km/h, a jog, she runs it out and stays up. That limit, how she runs, every bend of the
 arms and legs, and that a body rolls about its long axis from about 22 km/h on are made up.
 
-**What came out,** wheel and rider without KingSong's program and with no motor, tipped forward at 45°: up to 15 km/h the wheel falls on its nose and then on its side within about 3 m; at 30 km/h it goes end over end about twice and
-stops after 5 to 6 m, and the rider after about 8 m. A small change in how it starts changes the number of flips and the way it lies. So do small changes to the made-up figures: do not read anything into one fall.
+**What came out,** wheel and rider without KingSong's program and with no motor, tipped forward at 45°: up to 10 km/h the wheel falls on its nose and then on its side within about 1 m; at 30 km/h it goes end over end about twice and
+stops after 5 to 6 m, and the rider after about 8 m. At 50 to 60 km/h it goes over 5 to 10 times in 17 to 30 m. Tipped **backwards** it does not flip: it comes down on its stand and runs on, on tyre and stand,
+for 37 m at 30 km/h and about 140 m at 60. That hangs on the stand as we drew it (13 cm wide), and on nothing breaking; with an older drawing without a stand it went 13 m and 55 m. A small change in how it starts changes the number of flips and the way it lies. So do small changes to the made-up figures: do not read anything into one fall.
 
 **What KingSong's program does in a crash** is its own: see [controller/reference.md](controller/reference.md#what-simulated-rides-showed). Its motion sensor is given the tumbling
 shell's true turning and pull (cut off at the range it sets, ±500°/s and ±2 g) and its Hall sensors the tyre's true turning.
@@ -1048,10 +1106,10 @@ goes on more than about 10 m without the rider. Readings keep showing the wheel'
 stands the wheel up where it lies. The state has `crash` while the wheel is down: the axle's place, the shell's three axes, the tyre's angle, the pedals' folds, and the rider's place, tilt and limbs.
 
 **Checked:** `engine/test/crash.test.js`, against sums by hand: the time to tip over sideways from rest, as a stiff pendulum on a round tyre; a slide of speed² / (2 × friction × g); energy that never rises without
-the motor; no flip at 5 km/h and at least half a turn at 30; rest on a side within 25 s from 35 starts between 0 and 60 km/h; the sensor in free fall and at rest; a rider at 5 km/h who stays up and one at 30 who slides about
+the motor, but for the counted push that tips a wheel standing on an edge; no flip at 5 km/h and at least half a turn at 30; rest on a side within 25 s from 35 starts between 0 and 60 km/h; the sensor in free fall and at rest; a rider at 5 km/h who stays up and one at 30 who slides about
 speed² / (2 × friction × g). `engine/test/crashride.test.js`: two crashes with KingSong's program. `web/test/crash.test.js`: the drawing, and a crash and a Reset in the page's worker.
-**Looked at in Chrome** on 2026-12-27 with 2.55, driven by a script: a forward fall at 50 km/h, the average female thrown off by the 58 cm bump at 16 km/h, and a sideways fall at 3 km/h, at 0.3 to 1.0 of real time on a busy computer; and
-stills of falls forward, back and sideways without the program. No errors.
+**Looked at in Chrome** on 2026-12-27 with 2.55, driven by a script. With the wheel's present shape: a forward fall at speed and a Reset, and stills of falls forward, back and sideways without the program.
+With an earlier shape of it: a forward fall at 50 km/h, the average female thrown off by the 58 cm bump at 16 km/h, and a sideways fall at 3 km/h. The computer was busy, so they ran at 0.3 to 1.0 of real time. No errors.
 
 ## Recordings and the 3D view
 Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
@@ -1195,12 +1253,24 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   saved file take either or both. Each part moves with one of six groups: the tyre's turning, the fork that stays on the
   axle, the shell that rides on the suspension, the spring stretched between those two, the rider's feet on the pedals, and the rest of the rider.
   - **The wheel is our own drawing, made to look like the S16 Pro.** It was drawn from the six product pictures on
-    KingSong's page and the figures given there: a 16 x 3.0 tyre, 88 mm of travel, a linkage and a spring [54]. It has the
-    battery boxes beside the tyre with their grey caps and light strips, the orange frame with two lamps on each front leg,
-    a mudguard, the top with the display and the handle, pedals, and a coil spring with its arms at the back. **Nothing was
+    KingSong's page and the figures given there: a 16 x 3.0 tyre, 88 mm of travel, a linkage and a spring [54]. On 2026-12-27 it was
+    brought closer to six drawings in KingSong's manual, which the owner supplied [160]. **Nothing was
     traced or copied, and no model, drawing or picture of KingSong's is in the repository.** The sizes were judged by eye
-    against the tyre, so they are not the wheel's real sizes. KingSong's name and marks are left off. It is made of about
-    45 simple shapes, so it is a likeness, not a copy.
+    against the tyre, so they are not the wheel's real sizes. KingSong's name and marks are left off. It is made of 66
+    simple shapes, so it is a likeness, not a copy.
+    - **From the manual's drawings, by eye:** the outline from the side (the boxes, caps that run on to a point at the back, a roof that slopes
+      down to the rear; the top is now 38 cm above the axle at rest, 5 cm lower than we had it), a body about 22 cm wide, the slanted shock with its coil, preload ring
+      and red rebound knob, a speaker behind each box, the lamps' rounded housings, the front handle, the trolley handle under the front of the roof,
+      the power button between two charger sockets below it, the tyre's blocks, the stand, and pedals that fold up on the stand.
+    - **Which way round.** We read the drawing with the power button and the sockets as a view from the front: it shows the same lamps and handle as
+      the numbered view of the front, and no stand. So the button and the sockets are at the front of our model. Not checked on a wheel.
+    - **Guessed:** all colours; how wide the parts inside are; which end of the shock is up; the rear mudguard, which here stays with the axle so that the
+      shock clears it; the pedals (53 cm from tip to tip, about 47 in the drawing), left as they were because the riders' feet are placed on them; the
+      tail light, which the drawings do not show plainly, so it is still from the product pictures. The USB port is left out.
+    - **Drawn simpler than it is:** the shock's lower end stays with the axle. It shortens by about 6 cm over the 88 mm of travel (KingSong gives 51 mm), and
+      the links beside it stretch with it, which real ones do not.
+    - **The cost:** 66 drawing calls and 9,600 triangles for the wheel, 46 and 5,500 before. Small parts that belong together are one shape. In Chrome a ride with both
+      views open was drawn 106 times a second (2026-12-27, one 3 s count).
   - **It is kept as a model file,** `sim/web/models/s16-pro.gltf`, which the page loads with our own small reader in
     `gltf.js`. `node sim/web/models/build.mjs` writes the file from `wheel.js`; change the drawing there and run it again.
     A test fails if the file and the drawing differ. The reader reads what our writer writes and no more.
@@ -1211,8 +1281,12 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   glass buttons and floating panels. Only its style sheet was looked at; no code or pictures were copied.
 - **The camera** starts a quarter of the way round from straight behind the wheel (0.45 rad; it was 0.9 until 2026-12-26, the owner's choice).
   The Wheel panel has buttons for the front, top, rear and side views, and "3D" for the slanted view it opens with; a view turned by hand counts as 3D.
+- **A dragged panel stops at the window's bottom edge** as it does at the sides, and keeps its size (the owner's wish, 2026-12-27). Before, it could
+  be dragged down until only its heading was left, and shrank on the way. **The Display panel is open from the start,** in the bottom right corner,
+  as far from the edges as the speaker is in the bottom left; the notices' strip ends to the left of it. Seen in Chrome: it opens there, and
+  a drag far down stops with the whole panel in the window.
 - **The third button's words follow the wheel** (the owner's wish, 2026-12-27; `sim/web/corner.js`): "Stand it up" on the stand or on the way
-  there; "Park" while the program balances the wheel, greyed above 3 km/h; "Reset" after a fall, or when the wheel is off with nothing
+  there; "Park" while the program balances the wheel, greyed above 3 km/h; "Reset" after a fall, when the simulated chip has stopped, or when the wheel is off with nothing
   holding it. Park does what a rider does by hand: it brakes to a standstill with the lift switch held, the program stops the motor,
   the rider steps off and the wheel goes onto its stand; then the switch is let go. It gives up after 8 s. Space is unchanged: it never parks.
   The fall messages say "Reset" too. Tests: `sim/web/test/corner.test.js`,
@@ -1324,7 +1398,7 @@ the browser for its list of old entries, which can come up with nothing in it; t
 |---|---|---|
 | KingSong's own program, run as it is | Orange, filled, thick outline | The controller program, with its version. The only one, unless KingSong's display program is chosen: then that one too |
 | An emulated part, or a model of our own | Blue, thin outline | The processor core; the parts of the emulated STM32F103 (serial lines 1, 3 and 4, SPI buses 1 and 3, timers 1, 3 and 5, the two converters, the two transfer controllers, the pins, flash, the watchdog, the clocks); the emulated ICM-42688-P motion sensor; the emulated display and battery packs; and our own models: the motor, the battery, the wheel and rider, the suspension; the screen and light strips as the page draws them; the power hold, the beeper and the headlight as the page follows them |
-| An input: yours, made up or fixed | Violet, rounded like a pill | The rider's lean (the keys), the [App settings panel](#the-app-settings-panel) (its commands go into serial line 1), the power button, the lift switch, the charger (yours to plug in; made up), the light sensor (from the time of day in the Scene panel; its two levels, dark and bright, are made up), and the converter inputs with nothing behind them (the temperatures and two of unknown use at half of the range, the reference at 1.2 V); with KingSong's display program also the microphone (fixed, made up, or yours) |
+| An input: yours, made up or fixed | Violet, rounded like a pill | The rider's lean (the keys), the [Wheel settings panel](#the-wheel-settings-panel) (its commands go into serial line 1), the power button, the lift switch, the charger (yours to plug in; made up), the light sensor (from the time of day in the Scene panel; its two levels, dark and bright, are made up), and the converter inputs with nothing behind them (the temperatures and two of unknown use at half of the range, the reference at 1.2 V); with KingSong's display program also the microphone (fixed, made up, or yours) |
 | Real, outside the simulator | Green, long dashes, rounded | The phone app and this computer's own Bluetooth radio, only while the **Phone link** in the Controls panel is on ([bluetooth-feasibility.md](bluetooth-feasibility.md#12-the-wheel-in-the-3d-page-behind-the-radio)) |
 | Not modelled, or not connected | Grey, dashed | The Bluetooth module on serial line 1, unless the **Phone link** is on; the memory chip on the display's bus (every byte reads 0), and timers 4 and 8 with the other plain registers |
 
@@ -1499,7 +1573,11 @@ list, by a write that changes nothing, and the model follows the chip's manual. 
 The owner's wishes (2026-12-26): the wheel leans back onto its stand when the lift switch stops the program, with nobody on
 it; a ride starts there, switched off, with the program loaded; and no new buttons.
 The owner on the real wheel (2026-12-26): parked, no part of the wheel itself touches the ground; it rests on a stand at its
-back. The stand is not modelled: parked is taken as the wheel leaning back 45°.
+back. In the simulated physics there is no stand: parked is taken as the wheel leaning back 45°. The drawing has one since 2026-12-27.
+
+**KingSong's manual draws it further over** [160]: the parked wheel leans back about 64° (measured on the picture: the box's front edge runs
+26° above level), resting on the foot of the stand, with the tyre on the ground line too. We kept 45° until the owner decides. So that our stand's foot reaches
+the road at 45°, it is drawn about 6 cm further out (3 cm back, 5 cm down) than in the manual.
 
 - **At the start** (opening the page, "Start a new ride", or another program chosen) the wheel rests 45° back with
   nobody on it, switched off. While the page says "Getting the wheel ready" it fetches the program, takes a new chip through the first power-on with its
@@ -1523,9 +1601,9 @@ back. The stand is not modelled: parked is taken as the wheel leaning back 45°.
   the shell's weight is taken 2° behind upright, so it goes backwards; it takes about 0.7 s and stops dead, with no bounce or sliding; the hand
   turns it up at 45° a second and lets go when the motor has pushed less than 2 N·m for 0.3 s; a wheel leaning more than
   20° to the side falls instead. The suspension carries the 25 kg shell as if it stood upright. In our drawing the tyre
-  touches the road and the mudguard hangs 3 cm above it: which part a real wheel rests on is not known.
+  and the stand's foot are on the road; the pedals are folded up.
 - **Falls stay falls:** with a rider on, or sideways, or forwards.
-- **The level calibration** from the App settings does not end on the stand, where it would take 45° for level: a hand holds the wheel upright from
+- **The level calibration** from the Wheel settings does not end on the stand, where it would take 45° for level: a hand holds the wheel upright from
   the program's restart until it balances again.
 - **How it is checked:** `engine/test/wheel.test.js` (tipping back against the pendulum formula, the sensor at rest),
   `web/test/park.test.js` (the start, parking, refusing while rolling, picking up, switching off at a standstill and while riding, with 2.55), `web/test/riding.test.js` (the keyboard rides: speeding up, stopping, tilt-back, parking and riding again, with 2.37, 2.50, 2.54 and 2.55), `web/test/model.test.js` (the
@@ -1580,7 +1658,7 @@ Seen in Chrome (2026-12-26): the three parts from their boxes at 2.54, 1.13 and 
 the panel; "All versions"; the panel in a window of its own; and, served without the files, the plain note. Not
 tried: the links to other pages, which open the Markdown file itself in a new tab.
 
-### The App settings panel
+### The Wheel settings panel
 The settings that KingSong's app offers, for the wheel in the ride: pedal angle, ride mode, speed alarms and tilt-back, lights and
 their colours, voice, units, idle time, the lift switch, the level calibration and the factory settings. No Bluetooth is involved:
 
@@ -1591,7 +1669,7 @@ their colours, voice, units, idle time, the lift switch, the level calibration a
   [phone link](bluetooth-feasibility.md#12-the-wheel-in-the-3d-page-behind-the-radio), or a factory reset, shows up here too.
 - **Written by KingSong's program.** Each control puts the app's own 20-byte command on the input of serial line 1, so the
   program's own checks and side effects apply. If the new value is not in memory within 1.5 s of the wheel's time, the panel says that the wheel
-  did not take it and puts the control back. The panel never writes in memory or flash itself.
+  did not take it and puts the control back. The panel never writes in memory or flash itself, but for the odometer: see below.
 - **One queue into the line.** The panel and the phone link share it (`sim/bluetooth/inbox.js`). It puts whole messages on the line one
   after another, so both can be used at once. A linked phone also gets the program's answers to the panel's commands.
 - **Nothing answers in the Bluetooth module's place.** The program does not need it to take commands: see
@@ -1599,13 +1677,21 @@ their colours, voice, units, idle time, the lift switch, the level calibration a
 - **Which versions:** the place of the settings in memory was checked for all 20 controller files, 2.37 to 2.55. A file is known by its
   checksum. For any other file, a changed one included, the panel says that it does not know where the settings are: the controls stay grey and only the buttons
   work. Pedal strength, acceleration assist and tilt-back by motor load exist only in 2.54 and 2.55; the panel says so in the others.
+- **The odometer** and the other counters come first, under "Distance": the odometer, the trip, its top speed, and the time switched on, this trip and in
+  all. They are read from memory like the settings; while the wheel is off, the odometer and the time in all come from flash. The panel also says how fast an alarm
+  or tilt-back the program takes at this distance: 50 km/h up to 5 km in 2.55, 60 after it. What was read and run: [The odometer](controller/reference.md#the-odometer).
+- **Setting the odometer is the page's own doing, not the wheel's.** The program has no command for it, so a real wheel does not offer it; only the
+  factory settings put it to 0. `sim/web/odometer.js` writes the record straight into the simulated chip's flash. If the program is running, the
+  worker starts it again at once, as it would write its own number back: on its stand the wheel is switched off and on, and one that balances at a standstill is
+  stood up afresh. It is refused while the wheel rolls or has fallen, is held by a hand, with the lift switch held, or with a charger in. **So to raise the speed limit: set 5.1 km or more, then the
+  alarms and tilt-back under "Speed".** The program itself takes or refuses those.
 - **Lock and password** are not controls here, but the panel says if the wheel is locked or has a connection password. With a
   password the program takes no changes after a power-on until a phone has logged in
   ([more](bluetooth-feasibility.md#10-what-a-phones-commands-change-and-what-survives)).
 - **Many settings are taken only at a standstill,** as on the program's own terms: see
   [Settings from the app](controller/reference.md#settings-from-the-app). Tilt the pedals with an upright rider and the wheel rolls
   away: after that, it takes no more of these until it is stopped.
-- **A new wheel refuses high speeds** for the alarms and tilt-back: 2.37 and 2.45 refused 35 km/h, 2.46 refused 45 and 2.55 refused 55 (run).
+- **A new wheel refuses high speeds** for the alarms and tilt-back, up to 2 or 5 km: [the speeds by version](controller/reference.md#the-odometer).
 - **The settings are kept** in the simulated wheel's flash when it is switched off and on during a ride, except the headlight's mode and flashing. A new ride starts with a new wheel.
 - **The level calibration** restarts the controller's chip. The page restarts it when the program asks, and a hand holds the wheel.
   Then hold the power button: the program calibrates and switches off after about 9 s. Hold it once more to ride. With KingSong's
@@ -1615,12 +1701,13 @@ their colours, voice, units, idle time, the lift switch, the level calibration a
   takes the commands; the newer app sends the same command numbers, but its screens were not matched to them one by one.
 
 **Code:** `sim/web/settings.js` (the bytes of each command), `store.js` (where each setting is in memory, for each version), `remote.js` (what
-is known and whether a change was taken), `remotepanel.js` (the controls), `sim/bluetooth/inbox.js` (the queue).
+is known and whether a change was taken), `remotepanel.js` (the controls), `sim/bluetooth/inbox.js` (the queue), `odometer.js` (the odometer's record in flash).
 
 **How it is checked** (`sim/web/test/`): `store.test.js` runs all 20 versions with nothing on the Bluetooth line. It compares what the store reads
 with what the program answers when a phone asks for the same setting, before and after changing every one, and looks again when the wheel is
 off. `settings-program.test.js` gives all 26 settings to 2.55, looks at the addresses read in its code, and does it again after a power
-cycle. `settings.test.js` compares the bytes with ones taken by hand from the app's code. `settings-display.test.js` checks what the program
+cycle. `odometer.test.js` sets the odometer at and just past the threshold and asks for speeds, compares the counters with the wheel's messages `A9`, `B9` and
+`F6`, and looks at what is saved; `odometer-ride.test.js` sets it in the page's worker on a wheel that is off, on its stand, balancing and rolling. `settings.test.js` compares the bytes with ones taken by hand from the app's code. `settings-display.test.js` checks what the program
 then tells the display. `worker-settings.test.js` takes the level calibration the whole way in the page's worker, and reads the settings on a parked wheel that was never switched on. `remote.test.js` covers the
 panel's state. `sim/bluetooth/test/inbox.test.js` and `worker-link.test.js` have a phone and the panel write at the same time.
 
@@ -1873,7 +1960,7 @@ starts the next rides from a copy.
   one imports. The page reads those files and hashes them, so no version number has to be raised by hand. The chips of
   an older recipe are deleted when a new one is kept. A copy that does not match its own hash is made again.
 - **What is not kept:** anything saved during a ride. The page never kept settings between rides, and still does not: a new ride
-  starts with a new wheel, as the App settings panel says. Only switching off and on, or "Stand it up", in the same ride keeps them.
+  starts with a new wheel, as the Wheel settings panel says. Only switching off and on, or "Stand it up", in the same ride keeps them.
 - **To clear it:** "Forget the kept chips" in the Performance panel, which also says whether this ride's chip was kept or newly made.
 - **Without storage** (Node, a browser that refuses it, a page neither from this computer nor over https) the chip is made every time, as before.
 - **How it is checked:** `sim/web/test/chips.test.js`, with a storage in memory: made once, made again when it should be, a ride's changes do not
@@ -1931,6 +2018,7 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 - Whether the wheel's drawing has the real wheel's sizes. They were judged by eye from pictures.
 - How a real rider changes a ride. The model rider is stiff and does not react, which matters most for tilt-back.
 - How a real tyre turns when leaned. The banked-turn rule is the simplest that keeps a rider upright.
+- Whether the parts of the battery's chip work as those of its sister chips do ([The battery's chip](#the-batterys-chip)), above all how a program asks for a transfer itself.
 - What the memory chip on the display's bus holds, and what the program does with it.
 - What the program does after a long silence from the battery packs or the display, and what it does with the packs' measurements:
   only the fault flags were tried.
@@ -1944,7 +2032,7 @@ Our own code and runs. The chip parts follow ST's manual RM0008: [31] in [source
 choice of 2 cycles an instruction follow EUC Studio: [30] in [sources.md](sources.md#related-projects). Its documents were read; no code was copied.
 The second opinion on the interrupt rules is rp2040js: [33] in [sources.md](sources.md#tools). It was run, and what it did is saved; no code was copied.
 The other emulators are [34] to [38] in [sources.md](sources.md#related-projects).
-The wheel's look and KingSong's figures for it are from KingSong's product page [54]; the averages' weights and heights from the CDC's
+The wheel's look and KingSong's figures for it are from KingSong's product page [54] and pictures from its manual [160]; the averages' weights and heights from the CDC's
 tables [55]; the S16's weight from a review [56]: all in [sources.md](sources.md#the-wheels-look-and-the-riders).
 The crash's friction is from tests of sliding motorcycles [150] [151] and a paper on simulated pedestrians [152]: [sources.md](sources.md#the-crash).
 The suspension's figures are from KingSong's pages for the S16 Pro [54] and the S16 [90], and a dealer's [91]: [sources.md](sources.md#the-suspension).

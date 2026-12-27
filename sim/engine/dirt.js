@@ -13,8 +13,8 @@
 // which on level ground are wheel.js's equations. The ground can only push: when V would be below zero, or the wheel hangs at the end
 // of the suspension's travel and the shell goes up faster than the ground, the wheel leaves the ground.
 // In the air V is zero and nothing holds the tyre: the motor turns the wheel freely, as KingSong's program drives it, against the shell
-// alone. A weightless rider's feet hold no pedal, so the rider goes on tilting as they did when the ground was left, and shell and rider
-// are one again on landing. The suspension pushes the wheel down until it hangs at the end of its travel, and both fall together.
+// alone. A weightless rider's feet hold no pedal, so the program levels the shell at once. The rider leaves the ground still tilting, and brings the legs
+// back under the weight (LEGS), to the lean they ride with: weight and feet change places, which needs no ground. Shell and rider are one again on landing. The suspension pushes the wheel down until it hangs at the end of its travel, and both fall together.
 // It lands when the wheel's lowest point meets the ground. The wheel's own fall ends there at once; the shell's goes into the suspension.
 //
 // Made up: the tyre does not give and grips at once at any speed (its spin and the ride's speed meet as in a clutch that shuts, so the
@@ -27,6 +27,7 @@ import { BODY } from './rider.js'
 
 const SPREAD = 0.005                                 // seconds over which a jolt is felt by the tilting body and the motion sensor: a hard stop has no length here, a real one has. Made up
 const SHELL = BODY.shellInertia + BODY.shell * BODY.shellHeight ** 2                       // the shell without its rider, about the axle [kg m^2]
+const LEGS = 12                                      // how fast a rider in the air brings the legs back under the weight [1/s], without swinging past. Made up
 
 export class Dirt {
   air = 0                        // seconds since the wheel left the ground; 0 while it is on it
@@ -94,11 +95,11 @@ export class Dirt {
   // The same in the air with a rider on the wheel: rider and shell each turn on their own, and the wheel's `lean` is what is between them
   #fly(wheel, dt, torque) {
     if (this.#sway === null) { this.#sway = wheel.rate; this.#angle = wheel.pitch + wheel.lean }
-    const { arm, radius } = wheel, about = wheel.about - SHELL, mass = wheel.along - wheel.wheelInertia / radius ** 2, u = wheel.velocity
-    const c = arm * Math.cos(this.#angle), high = arm * Math.sin(this.#angle), d = mass * about - c * c
-    const turn = high * this.#tilting, push = high * this.#sway ** 2 - wheel.drag * u * Math.abs(u)
-    wheel.acceleration = (push * about - c * turn) / d; wheel.velocity += wheel.acceleration * dt
-    this.#sway += (mass * turn - c * push) / d * dt; this.#angle += this.#sway * dt
+    const { arm, radius } = wheel, mass = wheel.along - wheel.wheelInertia / radius ** 2, u = wheel.velocity
+    const tilt = LEGS ** 2 * (wheel.asked - this.#angle) - 2 * LEGS * this.#sway
+    // no push but the air's: where the weight moves ahead of the feet, the feet move back under it
+    wheel.acceleration = (arm * Math.sin(this.#angle) * this.#sway ** 2 - arm * Math.cos(this.#angle) * tilt - wheel.drag * u * Math.abs(u)) / mass
+    wheel.velocity += wheel.acceleration * dt; this.#sway += tilt * dt; this.#angle += this.#sway * dt
     wheel.rate -= torque / SHELL * dt; wheel.pitch += wheel.rate * dt; wheel.lean = this.#angle - wheel.pitch
     wheel.spun += torque / wheel.wheelInertia * dt; wheel.position += wheel.spun * radius * dt
     return wheel.velocity * dt

@@ -54,9 +54,9 @@ test('the page\'s worker joins its wheel to the socket: a phone is answered, cou
     for (const write of opening) { worker.postMessage({ socketIn: `write 1 ${write}` }); const n = got.states; await wait(() => got.states >= n + 3) }
     await wait(() => kind(0xA9).length >= 3)
     assert.equal(String.fromCharCode(...kind(0xBB)[0].slice(2, 14)), 'KS-S16P-0255')
-    assert.equal(String.fromCharCode(...kind(0xB3)[0].slice(2, 16), ...kind(0xB3)[0].slice(17)), 'KSSE61SIMULATED00', 'the page\'s wheel has the made-up serial number')
+    assert.equal(String.fromCharCode(...kind(0xB3)[0].slice(2, 16), ...kind(0xB3)[0].slice(17)), 'KSSE63SIMULATED00', 'the page\'s wheel has the made-up serial number')
     const session = JSON.parse(got.sent.find(l => l.startsWith('log ')).slice(4))
-    assert.deepEqual([session.event, session.mode, session.controller, session.serial], ['session', 'page', file, 'KSSE61SIMULATED00'])
+    assert.deepEqual([session.event, session.mode, session.controller, session.serial], ['session', 'page', file, 'KSSE63SIMULATED00'])
     assert.equal(got.settings, null, 'the settings are read only while their panel is open')
 
     // the same bytes are counted for the Architecture panel
@@ -67,7 +67,7 @@ test('the page\'s worker joins its wheel to the socket: a phone is answered, cou
     assert.deepEqual([status.fromPhone, status.writes], [28 * 20, 28])
     assert.ok(sample.counts.serial1Out > sample.counts.radioOut, `${sample.counts.serial1Out}, ${sample.counts.radioOut}: ` + 'the line carries more than the phone gets: the talk with the module stays on this side')
 
-    // the App settings panel works beside the phone: it sees what the phone changes, and its own changes are taken
+    // the Wheel settings panel works beside the phone: it sees what the phone changes, and its own changes are taken
     worker.postMessage({ settings: true }); await wait(() => got.settings?.idle === 10, 'the settings')
     worker.postMessage({ socketIn: `write 1 ${command('3f', '0100' + '0807')}` })                                // 1,800 s
     await wait(() => got.settings.idle === 30, 'the phone\'s change in the panel')

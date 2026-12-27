@@ -1,4 +1,4 @@
-// The App settings panel's commands, put straight on serial line 1 of KingSong's own controller program (2.55), with nothing
+// The Wheel settings panel's commands, put straight on serial line 1 of KingSong's own controller program (2.55), with nothing
 // connected there. The program's own variables must then hold the new values, at the addresses read in its command handler 08010350
 // and not taken from store.js, and still hold them after switching off and on. What the store reads must be the same.
 // Needs the controller files; takes about 10 s. Run: node --test sim/web/test/settings-program.test.js

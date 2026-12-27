@@ -114,7 +114,13 @@ of 48 MHz and set a 1 ms tick. 2.19 talks to the DVC1124 by moving pins PD05 and
 In the first 1.67 s of its time 2.19 uses only instructions and addresses that a Cortex-M0+ has (run on the simulator's core, which refuses
 others: [simulator.md](../simulator.md#the-smaller-processor-of-the-batterys-chip)). That fits the BAT32G157; it does not prove it.
 
-The chip's user manual was not found; the pack has the register list, the header and the maker's driver code.
+**The chip's own user manual was not found, but that of two sister chips was** (27 December 2026): BAT32A239 and BAT32A279 ([140] in [sources.md](../sources.md#chip-documents)).
+For the parts that 2.19 uses, the registers in it have the names and the places that the BAT32G157's own register list [60] gives. Seen to differ:
+- **Transfer controller:** which table entry belongs to which source; and two registers with which a program asks for a transfer itself (`IFPRCR` at `+0C`, `DMAIF` at `+10` and `+14`), which the manual does not have. What those two do is known only from their names and from how 2.19 uses them (`0x08004E68`).
+- **Interrupts:** the numbers of the sources, and 64 of them against 96.
+- **Pins:** 16 on a port against 8.
+
+A part that has the same registers most likely works the same way. That is an inference: nothing was compared on a chip.
 
 ## Photo search (25 December 2026)
 No photo of an S16 or S16 Pro battery board with its chips visible was found. The chip identification above still

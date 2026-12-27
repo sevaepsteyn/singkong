@@ -1,9 +1,9 @@
 """KingSong's battery program in the boot probe: what it needs from its chip in order to start and run.
 
 Usage: .venv/bin/python -m sim.probe --part battery [version, default 2.19, or "boot" for the bootloader] [steps]
-No hardware access. The chip is taken to be a CMSemicon BAT32G157 (likely: docs/bms/chips.md). No manual for it was found.
-Everything here about the chip comes from two files of the maker's pack (docs/sources.md [60]): the register list, for
-where a register is and what its bits are called, and the maker's driver code, for how a register is meant to be used.
+No hardware access. The chip is taken to be a CMSemicon BAT32G157 (likely: docs/bms/chips.md). It was written before a manual was
+found (docs/sources.md [140], of two sister chips; sim/engine/batterychip.js follows that). Everything here about the chip
+comes from two files of the maker's pack (docs/sources.md [60]): the register list, for where a register is and what its bits are called, and the maker's driver code, for how a register is meant to be used.
 KingSong's program uses that driver code nearly word for word. Nothing here says how the chip's parts behave in time.
 
 What the probe gives the program, each made up from those names and that code:

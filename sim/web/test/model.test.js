@@ -2,9 +2,9 @@
 // Run: node --test sim/web/test/
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { box, cylinder, ring, limb, ball, prism, arc, coil, loft } from '../shapes.js'
+import { box, cylinder, ring, limb, ball, prism, arc, coil, loft, taper, merge } from '../shapes.js'
 import { apply, chain, translate, turnX, turnY, turnZ, multiply, identity, lookAt, perspective } from '../matrix.js'
-import { pose, lying, toppled, shadow, RADIUS, PEDAL, SHOCK, REST, DISPLAY } from '../model.js'
+import { pose, lying, toppled, shadow, shock, RADIUS, PEDAL, SHOCK, REST, DISPLAY } from '../model.js'
 import { BODY } from '../../engine/rider.js'
 import { wheelParts } from '../wheel.js'
 import { riderParts, crown, aboard, joints } from '../rider.js'
@@ -43,6 +43,7 @@ test('the camera looks down its own -z axis at the target, and the lens keeps th
 test('every shape has sound triangles: corners that exist, outward directions of length 1, and faces that look outward', () => {
   for (const [name, shape, inside] of [['box', box(1, 2, 3), [0, 0, 0]], ['cylinder', cylinder(1, 2), [0, 0, 0]], ['limb', limb(0.1, 1), [0, 0.5, 0]], ['ball', ball(1), [0, 0, 0]], ['ring', ring(1, 0.2), null],
     ['prism', prism([[0, 0], [2, 0], [2, 1], [1, 2], [0, 1]], 3), [1, 0.5, 0]], ['arc', arc(1, 1.2, 0.3, 2.5, 0.4), null], ['coil', coil(0.5, 0.05, 6, 2), null],
+    ['taper', taper([0, -1, 2, 1], [1, 0, 1, 0.5]), [0.5, 0.5, 0]], ['merged', merge([[box(1, 1, 1), turnZ(0.4)], [cylinder(1, 1), translate(5, 0, 0)]]), null],
     ['tapered limb', limb(0.1, 1, 12, 4, 0.05), [0, 0.5, 0]], ['loft', loft([[0, 1, 2], [1, 1.5, 1, 0.2], [3, 0.5, 0.5, 0.1]]), [0.1, 1, 0]]]) {
     const { positions: p, normals: n, indices: i } = shape
     assert.equal(p.length, n.length, name); assert.equal(i.length % 3, 0, name)
@@ -70,6 +71,10 @@ test('a prism\'s volume is its outline\'s area times its width, and an arc\'s is
   near(volume(loft([[0, 0.5, 0.3], [2, 0.5, 0.3]], 200)), Math.PI * 0.3, 1e-3); near(volume(loft([[0, 0.5, 0.3], [2, 0.5, 0.3, 1]], 200)), Math.PI * 0.3, 1e-3)
   // a limb that thins from 0.2 to 0.1 over 1 m: half a ball of each radius and the cone's part between, 2/3 pi (0.008 + 0.001) + pi / 3 (0.04 + 0.02 + 0.01)
   near(volume(limb(0.2, 1, 100, 40, 0.1)), 2 / 3 * Math.PI * 0.009 + Math.PI / 3 * 0.07, 2e-4)
+  // a pyramid with its top cut off: height 3, bottom 4 x 4 and top 2 x 2: 3 / 3 x (16 + 4 + 8) = 28
+  near(volume(taper([0, -2, 2, 2], [3, -1, 1, 1])), 28, 1e-5)
+  // two boxes as one shape keep their volume, 6 + 1, wherever they are put
+  near(volume(merge([[box(1, 2, 3), turnX(0.7)], [box(1, 1, 1), translate(9, 2, 1)]])), 7, 1e-4)
   // a quarter of a ring between radii 1 and 2, 0.5 wide: (pi / 4) x (4 - 1) x 0.5 = 1.1781, a little less in 64 straight steps
   near(volume(arc(1, 2, 0, Math.PI / 2, 0.5, 64)), Math.PI / 4 * 3 * 0.5, 1e-3)
 })
@@ -132,14 +137,24 @@ test('whose figure is drawn: the rider while the wheel is up, nobody after a fal
   assert.deepEqual([up, down, up].map(state => aboard(state, none)), [null, null, null])
 })
 
-test('a wheel on its stand is drawn as it is: 45 degrees back, on its tyre, nothing under the road, nobody on it', () => {
+test('a wheel on its stand is drawn as it is: 45 degrees back, on its tyre and the stand\'s foot, nothing under the road, the pedals folded, nobody on it', () => {
   const state = { parked: true, aboard: false, pitch: -Math.PI / 4, roll: 0, rise: 0.0824, ground: 0.02 }, list = wheelParts()
   assert.equal(aboard(state, RIDERS[0]), null); assert.equal(aboard({ aboard: true }, RIDERS[0]), RIDERS[0])
-  assert.equal(lying(state, list), state); assert.equal(toppled(state, list), list)
+  assert.equal(lying(state, list), state)
+  const shown = toppled(state, list); assert.equal(toppled({ ...state }, list), shown)                 // made once, not for every picture
+  assert.deepEqual(shown.filter((p, k) => p !== list[k]).map(p => p.name), ['left pedal', 'right pedal'])
+  // folded, each pedal stands up beside the shell, no more than its own thickness and the hinge out: 125 mm and the 22 mm it is thick
+  for (const p of shown.filter(p => p.name.endsWith('pedal'))) for (const c of corners(p)) assert.ok(Math.abs(c[2]) < 0.148 && Math.abs(c[2]) > 0.11, `${p.name} at ${c[2]}`)
+  assert.equal(toppled({ ...state, parked: false }, list), list)
   const groups = pose(state), heights = {}
-  for (const p of list) { const at = multiply(groups[p.group], p.place); let y = 1e9; for (let i = 0; i < p.shape.positions.length; i += 3) y = Math.min(y, apply(at, [...p.shape.positions.slice(i, i + 3)])[1] - 0.02); heights[p.name] = y }
+  for (const p of shown) { const at = multiply(groups[p.group], p.place); let y = 1e9; for (let i = 0; i < p.shape.positions.length; i += 3) y = Math.min(y, apply(at, [...p.shape.positions.slice(i, i + 3)])[1] - 0.02); heights[p.name] = y }
   assert.ok(Math.abs(heights.tyre) < 0.003, `the tyre is ${heights.tyre} m above the road`)
   assert.ok(Math.min(...Object.values(heights)) > -0.003, 'nothing under the road')
+  // the stand's sole is flat on the road, behind the tyre, and nothing else but the tyre comes near
+  assert.ok(Math.abs(heights.stand) < 0.002, `the stand is ${heights.stand} m above the road`)
+  const sole = corners(list.find(p => p.name === 'stand')).map(c => apply(groups.shell, c)).filter(c => c[1] < 0.022), back = sole.map(c => -c[0])
+  assert.ok(Math.min(...back) > 0.1 && Math.max(...back) - Math.min(...back) > 0.05, `the sole is ${back} m behind`)
+  for (const [name, y] of Object.entries(heights)) if (!['tyre', 'tread', 'stand'].includes(name)) assert.ok(y > 0.008, `${name}: ${y} m`)
   // the display, on the top of the shell, is behind the axle, and lower than it stands: 0.446 m along the shell, less 45 degrees
   const top = apply(groups.shell, [DISPLAY[0], DISPLAY[1], 0]), along = DISPLAY[1] + state.rise
   near(top[0], (DISPLAY[0] - along) * Math.SQRT1_2, 1e-6); near(top[1], 0.02 + RADIUS + (along + DISPLAY[0]) * Math.SQRT1_2, 1e-6)
@@ -296,11 +311,11 @@ test('the glTF file is whole: version 2.0, one node for each group and each part
   // a shape used on both sides is stored once: the two battery boxes share their lists, and each has its own colour entry
   const [left, right] = ['left battery box', 'right battery box'].map(name => file.meshes.find(m => m.name === name).primitives[0])
   assert.deepEqual(left.attributes, right.attributes); assert.notEqual(left.material, right.material)
-  // a part keeps its own place inside its group, and the group holds the pose: the tail light is 0.274 m behind the axle
-  // and 0.385 m above it at rest, in a shell pitched 0.1 rad forward
+  // a part keeps its own place inside its group, and the group holds the pose: the tail light is 0.173 m behind the axle
+  // and 0.308 m above it at rest, in a shell pitched 0.1 rad forward
   const tail = file.nodes.find(n => n.name === 'tail light'), shell = file.nodes.find(n => n.name === 'shell'), at = apply(multiply(shell.matrix, tail.matrix), [0, 0, 0])
   assert.ok(shell.children.includes(file.nodes.indexOf(tail)))
-  near(at[0], -0.274 * Math.cos(0.1) + (0.385 - REST) * Math.sin(0.1), 1e-6); near(at[1], RADIUS + (0.385 - REST) * Math.cos(0.1) + 0.274 * Math.sin(0.1), 1e-6)
+  near(at[0], -0.173 * Math.cos(0.1) + (0.308 - REST) * Math.sin(0.1), 1e-6); near(at[1], RADIUS + (0.308 - REST) * Math.cos(0.1) + 0.173 * Math.sin(0.1), 1e-6)
   // the first corner of the tyre, read back from the buffer
   const tyre = file.accessors[file.meshes[0].primitives[0].attributes.POSITION], from = file.bufferViews[tyre.bufferView].byteOffset
   near(bytes.readFloatLE(from), list[0].shape.positions[0])
@@ -333,7 +348,7 @@ test('the wheel is drawn to the figures it stands for: a 3 inch tyre, the engine
   const list = wheelParts(), find = name => list.find(p => p.name === name), top = (name, group) => apply(multiply(pose({ rise: REST })[group], find(name).place), [0, bounds(find(name).shape)[1][1], 0])[1]
   near(bounds(find('tyre').shape)[1][2] * 2, 3 * 0.0254, 1e-3)
   near(top('left pedal', 'shell') - RADIUS, BODY.pedal, 1e-9); near(PEDAL, BODY.pedal - REST, 1e-12)
-  near(top('display', 'shell'), top('top', 'shell') + 0.004, 1e-6); near(DISPLAY[1] + REST, 0.427, 1e-12)
+  near(top('display', 'shell'), top('top', 'shell') + 0.004, 1e-6); near(DISPLAY[1] + REST, 0.38, 1e-12)
   // the drawing's resting height is the average male's: 88 mm less the sag of 110.5 kg on KingSong's spring, 1084.0 N / 44.115 N/mm = 24.6 mm, to the millimetre
   near(REST, 0.063, 1e-12); near(REST, 0.088 - 1084.005 / 44115.3, 5e-4); near(REST, 0.088 - suspended(ridden(MAN).carried).sag, 5e-4)
   // pushed right in, the mudguard still clears the tyre, and every part of the shell is above the road
@@ -342,16 +357,22 @@ test('the wheel is drawn to the figures it stands for: a 3 inch tyre, the engine
     for (const corner of [[low[0], low[1], low[2]], [-low[0], low[1], low[2]]]) assert.ok(apply(multiply(at[p.group], p.place), corner)[1] > 0.05 || p.group === 'wheel', p.name) }
 })
 
-test('the spring is as long as the shock: from its lower end on the fork to its upper end on the shell, whatever the rise', () => {
-  const spring = wheelParts().find(p => p.name === 'spring'), [low, high] = bounds(spring.shape); near(low[1], 0, 2e-3); near(high[1], 1, 2e-3)
+test('the spring lies along the shock: from its lower end on the fork to its upper end on the shell, whatever the rise', () => {
+  const list = wheelParts(), find = name => list.find(p => p.name === name)
+  // the spring and its seats stay between the two ends, which its group sees as 0 and 1
+  for (const p of list.filter(p => p.group === 'spring')) for (const [, y] of corners(p)) assert.ok(y > -1e-6 && y < 1 + 1e-6, p.name)
   for (const rise of [0, 0.03, 0.088]) {
     const at = pose({ rise }), foot = apply(at.spring, [0, 0, 0]), head = apply(at.spring, [0, 1, 0])
-    nearAll(foot, apply(at.fork, [SHOCK.x, SHOCK.low, 0])); nearAll(head, apply(at.shell, [SHOCK.x, SHOCK.high, 0]))
-    near(head[1] - foot[1], SHOCK.high - SHOCK.low + rise)
+    nearAll(foot, apply(at.fork, [SHOCK.x, SHOCK.low, 0])); nearAll(head, apply(at.shell, [SHOCK.top, SHOCK.high, 0]))
+    near(shock(rise).long, Math.hypot(...head.map((v, d) => v - foot[d])), 1e-9)
+    // the spring clears the tyre, also with the suspension pushed right in
+    for (const c of corners(find('spring'))) assert.ok(Math.hypot(...apply(at.spring, c).slice(0, 2).map((v, d) => v - [0, RADIUS][d])) > RADIUS + 0.005, `${rise}`)
   }
   // tilted, it stays between its two ends
-  const tilted = pose({ rise: 0.05, pitch: 0.4, roll: 0.2 }); nearAll(apply(tilted.spring, [0, 1, 0]), apply(tilted.shell, [SHOCK.x, SHOCK.high, 0]))
-  // the rod from the shell still reaches into the shock's body on the fork with the suspension fully out
-  const list = wheelParts(), rod = list.find(p => p.name === 'shock rod'), body = list.find(p => p.name === 'shock body'), out = pose({ rise: 0.088 })
-  assert.ok(apply(multiply(out.shell, rod.place), [0, 0, 0])[1] < apply(multiply(out.fork, body.place), [0, 0.09, 0])[1])
+  const tilted = pose({ rise: 0.05, pitch: 0.4, roll: 0.2 }); nearAll(apply(tilted.spring, [0, 1, 0]), apply(tilted.shell, [SHOCK.top, SHOCK.high, 0]))
+  // the rod from the shell still reaches into the shock's body on the fork with the suspension fully out: their ends pass each other
+  const out = pose({ rise: 0.088 }), rod = apply(multiply(out.shell, find('shock rod').place), [0, 0, 0]), body = apply(multiply(out.fork, find('shock body').place), [0, 0.12, 0])
+  assert.ok(rod[1] < body[1]); // and the rod's end is inside the body, 17 mm thick, not beside it
+  const foot = apply(multiply(out.fork, find('shock body').place), [0, 0, 0]), u = [0, 1].map(d => (body[d] - foot[d]) / 0.12)
+  assert.ok(Math.abs((rod[0] - foot[0]) * u[1] - (rod[1] - foot[1]) * u[0]) < 0.017)
 })
