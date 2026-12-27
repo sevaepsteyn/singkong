@@ -1229,7 +1229,8 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
     - **The owner's word** (2026-12-27): the chargers and the power button are at the front, the lift switch at the back. The pictures do not show the switch plainly:
       its place at the rear edge of the roof, its size and its colour are guessed.
     - **The display is drawn larger than the real one on purpose** (the owner's wish, 2026-12-27), to be read while riding: 12 cm square, over 79 % of the roof's flat part. It is
-      1.9 times as wide as we had it (6.4 cm, a size judged by eye from the product pictures; the real size was not measured), and its 16 × 16 dots stand 7 mm apart, not 3.5.
+      1.9 times as wide as we had it (6.4 cm, a size judged by eye from the product pictures; the real size was not measured), and its 16 × 16 dots stand 7 mm apart, not 3.5. From above it reads well. From the main view's
+      starting place, 4.6 m off and only 13° above the road, it is seen nearly edge-on and the digits cannot be read; the camera has to be higher and nearer.
     - **Guessed:** all colours; how wide the parts inside are; which end of the shock is up; the rear mudguard, which here stays with the axle so that the
       shock clears it; the pedals (53 cm from tip to tip, about 47 in the drawing), left as they were because the riders' feet are placed on them; the
       tail light, which the drawings do not show plainly, so it is still from the product pictures. The USB port is left out.
@@ -1601,7 +1602,8 @@ The simulated physics has no stand as a body: the shell stops at that angle. In 
   the program's restart until it balances again.
 - **How it is checked:** `engine/test/wheel.test.js` (tipping back against the pendulum formula, the sensor at rest),
   `web/test/park.test.js` (the start, parking, refusing while rolling, picking up, switching off at a standstill and while riding, with 2.55), `web/test/riding.test.js` (the keyboard rides: speeding up, stopping, tilt-back, parking and riding again, with 2.37, 2.50, 2.54 and 2.55), `web/test/model.test.js` (the
-  picture and the shadow). Seen in Chrome on 2026-12-26 with 2.55: the start, power and Space, L at a standstill, the wheel on
+  picture and the shadow). Seen in Chrome on 2026-12-27 at 64° with 2.55: switched on, stood up, ridden, parked with the lift switch and with Park, switched off at a
+  standstill. Seen on 2026-12-26, then at 45°, with 2.55: the start, power and Space, L at a standstill, the wheel on
   its stand in both views, picking it up, and L at 3 to 11 km/h, which the program refused; no errors. On a busy computer
   getting ready took over 30 s, not ten.
 

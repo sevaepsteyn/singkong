@@ -4,8 +4,8 @@
 lift switch is at the back. Take the parked angle from 45° to 64° everywhere, draw the switch at the back, and draw the display larger than
 real, over most of the flat top. The new drawing itself is in main.
 
-## Being done now (2026-12-27, 02:45)
-`verify.py --changed` with main at `97eca3f` merged in.
+## Being done now (2026-12-27)
+Nothing in hand: ready to merge. `verify.py --changed` passed with main at `97eca3f` merged in (57 checks); only wording in the docs changed after it.
 
 ## Done
 - `STAND` (64°) in `sim/engine/wheel.js` is the only place that holds the angle; the drawing's stand is where the manual has it.
@@ -16,3 +16,4 @@ real, over most of the flat top. The new drawing itself is in main.
 
 ## Open
 - `crash-physics` has its own copy of the "gone over" rule in `wheel.js` (`#down`): a loose wheel must get past `ground` (45°) on its way back to the stand.
+- The enlarged display cannot be read from the main view's starting camera: it lies flat and is seen from 13° above.
