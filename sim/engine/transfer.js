@@ -13,6 +13,10 @@ const TCIF = 2, HTIF = 4
 
 export class Transfers extends Part {
   enabled = null                 // called with a channel's number when the program switches it on
+  // For a part that works ahead of the clock on a channel's copies (feed.js): before() is called ahead of every use of a
+  // register here, so that the part can bring the channel up to date, and changed() after every write
+  before = null
+  changed = null
   #channels
   #flags = 0
 
@@ -44,7 +48,18 @@ export class Transfers extends Part {
     return true
   }
 
+  // Channel n (from 1) as it stands, to look at and not to change: control, count (copies left), whole (the count written),
+  // register, memory, done (copies made in this round)
+  channel(n) { return this.#channels[n - 1] }
+
+  // How many copies channel n can make from now on with nothing to tell: no flag, no interrupt, no going round
+  quiet(n) { const c = this.#channels[n - 1], half = c.whole >> 1; return c.control & EN ? (c.count > half ? c.count - half : c.count) - 1 : 0 }
+
+  // Count this many copies of channel n as made, no more than quiet(n): the caller has moved the values itself
+  skip(n, copies) { const c = this.#channels[n - 1]; c.done += copies; c.count -= copies }
+
   get(offset) {
+    if (this.before !== null) this.before()
     if (offset === 0) {                                      // the flags, with "any" for each channel that has one set
       let flags = this.#flags
       for (let n = 0; n < this.#channels.length; n++) if (flags >>> 4 * n & 0xE) flags |= 1 << 4 * n
@@ -56,6 +71,11 @@ export class Transfers extends Part {
   }
 
   set(offset, value, mask) {
+    if (this.before === null) return this.#write(offset, value, mask)
+    this.before(); this.#write(offset, value, mask); this.changed?.()
+  }
+
+  #write(offset, value, mask) {
     if (offset === IFCR) {                                   // a 1 clears that flag; "any" clears all of its channel
       for (let n = 0; n < this.#channels.length; n++) if (value >>> 4 * n & 1) value |= 0xE << 4 * n
       this.#flags &= ~value

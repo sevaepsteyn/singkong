@@ -13,7 +13,7 @@
 // code in flash that has been run a few times is turned into JavaScript functions, each for a run of instructions
 // (translate.js), and those are called instead. Both ways give the same result; `translating = false` leaves only step().
 
-import { translate } from './translate.js'
+import { translate, FENCE } from './translate.js'
 
 const FLASH = 0x08000000, FLASH_SIZE = 0x80000, RAM = 0x20000000, RAM_SIZE = 0x20000
 const HALVES = FLASH_SIZE >> 1                       // places in flash where an instruction can start
@@ -46,6 +46,11 @@ export class Core {
   flashGuard = null              // if set, every write to flash by the program goes to flashGuard(address, size, value) instead
   watch = null                   // told when a handler starts and ends: watch.entered(number) and watch.returned(number)
   wait = null                    // if set, called at a "wait for interrupt" instruction: the machine may put the processor to sleep
+  // A fence over RAM, for a part that works ahead of the clock on what it will read from RAM (feed.js): one byte for each
+  // 64 bytes of RAM, not 0 where a write must first be told to fenced(). Every write to RAM is looked at, the translated
+  // ones too. It must be set before the program runs, and the array must stay the same one. null: no fence, as on the controller
+  fence = null
+  fenced = null
   masked = null                  // asked when the program has changed an interrupt mask: true if run() must stop for it. Not set: it must
   #marked = -1                   // address marked by an exclusive load, or -1: an exclusive store works only on a marked address
   translating = true             // run() may use translated functions; false makes it use step() only
@@ -117,7 +122,7 @@ export class Core {
 
   write8(a, v) {
     a >>>= 0
-    let o = (a - RAM) >>> 0; if (o < RAM_SIZE) return this.ram.setUint8(o, v)
+    let o = (a - RAM) >>> 0; if (o < RAM_SIZE) { if (this.fence !== null && this.fence[o >>> FENCE] !== 0) this.fenced(); return this.ram.setUint8(o, v) }
     o = (a - FLASH) >>> 0
     if (o < FLASH_SIZE) { if (this.flashGuard) return this.flashGuard(a, 1, v & 0xFF); this.flash.setUint8(o, v); return this.#changed(o, o) }
     this.bus.write(a, 1, v & 0xFF)
@@ -125,7 +130,7 @@ export class Core {
 
   write16(a, v) {
     a >>>= 0
-    let o = (a - RAM) >>> 0; if (o < RAM_SIZE - 1) return this.ram.setUint16(o, v, true)
+    let o = (a - RAM) >>> 0; if (o < RAM_SIZE - 1) { if (this.fence !== null && (this.fence[o >>> FENCE] | this.fence[(o + 1) >>> FENCE]) !== 0) this.fenced(); return this.ram.setUint16(o, v, true) }
     o = (a - FLASH) >>> 0
     if (o < FLASH_SIZE - 1) { if (this.flashGuard) return this.flashGuard(a, 2, v & 0xFFFF); this.flash.setUint16(o, v, true); return this.#changed(o, o + 1) }
     this.bus.write(a, 2, v & 0xFFFF)
@@ -133,7 +138,7 @@ export class Core {
 
   write32(a, v) {
     a >>>= 0
-    let o = (a - RAM) >>> 0; if (o < RAM_SIZE - 3) return this.ram.setUint32(o, v, true)
+    let o = (a - RAM) >>> 0; if (o < RAM_SIZE - 3) { if (this.fence !== null && (this.fence[o >>> FENCE] | this.fence[(o + 3) >>> FENCE]) !== 0) this.fenced(); return this.ram.setUint32(o, v, true) }
     o = (a - FLASH) >>> 0
     if (o < FLASH_SIZE - 3) { if (this.flashGuard) return this.flashGuard(a, 4, v >>> 0); this.flash.setUint32(o, v, true); return this.#changed(o, o + 3) }
     this.bus.write(a, 4, v >>> 0)
@@ -362,7 +367,7 @@ export class Core {
     const heat = this.#heat[place]
     if (heat === NEVER) return false
     if (heat + 1 < this.hot) { this.#heat[place] = heat + 1; return false }
-    const found = translate(this.flash, FLASH + place * 2), built = found && build(found.source)
+    const found = translate(this.flash, FLASH + place * 2, undefined, this.fence !== null), built = found && build(found.source)
     this.#covered[place >>> 7] = 1; this.#covered[(place * 2 + 3) >>> 8] = 1
     if (!built) { this.#heat[place] = NEVER; return false }
     for (const address of found.used) { this.#covered[(address - FLASH) >>> 8] = 1; this.#covered[(address - FLASH + 3) >>> 8] = 1 }

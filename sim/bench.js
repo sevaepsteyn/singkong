@@ -17,8 +17,9 @@ const wall = () => performance.now() / 1000
 
 // Make a new chip from a controller file, switch it on and ride for this many seconds. Returns the times and the end state.
 // now: gives the time in seconds; the wall clock unless another is given, such as the processor time this program used.
-// shows: a display file. With it KingSong's display program runs too, on its own chip in a rig, in place of our display model
-export function bench(image, seconds = 20, now = wall, shows = null) {
+// shows: a display file. With it KingSong's display program runs too, on its own chip in a rig, in place of our display model.
+// options: for that chip, as displaychip.js takes them: { quick: false } gives its strip timers an event for each period
+export function bench(image, seconds = 20, now = wall, shows = null, options = undefined) {
   // Time one call
   const timed = run => { const began = now(); run(); return now() - began }
 
@@ -28,7 +29,7 @@ export function bench(image, seconds = 20, now = wall, shows = null) {
 
   // Power-on with the display, the packs, the motor, the wheel and the suspension
   const board = new Board(made.flash), wheel = new Wheel(RIDDEN), suspension = new Suspension(SPRUNG), road = ROADS.smooth
-  const rig = shows ? new Rig() : null, real = rig && (rig.add(board.machine), attach(rig, board, shows))
+  const rig = shows ? new Rig() : null, real = rig && (rig.add(board.machine), attach(rig, board, shows, options))
   if (!real) show(board, new Display({}))
   const run = time => { if (rig) rig.run(time); else board.run(time) }
   for (const line of [3, 4]) plug(board, line, new Pack({}))

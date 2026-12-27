@@ -22,6 +22,7 @@ import { Clocks } from './clocks.js'
 import { Screen, StripDecoder } from './leds.js'
 import { SpiWire } from './rig.js'
 import { Display } from './display.js'
+import { feeds } from './feed.js'
 
 export const BASE = 0x8004000                        // where the display program sits in the chip
 export const HZ = 64_000_000                         // processor cycles a second, as the program sets the clocks
@@ -38,7 +39,9 @@ export const PLAIN = [[0x40006C00, 0x400], [0x40007000, 0x400], [0x40010000, 0x4
 // converter input n, from 0 to 1: the microphone's is input 3, and rests at half (made up).
 // machine.screen is the screen's four LED drivers; machine.strips the four light strips, as the wire sees them.
 // machine.supply() tells whether the program has switched the screen's and strips' supply on.
-export function display(image) {
+// quick: the strip timers work ahead of the clock (feed.js), which changes no result; false keeps them to one clock event
+// for each period, to compare with. machine.feeds is those feeds, or null.
+export function display(image, { quick = true } = {}) {
   const machine = new Machine({ hz: HZ }), { bus, clock, system } = machine
   const registers = machine.registers = new Registers()
   registers.machine = machine
@@ -73,7 +76,10 @@ export function display(image) {
   // strips 2 to 4 on timer 1's second to fourth. A strip sees one pulse for each period of its timer
   const screen = machine.screen = new Screen(), ports = { A: pinsA, B: pinsB }
   for (const [port, pin] of Screen.pins()) ports[port].watch(pin, level => screen.pin(port, pin, level))
-  const strips = machine.strips = [0, 1, 2, 3].map(() => new StripDecoder())
+  const strips = [0, 1, 2, 3].map(() => new StripDecoder())
+  machine.feeds = quick ? feeds(machine, transfers, [[timer1, 2], [timer3, 6]]) : null
+  // The strips as they stand at the clock's time: a timer that works ahead is first brought up to it
+  Object.defineProperty(machine, 'strips', { get() { timer1.catchUp(clock.now); timer3.catchUp(clock.now); return strips } })
   const feed = (timer, outputs) => {
     timer.updated = () => {
       const counts = timer.get(0x2C) + 1, ns = (timer.get(0x28) + 1) * 1e9 / HZ
@@ -103,8 +109,8 @@ export function connect(rig, board, machine) {
 //   picture()       { supply, rows, strips }: whether the program holds the supply pin on; the 16 rows of 16 dots the LED
 //                   drivers show; the four strips' LEDs, 3 bytes each in the order green, red, blue. With the supply off
 //                   everything is dark: that the pin switches the supply of the screen and the strips is likely, not known
-export function attach(rig, board, image) {
-  const machine = rig.add(display(image)), wire = connect(rig, board, machine), heard = new Display()
+export function attach(rig, board, image, options) {
+  const machine = rig.add(display(image, options)), wire = connect(rig, board, machine), heard = new Display()
   wire.select = level => heard.select(level)
   wire.watch = out => { heard.exchange(out) }
   return {

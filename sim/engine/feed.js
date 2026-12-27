@@ -1,0 +1,101 @@
+// Speed: lets a timer whose every period takes its next compare values from memory, through a transfer channel, work ahead
+// of the clock (timer.js, "Speed"). KingSong's display drives its light strips so: 719,000 periods a second on each of two
+// timers, each period one or three bytes from a buffer in RAM.
+//
+// The timer asks ahead() how many periods it may leave for later. The answer is as many as pass before the channel has
+// anything to say that cannot wait (the end of its round, or the half-way interrupt), and no more than `window`. For those
+// periods the bytes the channel will read are fenced in the processor's RAM (core.js): a write there, by the program or by
+// another transfer, first makes the timer work out every period up to that moment, so each period reads what it would
+// have read. A use of the channel's own registers does the same, and a write to them makes the timer ask again.
+// Not covered, and then the answer is 0 and the timer keeps to one event a period: a channel that copies from the register
+// to memory or steps through registers, a buffer outside RAM, and transfers that could reach anything but the timer's
+// compare values 2 to 4.
+// One case is decided here and not by the order of events: if another part's transfer writes into the buffer in the very
+// cycle of a period, the period reads first. No program of KingSong's does that.
+
+import { FENCE } from './translate.js'
+
+const RAM = 0x20000000
+const EN = 1, HTIE = 4, DIR = 0x10, PINC = 0x40, MINC = 0x80
+const IDLE = 4096                                    // periods to leave for later while the channel copies nothing
+
+export class Feed {
+  #marked = null                 // the pieces of the fence that are ours now: [first, last], or null
+  // For plain(): what ahead() found. each: copies in a period, 0 if plain() cannot serve. offset: the timer register they
+  // are written to. mask: the bits of it one copy writes. at: where in `bytes` (the processor's RAM) the next copy is read
+  each = 0; offset = 0; mask = 0; at = 0
+
+  // timer: the timer. transfers, channel: the transfer controller and the number of the channel the timer's requests go to.
+  // fence: the processor's fence over RAM, one count for each piece. bytes: that RAM. window: the most periods to leave for later
+  constructor({ timer, transfers, channel, fence, bytes, window = 64 }) {
+    this.timer = timer; this.transfers = transfers; this.channel = channel; this.fence = fence; this.window = window
+    this.bytes = bytes
+    timer.coast = this
+  }
+
+  // How many periods of the timer, from its next on, may be worked out late? The bytes they will read are fenced
+  ahead(timer) {
+    this.clear(); this.each = 0
+    const c = this.transfers.channel(this.channel), control = c.control
+    if (!(control & EN) || c.count === 0) return IDLE         // nothing is copied, whatever the timer asks
+    const offset = c.register - timer.base
+    if (!(control & DIR) || control & PINC || c.register & 3 || offset < 0 || offset >= 0x400) return 0
+    const each = timer.burst(offset)
+    if (each === 0) return 0
+    const half = c.whole >> 1
+    let periods = Math.min(this.window, Math.ceil(c.count / each))
+    if (control & HTIE && c.count > half) periods = Math.min(periods, Math.ceil((c.count - half) / each))
+    if (periods < 2) return periods
+    // The bytes those periods read; all of the buffer if the last of them goes round to its start
+    const far = 1 << (control >> 10 & 3), copies = periods * each
+    let first = c.memory, end = c.memory + far
+    if (control & MINC) {
+      if (copies > c.count) end = c.memory + c.whole * far
+      else { first = c.memory + c.done * far; end = first + copies * far }
+    }
+    if (first < RAM || end > RAM + (this.fence.length << FENCE)) return 0
+    // A write of up to four bytes that starts just before a piece reaches into it
+    this.#marked = [Math.max(0, first - RAM - 3) >>> FENCE, (end - 1 - RAM) >>> FENCE]
+    for (let i = this.#marked[0]; i <= this.#marked[1]; i++) this.fence[i]++
+    // plain() serves the usual kind: single bytes, one after the other
+    if (control & MINC && far === 1) { this.each = each; this.offset = offset; this.mask = (control >> 8 & 3) === 2 ? 0xFFFFFFFF : (1 << (8 << (control >> 8 & 3))) - 1 }
+    return periods
+  }
+
+  // Of the next `periods` periods the timer left for later, how many from the first on are plain: their copies only move a
+  // byte each and count? Those copies are counted as made here; the timer takes the bytes itself, from bytes[at] on
+  plain(periods) {
+    if (this.each === 0) return 0
+    const run = Math.min(periods, Math.floor(this.transfers.quiet(this.channel) / this.each))
+    if (run < 1) return 0
+    const c = this.transfers.channel(this.channel)
+    this.at = c.memory - RAM + c.done
+    this.transfers.skip(this.channel, run * this.each)
+    return run
+  }
+
+  // Take our pieces of the fence away
+  clear() {
+    if (this.#marked === null) return
+    for (let i = this.#marked[0]; i <= this.#marked[1]; i++) this.fence[i]--
+    this.#marked = null
+  }
+}
+
+// Join feeds to their machine: its processor's fence, and the transfer controller's hooks. Returns the feeds, with
+// `hits`, the number of writes that met the fence, on the array
+export function feeds(machine, transfers, wiring, window) {
+  const core = machine.core, clock = machine.clock
+  const fence = core.fence = new Uint8Array(core.ram.byteLength >>> FENCE)
+  const all = wiring.map(([timer, channel]) => new Feed({ timer, transfers, channel, fence, bytes: new Uint8Array(core.ram.buffer), window }))
+  all.hits = 0
+  // A write to fenced RAM: by an instruction, which began at the time worked out here, or by a transfer, at the clock's time
+  core.fenced = () => {
+    const time = Math.max(clock.now, machine.start + (core.steps - 1) * machine.cycles)
+    all.hits++
+    for (const feed of all) feed.timer.catchUp(time)
+  }
+  transfers.before = () => { for (const feed of all) feed.timer.catchUp(clock.now) }
+  transfers.changed = () => { for (const feed of all) feed.timer.recoast() }
+  return all
+}
