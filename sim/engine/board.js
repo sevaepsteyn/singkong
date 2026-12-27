@@ -26,26 +26,25 @@ export class Board {
   // the button while it is pressed, a charger while one is plugged in, and pin A12 while the program holds it high. The program
   // sets A12 half a second after the button is pressed and lets go of it at the end of switching off, with the motor off and the flash
   // written. That the power goes when none of the three is left is likely, not known: no board was looked at. When it goes the
-  // chip stops at once (machine.cut), and the boards fed with it (follows). To switch on again, make a new Board from flash().
+  // chip runs on for a moment (RESERVE) and stops (machine.cut), and so do the boards fed with it (follows). To switch on again, make a new Board from flash().
   // A board that is made and run without any of the three is taken to have its power from elsewhere, as on a bench,
   // until the first of them comes
-  #pressed = false; #plugged = false; #fed = false; #running = false       // running: on the capacitors' reserve, until RESERVE is over
+  #pressed = false; #plugged = false; #fed = false
+  #ending = null                                     // the end of the capacitors' reserve, while the chip runs on it
   follows = []                                       // other machines that lose their power together with this one
 
-  // Look whether the power is gone now
-  // The chip does not stop the instant the last of the three goes: the supply's capacitors are taken to carry it for
-  // RESERVE (made up: 20 ms; no board was measured). That matters for a long press from off: the program lets go of A12
-  // about 1.5 s after it took it (2.55; 2.9 s in 2.40), while the button is still held, and takes it again within 10 ms of
-  // the button's release. Without the reserve the wheel would come on and go off again
+  // Look whether the last of the three has gone, or one of them has come back.
+  // The chip does not stop the instant the last of them goes: the supply's capacitors are taken to carry it for RESERVE
+  // (made up: 20 ms; no board was measured). That matters for a long press from off: the program lets go of A12 while the button
+  // is still held (2.1 s after the press in 2.55, between 3 and 5 s in 2.37 to 2.44) and takes it again 12 ms after the button's
+  // release (run in all 20 versions). Without the reserve the wheel would come on and go off again
   #supply() {
-    if (!this.#fed || this.machine.off || this.#pressed || this.#plugged || this.powered || this.#running) return
-    this.#running = true
-    this.machine.clock.after(RESERVE, () => {
-      this.#running = false
-      if (this.machine.off || this.#pressed || this.#plugged || this.powered) return
-      this.machine.cut()
-      for (const machine of this.follows) machine.cut()
-    }, true)
+    if (!this.#fed || this.machine.off) return
+    const { clock } = this.machine
+    if (this.#pressed || this.#plugged || this.powered) {
+      if (this.#ending) clock.cancel(this.#ending)     // it has power again, and the capacitors are full
+      this.#ending = null
+    } else this.#ending ??= clock.after(RESERVE, () => { this.machine.cut(); for (const machine of this.follows) machine.cut() }, true)
   }
 
   // Has the chip lost its power?

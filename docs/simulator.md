@@ -375,14 +375,14 @@ under [Switching on](controller/reference.md#switching-on).
 power hangs on it is likely, not known: no board was looked at.
 
 - **What gives the controller power:** the power button while it is pressed, pin PA12 while the program holds it high, and
-  a charger while one is plugged in. When the last of the three goes, the power goes.
+  a charger while one is plugged in. When the last of the three goes, the power goes, a moment later: see the reserve below.
 - **What the programs do:** with the button pressed, PA12 goes high 0.55 s after power-on. Switched off with the button, held for 3 s,
   the program lets go of PA12 2.5 s after the button. By then the motor is off and nothing is being written to flash. Left
   with its power for 3 s more, the program writes nothing, does not drive the motor and does not hold PA12 again. So stopping there loses nothing.
 - **The supply's reserve:** the chip runs on for 20 ms after the last of the three goes, as if on the supply's capacitors, and stops only
   if none has come back by then. The 20 ms is made up; no board was measured. It is needed for a long press from off: the program
-  takes PA12 at 0.55 s, lets go of it while the button is still held (2.1 s after the press in 2.55, 3.45 s in 2.40) and takes it again within 10 ms
-  of the button's release (run with 2.55, 2.40 and 2.37: `sim/engine/test/power.test.js`). Without the reserve a press of three seconds
+  takes PA12 at 0.55 s, lets go of it while the button is still held (2.1 s after the press in 2.55, 3.45 s in 2.40) and takes it again 12 ms
+  after the button's release (run in all 20 versions, 11.7 to 11.9 ms; `sim/engine/test/power.test.js` repeats 2.55). Power that comes back fills the reserve again. Without the reserve a press of three seconds
   switched the wheel on and off again: seen on the page on 2026-12-27. What a real wheel does on a long press was not tried.
 - **A short tap does nothing:** a press shorter than about 0.55 s ends before PA12 is high, so the chip loses its power and the wheel stays off.
   The owner says a real S16 Pro does the same: a short tap of the power button does nothing (the owner's word, 2026-12-27; no figure for how short).
