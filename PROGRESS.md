@@ -13,8 +13,8 @@ not part of this: only the simulator and the tools.
 No fault is repaired here: the owner decides which to repair. Each model already holds its repair (`Fix = TRUE`), and
 TLC finds no fault with it.
 
-## State (2026-12-27 00:00)
-Being done now: the last checks of the touched files, then nothing. The work is finished unless the owner wants the repairs.
+## State (2026-12-27 00:15)
+Being done now: nothing. The work is finished unless the owner wants the repairs. Verify was stopped at the owner's word.
 
 ## Found
 Seven faults in our own code, in [docs/state-machines.md](docs/state-machines.md): the ride's loop is not started
@@ -30,6 +30,11 @@ Two more by reading only (the music-light box; `waiting` after a failed `begin()
 - Models of the machines that were only read: the phone link, the line's queue, kept chips, pop-out windows.
 
 ## Not checked
+- **`sim/web/test/stand.test.js` failed** in the one run through `verify.py` (11.2 minutes, the computer busy at its start):
+  at least its last test, '"Stand it up" pressed while the wheel is up', ran into its 180 s limit. Not looked into, as the
+  owner said to skip verify: it may be the load, the test as it is on main, or this branch's change to `test/host.js`
+  (which should do nothing without `breakable`). Run it on main and here before a merge. In the same run "TLA+ models",
+  "3D view, swap" and "3D view, found" passed.
 - Faults 6 and 7 in a real run of `verify.py`; fault 3 with real key presses; the music-light box.
 - `verify.py --changed` was not run: by the loosened rules that is for whoever merges.
 
