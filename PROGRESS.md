@@ -32,8 +32,38 @@ All six steps are done and committed. Nothing is pushed or merged.
 | F | Documents | Done: `docs/simulator.md` ("Wheel and rider", "Recordings and the 3D view", "Future", "Not known"), `docs/sources.md` [54] to [56], README, `docs/tools.md` |
 
 ## Being done now
-**2026-12-26 15:38** Nothing. Main (`08ec0fa`, with `web-performance` and `sim-performance`) is merged in, the full verify
-passed, and the branch is ready for the coordinator to merge into main.
+**2026-12-26 18:30** The owner answered the three rider questions. Work: **the wheel weighs 33 kg, not 30, and the test
+rides carry the default rider.** Main (`8f7ac26`) is merged in at `3d640b5`. Right now: the ride jobs are being run on all
+20 versions with the old values, to have something to compare the new results with. No value is changed yet.
+
+### The owner's words (2026-12-26)
+- "bring the tests' rider into line with the new riders"
+- "change the wheel's own weight from 30 kg to 33 kg"
+- "keep the US average as the 'average woman'": nothing to change; written where the choice is described.
+
+### Plan
+1. Record what the ride jobs return on the 20 versions with the old values (a script outside the repository).
+2. Test first: `rider.test.js` asks for a 25 kg shell, and for `RIDDEN` and `SPRUNG` to be what `ridden()` makes of the
+   default rider. See it fail.
+3. `sim/engine/rider.js` holds the wheel's own values and takes nothing from `wheel.js`; `RIDDEN` in `wheel.js` and
+   `SPRUNG.mass` in `suspension.js` are worked out from it. 33 kg = 8 kg turning (kept) + 25 kg shell (was 22).
+4. Record the same jobs again and compare, version by version. For each test whose numbers change: is the behaviour the
+   same, or did it move? **If a version rides badly with the new values, stop and report; do not tune.**
+5. Run each test file that rides, one at a time; change expected values only after looking at them.
+6. The drawing's resting height (`REST` in `sim/web/model.js`) for the new sag; rebuild the model file; the page's tests.
+7. Documents: the table in `docs/simulator.md`, every finding that gives a number from a ride and repeats of it.
+8. `verify.py --changed`, then the whole `verify.py`.
+
+### What depends on `RIDDEN` and `SPRUNG`
+| What | Where |
+|---|---|
+| The values | `sim/engine/wheel.js` (`RIDDEN`), `sim/engine/suspension.js` (`SPRUNG`), `sim/engine/rider.js` (`BODY` spreads `RIDDEN`) |
+| Ride jobs, all `new Wheel(RIDDEN)` | `sim/engine/test/jobs.js`: `ridden`, `tiltback`, `turned`, `equipped`, `limited`, `translated`, `bothWays` |
+| Tests that use those jobs | `ride`, `findings`, `limits`, `turning`, `shown`, `translate`, `rider` in `sim/engine/test/` |
+| Other programs | `sim/bench.js`, `sim/record.mjs` (rides in `sim/web/rides/`), `sim/bluetooth/live.mjs`, `sim/bluetooth/record.mjs` (`recording.json`, `test/bridge.test.js`) |
+| The page | `sim/web/worker.js`, `sim/web/app.js`, `sim/web/test/counters.test.js`, `sim/web/model.js` (`REST`), the model file |
+| Documents | `docs/simulator.md` ("Wheel and rider", "Made up", "Speed of a ride"), `docs/controller/reference.md` ("What simulated rides showed"), README |
+| Python | No copy found |
 
 ## Done since the six steps
 - **2026-12-26 14:49: the riders changed.** Default: man, 6 ft 1 in, 195 lb (88.5 kg, 1.854 m). Second: average woman, 20–29
