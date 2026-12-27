@@ -1,6 +1,6 @@
-// 2.55 carries the average female along the dirt road, over one whole series and into the next, at a steady 15 km/h: this is the run that the
-// series' sizes come from. "Too big" is the first size at which the suspension, on KingSong's published figures, runs into its
-// bottom stop. The series must end one size past the first that does it. Takes about a minute; run it through verify.py.
+// 2.55 carries the average female off a kerb, and along the dirt road over one whole series, at a steady 15 km/h: the run that the
+// series' sizes come from. "Too big" is the first size whose landing bends the rider's knees right through, and throws the rider off.
+// The series must end one size past the first that does it. Takes about a minute; run it through verify.py.
 // Run: .venv/bin/python tools/verify.py dirtride
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -16,27 +16,52 @@ import { ridden, RIDERS } from '../rider.js'
 import { Display, connect as show } from '../display.js'
 import { Pack, connect as plug } from '../pack.js'
 
-const file = files.findLast(f => f.includes('_v255')), KMH = 15
+const file = files.findLast(f => f.includes('_v255')), KMH = 15, more = { skip: !file && 'needs the controller file of 2.55' }
+let flash = null
 
-test('one series at 15 km/h: the wheel leaves the ground at each, stays up, and first reaches the stop one size before the last', { skip: !file && 'needs the controller file of 2.55' }, t => {
-  const board = new Board(factory(image(file)).flash), rider = ridden(RIDERS[0]), wheel = new Wheel(rider.wheel), suspension = suspended(rider.carried)
+// The wheel on 2.55, balancing with the average female, on this ground at x
+function ready(ground, x = 0) {
+  flash ??= factory(image(file)).flash
+  const board = new Board(flash), rider = ridden(RIDERS[0]), wheel = new Wheel(rider.wheel), suspension = suspended(rider.carried)
   show(board, new Display({})); for (const line of [3, 4]) plug(board, line, new Pack({}))
   new Drive(board, { motor: new Motor(S16.motor), battery: new Battery(S16.battery), load: wheel })
-  suspension.settle(); wheel.place = [0, DIRT.middle]; const dirt = wheel.terrain = new Dirt(suspension, track)
+  suspension.settle(); wheel.place = [x, DIRT.middle]; const dirt = wheel.terrain = new Dirt(suspension, ground); dirt.rider = RIDERS[0]
   wheel.held = true; board.button(true); board.run(1.5); board.button(false); board.run(2.5); wheel.held = false
-  // a simple rider: leans towards 15 km/h, 7 degrees at most
-  const met = []; let trim = 0, tilted = 0
-  for (let k = 0; k < 90 * 50 && met.length < SERIES.length + 1; k++) {
-    const short = KMH / 3.6 - wheel.velocity
-    trim = Math.max(-0.1, Math.min(0.1, trim + short * 0.0002)); wheel.lean = Math.max(-0.12, Math.min(0.12, short * 0.05 + trim))
-    board.run(0.02); assert.ok(!wheel.fallen, `down at ${wheel.place[0].toFixed(1)} m`)
-    tilted = Math.max(tilted, Math.abs(wheel.pitch))
+  let trim = 0
+  // 20 ms with a simple rider: leans towards 15 km/h, 7 degrees at most
+  const ride = () => { const short = KMH / 3.6 - wheel.velocity; trim = Math.max(-0.1, Math.min(0.1, trim + short * 0.0002)); wheel.lean = Math.max(-0.12, Math.min(0.12, short * 0.05 + trim)); board.run(0.02) }
+  return { board, wheel, suspension, dirt, ride }
+}
+
+test('off a kerb of 12 cm at 15 km/h: 0.14 s in the air, the wheel hardly changes its speed and the pedals stay level', more, t => {
+  // by hand: the wheel hangs 22.2 mm x 99.9 / 107.9 = 20.6 mm lower at once, and falls the other 99.4 mm in sqrt(2 x 0.0994 / 9.81) = 0.142 s.
+  // (the knees straighten too, which takes the wheel down a little sooner: up to 48.8 mm x 74.9 / 107.9 = 33.9 mm less to fall, 0.115 s)
+  // Gravity turns nothing in the air. Riding level the motor gives at most what the air and the tyre take at 4.2 m/s, (10.6 + 6.6) N x 0.229 m = 3.9 N m:
+  // on a free wheel of 0.2 kg m^2 that is 3.9 / 0.2 x 0.142 = 2.8 rad/s, 2.3 km/h
+  // The edge is rounded as the wheel rolls over it: down a circle of its own radius
+  let edge = Infinity; const R = S16.radius, deep = 0.12, end = Math.sqrt(R * R - (R - deep) ** 2)
+  const { board, wheel, dirt, ride } = ready({ on: () => true, over: () => null, ground: x => { const d = x - edge; return d <= 0 ? [0, 0, 0] : d >= end ? [-deep, 0, 0] : [Math.sqrt(R * R - d * d) - R, -d / Math.sqrt(R * R - d * d), 0] } })
+  for (let k = 0; k < 14 * 50; k++) ride()
+  const speed = wheel.velocity, level = wheel.pitch; edge = wheel.place[0] + 0.1
+  let flown = 0, spun = 0, tilted = 0
+  for (let k = 0; k < 1000; k++) { board.run(0.001); flown = Math.max(flown, dirt.air); if (dirt.air) spun = Math.max(spun, Math.abs(wheel.spun * R - speed)); tilted = Math.max(tilted, Math.abs(wheel.pitch - level)) }
+  t.diagnostic(`${flown.toFixed(3)} s in the air, spin changed by ${(spun * 3.6).toFixed(2)} km/h, pedals by ${(tilted * 180 / Math.PI).toFixed(2)} degrees`)
+  assert.ok(!wheel.fallen && flown > 0.113 && flown < 0.144, `${flown} s`); assert.ok(spun * 3.6 < 2.3, `${spun * 3.6} km/h`); assert.ok(tilted < Math.PI / 180, `${tilted} rad`)
+})
+
+test('one series at 15 km/h: the wheel leaves the ground at each, and the first size that throws the rider off is the one before the last', more, t => {
+  const met = []; let { wheel, dirt, ride } = ready(track)
+  for (let k = 0; k < 180 * 50 && met.length < SERIES.length + 1; k++) {
+    ride()
     if (dirt.last && dirt.last !== met.at(-1)) met.push(dirt.last)
+    if (wheel.fallen) { met.at(-1).tipped = !met.at(-1).thrown; ({ wheel, dirt, ride } = ready(track, wheel.place[0] + 1)) }          // on again behind it
   }
-  for (const o of met) t.diagnostic(`${o.kind} ${(o.size * 100).toFixed(0)} cm at ${o.kmh.toFixed(1)} km/h: ${o.air.toFixed(2)} s and ${o.far.toFixed(2)} m in the air, down at ${o.down.toFixed(2)} m/s, ${(o.used * 1000).toFixed(0)} mm used, ${o.hits} hits`)
+  for (const o of met) t.diagnostic(`${o.kind} ${(o.size * 100).toFixed(0)} cm at ${o.kmh.toFixed(1)} km/h: ${o.air.toFixed(2)} s and ${o.far.toFixed(2)} m in the air, down at ${o.down.toFixed(2)} m/s, ${(o.used * 1000).toFixed(0)} mm used, knees ${(o.knees * 1000).toFixed(0)} mm, ${o.hits} hits${o.thrown ? ', THROWN OFF' : o.tipped ? ', TIPPED OVER' : ''}`)
   assert.deepEqual(met.map(o => [o.kind, o.size]), [...SERIES, SERIES[0]].map(o => [o.kind, o.size]))          // and then from the smallest again
-  assert.ok(met.every(o => Math.abs(o.kmh - KMH) < 2.1) && tilted < 0.3, `tilted ${tilted}`)
-  const series = met.slice(0, SERIES.length), hard = SIZES.filter(size => series.some(o => o.size === size && o.hits))
-  assert.deepEqual(hard, SIZES.slice(-2))                                                                       // too big, and one size past it
-  assert.ok(series.every(o => o.air > 0.1 && o.air < 0.4)); assert.ok(series.at(-1).used === 0.088 && series.at(-1).hits === 1)
+  assert.ok(met.every(o => Math.abs(o.kmh - KMH) < 4))                                                        // it comes faster after a new start
+  const series = met.slice(0, SERIES.length)
+  // too big, and one size past it. On the last one the wheel may also tip over before it lands
+  for (const kind of ['bump', 'jump']) assert.deepEqual(series.filter(o => o.kind === kind && (o.thrown || o.tipped)).map(o => o.size), SIZES.slice(-2), kind)
+  assert.ok(series.filter(o => o.size === SIZES.at(-2)).every(o => o.thrown))
+  assert.ok(series.every(o => o.tipped || o.air > 0.1 && o.air < 0.7))
 })

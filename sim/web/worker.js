@@ -84,7 +84,7 @@ const state = () => ({ x: wheel.place[0], z: wheel.place[1], heading: wheel.head
   spin: wheel.position / wheel.radius, kmh: wheel.velocity * 3.6, torque: drive.torque, amps: drive.current, volts: asleep ? battery.volts(0) : drive.volts,
   driven: timer.drives(1) && timer.drives(2) && timer.drives(3), fallen: wheel.fallen, parked: wheel.parked, aboard, held: wheel.held, time: ridden, cost,
   powered: board.powered, shown: board.powered ? display.status : null, real: real && board.powered ? real.picture() : null, headlight: board.powered ? board.headlight : 0, beeps,
-  ground: dirt.air ? suspension.bottom : height(...wheel.place, road), air: dirt.air, obstacle: dirt.last, rise: suspension.rise, used: suspension.used, hits: suspension.hits,
+  ground: dirt.air ? suspension.bottom : height(...wheel.place, road), air: dirt.air, obstacle: dirt.last, knees: suspension.knees ? suspension.knees.bent - suspension.knees.stance : 0, rise: suspension.rise, used: suspension.used, hits: suspension.hits,
   plugged: charger.plugged, charging: drive.charging, stopped: !board.charging, fault, level: battery.charge })
 
 // Power-on: a board with this flash, the display and a pack on each battery line, the motor between it and the wheel,
@@ -191,7 +191,7 @@ const run = seconds => { if (asleep) still(seconds); else if (rig) rig.run(secon
 // 20 ms of the wheel's time: the chip and the wheel, then the suspension over the road covered in that time
 function step() {
   const began = performance.now(), from = wheel.place
-  dirt.time = 0; run(0.02); ridden += 0.02
+  dirt.time = 0; dirt.rider = aboard ? who : null; run(0.02); ridden += 0.02
   // the two packs report the battery model: its voltage, half of its current each, and its level
   for (const line of [3, 4]) packs[line].reads(drive.volts, (drive.current - drive.charging) / 2, battery.charge)
   // The program asked for a restart of its chip, as it does for the level calibration, and then switches off. That calibration must not
@@ -244,6 +244,7 @@ function ride() {
       : wheel.held && picked && lift ? 'The wheel is upright. Let go of the lift switch, and it balances.'
       : wheel.held && picked ? 'Standing the wheel up…'
       : refused ? 'The lift switch is held, but the program keeps driving: it stops the motor only if the switch is pressed at a standstill. Let go of it, stop the wheel, then hold it again.'
+      : wheel.fallen && dirt.thrown ? 'The landing was too hard: the rider is thrown off, and the wheel is down. "Stand it up" starts again.'
       : wheel.fallen ? 'The wheel is down. "Stand it up" starts again.'
       : !board.powered ? 'The wheel is off. Hold the power button for two seconds to switch it on.'
       : back ? 'The program tilts the pedals back to slow you down. A new wheel does this from 24 km/h; App settings can raise its speed limit.'

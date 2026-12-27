@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { Wheel } from '../wheel.js'
 import { Dirt } from '../dirt.js'
 import { suspended, PUBLISHED, Linkage } from '../linkage.js'
+import { Knees } from '../knees.js'
 import { ridden, RIDERS } from '../rider.js'
 import { track, profile, obstacle, height, SERIES, SIZES, PERIOD, DIRT, PAVED } from '../track.js'
 
@@ -35,9 +36,9 @@ test('the series: a bump and a jump of each size, each bigger than the last, and
   }
 })
 
-test('a ramp ends 1 in 4 and drops at 45 degrees; the wheel, being round, rolls over the edge and never sinks into the ground', () => {
+test('a ramp ends 1 in 3 and drops at 45 degrees; the wheel, being round, rolls over the edge and never sinks into the ground', () => {
   const jump = SERIES.findLast(o => o.kind === 'jump'), lip = 50 + jump.at + jump.long - jump.size
-  near((profile(lip - 0.01) - profile(lip - 0.02)) / 0.01, 0.25, 1e-3); near((profile(lip + 0.02) - profile(lip + 0.01)) / 0.01, -1, 1e-6)
+  near((profile(lip - 0.01) - profile(lip - 0.02)) / 0.01, 0.33, 1e-3); near((profile(lip + 0.02) - profile(lip + 0.01)) / 0.01, -1, 1e-6)
   for (let x = 40; x < 40 + PERIOD; x += 0.0317) {
     const [high, ahead] = track.ground(x, DIRT.middle), h = 1e-5
     assert.ok(high >= profile(x) - 1e-3 && high <= jump.size + 1e-3, `${x}: ${high}`)
@@ -135,6 +136,44 @@ test('in the air the motor spins the wheel freely and turns the body the other w
   const extra = 0.2 / wheel.radius ** 2, meet = (107.9 * 3 + extra * wheel.spun * wheel.radius) / (107.9 + extra)
   for (let k = 0; k < 2e4 && dirt.air; k++) wheel.step(DT, 0)
   near(wheel.velocity, meet, 1e-3); near(wheel.spun * wheel.radius, meet, 1e-3)
+})
+
+test('in the air gravity turns nothing: a rider leaning 5 degrees ahead, with no torque, stays at that angle', () => {
+  // on the ground the same lean would turn the body at 99.9 x 9.81 x 0.670 x sin 5 / (68.7 - 67.0^2 / 111.7) = 2.0 rad/s^2: 23 degrees a second after 0.2 s.
+  // In the air only the 5 ms over which the fall is felt are left of it: 2.0 x 0.005 = 0.01 rad/s, about half a degree a second
+  const { wheel, suspension, dirt } = on(() => [0, 0], { ...RIDER.wheel, drag: 0 }, 4)
+  wheel.lean = 5 * Math.PI / 180; wheel.step(DT, 57); suspension.used = 0; suspension.set(1, 0); dirt.air = DT
+  const spin = wheel.spun; for (let k = 0; k < 0.2 / DT; k++) wheel.step(DT, 0)
+  assert.ok(dirt.air > 0.19); near(wheel.rate, 0, 0.02); near(wheel.pitch, 0, 0.004); near(wheel.spun, spin, 1e-9)
+})
+
+test('the knees: at rest they carry the rider, and a landing bends them as far as its energy says', () => {
+  // the spring carries 74.9 kg at 3 % of 1.626 m, s = 48.78 mm. Landing at v on straight legs, no damping:
+  // bent = s (1 + sqrt(1 + v^2 / (g s))). They are through at 162.6 mm when v^2 = g s ((162.6 / 48.78 - 1)^2 - 1): v = 1.458 m/s
+  const s = 0.03 * 1.626, land = v => { const knees = new Knees(RIDERS[0]); knees.damping = 0; knees.bent = 0; knees.speed = -v; let most = 0
+    for (let k = 0; k < 0.4 / DT; k++) { knees.step(DT, knees.push(0), 0, 1e9); most = Math.max(most, knees.bent) } return { knees, most } }
+  const rest = new Knees(RIDERS[0]); for (let k = 0; k < 1 / DT; k++) rest.step(DT, rest.push(0), 0, 1e9)
+  near(rest.bent, s, 1e-6); near(rest.push(0), 74.9 * G, 0.01)
+  near(land(1).most, s * (1 + Math.sqrt(1 + 1 / (G * s))), 1e-3); assert.equal(land(1.4).knees.hits, 0)
+  const hard = land(2).knees; assert.ok(hard.hits >= 1); near(hard.reach, 0.1626, 1e-9)
+})
+
+test('with knees: all three weights fall together, standing still nothing moves, and a landing that bends the knees right through throws the rider off', () => {
+  const all = on(() => [0, 0]), { wheel, suspension, dirt } = all; dirt.rider = RIDERS[0]
+  for (let k = 0; k < 0.5 / DT; k++) wheel.step(DT, 0)
+  near(suspension.used, suspension.sag, 1e-5); near(suspension.knees.bent, 0.04878, 1e-4)
+  // thrown up at 1 m/s: the common centre goes up and down as one stone. mass x speed of all three = 107.9 x (1 - 9.81 t)
+  suspension.set(1, 1); const { knees } = suspension; knees.speed = 1; dirt.air = DT
+  // (the shell's own speed is still 0: 25 kg x 0 + 74.9 + 8 = 82.9 kg m/s at the start)
+  for (let k = 0; k < 0.05 / DT; k++) wheel.step(DT, 0)
+  const speed = suspension.climb - suspension.rate
+  near(25 * speed + 74.9 * knees.speed + 8 * suspension.climb, 82.9 - 107.9 * G * 0.05, 0.02); assert.ok(dirt.air > 0.05)
+  // let fall from 0.3 m the rider stays on, from 1.2 m not: the wheel is down
+  const drop = h => { const { wheel, suspension, dirt } = on(() => [0, 0]); dirt.rider = RIDERS[0]; wheel.step(DT, 0); suspension.used = 0; suspension.set(h, 0); dirt.air = DT
+    let most = 0; for (let k = 0; k < 1 / DT && !wheel.fallen; k++) { wheel.step(DT, 0); most = Math.max(most, suspension.knees?.bent ?? 0) } wheel.step(DT, 0); return { fallen: wheel.fallen, thrown: dirt.last.thrown, most, knees: suspension.knees } }
+  const low = drop(0.3), high = drop(1.2)
+  assert.deepEqual([low.fallen, low.thrown], [false, false]); assert.ok(low.most > 0.1 && low.most < 0.16, `${low.most}`)
+  assert.deepEqual([high.fallen, high.thrown, high.knees], [true, true, null])
 })
 
 test('a wheel that falls in the air, is held, or rides off the dirt is given back: nothing is left of it in the paved road\'s sums', () => {

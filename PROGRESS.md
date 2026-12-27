@@ -4,7 +4,7 @@
 version of each program only (controller 2.55, display 1.13, battery 2.19) unless `--full` or `--all-versions` is given; and
 shorter time limits in the tests.
 
-**State on 2026-12-27 01:05:** done and committed on this branch, up to main at `18bfa28`'s parent. Not merged. Nothing is being worked on.
+**State on 2026-12-27 01:05:** done and committed on this branch, up to main at `92eae89`. Not merged. Nothing is being worked on.
 
 **Result:** every check with nothing remembered takes 4.2 minutes (13 to 20 before), 1,420 s of processor time (about 4,900
 before). A ride test takes 15 to 30 s (1.5 to 3.5 minutes before). A page or style edit calls for 1 to 5 tests (41 before).
