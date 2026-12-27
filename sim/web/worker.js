@@ -168,17 +168,19 @@ function ride() {
       if (shown !== null && !asleep) tell()
       if (watched) postMessage({ activity: counters.sample(ridden) })
     }
+    const refused = lift && timer.drives(1) && Math.abs(wheel.velocity) > 0.3        // the switch is held and the program rides on
     const say = board.machine.stopped ? `The chip stopped: ${board.machine.stopped}`
       : wheel.parked && !board.powered ? 'The wheel is off, resting on its stand. Hold P for two seconds to switch it on.'
       : wheel.parked ? `The wheel is on its stand. ${lift ? 'Let go of the lift switch (L), then press' : 'Press'} Space to stand it up.`
       : wheel.held && picked && !board.powered ? 'The wheel is off, and a hand holds it upright. Hold P for two seconds to switch it on.'
       : wheel.held && picked && lift ? 'A hand holds the wheel upright. Let go of the lift switch (L), and it balances.'
-      : lift && timer.drives(1) && Math.abs(wheel.velocity) > 0.3 ? 'The lift switch is held, but the program keeps driving: it stops the motor only if the switch is pressed at a standstill.'
+      : wheel.held && picked ? 'A hand holds the wheel until it balances…'
+      : refused ? 'The lift switch is held, but the program keeps driving: it stops the motor only if the switch is pressed at a standstill.'
       : wheel.fallen ? 'The wheel is down. "Stand it up" starts again.'
-      : !board.powered ? 'Switched off. Hold the power button for two seconds to switch on.'
+      : !board.powered ? 'The wheel is off. Hold P for two seconds to switch it on, or the lift switch (L) to put it on its stand.'
       : charger.plugged && !timer.drives(1) ? 'The charger is in. The motor is off.'
       : timer.drives(1) ? 'Riding. Lean with the arrow keys.' : 'Switched on, the motor is off.'
-    if (say !== said) { said = say; postMessage({ say, hint: wheel.parked || (wheel.held && picked) }) }       // hint: what to do next, shown even with every panel closed
+    if (say !== said) { said = say; postMessage({ say, hint: !wheel.fallen && (wheel.parked || !board.powered || refused || (wheel.held && picked)) }) }       // hint: what to do next, shown even with every panel closed
     if (board.machine.stopped) return
     // behind the clock: go on at once, after the page's messages; in step with it: sleep until the next 20 ms are due
     if (ran === 3) soon(turn)

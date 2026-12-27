@@ -371,7 +371,7 @@ function startLive(name, firmware) {
       if (data.made.display) drawing.detail('display', `In this ride it reports as version ${data.made.display[0]}.${String(data.made.display[1]).padStart(2, '0')}.`)
     }
     if (data.state) {
-      state = data.state
+      state = data.state; live.ready = true          // the wheel is made: from now on its buttons work
       pace.add(performance.now() / 1000, state.time); history.add(state)
       const fresh = heard.take({ beeps: state.beeps, voice: state.shown?.voice })
       if (speaker) { if (fresh.beeps) speaker.beep(fresh.beeps); if (fresh.voice) speaker.say(fresh.voice) }
@@ -423,16 +423,16 @@ async function offerLocal() {
 
 // The wheel's buttons: the power button and the switch under the handle both work only while they are held
 function hold(id, message) {
-  const set = down => { if (!live || $(id).classList.contains('held') === down) return; $(id).classList.toggle('held', down); live.worker.postMessage({ [message]: down }) }
+  const set = down => { if (!live?.ready || $(id).classList.contains('held') === down) return; $(id).classList.toggle('held', down); live.worker.postMessage({ [message]: down }) }
   $(id).addEventListener('pointerdown', () => set(true))
   for (const end of ['pointerup', 'pointerleave', 'pointercancel']) $(id).addEventListener(end, () => set(false))
   return set
 }
 const press = hold('power', 'button'), lift = hold('lift', 'lifted')
 // The charger is plugged in and out with one button. The battery's level is ours to set: at the start of a ride, and during it
-$('charger').addEventListener('click', () => { if (live) { const plugged = !$('charger').classList.contains('on'); $('charger').classList.toggle('on', plugged); live.worker.postMessage({ charger: plugged }); showChoices() } })
+$('charger').addEventListener('click', () => { if (live?.ready) { const plugged = !$('charger').classList.contains('on'); $('charger').classList.toggle('on', plugged); live.worker.postMessage({ charger: plugged }); showChoices() } })
 $('level').addEventListener('input', () => { $('level-say').textContent = `${$('level').value} %`; live?.worker.postMessage({ level: $('level').value / 100 }) })
-$('stand').addEventListener('click', () => { if (live) { live.lean = 0; live.tip = 0; live.worker.postMessage({ stand: true }) } })
+$('stand').addEventListener('click', () => { if (live?.ready) { live.lean = 0; live.tip = 0; live.worker.postMessage({ stand: true }) } })
 
 // Sound: off until the speaker in the bottom left corner is pressed, as browsers ask. Beeps for the beeper's pin, the browser's voice for the messages
 let speaker = null
@@ -476,7 +476,7 @@ addEventListener('click', e => { if (e.detail > 0) e.target.closest?.('button, s
 addEventListener('keydown', e => {
   if (!live || typing(e.target)) return
   const key = e.key.toLowerCase()
-  if (!e.repeat) { keys.add(key); if (key === 'p') press(true); if (key === 'l') lift(true); if (key === ' ') live.worker.postMessage({ upright: true }) }      // Space also brings a wheel up from its stand
+  if (!e.repeat) { keys.add(key); if (key === 'p') press(true); if (key === 'l') lift(true); if (key === ' ' && live.ready) live.worker.postMessage({ upright: true }) }      // Space also brings a wheel up from its stand
   if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) e.preventDefault()
 })
 addEventListener('keyup', e => { if (typing(e.target)) return; const key = e.key.toLowerCase(); keys.delete(key); if (key === 'p') press(false); if (key === 'l') lift(false) })
