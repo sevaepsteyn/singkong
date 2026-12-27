@@ -18,12 +18,12 @@ const SHELL = 0.13                                   // half the wheel's width b
 // shoulder and hip: how far out those joints are. The rings of the shirt and the trousers: [height, half depth, half width]
 const BUILDS = {
   male: {
-    shoulder: 0.196, hip: 0.088, arm: 0.049, thigh: 0.08, neck: 0.056,
+    shoulder: 0.18, hip: 0.088, arm: 0.049, thigh: 0.08, neck: 0.056,
     trousers: [[0.455, 0.085, 0.13], [0.48, 0.112, 0.16], [0.52, 0.12, 0.166], [0.56, 0.114, 0.16], [0.6, 0.106, 0.15]],
     shirt: [[0.565, 0.119, 0.166], [0.61, 0.112, 0.156], [0.66, 0.114, 0.16], [0.71, 0.122, 0.175], [0.76, 0.124, 0.188], [0.79, 0.112, 0.19], [0.815, 0.09, 0.168], [0.833, 0.067, 0.11], [0.845, 0.052, 0.062]],
   },
   female: {
-    shoulder: 0.166, hip: 0.094, arm: 0.041, thigh: 0.087, neck: 0.046,
+    shoulder: 0.15, hip: 0.094, arm: 0.041, thigh: 0.087, neck: 0.046,
     trousers: [[0.45, 0.09, 0.145], [0.475, 0.12, 0.182], [0.51, 0.13, 0.194], [0.55, 0.12, 0.178], [0.59, 0.104, 0.148], [0.62, 0.096, 0.134]],
     shirt: [[0.59, 0.109, 0.156], [0.62, 0.1, 0.139], [0.65, 0.099, 0.137], [0.69, 0.113, 0.147], [0.725, 0.13, 0.157], [0.755, 0.122, 0.159], [0.785, 0.1, 0.155], [0.81, 0.08, 0.135], [0.83, 0.057, 0.088], [0.843, 0.044, 0.052]],
   },
@@ -56,9 +56,9 @@ const bone = (name, colour, from, to, start, end = start) => part(name, 'rider',
 // limbs are there: { ankle, knee, hip, shoulder, elbow, wrist, thick }. The left side is the same with z turned over
 export function joints(rider) {
   const build = BUILDS[rider.build] ?? BUILDS.male, tall = rider.height / DRAWN, girth = Math.sqrt(rider.mass / rider.height / GIRTH), broad = Math.sqrt(tall * girth)
-  const thick = { ankle: 0.036 * girth, knee: 0.054 * girth, thigh: build.thigh * girth, arm: build.arm * girth, elbow: 0.86 * build.arm * girth, wrist: 0.62 * build.arm * girth }
+  const thick = { ankle: 0.036 * girth, knee: 0.054 * girth, thigh: build.thigh * girth, arm: build.arm * girth, elbow: 0.86 * build.arm * girth, wrist: 0.5 * build.arm * girth }
   const at = (x, y, z) => [x * tall, y * rider.height, z]
-  const hip = at(-0.05, 0.505, build.hip * broad), shoulder = at(-0.018, 0.795, build.shoulder * broad)
+  const hip = at(-0.05, 0.505, build.hip * broad), shoulder = at(-0.018, 0.786, build.shoulder * broad)
   // the legs go down outside the wheel: the knees as far out as the feet, or further if the thighs need the room
   const above = Math.max(0, (0.475 - 0.28 * rider.height) / ((0.505 - 0.28) * rider.height))      // how far up the thigh the wheel's top is, 0.475 m above the pedals
   const knee = at(0.05, 0.28, Math.max(FOOT, SHELL + thick.knee, (SHELL + thick.knee + (thick.thigh - thick.knee) * above - hip[2] * above) / (1 - above) - 0.01))
@@ -84,7 +84,7 @@ export function riderParts(rider = RIDERS[0]) {
     list.push(bone(`${side} shin`, 'trousers', here(ankle), here(knee), thick.ankle, thick.knee))
     list.push(bone(`${side} thigh`, 'trousers', here(knee), here(hip), thick.knee, thick.thigh))
     list.push(bone(`${side} upper arm`, 'suit', here(shoulder), here(elbow), thick.arm, thick.elbow))
-    list.push(bone(`${side} forearm`, 'skin', here(elbow), here(wrist), 0.92 * thick.elbow, thick.wrist))
+    list.push(bone(`${side} forearm`, 'skin', here(elbow), here(wrist), 0.84 * thick.elbow, thick.wrist))
     // the hand goes on from the forearm, hanging a little straighter, the thumb forward
     const hold = along(here(wrist), here([wrist[0] + 0.03 * tall, wrist[1] - 0.17 * tall, wrist[2]]))
     list.push(part(`${side} hand`, 'rider', hand, 'skin', hold))
@@ -95,10 +95,8 @@ export function riderParts(rider = RIDERS[0]) {
   const chin = translate(0.012 * tall, rider.height - CROWN * small, 0), [, base] = clothed(build.shirt).at(-1), neck = build.neck * Math.sqrt(girth)
   list.push(bone('neck', 'skin', [-0.014 * tall, 0.83 * rider.height, 0], [0.004 * tall, rider.height - (CROWN - 0.05) * small, 0], Math.min(neck, base * 1.1), neck * 0.92))
   list.push(part('head', 'rider', loft(grown(HEAD, small, small, small)), 'skin', chin))
-  list.push(part('glasses', 'rider', arc(0.082 * small, 0.098 * small, -0.85, 0.85, 0.028 * small, 12), 'black', chain(chin, translate(0.001, 0.103 * small, 0), turnX(-Math.PI / 2))))
+  list.push(part('glasses', 'rider', arc(0.082 * small, 0.097 * small, -1.15, 1.15, 0.025 * small, 14), 'black', chain(chin, translate(0.001, 0.103 * small, 0), turnX(-Math.PI / 2))))
   list.push(part('helmet', 'rider', loft(grown(HELMET, small, small, small)), 'helmet', chin))
   list.push(part('helmet peak', 'rider', box(0.05 * small, 0.009 * small, 0.11 * small), 'black', chain(chin, translate(0.115 * small, 0.136 * small, 0), turnZ(-0.15))))
-  // the strap: from the helmet past the cheeks to under the chin
-  for (const [side, z] of [['left', -1], ['right', 1]]) list.push(part(`${side} strap`, 'rider', limb(0.005 * small, 0.15 * small, 6, 2), 'black', chain(chin, along([0.026 * small, -0.004 * small, z * 0.02 * small], [0.004 * small, 0.13 * small, z * 0.08 * small]))))
   return list
 }
