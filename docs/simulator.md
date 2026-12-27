@@ -834,7 +834,8 @@ Now the page's lean is how far the weight is ahead of the **vertical**. The equa
   Any forward lean gains speed on and on, so before this one press of the key ended in that up and down. Now it settles at about 25 km/h
   with the pedals 3° to 4° back (3° and 4.2° leans, 2.55; 2.40 alike). A 9° lean still swings for over a minute, more and more gently.
 - **After a stop out of tilt-back the pedals are still back,** 7° at 2 km/h, and come level over some 15 s (2.55, about 0.5° a second). The rider
-  stands upright, the wheel stands still and the motor pushes only 1 N·m, so this is likely the program's own tilt running out and not our rider. Left as it is.
+  stands upright, the wheel stands still and the motor pushes only 1 N·m, so this is the program's own tilt running out and not our rider: read in the code and run alone, it takes
+  25 s from 8° to level at any speed ([how fast the tilt-back goes away](controller/reference.md#how-fast-the-tilt-back-goes-away)). The pedals then stand about 1° forward for a while: the program's too.
 - **Upright at walking pace** (below 5 km/h) the rider leans a little against the roll until the wheel stands still.
 - **Asked to stop** (Space held) the rider leans up to 5° back until it stands still, and does not roll back.
 - **Upright at speed it only rolls out,** by drag and the made-up rolling resistance: about 0.1 km/h less each second at 6 km/h, 0.2 at 14 and 0.7 at 40 (run, 2.55). To
@@ -1247,12 +1248,24 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   saved file take either or both. Each part moves with one of six groups: the tyre's turning, the fork that stays on the
   axle, the shell that rides on the suspension, the spring stretched between those two, the rider's feet on the pedals, and the rest of the rider.
   - **The wheel is our own drawing, made to look like the S16 Pro.** It was drawn from the six product pictures on
-    KingSong's page and the figures given there: a 16 x 3.0 tyre, 88 mm of travel, a linkage and a spring [54]. It has the
-    battery boxes beside the tyre with their grey caps and light strips, the orange frame with two lamps on each front leg,
-    a mudguard, the top with the display and the handle, pedals, and a coil spring with its arms at the back. **Nothing was
+    KingSong's page and the figures given there: a 16 x 3.0 tyre, 88 mm of travel, a linkage and a spring [54]. On 2026-12-27 it was
+    brought closer to six drawings in KingSong's manual, which the owner supplied [160]. **Nothing was
     traced or copied, and no model, drawing or picture of KingSong's is in the repository.** The sizes were judged by eye
-    against the tyre, so they are not the wheel's real sizes. KingSong's name and marks are left off. It is made of about
-    45 simple shapes, so it is a likeness, not a copy.
+    against the tyre, so they are not the wheel's real sizes. KingSong's name and marks are left off. It is made of 66
+    simple shapes, so it is a likeness, not a copy.
+    - **From the manual's drawings, by eye:** the outline from the side (the boxes, caps that run on to a point at the back, a roof that slopes
+      down to the rear; the top is now 38 cm above the axle at rest, 5 cm lower than we had it), a body about 22 cm wide, the slanted shock with its coil, preload ring
+      and red rebound knob, a speaker behind each box, the lamps' rounded housings, the front handle, the trolley handle under the front of the roof,
+      the power button between two charger sockets below it, the tyre's blocks, the stand, and pedals that fold up on the stand.
+    - **Which way round.** We read the drawing with the power button and the sockets as a view from the front: it shows the same lamps and handle as
+      the numbered view of the front, and no stand. So the button and the sockets are at the front of our model. Not checked on a wheel.
+    - **Guessed:** all colours; how wide the parts inside are; which end of the shock is up; the rear mudguard, which here stays with the axle so that the
+      shock clears it; the pedals (53 cm from tip to tip, about 47 in the drawing), left as they were because the riders' feet are placed on them; the
+      tail light, which the drawings do not show plainly, so it is still from the product pictures. The USB port is left out.
+    - **Drawn simpler than it is:** the shock's lower end stays with the axle. It shortens by about 6 cm over the 88 mm of travel (KingSong gives 51 mm), and
+      the links beside it stretch with it, which real ones do not.
+    - **The cost:** 66 drawing calls and 9,600 triangles for the wheel, 46 and 5,500 before. Small parts that belong together are one shape. In Chrome a ride with both
+      views open was drawn 106 times a second (2026-12-27, one 3 s count).
   - **It is kept as a model file,** `sim/web/models/s16-pro.gltf`, which the page loads with our own small reader in
     `gltf.js`. `node sim/web/models/build.mjs` writes the file from `wheel.js`; change the drawing there and run it again.
     A test fails if the file and the drawing differ. The reader reads what our writer writes and no more.
@@ -1267,6 +1280,9 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   be dragged down until only its heading was left, and shrank on the way. **The Display panel is open from the start,** in the bottom right corner,
   as far from the edges as the speaker is in the bottom left; the notices' strip ends to the left of it. Seen in Chrome: it opens there, and
   a drag far down stops with the whole panel in the window.
+- **Shift with the lean and steer keys** goes much further and faster (the owner's wish, 2026-12-27, to try crashes from a rider's mistake):
+  up to 35° forward or back and 75° to the side, at twice the speed, and 3° for a single press. Without Shift the limits stay 10° and 40°;
+  a lean left past them stays until the other key or Space takes it back. All made up (`sim/web/keys.js`, `test/keys.test.js`). Not tried in a browser.
 - **The third button's words follow the wheel** (the owner's wish, 2026-12-27; `sim/web/corner.js`): "Stand it up" on the stand or on the way
   there; "Park" while the program balances the wheel, greyed above 3 km/h; "Reset" after a fall, when the simulated chip has stopped, or when the wheel is off with nothing
   holding it. Park does what a rider does by hand: it brakes to a standstill with the lift switch held, the program stops the motor,
@@ -1307,11 +1323,11 @@ recording's exact row, where a part sits in the exported 3D file, and the batter
 now catches it. One miss made no difference to any result. One is a guard in the 3D file's padding that no shape reaches.
 
 ### The Architecture panel
-The **Architecture** button opens a drawing of the simulator as the page runs it: 38 boxes and 28 lines
+The **Architecture** button opens a drawing of the simulator as the page runs it: 39 boxes and 30 lines
 (`sim/web/architecture.js`). It is there so that nobody takes a model for the real thing.
 
 **The display is drawn as the ride has it.** With "Emulated display 1.13" chosen at the display's box, which is the default, the
-drawing is as described below. With "KingSong's program" it changes from the next new ride: 51 boxes and 34 lines, with a
+drawing is as described below. With "KingSong's program" it changes from the next new ride: 53 boxes and 36 lines, with a
 second chip drawn beside the first. See [With KingSong's display program](#with-kingsongs-display-program).
 
 **The firmware choices are on the drawing,** at the part each one changes. There is no Firmware panel any more. A box
@@ -1374,15 +1390,40 @@ filled as it opens. Repeated in Chrome by holding back the page's pictures, not 
 waits while the page is out of sight, so the numbers stand still then. The number fields in the Rider panel also no longer ask
 the browser for its list of old entries, which can come up with nothing in it; that list was not seen here.
 
+#### What is in the chips' memory
+Each emulated chip has a **Flash** box and a **RAM** box, the controller's always and the display's while the display firmware runs. Each opens a card of its own, so
+the two can be open side by side. Flash is what a chip keeps with the power off, RAM what the program works with while it is on. The Flash box lights when the program
+writes to flash. The RAM box never lights: the program writes to RAM all the time and nothing counts that; the map shows what changes.
+
+| Card | Shown | How it is known |
+|---|---|---|
+| Flash | One square for each page of 2 KB, filled as far as it is used; an edge lights when the page is written | Read from the emulated chip |
+| Flash | The parts of flash: bootloader, firmware, time switched on, saved values, both copies of the settings, update mark, odometer, free room | Places: [controller](controller/reference.md#where-the-settings-are-kept) and [display](display/reference.md#layout) reference. What is in each now (the copies agree, the last odometer record, a mark): read from the chip |
+| Flash | Writes of 2 bytes, erases of a page, and when the last was, in this ride | Counted when the flash controller has finished each one. An odometer set by the page is marked "by this page" |
+| RAM | One square for every 256 bytes: still 0, in use, or changed since the last look. With the power off, what it held last, and a note that a real chip loses it | Read from the chip |
+| RAM | How many bytes get starting values or zeros, and where the main stack starts | Read from the program's file |
+| RAM | How deep the main stack has been | The deepest place that is no longer 0, so the least it can have been |
+| RAM | Odometer, trip and time switched on, with their addresses | Read from RAM, only for the 20 known programs |
+| Flash, controller | The chip that this browser keeps | `sim/web/chips.js`: its flash after a new wheel's first power-on. A ride works on a copy |
+| Flash, controller | The external flash, the display and the packs | From the docs, not from the ride |
+
+How much memory the wheel's chips have is not known. The programs use addresses in the first 256 KB of flash, so the map shows that much; the emulated chips
+have more, which stays empty. Every page has its own square, so the map has no zoom: in a window of its own the squares grow with it.
+
+**How:** `sim/web/memory.js` looks, in the worker, and `memoryview.js` draws. Twice a second of the wheel's time, only while such a card is open; a look took
+0.07 ms (2.55, in Node). Nothing in `sim/engine/` was changed: the counts are taken where the flash controller hands its finished work to the memory. Tests:
+`test/memory.test.js` (the parts make up 256 KB and lie at the docs' addresses; a changed setting is 136 writes and one erase on each copy; an odometer set by
+the page marks its pages; what each card holds). Seen in Chrome with 2.55 and display 1.13: all four cards, the controller's two side by side, and a change of the ride mode.
+
 **Kinds of box,** told apart by colour and by outline, with a key under the drawing:
 
 | Kind | Looks like | Which |
 |---|---|---|
 | KingSong's own program, run as it is | Orange, filled, thick outline | The controller program, with its version. The only one, unless KingSong's display program is chosen: then that one too |
-| An emulated part, or a model of our own | Blue, thin outline | The processor core; the parts of the emulated STM32F103 (serial lines 1, 3 and 4, SPI buses 1 and 3, timers 1, 3 and 5, the two converters, the two transfer controllers, the pins, flash, the watchdog, the clocks); the emulated ICM-42688-P motion sensor; the emulated display and battery packs; and our own models: the motor, the battery, the wheel and rider, the suspension; the screen and light strips as the page draws them; the power hold, the beeper and the headlight as the page follows them |
+| An emulated part, or a model of our own | Blue, thin outline | The processor core; the parts of the emulated STM32F103 (serial lines 1, 3 and 4, SPI buses 1 and 3, timers 1, 3 and 5, the two converters, the two transfer controllers, the pins, flash, RAM, the watchdog, the clocks); the emulated ICM-42688-P motion sensor; the emulated display and battery packs; and our own models: the motor, the battery, the wheel and rider, the suspension; the screen and light strips as the page draws them; the power hold, the beeper and the headlight as the page follows them |
 | An input: yours, made up or fixed | Violet, rounded like a pill | The rider's lean (the keys), the [Wheel settings panel](#the-wheel-settings-panel) (its commands go into serial line 1), the power button, the lift switch, the charger (yours to plug in; made up), the light sensor (from the time of day in the Scene panel; its two levels, dark and bright, are made up), and the converter inputs with nothing behind them (the temperatures and two of unknown use at half of the range, the reference at 1.2 V); with KingSong's display program also the microphone (fixed, made up, or yours) |
 | Real, outside the simulator | Green, long dashes, rounded | The phone app and this computer's own Bluetooth radio, only while the **Phone link** in the Controls panel is on ([bluetooth-feasibility.md](bluetooth-feasibility.md#12-the-wheel-in-the-3d-page-behind-the-radio)) |
-| Not modelled, or not connected | Grey, dashed | The Bluetooth module on serial line 1, unless the **Phone link** is on; the memory chip on the display's bus (every byte reads 0), and timers 4 and 8 with the other plain registers |
+| Not modelled, or not connected | Grey, dashed | The Bluetooth module on serial line 1, unless the **Phone link** is on; the external flash on the display's bus (every byte reads 0), which the [controller's page](controller/reference.md#board-wiring) calls the memory chip, and timers 4 and 8 with the other plain registers |
 
 **The settings** have two lines of their own: the panel's commands into serial line 1, and, not a wire of the wheel, the look into
 the chip's memory that fills the panel. Each is lit only when that happens.
@@ -1425,11 +1466,11 @@ are picked for the eye and are not the speed of anything. With "reduce motion" s
 **An arrowhead shows which way things pass:** it lies at the end that receives. A line with one at each end passes something
 each way: serial lines 3 and 4, serial line 1 while the phone link is on (otherwise nothing answers there), the SPI buses to the motion sensor and the display, the charger's port (B12 in, C1 out), the
 current between battery and motor (braking gives it back), and the motor and the wheel (torque out, speed back). All others
-go one way. The bus to the memory chip does too, because nothing is there to answer; on a wheel the chip would. Each arrowhead lights with its
+go one way. The bus to the external flash does too, because nothing is there to answer; on a wheel the chip would. Each arrowhead lights with its
 own way. Each link in `architecture.js` says it with `flow: 'one'` (from its first box to its second) or `flow: 'both'`.
 
 **The lines** are named for what they are: serial lines 1, 3 and 4; SPI bus 1 with its select pin A4, SPI bus 3 with D2
-for the display and A15 for the memory chip; PWM to the motor; the Hall signals back; the phase currents, the battery's
+for the display and A15 for the external flash; PWM to the motor; the Hall signals back; the phase currents, the battery's
 voltage and current, the charger's current, the light level and the five fixed levels into the converters; the pins of the button (C13), the
 lift switch (A11), the power hold (A12), the charger's port (B12 in, C1 out), the beeper (B8) and the headlight (B9); and, between our own models, the current,
 the torque, what the motion sensor feels, the lean, the wheel's place on the road, the charger's current into the
@@ -1497,7 +1538,7 @@ second on the wire as with the emulated display.
 
 **Seen with 2.55** (run in the simulator, in Node and in Chrome): standing still, the lines to both packs, both SPI
 buses, the PWM, the phase currents and the other converter inputs are lit, and the Hall, torque, current and lean lines
-are dark. Rolling lights the Hall, torque, current and motion lines, and now and then the memory chip's. Serial line 1
+are dark. Rolling lights the Hall, torque, current and motion lines, and now and then the external flash's. Serial line 1
 blinks: the program sends about 6 bytes a second to a Bluetooth module that is not there. The lift switch and the power
 button light their pins while held; a short press lights the headlight. The numbers: 36 million instructions, 16,000
 timer 1 interrupts, 2,000 beats, 30,000 bytes on the motion sensor's bus, 1,050 on the display's with 5 messages, 2.5
@@ -1555,7 +1596,11 @@ list, by a write that changes nothing, and the model follows the chip's manual. 
 The owner's wishes (2026-12-26): the wheel leans back onto its stand when the lift switch stops the program, with nobody on
 it; a ride starts there, switched off, with the program loaded; and no new buttons.
 The owner on the real wheel (2026-12-26): parked, no part of the wheel itself touches the ground; it rests on a stand at its
-back. The stand is not modelled: parked is taken as the wheel leaning back 45°.
+back. In the simulated physics there is no stand: parked is taken as the wheel leaning back 45°. The drawing has one since 2026-12-27.
+
+**KingSong's manual draws it further over** [160]: the parked wheel leans back about 64° (measured on the picture: the box's front edge runs
+26° above level), resting on the foot of the stand, with the tyre on the ground line too. We kept 45° until the owner decides. So that our stand's foot reaches
+the road at 45°, it is drawn about 6 cm further out (3 cm back, 5 cm down) than in the manual.
 
 - **At the start** (opening the page, "Start a new ride", or another program chosen) the wheel rests 45° back with
   nobody on it, switched off. While the page says "Getting the wheel ready" it fetches the program, takes a new chip through the first power-on with its
@@ -1579,7 +1624,7 @@ back. The stand is not modelled: parked is taken as the wheel leaning back 45°.
   the shell's weight is taken 2° behind upright, so it goes backwards; it takes about 0.7 s and stops dead, with no bounce or sliding; the hand
   turns it up at 45° a second and lets go when the motor has pushed less than 2 N·m for 0.3 s; a wheel leaning more than
   20° to the side falls instead. The suspension carries the 25 kg shell as if it stood upright. In our drawing the tyre
-  touches the road and the mudguard hangs 3 cm above it: which part a real wheel rests on is not known.
+  and the stand's foot are on the road; the pedals are folded up.
 - **Falls stay falls:** with a rider on, or sideways, or forwards.
 - **The level calibration** from the Wheel settings does not end on the stand, where it would take 45° for level: a hand holds the wheel upright from
   the program's restart until it balances again.
@@ -1700,6 +1745,24 @@ a 2.54 file changed in one byte the panel said that it does not know where the s
 the module that is not connected. **Not checked:** a real phone beside the panel, the panel in a window of its own, the calibration button
 pressed in the page (its steps are tested in the worker), Firefox and Safari. The light strips drawn for our own display model do
 not use the chosen colours; KingSong's display program does get them, but the strips were not looked at with it.
+
+### The program's own readings
+The last three rows of the Readings panel are not the simulator's measurements but what KingSong's program itself works with:
+
+| Row | What it says |
+|---|---|
+| Speed limit | The limit in force, and the one that is set if it is higher. Only while the wheel balances: the program does not work it out at other times |
+| Motor drive | How hard the motor is driven, in % of its full drive, and from where the pedals tilt back for it |
+| Warnings | The error numbers that are on now, also while riding, when the wheel's own screen shows none |
+
+- **Under the rows the same in full words,** only when there is something to say: why the limit is lower and from what speed the pedals tilt back, and for each
+  warning what it means and how it sounds. They are here and not in the Wheel settings panel, so that a rider has them in one place.
+- **Read from the chip's memory,** by `dials()` in `sim/web/store.js`, because the program sends them on its Bluetooth line only to a connected
+  phone. Works in all 20 versions; for any other file, and while the wheel is off, the rows show a dash.
+  Addresses: [reference.md](controller/reference.md#the-limit-now-the-motor-drive-and-the-warning-bits).
+- **The cause "likely for a cold battery"** is what is left when neither a low battery nor the Hall sensor nor the version's own top explains it.
+- **Speed alarms are not warnings here:** their beeps set no bit. For older versions some warnings are given without their sound, as it was read in 2.55 only.
+- **Code:** `sim/web/dials.js` (the words). Tests: `dials.test.js`, `dials-ride.test.js`.
 
 ### Where panels lie
 Every panel is a heading and a body, and only the body scrolls, so the × and the ↗ stay in sight. `sim/web/panels.js` puts a panel
@@ -2009,6 +2072,6 @@ Our own code and runs. The chip parts follow ST's manual RM0008: [31] in [source
 choice of 2 cycles an instruction follow EUC Studio: [30] in [sources.md](sources.md#related-projects). Its documents were read; no code was copied.
 The second opinion on the interrupt rules is rp2040js: [33] in [sources.md](sources.md#tools). It was run, and what it did is saved; no code was copied.
 The other emulators are [34] to [38] in [sources.md](sources.md#related-projects).
-The wheel's look and KingSong's figures for it are from KingSong's product page [54]; the averages' weights and heights from the CDC's
+The wheel's look and KingSong's figures for it are from KingSong's product page [54] and pictures from its manual [160]; the averages' weights and heights from the CDC's
 tables [55]; the S16's weight from a review [56]: all in [sources.md](sources.md#the-wheels-look-and-the-riders).
 The suspension's figures are from KingSong's pages for the S16 Pro [54] and the S16 [90], and a dealer's [91]: [sources.md](sources.md#the-suspension).

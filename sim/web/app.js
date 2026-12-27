@@ -22,6 +22,7 @@ import { suspended, POUND_INCH } from '../engine/linkage.js'
 import { ridden, RIDERS } from '../engine/rider.js'
 import { feet, metres, pounds, kilograms, number, refused, heavy, named, same, keep, found } from './custom.js'
 import { gauge } from './gauge.js'
+import { limitNow, driveNow, warningsNow, lowered, overloaded, explained } from './dials.js'
 import { obstacleRows } from './obstacle.js'
 import { crouch } from './crouch.js'
 import { Drawing } from './drawing.js'
@@ -56,7 +57,7 @@ const DEGREES = 180 / Math.PI
 
 let live = null                  // the worker that runs a controller program, and its latest state
 // A wheel on its stand and switched off: how a ride starts, and what is shown before one does
-const RESTING = { x: 0, z: 0, heading: 0, roll: 0, pitch: -Math.PI / 4, parked: true, aboard: false, lean: 0, spin: 0, kmh: 0, torque: 0, amps: 0, volts: 84, driven: false, fallen: false, ground: 0 }
+const RESTING = { x: 0, z: 0, heading: 0, roll: 0, pitch: -Math.PI / 4, parked: true, aboard: false, lean: 0, spin: 0, kmh: 0, torque: 0, amps: 0, volts: 84, driven: false, fallen: false, ground: 0, rise: 0.0824 }      // rise: on its stand, with nobody on it
 let state = { ...RESTING }
 
 // The panels: open and close from the buttons, drag by the heading, and stay in the window (panels.js)
@@ -97,6 +98,9 @@ const READINGS = [
   ['Battery level', s => `${((s.level ?? 1) * 100).toFixed(1)} %`],
   ['Battery voltage', s => `${s.volts.toFixed(1)} V`],
   ['Motor', s => s.fallen ? 'fallen' : s.parked ? 'off, on its stand' : s.driven ? 'driving' : 'off', s => s.fallen || !s.driven],
+  ['Speed limit', s => limitNow(live && s.dials, s.driven), s => s.driven && lowered(live && s.dials)],
+  ['Motor drive', s => driveNow(live && s.dials), s => overloaded(live && s.dials)],
+  ['Warnings', s => warningsNow(live && s.dials), s => live && s.dials?.warnings.length],
 ]
 // A list of names and values in a panel: rows of [name, text(state), warn(state)]. Returns the function that fills it in
 function readout(id, rows) {
@@ -104,7 +108,13 @@ function readout(id, rows) {
   const fresh = rows.map(() => differs())            // a cell is written only when its text changes
   return () => rows.forEach(([, text, warn], k) => { const words = text(state); if (fresh[k](words)) cells[k].textContent = words; cells[k].classList.toggle('warn', Boolean(warn?.(state))) })
 }
-const showReadings = readout('reading-list', READINGS)
+const showRows = readout('reading-list', READINGS), freshNotes = differs()
+// The rows, and under them in full words what lowers the limit and what the beeps mean, when there is something
+function showReadings() {
+  showRows()
+  const notes = explained(live ? state.dials : null, state.driven).join('\n')
+  if (freshNotes(notes)) $('reading-say').textContent = notes
+}
 
 // ---- how fast it runs ----------------------------------------------------------------------------------------------------
 
@@ -121,6 +131,7 @@ const showSpeed = readout('speed-list', [
 $('forget').addEventListener('click', async () => {
   let gone = true
   try { await storage()?.clear() } catch { gone = false }
+  if (remembering) sayKept()
   $('forget-say').textContent = gone ? 'Forgotten. The next ride makes a new one.' : 'This browser did not allow it.'
 })
 // A browser gives a page that is out of sight little of the computer's time: what was measured then says nothing about now
@@ -216,7 +227,7 @@ const chosen = () => { const pick = RIDERS[$('rider').value]; return pick.custom
 // Put a rider on the wheel: the load on the page's copy of the suspension. The figure follows with the next picture (dress)
 function mount(who) {
   rider = who; sprung.mass = ridden(rider).carried
-  if (!live) state = { ...RESTING, rise: sprung.travel - sprung.sag }
+  if (!live) state = { ...RESTING }
 }
 // Give the views the parts that belong in them now: after a fall the wheel with a pedal folded under it and no figure, and
 // no figure with no rider. Only on a change
@@ -357,6 +368,7 @@ function showCharger() {
 // The Architecture panel: the drawing, and what the worker counted between the parts. The worker sends its counts only
 // while the panel is open, and the drawing is lit only then
 const drawing = new Drawing($), activity = new Activity({ thresholds: thresholds() })
+let remembering = false                            // whether it has been asked for what lies in the chips' memory: only while a Flash or RAM card is open
 let watching = false                               // whether the worker of this ride has been asked for its counts
 // The phone link: off until its switch is on. While the helper is there, the drawing shows the phone as a live link
 const radio = new Radio($('radio'), { send: message => { live?.worker.postMessage(message); return Boolean(live) }, changed: on => drawing.link(on) })
@@ -364,6 +376,15 @@ function showBuilt(now) {
   const open = !$('built').hidden || drawing.open    // a card can be open without the panel
   if (open !== watching) { watching = open; live?.worker.postMessage({ watch: open }) }
   if (open) drawing.light(activity, now / 1000, Boolean(live))
+  const wanted = Boolean(live) && drawing.remembers
+  if (wanted !== remembering) { remembering = wanted; live?.worker.postMessage({ memory: wanted }); if (wanted) sayKept() }
+}
+// Say in the controller's Flash card what chip this ride has and what this browser keeps (chips.js)
+async function sayKept() {
+  const keys = await storage()?.keys().catch(() => null), n = keys?.length
+  const ride = live?.kept === undefined ? '' : live.kept ? "This ride's chip was kept by this browser from an earlier one. " : "This ride's chip was newly made. "
+  const kept = n ? `The browser keeps ${n > 1 ? `${n} made chips, each` : '1 made chip,'} 224 KB: the flash after a new wheel's first power-on, with its sensor calibrated and a made-up serial number. ` : 'The browser keeps no made chip. '
+  drawing.kept(`${ride}${kept}Every ride works on a copy: what it saves is gone with the next new ride.`)
 }
 
 // ---- the settings of KingSong's app --------------------------------------------------------------------------------------
@@ -453,9 +474,9 @@ let last = null                                    // the controller program of 
 // Start a live ride with a controller program and the chosen rider: the program's name for the title, and its bytes
 function startLive(name, firmware) {
   stopLive(); last = { name, firmware }; mount(chosen())
-  state = { ...RESTING, rise: sprung.travel - sprung.sag }; sayRider()      // not the last picture of the ride before
+  state = { ...RESTING }; sayRider()      // not the last picture of the ride before
   const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
-  live = { worker, lean: 0, tip: 0, busy: true, real: Boolean(realDisplay) }; pace.clear(); history.clear(); activity.clear(); watching = false; remote.forget(); reading = false; layout = undefined; distance = null
+  live = { worker, lean: 0, tip: 0, busy: true, real: Boolean(realDisplay) }; pace.clear(); history.clear(); activity.clear(); watching = false; remembering = false; remote.forget(); reading = false; layout = undefined; distance = null
   radio.reset()                                    // a new ride has a new worker, whose link is off
   // the Architecture panel draws the display as this ride has it: our model, or KingSong's program on its own chip,
   // and its boxes show what this ride was started with
@@ -470,7 +491,8 @@ function startLive(name, firmware) {
     if (data.wound) distances.answer(data.wound)
     if (data.activity) activity.take(data.activity, performance.now() / 1000)
     if (data.radio) radio.take(data.radio)
-    if (data.chip) { live.kept = data.chip.kept; $('forget-say').textContent = '' }
+    if (data.memory && live?.worker === worker) drawing.memory(data.memory)
+    if (data.chip) { live.kept = data.chip.kept; $('forget-say').textContent = ''; if (remembering) sayKept() }
     if (data.made) {                                 // what the models in this ride call themselves
       for (const id of ['pack3', 'pack4']) drawing.detail(id, `In this ride it reports as ${data.made.pack}.`)
       if (data.made.display) drawing.detail('display', `In this ride it reports as version ${data.made.display[0]}.${String(data.made.display[1]).padStart(2, '0')}.`)
@@ -481,6 +503,8 @@ function startLive(name, firmware) {
       pace.add(performance.now() / 1000, state.time); history.add(state)
       const fresh = heard.take({ beeps: state.beeps, voice: state.shown?.voice })
       if (speaker) { if (fresh.beeps) speaker.beep(fresh.beeps); if (fresh.voice) speaker.say(fresh.voice) }
+      // with the sound off the speaker's button blinks once for each beep, so that a beep is not missed
+      else if (fresh.beeps) $('sound').animate([{ color: '#ff7a3d', borderColor: '#ff7a3d', offset: 0 }, { color: '#ff7a3d', borderColor: '#ff7a3d', offset: 0.5 }, { offset: 0.51 }, { offset: 1 }], { duration: 260, iterations: Math.min(fresh.beeps, 12) })
     }
   }
   worker.onerror = error => { $('live-state').textContent = `It stopped: ${error.message}`; banner(null) }
@@ -677,7 +701,7 @@ function steer(seconds) {
   const ahead = (held('arrowup', 'w') ? 1 : 0) - (held('arrowdown', 's') ? 1 : 0), side = (held('arrowright', 'd') ? 1 : 0) - (held('arrowleft', 'a') ? 1 : 0)
   // nothing leans the rider while the wheel is still being made ready or stood up, and a rider who is off the wheel does not lean
   const off = live.busy || state.parked || (state.aboard === false && rider.mass)
-  Object.assign(live, off ? { lean: 0, tip: 0 } : leaned(tapped(live, presses), { ahead, side, upright: held(' ') }, seconds)); presses = 0
+  Object.assign(live, off ? { lean: 0, tip: 0 } : leaned(tapped(live, presses, held('shift')), { ahead, side, upright: held(' '), far: held('shift') }, seconds)); presses = 0
   const pushing = !off && ahead > 0                   // held forward: the rider leans on against pedals that tilt back; a lean only kept gives way
   const stopping = !off && held(' ')                  // Space held: the rider brings the wheel to a standstill
   if (told.worker === live.worker && told.lean === live.lean && told.tip === live.tip && told.stopping === stopping && told.pushing === pushing) return
