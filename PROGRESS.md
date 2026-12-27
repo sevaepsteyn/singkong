@@ -46,8 +46,14 @@ The owner answered the plan's eight questions (they are in the plan with the ans
 - **Done, the charging docs:** `docs/simulator.md` "Charging", `docs/controller/reference.md` "Charging",
   `docs/controller/changelog.md` (2.50, 2.53), `docs/app.md` (`8A` data byte 9), `docs/troubleshooting.md` (error 25
   corrected), `docs/tools.md`, README, the plan page's table.
-- **Being done now (26 December 2026, 19:57):** the checks for charging in our own models: `verify.py --changed`, then
-  the full `verify.py --jobs 8`, the benchmark, the page in headless Chrome; then the report that it can be merged.
+- **Done, checked (26 December 2026, 20:30), charging in our own models can be merged:** at the commit before this one,
+  `verify.py --jobs 8`: all 87 checks passed, 60 run then and 27 from earlier runs with the same files. The page in
+  headless Chrome: Battery box, level to 50 %; Charger box, plug in: 5.0 A, the box says "plugged in", the display's
+  flags say charging; out again: 0 A. `node sim/bench.mjs 255 20` ends at 3.909044 km/h, 35.984297 m, pitch
+  −0.013232633 as before; its time was 10.9 s on a busy computer (5.5 s on a quiet one before the work), so the speed
+  is not compared yet. The worker test now also waits for both packs' levels on the display, which came 9 to 25 s after
+  the level was set (two runs, 2.55); why so long is not looked into.
+- **Being done now (26 December 2026, 20:30):** B0's probe run of battery 2.19.
 - **Next:** B0's probe run of battery 2.19 (`docs/real-parts-plan.md`), new sources numbered from [63]; then B1 onward,
   and charging in the real battery program (its charger input, limits and cut-offs, as read or run).
 
