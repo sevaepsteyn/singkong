@@ -67,3 +67,15 @@ test('2.55 reacts to each of the 17 fault flags as the table in the reference sa
     assert.equal(r.after.warnings !== 0, !SILENT.includes(r.fault), text(r))
   }
 })
+
+// From 2.39 on the program takes a pack for missing after about 34 s, in 2.37 and 2.38 after about 22
+for (const [name, how] of [['line 4 from the start, standing', { out: 1 }], ['line 3 taken out at 15 km/h', { out: 0, at: 5, kmh: 15 }]]) {
+  test(`one battery, ${name}: every version rides on, warns after about half a minute (error 27, voice 10), and neither tilts back nor lowers its limit`, { skip }, async () => {
+    for (const r of await each(JOBS, 'oneBattery', how)) {
+      const [least, most] = r.version < 239 ? [20, 26] : [32, 38], what = `${r.version}: ${text(r)}`
+      assert.ok(r.first && r.first.after > least && r.first.after < most, what); assert.equal(r.first.warnings, 1 << 26, what); assert.equal(r.end.warnings, 1 << 26, what)
+      assert.deepEqual([r.start.motionstep, r.end.motionstep, r.end.fallen, r.end.limits, r.errors, r.voices], [4, 4, false, r.start.limits, [27], [10]], what)
+      if (how.kmh) assert.ok(r.end.kmh > 10 && r.end.amps[1] > 0.5 && r.end.amps[0] === 0, what)
+    }
+  })
+}

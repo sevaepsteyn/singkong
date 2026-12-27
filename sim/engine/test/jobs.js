@@ -5,6 +5,7 @@ import { names, value, image, version } from './versions.js'
 import { prepared } from './made.js'
 import { Board } from '../board.js'
 import { Motor, Battery, S16 } from '../motor.js'
+import { Supply, halves } from '../supply.js'
 import { Drive, FreeWheel, Roller } from '../drive.js'
 import { Wheel, RIDDEN } from '../wheel.js'
 import { Pack, connect } from '../pack.js'
@@ -430,4 +431,27 @@ export function switchedOff(file) {
   for (let i = 0; i < 300; i++) { b.board.run(0.01); if (b.board.powered) held++; if (b.machine.parts.timer1.drives(1)) drove++ }
   return { version: version(file), on: a.on, pressed: a.pressed, gone: { time: a.gone.time, driven: a.gone.driven, busy: a.gone.busy }, after, next: { powered: next.powered, off: next.off, stopped: next.machine.stopped },
     kept: { time: b.gone.time, held, drove, flash: same(b.board.flash(), b.gone.flash) } }
+}
+
+// One of the wheel's two batteries is not there, nor its pack: nothing answers on that line. out: which (0: line 3, 1: line 4). at: seconds into
+// the ride when it is taken out; 0: before the wheel is switched on. The rider stands, or keeps to `kmh`, for 45 s after that. Returns the
+// state just before the first warning (null if there was none) and at the end, and the screens, errors and voice numbers the display was told
+export function oneBattery(file, { out, at = 0, kmh = 0 }) {
+  const named = names(file), board = new Board(prepared(file).flash), v = name => value(board.machine, named, name), wheel = new Wheel(RIDDEN)
+  const supply = new Supply(halves()), drive = new Drive(board, { motor: new Motor(S16.motor), battery: supply, load: wheel }); supply.charge = 0.8
+  const packs = [3, 4].map(line => connect(board, line, new Pack())), display = show(board, new Display()), errors = new Set(), voices = new Set()
+  const remove = () => { supply.fit(out, false); packs[out].fitted = false }
+  const now = () => ({ after: board.time - began - at, motionstep: v('motionstep'), warnings: v('allwarnbit') >>> 0, limits: [v('LimitSpeed'), v('g_winespeed_lv')], kmh: wheel.velocity * 3.6, fallen: wheel.fallen, amps: supply.amps, volts: drive.volts })
+  if (!at) remove()
+  wheel.held = true; board.button(true); board.run(1.5); board.button(false); board.run(2.5); wheel.held = false
+  const began = board.time, start = now(); let first = null
+  for (let i = 0; i < (45 + at) * 20 && !wheel.fallen; i++) {
+    if (at && i === at * 20) remove()
+    if (kmh) wheel.lean = Math.max(-3, Math.min(3, (kmh - wheel.velocity * 3.6) * 0.4)) * Math.PI / 180
+    board.run(0.05)
+    if (display.status?.error) errors.add(display.status.error)
+    if (display.status?.voice) voices.add(display.status.voice)
+    if (!first && v('allwarnbit')) first = now()
+  }
+  return { version: version(file), start, first, end: now(), errors: [...errors], voices: [...voices] }
 }

@@ -1,101 +1,134 @@
-// The wheel's supply made of real packs (realpack.js): it stands where the small Battery of motor.js stands in a Drive. It shares the
-// motor's and the charger's current out among the packs by their voltages and resistances, tells each pack's battery chip and cells
-// its part, and opens a pack's path when KingSong's battery program or its battery chip switches that pack off.
+// The wheel's supply: its two batteries side by side, each 20 cells in a row behind a pack of its own. It stands where one Battery of motor.js
+// can stand in a Drive. It shares the motor's and the charger's current out among the batteries by their voltages and resistances. A battery is
+//   a Battery of motor.js, for the small emulated packs (pack.js): its way in and out is always open; or
+//   a real pack (realpack.js): its cells hear their part of the current through the battery chip, and its path opens when KingSong's battery
+//   program or its battery chip switches it off.
+// Two that are alike do together what one of twice the size and half the resistance does. Either can be taken out of the wheel.
 //
-// How the two switches of a pack are wired is not known (docs/bms/overview.md, "Not known"). Made up here, from what the program does
-// with them: the output switch is in the pack's main lead, and lets current in even when it is off, through the diode that such a
-// switch has (0.7 V), so that braking always finds a way; the charger has a lead of its own with the charge switch, and its current is
-// shared equally by the packs that let it in.
+// KingSong's note for battery 1.92 speaks of "parallel batteries" (docs/bms/changelog.md), and each program counts 20 cells. How exactly they are joined, and how the
+// two switches of a pack are wired, is not known (docs/bms/overview.md, "Not known"). Made up here, from what the program does
+// with them: both packs' leads meet at the controller, without anything between; the output switch is in the pack's main lead, and lets
+// current in even when it is off, through the diode that such a switch has (0.7 V), so that braking always finds a way; the charger has a
+// lead of its own with the charge switch, and its current is shared equally by the packs that let it in.
 // With no output on, the wheel has no supply: no motor drive, and the controller's chip stops when its reserve is used up (board.js).
 
-const EVERY = 0.001              // the packs hear their current, and their switches are looked at, once in this time [s]
+import { Battery, S16 } from './motor.js'
+
+const EVERY = 0.001              // real packs hear their current, and their switches are looked at, once in this time [s]
 const DIODE = 0.7                // volts
 
+// The wheel's two batteries as motor.js's figures for the whole make them: each half the size, with twice the resistance
+export const halves = (whole = S16.battery) => [0, 1].map(() => new Battery({ ...whole, ampHours: whole.ampHours / 2, resistance: whole.resistance * 2 }))
+
 export class Supply {
-  live = true                    // whether any pack gives the wheel power
-  #packs; #rig
-  #since = 0                     // seconds since the packs were last told
+  live = true                    // whether any battery gives the wheel power
+  #all                           // each battery with its state now
+  #real                          // those that are real packs
+  #rig
+  #since = 0                     // seconds since the real packs were last told
   #due = false                   // they will be told at the rig's next beat
 
-  // packs: from realPack(). rig: the rig they run in
-  constructor(packs, rig) {
-    this.#rig = rig
-    this.#packs = packs.map(pack => ({ pack, open: 0, ohms: 0, on: false, takes: false, main: 0, fed: 0, used: 0 }))
+  // batteries: each a Battery or a pack from realPack(). rig: the rig that real packs run in
+  constructor(batteries, rig = null) {
+    this.#all = batteries.map(it => ({ it, pack: it.chip ? it : null, fitted: true, open: 0, ohms: 0, on: true, takes: true, main: 0, fed: 0, used: 0, joined: false }))
+    this.#real = this.#all.filter(b => b.pack)
+    if (this.#real.length) { this.#rig = rig; rig.beats = true }
     this.#look()
   }
 
-  // Tell each pack its mean current since the last time, and see how it stands
+  // Tell each real pack its mean current since the last time, and see how it stands
   #tell() {
     this.#due = false
-    for (const p of this.#packs) { p.pack.chip.carry(p.used / this.#since); p.used = 0 }
+    for (const b of this.#real) { b.pack.chip.carry(b.used / this.#since); b.used = 0 }
     this.#since = 0
     this.#look()
   }
 
+  // How each battery stands: its volts at rest, its ohms, its switches
   #look() {
     this.live = false
-    for (const p of this.#packs) {
-      const { chip, cells } = p.pack
-      chip.settle()
-      p.open = cells.total(0); p.ohms = cells.count * cells.resistance; p.on = chip.output; p.takes = chip.charge
-      if (p.on) this.live = true
+    for (const b of this.#all) {
+      if (b.pack) {
+        const { chip, cells } = b.pack
+        chip.settle()
+        b.open = cells.total(0); b.ohms = cells.count * cells.resistance; b.on = b.fitted && chip.output; b.takes = b.fitted && chip.charge
+      } else { b.open = b.it.volts(0); b.ohms = b.it.resistance; b.on = b.takes = b.fitted }
+      if (b.on) this.live = true
     }
   }
 
-  // Share the currents out: the motor's out of the packs, the charger's into them. Leaves each pack's in .main and .fed; returns the wheel's volts
+  // Share the currents out: the motor's out of the batteries, the charger's into them. Leaves each one's in .main and .fed; returns the wheel's volts.
+  // Worked from the first battery's voltage, so that nothing is lost to rounding when all have the same
   #share(motor, charging) {
-    const packs = this.#packs
-    let taking = 0, over = -motor, by = 0, volts = 0
-    for (const p of packs) if (p.takes) taking++
-    for (const p of packs) {
-      p.fed = p.takes ? charging / taking : 0; p.joined = p.on
-      if (p.on) { over += (p.open + p.fed * p.ohms) / p.ohms; by += 1 / p.ohms }
+    const all = this.#all
+    let taking = 0, by = 0, over = 0, base = null, most = 0
+    for (const b of all) if (b.takes) taking++
+    for (const b of all) {
+      b.fed = b.takes ? charging / taking : 0; b.joined = b.on
+      const level = b.open + b.fed * b.ohms
+      if (b.fitted) most = Math.max(most, level)
+      if (b.on) { base ??= level; over += (level - base) / b.ohms; by += 1 / b.ohms }
     }
-    if (!by) { for (const p of packs) { p.main = 0; volts = Math.max(volts, p.open + p.fed * p.ohms) } return volts }
-    volts = over / by
-    // a pack that is off takes current when the others push the wheel's voltage above its own and its diode's
-    for (const p of packs) if (!p.joined && volts > p.open + p.fed * p.ohms + DIODE) {
-      p.joined = true; over += (p.open + p.fed * p.ohms + DIODE) / p.ohms; by += 1 / p.ohms; volts = over / by
+    if (!by) { for (const b of all) b.main = 0; return most }
+    let volts = base + over / by - motor * (1 / by)
+    // one that is off takes current when the others push the wheel's voltage above its own and its diode's
+    for (const b of all) if (b.fitted && !b.joined && volts > b.open + b.fed * b.ohms + DIODE) {
+      b.joined = true; over += (b.open + b.fed * b.ohms + DIODE - base) / b.ohms; by += 1 / b.ohms; volts = base + over / by - motor * (1 / by)
     }
-    for (const p of packs) p.main = p.joined ? (p.open + p.fed * p.ohms + (p.on ? 0 : DIODE) - volts) / p.ohms : 0
+    for (const b of all) b.main = b.joined ? (b.open + b.fed * b.ohms + (b.on ? 0 : DIODE) - volts) / b.ohms : 0
     return volts
   }
 
-  // ---- as the Battery of motor.js ---------------------------------------------------------------------------------------
+  // ---- as the one Battery of motor.js -------------------------------------------------------------------------------------
 
   // Volts at the wheel while this current [A] is drawn; charging: the charger's part of it, which `current` counts as negative.
-  // Without any output on it is what a charger would find at the packs
+  // Without any output on it is what a charger would find at the batteries
   volts(current, charging = 0) { return this.#share(current + charging, charging) }
 
   // Draw this current for dt seconds
   step(dt, current, charging = 0) {
     this.#share(current + charging, charging)
-    for (const p of this.#packs) p.used += (p.main - p.fed) * dt
+    for (const b of this.#all) if (b.pack) b.used += (b.main - b.fed) * dt; else { b.it.step(dt, b.main - b.fed); b.open = b.it.volts(0) }
+    if (!this.#real.length) return
     this.#since += dt
     if (this.#since >= EVERY && !this.#due) { this.#due = true; this.#rig.post(() => this.#tell()) }
   }
 
-  // Ohms between the wheel and its packs: of those that are on, side by side; of all, when none is
+  // Ohms between the wheel and its batteries: of those that are on, side by side; of all that are fitted, when none is on
   get resistance() {
     let by = 0
-    for (const p of this.#packs) if (p.on || !this.live) by += 1 / p.ohms
+    for (const b of this.#all) if (b.on || !this.live && b.fitted) by += 1 / b.ohms
     return 1 / by
   }
 
-  // Is there a pack that lets a charger's current in?
-  get takes() { return this.#packs.some(p => p.takes) }
+  // Is there a battery that lets a charger's current in?
+  get takes() { return this.#all.some(b => b.takes) }
 
-  // A charger is put into the wheel or taken out: each pack sees it on a pin of its own
-  plug(plugged) { for (const { pack } of this.#packs) pack.plug(plugged) }
+  // A charger is put into the wheel or taken out: each real pack sees it on a pin of its own
+  plug(plugged) { for (const { pack } of this.#real) pack.plug(plugged) }
 
-  // The size and the charge of all packs together, 1 being full. Setting the charge makes every cell alike
-  get cells() { return this.#packs[0].pack.cells.count }
-  get full() { return this.#packs[0].pack.cells.full }
-  get empty() { return this.#packs[0].pack.cells.empty }
-  get ampHours() { return this.#packs.reduce((sum, { pack }) => sum + pack.cells.ampHours, 0) }
-  get charge() { return this.#packs.reduce((sum, { pack: { cells } }) => sum + cells.charge.reduce((a, b) => a + b, 0) / cells.count, 0) / this.#packs.length }
-  set charge(level) { for (const { pack } of this.#packs) pack.cells.charge.fill(level); this.#look() }
+  // The size and the charge of all batteries that are fitted, 1 being full. Setting the charge sets each battery, and makes its cells alike
+  get cells() { return this.#whole.cells }
+  get full() { return this.#whole.full }
+  get empty() { return this.#whole.empty }
+  get ampHours() { return this.#sum(b => b.pack ? b.pack.cells.ampHours : b.it.ampHours) }
+  get charge() { return this.#sum(level) / this.#sum(() => 1) }
+  set charge(to) { for (const b of this.#all) if (b.pack) b.pack.cells.charge.fill(to); else b.it.charge = to; this.#look() }
+  get #whole() { const { pack, it } = this.#all[0]; return pack ? { cells: pack.cells.count, full: pack.cells.full, empty: pack.cells.empty } : it }
+  #sum(of) { return this.#all.reduce((sum, b) => sum + (b.fitted ? of(b) : 0), 0) }
 
-  // Each pack's current out of it now [A]
-  get amps() { return this.#packs.map(p => p.main - p.fed) }
+  // ---- each battery by itself -----------------------------------------------------------------------------------------------
+
+  // Take a battery out of the wheel (n from 0), or put it back. What it has left stays in it. A real pack goes
+  // with its battery, and is silent from then on; for a small one set pack.fitted
+  fit(n, fitted) { const b = this.#all[n]; b.fitted = fitted; if (b.pack) b.pack.fitted = fitted; b.main = b.fed = 0; this.#look() }
+
+  // Each battery's current out of it now [A]
+  get amps() { return this.#all.map(b => b.main - b.fed) }
+
+  // Each battery as a page shows it: fitted; on: its output is; volts at its terminals; amps out of it, negative while it is charged; level from 0 to 1
+  get shown() { return this.#all.map(b => ({ fitted: b.fitted, on: b.on, volts: b.open - (b.main - b.fed) * b.ohms, amps: b.main - b.fed, level: level(b) })) }
 }
+
+// The charge of one battery, from 0 to 1: of a real pack the mean of its cells
+const level = ({ pack, it }) => pack ? pack.cells.charge.reduce((a, b) => a + b, 0) / pack.cells.count : it.charge

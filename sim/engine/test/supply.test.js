@@ -4,7 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
-import { Supply } from '../supply.js'
+import { Supply, halves } from '../supply.js'
 import { Cells } from '../cells.js'
 import { Battery, Motor, S16 } from '../motor.js'
 import { Board } from '../board.js'
@@ -14,7 +14,7 @@ import { Charger } from '../charger.js'
 import { Pack, connect } from '../pack.js'
 import { Rig } from '../rig.js'
 import { HZ } from '../batterychip.js'
-import { realPack, join, pair } from '../realpack.js'
+import { realPack, join, pair, BEAT } from '../realpack.js'
 import { files as controllers, skip as noControllers, names, value } from './versions.js'
 import { prepared } from './made.js'
 
@@ -72,6 +72,21 @@ test('each pack hears its mean current once in a millisecond, at the rig\'s next
   for (let i = 0; i < 10; i++) supply.step(0.0001, 0); rig.beat(); close(packs[0].chip.last, 0)
 })
 
+test('the wheel\'s two batteries do what motor.js\'s one does, to the last digit but a few', () => {
+  const two = new Supply(halves()), one = new Battery(S16.battery); two.charge = one.charge = 0.9
+  for (const [amps, seconds] of [[30, 600], [-10, 300], [80, 60]]) { two.step(seconds, amps); one.step(seconds, amps); close(two.volts(amps), one.volts(amps), 1e-9); close(two.charge, one.charge, 1e-12) }
+  assert.deepEqual([two.live, two.takes, two.ampHours, two.cells], [true, true, 20, 20]); close(two.resistance, 0.12)
+})
+
+test('one battery taken out: half the capacity, twice the resistance, all the current through the other; what it held stays in it', () => {
+  const s = new Supply(halves()); s.charge = 0.8; s.fit(0, false); assert.deepEqual([s.ampHours, s.live], [10, true]); close(s.resistance, 0.24); close(s.volts(20), 20 * 3.96 - 4.8)
+  s.step(360, 20); const [out, left] = s.shown; assert.deepEqual([out.fitted, out.on, out.amps, out.level], [false, false, 0, 0.8]); assert.equal(left.fitted, true); close(left.amps, 20); close(left.level, 0.6)
+  close(left.volts, 20 * 3.72 - 4.8); close(s.charge, 0.6); s.volts(-5, 5); assert.deepEqual(s.amps.map(a => a + 0), [0, -5])
+  s.fit(0, true); s.volts(0); close(s.amps[0], (0.2 * 24) / 0.48); close(s.charge, 0.7)                                  // back in, the fuller one feeds the emptier: 4.8 V over both resistances
+  s.fit(0, false); s.fit(1, false); assert.equal(s.live, false)
+  const pair = halves(); pair[1].charge = 0.2; const uneven = new Supply(pair); uneven.fit(1, false); close(uneven.volts(10), 84 - 2.4); assert.deepEqual(uneven.amps.map(a => Math.round(a) + 0), [10, 0])      // nor does an empty one that is out take anything
+})
+
 // ---- KingSong's programs --------------------------------------------------------------------------------------------------
 const FOLDER = new URL('../../../firmware/bms/', import.meta.url)
 const files = existsSync(FOLDER) ? readdirSync(FOLDER) : [], program = files.find(f => f.includes('_v219_')), boot = files.find(f => f.includes('Boot'))
@@ -80,7 +95,7 @@ const load = name => readFileSync(new URL(name, FOLDER)), file = controllers.at(
 
 // Controller 2.55 switched on with a rider who stands still, at 80%. real: two real packs, on for 15 s before; else the small battery and packs
 function wheel(real = true) {
-  const board = new Board(prepared(file).flash), load_ = new Wheel(RIDDEN), rig = new Rig(), packs = []; rig.add(board.machine)
+  const board = new Board(prepared(file).flash), load_ = new Wheel(RIDDEN), rig = new Rig({ quantum: BEAT }), packs = []; rig.add(board.machine)
   let battery
   if (real) {
     for (const line of [3, 4]) { const pack = realPack(load(program), { below: load(boot) }); pack.cells.charge.fill(0.8); pack.machine.run(15 * HZ / 2); join(rig, board, line, pack); packs.push(pack) }
@@ -109,6 +124,13 @@ test('both packs too hot: while riding the power stays and the controller warns;
   still.board.charger(true); for (const p of still.packs) { p.chip.celsius.fill(25); p.plug(true) } still.rig.run(4); assert.deepEqual(still.outputs(), [true, true]); assert.equal(still.battery.live, true)
 })
 
+test('both outputs cut while riding: the motor lets go at once and does not brake, and the controller\'s chip stops 20 ms later', { skip }, () => {
+  const w = wheel(); w.lean(3); w.rig.run(4); assert.ok(w.wheel.velocity > 1 && w.drive.torque > 1)
+  for (const p of w.packs) p.chip.tripped = 1                                          // as after a short circuit
+  w.rig.run(0.005); assert.deepEqual([w.outputs(), w.battery.live, w.board.off], [[false, false], false, false]); close(w.drive.torque, 0, 0.2); assert.equal(w.drive.current, 0)
+  const speed = w.wheel.velocity; w.rig.run(0.01); close(w.drive.torque, 0, 0.01); close(w.wheel.velocity, speed, 0.05); w.rig.run(0.02); assert.equal(w.board.off, true)
+})
+
 test('one pack too hot, standing still: it switches off, and the other carries the wheel and the ride alone', { skip }, () => {
   const w = wheel(); w.packs[0].chip.celsius.fill(68); w.rig.run(20); assert.deepEqual([w.outputs(), w.board.off], [[false, true], false])
   w.lean(3); w.rig.run(5); assert.ok(!w.wheel.fallen && w.wheel.velocity > 1); const [off, on] = w.battery.amps; assert.ok(off <= 0 && on > 1, `${off} ${on}`)
@@ -122,5 +144,28 @@ test('charging: both packs switch their charging on and share the charger\'s 5 A
 
 test('a wheel whose packs are off does not start: neither the button nor its program holds the power, a charger does', { skip: noControllers }, () => {
   const dead = { live: false, volts: () => 0, step() {}, resistance: 1 }, start = act => { const board = new Board(prepared(file).flash); new Drive(board, { motor: new Motor(S16.motor), battery: dead, load: new Wheel(RIDDEN) }); act(board); board.run(0.5); return board.off }
-  assert.equal(start(board => board.button(true)), true); assert.equal(start(board => board.charger(true)), false)
+  assert.equal(start(board => board.button(true)), true); assert.equal(start(board => board.charger(true)), false); assert.equal(start(() => {}), true)
+})
+
+test('the charger\'s current waits for a pack that takes it, and goes to that pack', { skip: noControllers }, () => {
+  const board = new Board(prepared(file).flash), packs = [stand(78), stand(78, false)], rig = beats(), charger = new Charger(), battery = new Supply(packs, rig)
+  const drive = new Drive(board, { motor: new Motor(S16.motor), battery, load: new Wheel(RIDDEN), charger }); board.run(0.05); rig.beat(); charger.plugged = true
+  board.run(0.05); assert.equal(board.charging, true); assert.equal(drive.charging, 0); rig.beat(); packs[1].chip.charge = true; board.run(0.05); rig.beat(); board.run(0.05)
+  close(drive.charging, 5); assert.deepEqual(battery.amps.map(a => Math.round(a * 1000) / 1000 + 0), [0, -5])
+})
+
+test('a hard ride on one battery: its pack finds more than 40 A for 2.5 s and the controller warns, but the power stays; with both fitted there is nothing', { skip }, () => {
+  // up to 28 km/h, then as much lean as draws about 47 A. The phone first sets the speed limit to 50 km/h (command 85)
+  const hard = fitted => {
+    const w = wheel(); w.board.phone([0xAA, 0x55, 48, 0, 49, 0, 50, 0, 50, 0, ...Buffer.from('123456'), 0x85, 0x14, 0x5A, 0x5A]); w.rig.run(0.5); w.battery.fit(0, fitted)
+    let lean = 7, over = 0, found = null
+    for (let i = 0; i < 260; i++) {
+      const amps = w.drive.current; lean = w.wheel.velocity * 3.6 < 28 ? 7 : Math.max(-2, Math.min(12, lean + (47 - amps) * 0.012)); w.lean(lean); w.rig.run(0.05); if (amps > 40) over += 0.05
+      if (found === null && w.packs[1].machine.core.read8(0x20001815)) found = [over, w.packs[1].machine.core.read8(0x20001815)]
+    }
+    return { found, over, outputs: w.outputs(), warned: (w.v('allwarnbit') >>> 25 & 1) === 1, fallen: w.wheel.fallen, amps: w.battery.amps }
+  }
+  const one = hard(false); assert.ok(one.found[0] > 2.4 && one.found[0] < 3.6, `after ${one.found[0]} s`); assert.equal(one.found[1], 0x20)
+  assert.deepEqual([one.outputs[1], one.warned, one.fallen, one.amps[0]], [true, true, false, 0])
+  const both = hard(true); assert.ok(both.over > 3); assert.deepEqual([both.found, both.warned, both.fallen], [null, false, false])
 })

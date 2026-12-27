@@ -30,6 +30,7 @@ const word = value => [value >> 8 & 0xFF, value & 0xFF]
 
 export class Pack {
   amps = 0                       // current out of the pack now; negative while charging
+  fitted = true                  // false: taken out of the wheel, so that nothing answers on its line
   faults = new Set()             // names from FAULTS that the status message reports
   asked = new Map()              // command → how many sound requests for it have come in
   #text = ''
@@ -70,6 +71,7 @@ export class Pack {
 
   // Take one byte from the controller. Returns the answer as bytes when a whole, sound request has come in, or null
   receive(byte) {
+    if (!this.fitted) return null
     const c = String.fromCharCode(byte)
     if (c === '~') { this.#text = ''; return null }
     if (c !== '\r') { this.#text += c; return null }

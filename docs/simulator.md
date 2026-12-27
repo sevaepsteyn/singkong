@@ -791,7 +791,7 @@ The pack starts in the bootloader, as a real one does; that passes on to the pro
 10 V while the switch is on, 0 while it is off (made up; the program wants more than 8 V and less than 6). `pack.plug(true)` puts a charger on pin PC05. `pair(rig, first, second)` joins two packs by their slow lines.
 
 Because the registers' places come from the program, this model **cannot show a mistake of the program about them**. Not here either: the pack's button, the load's input, the
-humidity sensor, the clock and the log memory. A pack alone has its current set by hand (`chip.carry(amps)`); on a wheel it comes from the [supply](#two-real-packs-as-the-wheels-supply).
+humidity sensor, the clock and the log memory. A pack alone has its current set by hand (`chip.carry(amps)`); on a wheel it comes from the [supply](#the-wheels-two-batteries).
 
 **How it is checked**
 - `test/dvc1124.test.js`: cells, bus and chip alone, by hand from the datasheet's scales and steps.
@@ -804,25 +804,43 @@ humidity sensor, the clock and the log memory. A pack alone has its current set 
   2.03, 3.04 and `KSS16pA` run but have no code for it and report zeros (tried once by hand).
 - The new code was broken on purpose in 62 places. The tests missed 24 at first; two of those were conditions that could never matter, and were taken out, and tests were added for the others but one: the pull-up set on the data line at the start changes nothing, as an open pin reads 1 anyway.
 
-### Two real packs as the wheel's supply
-`supply.js`: `new Supply(packs, rig)` stands where the small `Battery` stands in a `Drive`. It shares the motor's current among the packs by their voltages and resistances, and the charger's equally among those
-that let it in. Each pack's battery chip hears its mean current once in a millisecond. When a pack's program, or its battery chip by itself, switches the output off, that pack gives nothing more. When no
-output is on, the wheel has no supply: the motor drives nothing, and the controller's chip stops 20 ms later (`board.supplied(false)`); then only a charger powers it.
+### The wheel's two batteries
+The wheel has two batteries, each behind a pack of its own, on the controller's lines 3 and 4. `supply.js`: `new Supply(batteries, rig)` stands where a single `Battery` can stand in a `Drive`.
+Each battery has its own charge, volts, ohms and current. It is either a `Battery` of `motor.js`, for the small packs that the page rides with, or a real pack, whose program can switch it off.
 
-**Made up, as the wiring is not known:** the output switch lets current in even when it is off, through its diode (0.7 V), so braking always finds a way; the charger has its own way in, through the charge
-switch; the controller has no other source of power; the wheel turns freely when the supply is cut.
+- **`halves()`** gives the two small ones: each half the size of the single one (10 Ah) with twice its resistance (0.24 ohm). When both have the same charge they do exactly what the one did: the 20 s benchmark
+  ends at the same digits.
+- **Unequal batteries even out:** the fuller one feeds the other, and gives more of what the motor draws.
+- **One can be taken out,** with its pack: `supply.fit(n, false)`. Then the wheel has half the capacity and twice the resistance, and all the current goes through the other one. What the controller does then is in
+  its [reference](controller/reference.md#riding-on-one-battery).
+- **A real pack that switches its output off** gives nothing more. When no output is on, the wheel has no supply: the motor drives nothing, and the controller's chip stops 20 ms later (`board.supplied(false)`);
+  then only a charger powers it.
+- **In the page's worker:** the message `{ battery: { line: 3 or 4, fitted: true or false } }`; the last battery cannot be taken out. The choice is kept from ride to ride; both are in at the start. Each state has
+  `batteries`, two of `{ line, fitted, on, volts, amps, level }`: amps out of the battery, negative while it is charged; level from 0 to 1. The page has no button for it yet.
 
-**How it is checked** (`test/supply.test.js`)
-- The sharing by hand, with stand-in packs: alike, unequal, one off, none on, with a charger.
-- **A ride of 6 s on two real packs is the ride on the small battery:** the same speed, volts and charge within 0.04 km/h, 0.02 V and 0.001%.
-- Both packs too hot, one pack too hot, and charging: what comes out is in [bms/overview.md](bms/overview.md#4-switching-the-output-off).
-- @MUT@
-- Not run: a ride that draws more than 40 A from a pack. That fault was only caused by hand, in a pack alone.
+**What is known of the wiring:** KingSong's note for battery 1.92 speaks of parallel batteries ([changelog](bms/changelog.md)). **Made up:** both meet at the controller with nothing between them but each pack's
+own switch; the output switch lets current in even when it is off, through its diode (0.7 V), so braking always finds a way; the charger has its own way in, through the charge
+switch, and its current is shared equally by the packs that take it; the controller has no other source of power; the wheel turns freely when the supply is cut.
 
-**Speed.** Two such packs cost about 1.2 to 2.4 s of processor time in a ride of 20 s, 3 to 6% of one processor core each: `node sim/bench.mjs 255 20 cpu none packs` against the same without `packs`,
-five times in turn on 27 December 2026 (load 15 to 220, so the times vary by more than two to one). Lowest of the five: 8.2 s without and 9.8 s with the packs; with the display program 1.13 too, 16.2 s
-and 18.6 s, 1.07 times real time. The display is the large part. Before the idle loop was passed over, a pack alone cost 8.5 to 10% of a core. Not measured: a quiet computer, a browser.
-With the packs the benchmark ride ends elsewhere, 3.879617 km/h and 35.938786 m, as their answers come at other moments; without them it ends at the same digits as before.
+**Real packs hand their messages over once in a millisecond** (`BEAT`), ten times less often than the rig's usual beat, as each stop of the chips costs. Each byte arrives exactly 1 ms after it was sent
+(`SerialWire`, `steady`). Without that the bytes came in bunches with small gaps, and the controller, which takes a gap for a message's end, lost the packs' answers.
+
+**How it is checked** (`test/supply.test.js`, `test/packs.test.js`, `sim/web/test/batteries.test.js`)
+- The sharing by hand, with stand-in packs: alike, unequal, one off, one out, none on, with a charger.
+- **A ride of 6 s on two real packs is the ride on the small batteries:** the same speed, volts and charge within 0.04 km/h, 0.02 V and 0.001%.
+- Both packs too hot, one pack too hot, too much current, both cut while riding, and charging: what comes out is in [bms/overview.md](bms/overview.md#4-switching-the-output-off).
+- One battery out, with the small packs: all 20 controller versions.
+
+**Speed.** Node, processor time for 10 s of the benchmark ride, three times in turn on 27 December 2026 with a load near 12 at the end (`node sim/bench.mjs 255 10 cpu 113 packs`; `none` in place of 113 for our display model):
+
+| | Small packs | Two real packs |
+|---|---|---|
+| Our display model | 2.7 to 3.2 s | 2.9 to 3.7 s |
+| KingSong's display program 1.13 | 3.3 to 3.8 s | 3.5 to 4.3 s: **2.4 to 2.9 times real time** |
+
+So a real pack costs a few hundredths of one processor core. With a load of 30 and more everything took two to three times as long. Not measured yet: a browser.
+Before the idle loop was passed over, a pack alone cost 8.5 to 10% of a core.
+With real packs the 20 s benchmark ends elsewhere, 3.881570 km/h and 35.939453 m, as their answers come at other moments; without them it ends at the same digits as before.
 
 ## Motor and battery
 Step 5 of the plan.
@@ -886,7 +904,7 @@ stops the current, and input 10 is where it measures the current, 17 units for e
 - That pin C1 switches the charging path, so that a high pin stops the current at once and wholly. What the pin switches on the board was not seen.
 - The rest level of the current sensor: half of the converter's range. The program accepts a rest level between 1,082 and 3,246 steps.
 - That a charger gives the board its supply, so that plugging one into a wheel that is off starts the program. This is likely and not shown: the program then holds its own power, which fits.
-- In the page, the two stand-in packs report the battery model's voltage spread evenly over 20 cells, half of its current
+- In the page, each stand-in pack reports its own battery's voltage spread evenly over 20 cells, its current
   each, and its level. They have no cells of their own, balance nothing and switch nothing off. No pack protects the battery here:
   what a real pack does when charging is in [bms/overview.md](bms/overview.md#5-charging), read in its program and not simulated.
 - Nothing heats up, and the battery model takes any current.

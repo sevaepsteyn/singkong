@@ -40,7 +40,8 @@ export function clock(seconds) {
 
 // How long until the battery is full, in words: while it charges, or, with the charger out, what the chosen one would take
 export function remaining(state, kind) {
-  const battery = new Battery(S16.battery); battery.charge = state.level ?? 1
+  const share = (state.batteries?.filter(b => b.fitted).length ?? 2) / 2                       // with one of the two batteries out: half the size, twice the resistance
+  const battery = new Battery({ ...S16.battery, ampHours: S16.battery.ampHours * share, resistance: S16.battery.resistance / share }); battery.charge = state.level ?? 1
   const seconds = timeLeft({ volts: kind.volts, amps: kind.amps * kind.count }, battery)
   if (seconds === 0) return 'full'
   if (state.plugged && !(state.charging > 0)) return 'not charging'

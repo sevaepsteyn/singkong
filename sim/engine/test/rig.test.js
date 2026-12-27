@@ -206,6 +206,15 @@ test('a serial line is the same whatever the size of the slices', () => {
   assert.deepEqual(end(small), end(whole))
 })
 
+test('a steady line hands each byte on one beat after it was sent, however long the beat', () => {
+  const idle = hz => machine(hz, new Thumb().at('end').b('end'), () => []), a = idle(FAST), b = idle(SLOW), rig = new Rig({ quantum: 0.001 }), heard = []; rig.add(a); rig.add(b)
+  const end = m => ({ machine: m, serial: { byteTime: m.hz / 10_000, feed: ([byte]) => heard.push([byte, b.clock.now / SLOW]) } }), from = end(a)
+  new SerialWire(rig, from, end(b), { steady: true })
+  const sent = [0.0002, 0.0003, 0.00095, 0.001, 0.0024]; sent.forEach((t, i) => a.clock.after(Math.round(t * FAST), () => from.serial.sent(i)))
+  rig.run(0.0012); rig.run(0.0038); assert.deepEqual(heard.map(h => h[0]), [0, 1, 2, 3, 4])
+  heard.forEach(([, t], i) => assert.ok(Math.abs(t - sent[i] - 0.001) < 1e-7, `${t} is not 1 ms after ${sent[i]}`))
+})
+
 test('bytes sent at another speed than the receiver listens at do not arrive, and are counted', () => {
   const { rig, a, b, wire } = line(320)                     // the second machine talks and listens twice as fast
   rig.run(0.002)

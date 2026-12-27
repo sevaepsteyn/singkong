@@ -9,10 +9,14 @@ import { Cells } from './cells.js'
 import { Dvc1124 } from './dvc1124.js'
 import { I2cDevice } from './i2c.js'
 
+// How long a rig with real packs lets its chips run before they hand over what they sent each other [s]: Rig's quantum. Ten times its usual one, as
+// each stop costs, and all that waits is a serial line: a message comes 1 ms later, and its bytes follow one another as they were sent (SerialWire, steady)
+export const BEAT = 0.001
+
 const CHARGE_GATE = 0, OUTPUT_GATE = 26                       // converter inputs
 
 // image: a battery program of 2.14 or later that knows this battery chip. below: the bootloader. data: the data flash of an earlier life.
-// cells: a Cells. type: the battery chip's type number. Returns { machine, cells, chip, wire, plug(plugged) }
+// cells: a Cells. type: the battery chip's type number. Returns { machine, cells, chip, wire, plug(plugged), fitted }
 // It starts as a real one does, in the bootloader, which passes on to the program after about 12 ms if no update is asked for.
 export function realPack(image, { below, data = null, cells = new Cells(), type = 0 } = {}) {
   const machine = battery(image, { below, data }), { pins } = machine.parts, { clock } = machine
@@ -28,18 +32,22 @@ export function realPack(image, { below, data = null, cells = new Cells(), type 
   // A charger at the wheel: pin PC05 is high while one is there (run, 2.19)
   const plug = plugged => pins.drive('C', 5, plugged ? 1 : 0)
   plug(false)
-  return { machine, cells, chip, wire, plug }
+  // fitted: false when the pack is taken out of the wheel (Supply.fit): then nothing passes on the controller's line
+  return { machine, cells, chip, wire, plug, fitted: true }
 }
 
 // Put a real pack on one of the board's two battery lines (3 or 4), in a rig that has the board already. Its fast serial line is the
 // controller's: both run at 115,200 baud. Returns the wire
 export function join(rig, board, line, pack) {
   rig.add(pack.machine)
-  return new SerialWire(rig, { machine: board.machine, serial: board.machine.parts[`serial${line}`] }, { machine: pack.machine, serial: pack.machine.parts.serial1 })
+  const far = board.machine.parts[`serial${line}`], near = pack.machine.parts.serial1
+  const wire = new SerialWire(rig, { machine: board.machine, serial: far }, { machine: pack.machine, serial: near }, { steady: true })
+  for (const end of [far, near]) { const { sent } = end; end.sent = byte => { if (pack.fitted) sent(byte) } }
+  return wire
 }
 
 // Join two packs by their slow serial lines (9,600 baud), over which the first passes on what is for pack 2, and gets the answers back
 export function pair(rig, first, second) {
   const end = ({ machine }) => ({ machine, serial: machine.parts.serial0 })
-  return new SerialWire(rig, end(first), end(second))
+  return new SerialWire(rig, end(first), end(second), { steady: true })
 }

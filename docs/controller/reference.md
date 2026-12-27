@@ -103,11 +103,25 @@ Found by letting BMS 2.19's own code build its status message with one fault set
 - **Up to 2.49 "cell voltage too high" also warns.** From 2.50 on it does not (run on the simulator, all 20 versions).
 - **"Warning"** is a repeated beep or voice message, and error 26 on the display at a standstill. The display and beep code was read,
   except for the number 26, which was run.
-- **No answer from a battery** for about half a minute gives the same beeps and error 27 (read). The time assumes 5 polls a second.
+- **No answer from a battery** for about half a minute gives the same beeps and error 27 (read, and run: [Riding on one battery](#riding-on-one-battery)).
 - The battery's earlier warning level, before a fault, only blinks the battery bar. The exception is one flag whose meaning is not known.
 - Hot while charging makes the controller stop charging, with error 25; cell voltage too high does so from 2.53 on, with no error: see [Charging](#charging) (run on the simulator, all 20 versions).
 
 **Low-battery beeps** start 1 km/h below the lowered speed limit.
+
+### Riding on one battery
+Run on the [simulator](../simulator.md#the-wheels-two-batteries), all 20 versions, with one battery and its pack missing (`sim/engine/test/packs.test.js`; every version with `KS_VERSIONS=all`). **Not tried on a wheel.**
+
+- **The program lets the wheel start and ride on one battery.** It did so with either line silent, from the start or when the battery was taken out at 13 to 15 km/h.
+- **It only warns:** warning 27, "a battery does not answer", error 27 on the display at a standstill and voice message 10. This comes about 34 to 37 s after the pack falls silent; in 2.37 and 2.38 after 21 to 24 s.
+  Once there it stays: 100 s after the pack answered again it was still on (run, 2.55).
+- **No tilt-back and no lower speed limit came with it.** The limit was the factory's 20 km/h in these runs.
+- **It does not ease the load on the battery that is left.** All of the current goes through that one, its voltage sags twice as much, and the range is half. In a hard ride the
+  pack passed its own 40 A limit, which two packs together do not ([bms/overview.md](../bms/overview.md#4-switching-the-output-off)).
+- With **both** packs silent, but the battery's power there, 2.55 gives the same single warning (run once by hand).
+
+That a real wheel can run this way is likely for the program, not shown for the wheel: its wiring, plugs and pack behaviour were not looked at. With one battery there is nothing left if that one
+switches off.
 
 ## Charging
 Read in 2.55's charging code at `08015c60` (the decompiler shows it at the end of `0801b728`) and `08015a4c`, and then run:

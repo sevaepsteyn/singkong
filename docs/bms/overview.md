@@ -166,6 +166,8 @@ With a healthy pack the output goes on by itself 12.9 s after power-on. Charging
 - **Riding:** the packs report the fault, the controller warns, and the power stays on.
 - **Standing still, balanced on the wheel:** within 20 s both packs switch their output off. The wheel then has no power and nothing holds the rider up. The controller only warned before; it did not tilt the pedals back.
 - **After riding and slowing to a stop** the controller told both packs "at rest" within 5 s of the speed falling below 1 km/h (one run by hand).
+- **Too much current while riding:** a hard ride with one battery taken out drew 40 to 60 A from the other. Its pack reported the fault after about 3 s above 40 A and the controller warned; the output stayed on.
+  With both batteries in, the same ride is 20 to 30 A for each pack, and nothing was reported.
 - **One pack hot, the other healthy:** only the hot one goes off, and the other carries the wheel alone.
 
 So with a battery warning, step off; do not wait on the wheel. How a real wheel is wired, and whether it has another source of power for that moment, is not known.
