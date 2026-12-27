@@ -402,12 +402,12 @@ document.querySelector('[data-panel=changes]').addEventListener('click', () => {
 async function offerLocal() {
   const [files, packs, screens, programs] = await Promise.all([available(), parts('bms'), parts('display'), displayFiles()])
   // KingSong's display program can be chosen if this copy of the project holds display files
-  // a program's option says its standing and how that is known (status.js); the page starts with the newest stable one
-  const offer = (id, list) => { list.forEach(item => { const option = new Option(`${item.label} · ${tag(item.name)}`, item.file); option.dataset.label = item.label; $(id).append(option) }); $(id).selectedIndex = preferred(list) }
+  // a program's option says its standing and how that is known (status.js); the page starts with the newest controller program (the owner's choice) and the newest stable display program
+  const offer = (id, list, start = preferred) => { list.forEach(item => { const option = new Option(`${item.label} · ${tag(item.name)}`, item.file); option.dataset.label = item.label; $(id).append(option) }); $(id).selectedIndex = start(list) }
   offer('screen-file', programs)
   if (programs.length) $('screen-kind').querySelector('[value=real]').disabled = false
   const fill = (id, list, key) => list.forEach((item, k) => { const option = document.createElement('option'); option.value = key(item, k); option.textContent = item.label; $(id).append(option) })
-  offer('version', files)
+  offer('version', files, list => list.length ? 0 : -1)
   $('standing').textContent = Object.values(WORDS).join(' ')
   fill('pack', packs, (item, k) => { picked.set(`pack ${k}`, item); return `pack ${k}` })
   fill('screen', screens, (item, k) => { picked.set(`screen ${k}`, item); return `screen ${k}` })
@@ -467,13 +467,19 @@ $('speaker-ask').addEventListener('click', async () => {
 })
 navigator.mediaDevices?.addEventListener?.('devicechange', listSpeakers); listSpeakers()
 
+// The ride's keys work wherever the keyboard last was, except while words or numbers are being typed. A button, a list,
+// a tick box or a slider that was used with the mouse gives the keyboard back at once, so that Space and the arrows go
+// on riding and do not press or change that control again
+const typing = target => Boolean(target?.closest?.('textarea, [contenteditable], input:not([type=checkbox], [type=radio], [type=range], [type=button], [type=file])'))
+addEventListener('change', e => { if (e.target.matches?.('select, input[type=checkbox], input[type=radio], input[type=range]')) e.target.blur() })
+addEventListener('click', e => { if (e.detail > 0) e.target.closest?.('button, summary')?.blur() })
 addEventListener('keydown', e => {
-  if (!live || e.target.closest?.('input, select')) return
+  if (!live || typing(e.target)) return
   const key = e.key.toLowerCase()
   if (!e.repeat) { keys.add(key); if (key === 'p') press(true); if (key === 'l') lift(true); if (key === ' ') live.worker.postMessage({ upright: true }) }      // Space also brings a wheel up from its stand
   if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) e.preventDefault()
 })
-addEventListener('keyup', e => { const key = e.key.toLowerCase(); keys.delete(key); if (key === 'p') press(false); if (key === 'l') lift(false) })
+addEventListener('keyup', e => { if (typing(e.target)) return; const key = e.key.toLowerCase(); keys.delete(key); if (key === 'p') press(false); if (key === 'l') lift(false) })
 
 const LEAN = 20, TIP = 40                           // how far the keys lean the rider: forward and back, and to the side [degrees]
 
