@@ -20,33 +20,34 @@ up, from counts taken in the running simulator.
   `docs/controller/reference.md`, "Board wiring" and "Not known"; a line in `README.md`.
 
 ## More work, asked on 2026-12-26 after the first piece was merged
-The first piece is merged into main; main (`ed3526b`) was merged back here as `27954bf`, with the real display's choice
-and its chip in the drawing.
+The first piece is merged into main; main (`ed3526b`) was merged back here as `27954bf`.
 
-**A. Panels that pop out.** The owner's words: "allow architecture panel and actuall all panels to be pop-out-able".
-1. Choose the mechanism: move a panel's own elements into a window opened from the click, with the page's style sheet,
-   so that the opener's code goes on handling them; rebuild only what cannot move.
-2. Pure parts with tests first (`sim/web/test/`): which panels are out, where, what is remembered; the window's size.
-3. A pop-out control on every `.panel`'s heading, made by one piece of code for all panels: none named one by one.
-4. Keys in a popped-out window, "draw only while open", closing with the main page, a blocked pop-up said in the page,
-   a "restore windows" control.
+**A. Panels that pop out: done** (`ffaa62e`). The owner's words: "allow architecture panel and actuall all panels to be
+pop-out-able". `sim/web/popout.js` (pure, tests first), `sim/web/windows.js` (the windows), a few lines in `app.js` and
+`style.css`. The panel's own elements move into a window opened by the click. Written up in `docs/simulator.md`,
+"Panels in windows of their own".
 
-**B. The firmware choices on the drawing.** The owner's words: "move the firmware selectors into the architecture diagram".
-1. Pure part with tests first: which box carries which choice, what a box shows for each state, the no-firmware case.
-2. The Firmware panel's selects are moved, not rewritten (same ids), to the words under the drawing, shown for the box
-   they belong to; the box shows the choice as text. With no controller file the Architecture panel opens at the
-   controller's box. Then the Firmware panel and its pill go.
-3. Data-driven by box, so that other branches (microphone, charger, a real battery) add a control the same way.
+**B. The firmware choices on the drawing: done** (`384c5df`). The owner's words: "move the firmware selectors into the
+architecture diagram". `sim/web/choices.js` (pure, tests first); the selects moved with their ids into the Architecture
+panel; the Firmware panel and its pill are gone. Written up in `docs/simulator.md`, "The Architecture panel", with what
+another branch does to put a control on a box.
 
-Then Chrome, `docs/simulator.md`, the full `verify.py`.
+**C. Recorder tools hidden: nothing was left to hide in the page.** The owner's words: "hide any recorder related tools
+for now -- it will come bak later". No control, key, text or description in `sim/web/` mentions recorded rides; the
+code and the three rides stay. `docs/tools.md` and `docs/simulator.md` mark the recording command as set aside.
 
-## Being done now (2026-12-26 18:09 PST)
-- Reading the merged `app.js`, `index.html`, `drawing.js`, `architecture.js`.
+## Being done now (2026-12-26 18:35 PST)
+- The full `verify.py --jobs 8`, then the report.
 
 ## Next
-- A, then B.
+- Nothing planned. Merging is the coordinator's.
 
 ## Open or not checked
+- Pop-out windows were never seen, only read from the page (the testing tool cannot picture them). Seven of the eleven
+  panels were not tried in a window; they use the same code. Not tried: Firefox, Safari, a second screen.
+- Merging: `real-display` and `real-parts` change the Firmware panel's markup, which moved into `#arch-choices` here.
+  Their new controls go inside the matching `.choice` div.
+- With a choice open, the description under the drawing can be below the panel's edge at 1339 x 783; the panel scrolls.
 - Not tried: Firefox, Safari, a phone, a narrow or short window, touch. One window size in Chrome (1339 x 783).
 - The beeper's line was not seen lit in Chrome (no beep while watched); its count is tested.
 - Lines the program uses all the time (converter inputs, SPI) are always lit: true, but they tell little. The owner may
@@ -58,4 +59,5 @@ Then Chrome, `docs/simulator.md`, the full `verify.py`.
 ## Where things are
 - Code: `sim/web/counters.js`, `activity.js`, `architecture.js`, `drawing.js`; the worker's part in `worker.js`; the page's in `app.js`.
 - Tests: `node --test sim/web/test/` (about 10 s; `worker.test.js` needs the controller files).
-- Last `verify.py` result: the full run with `--jobs 8` passed on 2026-12-26: all 76 checks, 11 run and 65 passed before with the same files.
+- Pop-outs and choices: `sim/web/popout.js`, `windows.js`, `choices.js`; tests `popout.test.js`, `choices.test.js`.
+- Last `verify.py` result: see the last commit of this file.
