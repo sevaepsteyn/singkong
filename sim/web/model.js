@@ -4,7 +4,7 @@
 // Axes: x forward, y up, z to the rider's right. Lengths in metres.
 
 import { limb } from './shapes.js'
-import { chain, translate, scale, turnX, turnY, turnZ, identity } from './matrix.js'
+import { chain, translate, scale, turnX, turnY, turnZ, identity, multiply, apply } from './matrix.js'
 import { BODY } from '../engine/rider.js'
 
 export const RADIUS = 0.229                          // the tyre's outside radius: the one KingSong's program works with
@@ -45,4 +45,27 @@ export function pose({ x = 0, z = 0, heading = 0, roll = 0, pitch = 0, lean = 0,
   const fork = chain(axle, turnZ(-pitch)), shell = chain(fork, translate(0, rise, 0))
   return { wheel: chain(axle, turnZ(-spin)), fork, shell, rider: chain(shell, translate(0, PEDAL, 0), turnZ(-lean)),
     spring: chain(fork, translate(SHOCK.x, SHOCK.low, 0), scale(1, SHOCK.high - SHOCK.low + rise, 1)) }
+}
+
+const LIE = 1.4                                      // how far over a fallen wheel is drawn [rad]: the lean at which the engine's wheel lies down
+const lifts = new WeakMap()                          // for each list of parts: how far each way of lying has to be lifted
+
+// How a fallen wheel is drawn: lying on its side on the road, whichever way it fell. It lies to the side it leaned to
+// (to the right if it went straight over forwards), not tilted forward, and lifted so that its lowest point is on the
+// road: turned about the tyre's contact alone, a pedal would be under it. list: the parts drawn, to find that lowest
+// point; it is found once for each side and suspension height. A wheel that has not fallen is given back as it is
+export function lying(state, list) {
+  if (!state.fallen) return state
+  const side = state.roll < 0 ? -1 : 1, rise = state.rise ?? 0, key = `${side} ${Math.round(rise * 1000)}`
+  if (!lifts.has(list)) lifts.set(list, new Map())
+  const known = lifts.get(list)
+  if (!known.has(key)) {
+    const groups = pose({ roll: side * LIE, rise }); let lowest = 0
+    for (const p of list) {
+      const at = multiply(groups[p.group], p.place), all = p.shape.positions
+      for (let i = 0; i < all.length; i += 3) lowest = Math.min(lowest, apply(at, [all[i], all[i + 1], all[i + 2]])[1])
+    }
+    known.set(key, -lowest)
+  }
+  return { ...state, roll: side * LIE, pitch: 0, lean: 0, ground: (state.ground ?? 0) + known.get(key) }
 }

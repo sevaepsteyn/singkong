@@ -14,8 +14,10 @@ const GIRTH = 80 / 1.75                              // the weight for each metr
 // How high the top of the bare head is above the pedals for this rider [m]: the rider's height
 export const crown = rider => (SHOULDER + 0.2 + HEAD) * rider.height / TALL
 
-// The rider's parts, all in the group 'rider', whose origin is the middle of the pedal line. rider: { height [m], mass [kg] }
+// The rider's parts, all in the group 'rider', whose origin is the middle of the pedal line. rider: { height [m], mass [kg] }.
+// A rider with no mass is no rider: no parts
 export function riderParts(rider = RIDERS[0]) {
+  if (!rider.mass) return []
   const s = rider.height / TALL, g = Math.sqrt(rider.mass / rider.height / GIRTH)
   const at = (x, y) => [x * s, y * s], list = []
   for (const [side, z] of [['left', -FOOT], ['right', FOOT]]) {
