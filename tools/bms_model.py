@@ -4,7 +4,7 @@ Usage: .venv/bin/python tools/bms_model.py
 Runs KingSong's compiled code in an emulator (unicorn). No hardware access.
 Exits with 1 if anything differs or a documented result changes.
 """
-import pathlib, random, struct, sys
+import os, pathlib, random, struct, sys
 from unicorn import Uc, UC_HOOK_CODE, UC_ARCH_ARM, UC_MODE_THUMB, UC_MODE_MCLASS
 from unicorn.arm_const import UC_ARM_REG_SP, UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0
 
@@ -191,8 +191,11 @@ if __name__ == '__main__':
     print('output switched off by the low-voltage flags alone, idle, 10 minutes:', off)
     rest, use = check_low_cells_at_rest(0), check_low_cells_at_rest(1000); ok &= rest and not use
     print('cells low for a long time, both switches turned off: at rest', rest, '/ in use', use)
-    old = check_old_version(); ok &= old == [2]
-    print('1.91, cell-low flag only: switches turned off (1 = charge, 2 = output):', old)
+    # the older version only when every version is asked for (the --full option of the checking script gives the setting): the newest only without it
+    if os.environ.get('KS_VERSIONS') == 'all':
+        old = check_old_version(); ok &= old == [2]
+        print('1.91, cell-low flag only: switches turned off (1 = charge, 2 = output):', old)
+    else: print('1.91 was left out: set KS_VERSIONS=all for it')
     n, bad = check_cells(rnd); ok &= bad == 0; print(f'cell voltage check: {n} steps, {bad} differ')
     n, used, bad = check_balancing(rnd); ok &= bad == 0 and used > 0; print(f'balancing: {n} cases, {used} with cells to drain, {bad} differ')
     sys.exit(0 if ok else 1)

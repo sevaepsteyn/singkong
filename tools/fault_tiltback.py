@@ -7,7 +7,7 @@ that measures the speed, run in turn as they do 50 times a second. Exits with 1 
 """
 import json, multiprocessing, struct, sys
 from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_SP
-from emulate_tiltback import R, Tilt, V
+from emulate_tiltback import R, RUN, Tilt, V
 
 # Read from each version's decompiled code: the fault check, the word whose bit 5 asks for forced tilt-back (0x2000....), and
 # from 2.51 on the function that measures the speed and the count that holds the request back while the wheel is too fast
@@ -66,10 +66,10 @@ if __name__ == '__main__':
     print(f'{"version":8}' + ''.join(f'{k:>6}' for k in SPEEDS) + f'{"58 V at 40":>14}{"then at 2":>12}')
     good = True; word = lambda yes: 'yes' if yes else '-'
     with multiprocessing.Pool(6) as pool:
-        for v, hot, fast, after in pool.imap(measure, V):
+        for v, hot, fast, after in pool.imap(measure, RUN):
             g = gate(v); want = {k: g is None or k < g for k in SPEEDS}
             # with a low battery the check asks once, 4 s after the fall, and only 2.55 asks again: too fast at that moment, and 2.51 to 2.54 never tilt
             same = hot == want and (fast, after) == (g is None, v == '2.55'); good &= same
             print(f'{v:8}' + ''.join(f'{word(x):>6}' for x in hot.values()) + f'{word(fast):>14}{word(after):>12}' + ('' if same else '   DIFFERS'))
-    print('\nAll 20 versions as documented' if good else '\nDIFFERENT from what is documented')
+    print(f'\n{"All 20 versions" if len(RUN) == 20 else " and ".join(RUN) + " only (KS_VERSIONS=all: all 20),"} as documented' if good else '\nDIFFERENT from what is documented')
     sys.exit(not good)

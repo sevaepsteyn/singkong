@@ -9,7 +9,7 @@ import { Display, message } from '../display.js'
 import { Board } from '../board.js'
 import { Rig } from '../rig.js'
 import { prepared } from './jobs.js'
-import { names, value, version as controllerVersion, files as controllers } from './versions.js'
+import { names, value, version as controllerVersion, files as controllers, pick } from './versions.js'
 import { Motor, Battery, S16 } from '../motor.js'
 import { Drive } from '../drive.js'
 import { Wheel, RIDDEN } from '../wheel.js'
@@ -23,6 +23,8 @@ export const skip = files.length !== 11 && 'needs the 11 display files'
 
 // The version in a file's name, as 113 for 1.13
 export function version(file) { return Number(file.match(/_v(\d+)_/)[1]) }
+// The display files that the long tests run: the newest, unless the KS_VERSIONS setting says otherwise (pick() in versions.js)
+export const chosen = pick(files)
 
 // A display file's bytes
 export const image = file => readFileSync(join(FIRMWARE, file))

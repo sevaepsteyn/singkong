@@ -13,6 +13,21 @@ export const skip = files.length !== 20 && 'needs the controller files'
 // The version number in a file's name, as 255 for 2.55
 export const version = file => Number(file.match(/_v(\d+)/)[1])
 
+// The files that the long tests run, out of a list with the newest last: only the newest, unless the KS_VERSIONS setting
+// says otherwise. "all" is every file, which `tools/verify.py --full` gives; "254,255" is the files with those version
+// numbers, and the newest if the list has none of them. One version is the rule because 20 rides cost 20 times as much
+export function pick(list, setting = process.env.KS_VERSIONS) {
+  if (setting === 'all') return list
+  const named = /^\d+(,\d+)*$/.test(setting ?? '') ? list.filter(f => setting.split(',').includes(String(version(f)))) : []
+  return named.length ? named : list.slice(-1)
+}
+// The controller files that the long tests run
+export const chosen = pick(files)
+// Whether a version, as 254, is among the files that run: a test of one version's own behaviour is skipped without it
+export const runs = (number, list = chosen) => list.some(f => version(f) === number)
+// The reason to give for skipping such a test
+export const without = (number, list = chosen) => !runs(number, list) && `needs version ${number}: set KS_VERSIONS=${number} or KS_VERSIONS=all`
+
 // A controller file's bytes
 export const image = file => readFileSync(join(FIRMWARE, file))
 
@@ -38,8 +53,8 @@ export function lanes(runs, setting, processors) {
 }
 
 // Run the function `job` exported by the module at `url` once for each file, in worker threads, and give the results in
-// the files' order. The job gets (file, extra) and must return plain data
-export function each(url, job, extra = null, list = files) {
+// the files' order. With no list it is the chosen controller files: see pick(). The job gets (file, extra) and must return plain data
+export function each(url, job, extra = null, list = chosen) {
   const results = new Array(list.length); let next = 0
   const lane = () => new Promise((done, failed) => {
     const worker = new Worker(new URL('./versions-worker.js', import.meta.url))

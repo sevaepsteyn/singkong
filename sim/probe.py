@@ -15,12 +15,19 @@ call (SVC) and the timer tick (SysTick). That is what an operating system needs 
 interrupted by another, priorities and BASEPRI are ignored, and a request is noticed at the next branch, not at once.
 Time is made up: every instruction takes CYCLES_PER_STEP processor cycles.
 """
-import collections, pathlib, struct, sys, time
+import collections, os, pathlib, struct, sys, time
 from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB, CS_MODE_MCLASS
 from unicorn import Uc, UcError, UC_ARCH_ARM, UC_MODE_THUMB, UC_MODE_MCLASS, UC_HOOK_BLOCK, UC_HOOK_INTR, UC_HOOK_MEM_UNMAPPED
 from unicorn.arm_const import *
 
 R = pathlib.Path(__file__).resolve().parent.parent
+# Whether the tests run every version of a program: only if the KS_VERSIONS setting is "all", which the --full option of
+# the checking script gives. Without it they run the newest only, as starting 20 controllers costs 20 times as much
+EVERY = os.environ.get('KS_VERSIONS') == 'all'
+
+
+# The files a test runs, out of a list with the newest last
+def chosen(files): return list(files) if EVERY else list(files)[-1:]
 FLASH, RAM, DEVICES, SYSTEM, CHIP_ID = (0x8000000, 0x80000), (0x20000000, 0x20000), (0x40000000, 0x30000), (0xE000E000, 0x1000), (0x1FFFF000, 0x1000)
 RAM_BITS, DEVICE_BITS = (0x22000000, RAM[1] * 32), (0x42000000, DEVICES[1] * 32)   # bit-band: one word for each bit
 CYCLES_PER_STEP = 2                                   # a guess at the average; the real time of an instruction is 1 to 12 cycles

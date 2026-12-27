@@ -10,6 +10,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { pick } from './versions.js'
 import { controller, BASE } from '../controller.js'
 
 const FIRMWARE = join(dirname(fileURLToPath(import.meta.url)), '../../../firmware/controller')
@@ -62,7 +63,8 @@ function boot(file) {
 }
 
 let boots
-const all = () => boots ??= files.map(boot)
+// the files that run: the newest, unless the KS_VERSIONS setting says otherwise (pick() in versions.js)
+const all = () => boots ??= pick(files).map(boot)
 
 test('every version runs with the parts and needs no made-up answer', { skip }, () => {
   for (const b of all()) assert.deepEqual([b.version, b.used], [b.version, []])

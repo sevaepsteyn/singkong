@@ -333,8 +333,8 @@ class Runs(Case):
         tree(self.root, {'a.txt': '1', 'b.txt': '1'})
         self.git('init', '-q', '-b', 'main'); self.commit('first')
         self.list = [self.check('A', 'a.txt'), self.check('B', 'b.txt')]
-        env = {k: v for k, v in os.environ.items() if not k.startswith('KS_VERIFY')}
-        for p in (mock.patch.object(V, 'R', self.root), mock.patch.object(V, 'checks', lambda jobs: self.list), mock.patch.dict(os.environ, env, clear=True)):
+        env = {k: v for k, v in os.environ.items() if not k.startswith(('KS_VERIFY', 'KS_VERSIONS'))}
+        for p in (mock.patch.object(V, 'R', self.root), mock.patch.object(V, 'checks', lambda jobs, versions='all': self.list), mock.patch.dict(os.environ, env, clear=True)):
             p.start(); self.addCleanup(p.stop)
 
     # Run git in the made-up project
@@ -422,6 +422,28 @@ class Runs(Case):
     def test_a_run_that_waited_skips_what_passed_meanwhile(self):
         self.waiting(2); self.assertEqual(sorted(self.ran), ['A', 'B'])
 
+    # The made-up checks, as verify.py makes them for a run with these versions
+    def narrowed(self):
+        made = lambda jobs, versions='all': [self.check(n, f).narrow(versions) for n, f in (('A', 'a.txt'), ('B', 'b.txt'))]
+        p = mock.patch.object(V, 'checks', made); p.start(); self.addCleanup(p.stop)
+
+    def test_a_pass_with_the_newest_version_does_not_count_when_every_version_is_asked_for(self):
+        self.narrowed()
+        self.assertIn('newest version', self.verify()[1]); self.assertEqual(sorted(self.ran), ['A', 'B'])
+        self.verify(); self.assertEqual(self.ran, [])
+        self.assertIn('Every version', self.verify('--full')[1]); self.assertEqual(sorted(self.ran), ['A', 'B'])
+        self.verify('--all-versions', 'A'); self.assertEqual(self.ran, [])
+
+    def test_a_pass_with_every_version_counts_when_only_the_newest_is_asked_for(self):
+        self.narrowed()
+        self.verify('--full'); self.assertEqual(sorted(self.ran), ['A', 'B'])
+        os.environ.pop('KS_VERSIONS'); self.verify(); self.assertEqual(self.ran, [])
+
+    def test_the_tests_are_told_to_run_every_version_only_with_a_flag(self):
+        self.narrowed()
+        self.verify(); self.assertNotIn('KS_VERSIONS', os.environ)
+        self.verify('--all-versions', 'A'); self.assertEqual(os.environ.get('KS_VERSIONS'), 'all')
+
 
 # The checks that verify.py makes for a made-up project
 class Lists(Case):
@@ -477,7 +499,7 @@ class RealLists(unittest.TestCase):
 
     def test_the_pages_that_tests_read_call_for_those_tests(self):
         for name, page in (('Simulator engine: 3D view, notes', 'docs/controller/release-notes-en.json'), ('Simulator engine: 3D view, markdown', 'docs/bms/changelog.md'),
-                           ('Controller from power-on, 20 versions', 'docs/bms/reference.md')):
+                           ('Controller from power-on', 'docs/bms/reference.md')):
             if name in self.checks: self.assertTrue(L.covers(self.checks[name].needs, page), f'{name}: {page}')
 
     def test_no_check_lists_a_file_that_only_people_read(self):

@@ -25,10 +25,26 @@ Ghidra and Java are only needed to decompile. If `.tools/` is missing, it needs 
 | Task | Command |
 |---|---|
 | After a change: the checks that the changed files call for | `.venv/bin/python tools/verify.py --changed` |
-| Every check: only when the owner asks, for now (loosened on 2026-12-26; before that, before each merge and on main after it) | `.venv/bin/python tools/verify.py` |
+| Every check, with the newest version of each program | `.venv/bin/python tools/verify.py` |
+| Every check with every version (20 controllers, 11 displays, the older battery): only when the owner asks, for now | `.venv/bin/python tools/verify.py --full` |
+| Every version, for the checks that `--changed` or a name chooses | `.venv/bin/python tools/verify.py --all-versions limits` |
 | Some checks by name: any whose name contains a word | `.venv/bin/python tools/verify.py limits "display model"` |
 | List the checks, and which would run now | `.venv/bin/python tools/verify.py --list` |
 | The tests of how `verify.py` chooses | `.venv/bin/python tools/verify_tests.py` |
+
+**One version of each program** (since 2026-12-27, the owner's word). The tests that ride or start KingSong's programs take the
+newest only: controller 2.55, display 1.13, battery 2.19. Twenty rides cost 20 times as much as one, and that was nine tenths
+of a run. `--full` and `--all-versions` give every version. They set `KS_VERSIONS=all`, which the tests read (`pick` in
+`sim/engine/test/versions.js`, `chosen` in `sim/probe.py`, `RUN` in `tools/emulate_tiltback.py`). The same setting works for a
+test or tool started by hand: `KS_VERSIONS=all node --test sim/engine/test/ride.test.js`, and `KS_VERSIONS=254,255` names
+versions. In the tables below, a command that says "all 20 versions" or "all 11" does so only with that setting.
+- **What the newest-only run does not check:** anything these pages say about an older version's behaviour in a ride or from
+  power-on, such as 2.54's earlier tilt-back on a low battery, or displays 1.04 and 1.05 lighting the screen with nothing on the
+  wire. A test of one older version alone is skipped and says which setting it needs. Run `--full` after a change to the engine
+  or to a claim about an older version.
+- **Still every version, as they only read the files:** the hashes, decryption, starting memory, the packed RAM values and rebuilding.
+- **Remembered passes:** a pass with every version also counts when only the newest is asked for; a pass with the newest does
+  not count for `--full`.
 
 Options: `--jobs N` keeps at most N processors busy; `--no-cache` runs checks again that have passed with the same files;
 `--no-wait` stops at once if another run holds the lock; `--since BRANCH` compares with a branch or commit other than main.
@@ -64,16 +80,17 @@ since merges wait for it. Before a full run, do not run `--changed` as well: the
 Start the long engine tests through `verify.py`, for example `verify.py limits`, so that they take their turn.
 
 **Processors.** A run keeps at most four fifths of the processors busy (8 of 10 here), unless `--jobs` or the `KS_VERIFY_JOBS` setting says otherwise.
-The test files that run all 20 controller versions get that many worker threads (the `KS_JOBS` setting, read in `sim/engine/test/versions.js`).
+With `--full`, the test files that run all 20 controller versions get that many worker threads (the `KS_JOBS` setting, read in `sim/engine/test/versions.js`)
+and run one at a time. With the newest version only, each counts as two processors, so four of them run side by side.
 
 **What a run with `--changed` can miss.** It trusts each check's list, and so do the remembered passes. The lists are made from the
 scripts themselves (`Named` in `tools/verify_lib.py`): their imports, and each quoted path without spaces that leads to a file.
 A folder of `firmware/` that a script names counts as a whole. In `analysis/`, the files count whose own names the scripts give,
 such as every `ram.bin`. So write a path in one piece (`docs/bms/reference.md`), or in Python as `R / 'docs' / 'x.md'`. A path put together in
 another way, such as `join(ROOT, 'docs', 'x.md')` in JavaScript, is not seen. `verify_tests.py` checks that each file a test names in one piece is on its check's list. Git does not report changes to files it ignores; the firmware files are still
-checked against their hashes every time. A full run with `--no-cache` misses none of this.
+checked against their hashes every time. A run with `--full --no-cache` misses none of this.
 
-**Where the time goes.** Each check run on its own, the old way, on a 10-processor computer (4 fast, 6 slow) on 26 December 2026. Other
+**Where the time goes with every version (`--full`).** Each check run on its own, the old way, on a 10-processor computer (4 fast, 6 slow) on 26 December 2026. Other
 agents were working on it, so the load is given: with a load above 10 the clock time says little, and processor time is the better guide.
 
 | Check | Processor time | Clock time | Load |
@@ -88,14 +105,14 @@ agents were working on it, so the load is given: with a load above 10 the clock 
 | Engine test `ride` | 182 s | 25 s | 19 |
 | Pictures of the display | 170 s | 107 s | 264 |
 | Engine test `lockstep` | 165 s | 51 s | 62 |
-| Controller from power-on, 20 versions | 133 s | 40 s | 257 |
+| Controller from power-on | 133 s | 40 s | 257 |
 | Rebuilding with moved code | 95 s | 41 s | 237 |
 | Engine test `ready` | 73 s | 15 s | 23 |
 | Display from power-on | 51 s | 127 s | 274 |
 | Phone, controller and battery | 24 s | 37 s | 242 |
 | Engine tests `fuzz`, `board`, `chip`, `controller` | 23, 17, 10 and 10 s | 23, 17, 10 and 14 s | 135 to 240 |
 | Controller model | 17 s | 24 s | 248 |
-| Tilt-back, 20 versions | 8 s | 14 s | 236 |
+| Tilt-back | 8 s | 14 s | 236 |
 | Error numbers | 5 s | 22 s | 239 |
 | Each of the other 9 Python checks and 29 test files | 2 s or less | | |
 
@@ -103,7 +120,7 @@ The simulator's engine tests take about 4,400 s of processor time and the Python
 20-version rides. The old script ran five checks at once, and its engine check ran three test files at once with nine worker threads each,
 so one run could have more than 30 threads busy on 10 processors, and three runs at once about 100.
 
-**How long a run takes now.** Measured on the same computer and day, with other agents at work (load 5 to 26):
+**How long a run with every version takes.** Measured on the same computer and day, with other agents at work (load 5 to 26):
 
 | Run | Time |
 |---|---|

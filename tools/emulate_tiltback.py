@@ -5,7 +5,7 @@ Needs the decrypted controller files and analysis/controller/<version>/ram.bin. 
 Units: 4096 = 1 degree, 1000 = 1 km/h, 100 = 1 V. The function runs 100 times a second.
 Exits with 1 if a version does not behave as docs/controller/tilt-back.md says.
 """
-import multiprocessing, pathlib, struct, sys
+import multiprocessing, os, pathlib, struct, sys
 from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_MODE_MCLASS
 from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_SP
 
@@ -25,6 +25,8 @@ FILES = {
  '2.52': ('KS-S16P_v252', 0x8018444, 0x32a8, 0x0950), '2.53': ('KS-S16Pt_v253', 0x8018444, 0x32a8, 0x0950),
  '2.54': ('KS-S16P_v254', 0x801830c, 0x32dc, 0x0978), '2.55': ('KS-S16Pt_v255', 0x80183c0, 0x32e0, 0x097c),
 }
+# The versions that are run: the newest, unless the KS_VERSIONS setting is "all", which the --full option of the checking script gives
+RUN = list(FILES) if os.environ.get('KS_VERSIONS') == 'all' else ['2.55']
 NEW = ('2.54', '2.55')                                # these two have a motor-load setting and a different function
 V = {}
 for ver, (img, fn, speed, offset) in FILES.items():
@@ -95,7 +97,7 @@ if __name__ == '__main__':
     print(f'{"version":8}' + ''.join(f'{f"+{o}":>7}' for o in OVER) + f'{"latest":>9}{"load":>7}')
     ok = True
     with multiprocessing.Pool(6) as pool:
-        for v, tilt, latest, load in pool.imap(measure, V):
+        for v, tilt, latest, load in pool.imap(measure, RUN):
             same = all(abs(tilt[o] - OVER[o]) < 0.06 for o in OVER) and (latest, load) == EXPECT[v]; ok &= same
             print(f'{v:8}' + ''.join(f'{x:7.2f}' for x in tilt.values()) + f'{latest:9.1f}{load:6}%' + ('' if same else '   DIFFERS'))
     print('\n2.55: tilt after a sudden jump in speed (seconds: degrees)')
@@ -111,6 +113,7 @@ if __name__ == '__main__':
     print('  ' + '  '.join(f'{v}V: {(lambda t: (t.set(volts=v * 100), t.step(), t.get("eff"))[2])(Tilt("2.55")) / 1000:.1f}' for v in (84, 71, 70, 68, 66, 64, 62, 60)))
     print('\nSpeed above which tilt-back starts (limit 200 = turned off, 2.54 and later)')
     for v, lims in (('2.45', (60,)), ('2.49', (60, 70)), ('2.54', (75, 200)), ('2.55', (75, 200))):
+        if v not in RUN: continue
         for lim in lims: print(f'  {v}, limit {lim}: ' + '  '.join(f'{x}V: {start(v, lim, x)}' for x in (80, 68, 64, 62)))
-    print('\nAll 20 versions as documented' if ok else '\nDIFFERENT from what is documented')
+    print(f'\n{"All 20 versions" if len(RUN) == 20 else " and ".join(RUN) + " only (KS_VERSIONS=all: all 20),"} as documented' if ok else '\nDIFFERENT from what is documented')
     sys.exit(not ok)

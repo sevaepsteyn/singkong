@@ -8,6 +8,7 @@ Needs the battery programs (firmware/bms). About a minute.
 import json, re, unittest
 from sim.battery import BatteryProbe, HZ, MASKS, MOVER, R, START, TIMER, files, pin_name, probe_of
 from sim.pack_frames import request
+from sim.probe import EVERY
 
 FILES = files()
 STEPS = 60_000_000                                    # 2.5 s of the battery's time
@@ -116,7 +117,7 @@ class Start(unittest.TestCase):
         p = probe_of('boot'); r = p.run(24_000_000)
         self.assertEqual(r.why, 'limit'); self.assertEqual(bytes(p.sent[1]), b' ff ff Ver=1c'); self.assertEqual(round(p.speed(1)), 115_385)
 
-    @unittest.skipUnless('1.91' in FILES, 'needs 1.91')
+    @unittest.skipUnless('1.91' in FILES and EVERY, 'needs 1.91, and KS_VERSIONS=all: the newest version only without it')
     def test_1_91_starts_with_the_same_clock_and_lines(self):
         p = probe_of('1.91'); r = p.run(STEPS)
         self.assertEqual(r.why, 'limit'); self.assertEqual(p.word(0xE000E014), HZ // 1000 - 1)

@@ -8,6 +8,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { pick, version } from './versions.js'
 import { replay } from '../lockstep.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..'), BASE = 0x8008000
@@ -66,9 +67,12 @@ const read = file => readFileSync(file, 'utf8').trim().split('\n').map(line => J
 test('all 20 controller versions: the first 20 million instructions after power-on match the reference', { skip: !ready && 'needs the controller files and .venv' }, () => {
   const folder = mkdtempSync(join(tmpdir(), 'lockstep-'))
   try {
-    execFileSync(PYTHON, ['-m', 'sim.trace', 'all', '20000000', folder, '1000'], { cwd: ROOT })
+    // the newest version only, unless the KS_VERSIONS setting says otherwise (pick() in versions.js)
+    const run = pick(files), one = run.length === 1 && run[0]
+    if (one) execFileSync(PYTHON, ['-m', 'sim.trace', String(version(one) / 100), '20000000', join(folder, one.replace('-decrypted.bin', '.jsonl')), '1000'], { cwd: ROOT })
+    else execFileSync(PYTHON, ['-m', 'sim.trace', 'all', '20000000', folder, '1000'], { cwd: ROOT })
     let seconds = 0
-    for (const file of files) {
+    for (const file of one ? run : files) {
       const image = readFileSync(join(FIRMWARE, file)), events = read(join(folder, file.replace('-decrypted.bin', '.jsonl')))
       // processor time, not time on the clock: other tests run at the same moment and would slow the clock's figure
       const started = process.cpuUsage(), result = replay(image, BASE, events)
@@ -77,7 +81,7 @@ test('all 20 controller versions: the first 20 million instructions after power-
     }
     // The real chip runs about 36 million instructions a second (72 MHz at 2 cycles each). The core must be faster than that,
     // even with the checking. This is start-up and idle code only: riding code and the chip's parts will cost more
-    const rate = 20 * 20_000_000 / seconds
+    const rate = (one ? 1 : files.length) * 20_000_000 / seconds
     console.log(`core speed with checking: ${(rate / 1e6).toFixed(0)} million instructions a second`)
     assert.ok(rate > 36e6, `${(rate / 1e6).toFixed(0)} million instructions a second`)
   } finally { rmSync(folder, { recursive: true }) }
