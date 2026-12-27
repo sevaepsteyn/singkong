@@ -130,6 +130,27 @@ and idle code. The motor interrupt and the chip's parts will cost more, so it do
 Two more things about Unicorn 2.1.4 turned up. It keeps its translation of an instruction when the bytes are replaced, until told
 to forget it. And its instruction count does not count the "IT" instruction that starts a conditional group.
 
+### The smaller processor of the battery's chip
+The battery's chip is taken to have a Cortex-M0+ (likely: [bms/chips.md](bms/chips.md#microcontroller)). `new Machine({ small: true })` makes one.
+The rules are from ARM's user guide for that processor ([sources](sources.md) [63]):
+
+- **Instructions:** those of the guide's table 3-1 only (`sim/engine/small.js`). Any other one stops the run with an error, where the chip would have a fault.
+- **Addresses:** a load or store at an address that is not a multiple of its size stops the run too.
+- **Interrupts:** four levels of urgency and not sixteen, 32 interrupts, no priority grouping, and only one mask (PRIMASK).
+- **No bit-band.**
+
+Time is as for the other chips: every instruction counts as 2 cycles, a guess.
+
+**How it is checked**
+- `sim/fuzz.py` with `m0plus`: up to 300 random cases of each kind of instruction. Unicorn gives the results of those the processor has; the
+  guide's list says which must be refused. Unicorn 2.1.4 cannot say that: its Cortex-M0 model divides, and loads from odd addresses, without
+  complaint (`sim/tests/test_fuzz.py`).
+- **Battery 2.19's first 40 million instructions** (1.67 s of its time, with one request answered) give the same states, register
+  uses and interrupts as in the probe (`test/lockstep.test.js`). The core refused nothing. So in that stretch the program keeps to
+  the Cortex-M0+'s instructions and addresses, which fits the likely chip. The register values in it are the probe's made-up ones.
+  The first 20 million instructions of 1.91 did the same, tried once by hand.
+- The new code was broken on purpose in 24 places; tests were added until each was caught.
+
 ## Machine
 `sim/engine/machine.js` joins the core to the clock, a bus and the interrupt controller. This is what the chip's parts will plug into:
 a part takes a range of addresses on the bus, sets events on the clock, and asks for its interrupt.

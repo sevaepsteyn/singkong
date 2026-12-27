@@ -1,6 +1,6 @@
 # Plan: run KingSong's battery and display programs in the simulator
 
-**The display half of this plan is built. Of the battery half, stage B0 is done: the program starts in the boot probe, not yet in the simulator: see [Where the work stands](#where-the-work-stands).**
+**The display half of this plan is built. Of the battery half, stages B0 and B1 are done: the program starts in the boot probe, and the engine has the battery's kind of processor, but not yet the parts of its chip: see [Where the work stands](#where-the-work-stands).**
 The owner has answered the [questions](#6-risks-questions-sizes). The [simulator](simulator.md) runs the controller's program,
 and can now run KingSong's display program beside it on a second simulated chip: at the display's box in the page's Architecture panel, the display can be
 set to "KingSong's program". The battery is still a small model of our own, `sim/engine/pack.js`, made to answer as battery
@@ -26,7 +26,8 @@ repository), **counted** (in the firmware file, on 26 December 2026, by pattern,
 | B0, reading only | **Done:** the chip documents were opened and the "Not known" list below corrected. The battery chip is likely a BAT32G157, not a BAT32G139 |
 | Charging in our own models | **Done.** A made-up charger (`sim/engine/charger.js`), the board's charging pins, its current into the battery model, the stand-in packs reporting that model; what all 20 controllers do with it (`charging.test.js`, [controller reference](controller/reference.md#charging)); the plug and the level on the Architecture drawing. See [simulator.md](simulator.md#charging) |
 | B0 (the probe run) | **Done.** `sim/battery.py`, `sim/tests/test_battery_probe.py`: 2.19 starts from power-on in the probe and answers the controller's four requests; 1.91 and the bootloader start. The wiring is in [bms/reference.md](bms/reference.md#chip-wiring). The controller's battery lines and the battery's unit 1 run at the same speed. **Worth going on:** the program needs few chip parts, and talks to the battery chip by moving two pins itself |
-| B1 to B7 | Not started |
+| B1 | **Done.** `new Machine({ small: true })`: a Cortex-M0+, which refuses what that processor does not have (`sim/engine/small.js`). `fuzz.test.js`, `system.test.js`, `core.test.js`; the first 40 million instructions of 2.19 in lock-step with the probe. See [simulator.md](simulator.md#the-smaller-processor-of-the-batterys-chip) |
+| B2 to B7 | Not started |
 
 **Broken on purpose.** After the stages the new code was changed in one place at a time, and the tests run: 19 places in the
 machine's sleeping and its helpers (`machine.js`, `system.js`, `core.js`, `translate.js`), 26 in `rig.js`, 23 in
@@ -127,7 +128,7 @@ the strips. The messages are made up, not the controller's.
 | Thing | What is known | How |
 |---|---|---|
 | Chip | CMSemicon **BAT32G157** (likely): program memory at `0x08000000`, data memory at `0x08500200`, 32 KB RAM, and the port registers the program names. **Not a BAT32G139,** whose memory starts at `0x00000000` | From the maker's files [60], read: [bms/chips.md](bms/chips.md#microcontroller) |
-| Core | Cortex-M0+ class. 48 handler entries (16 + 32). 2.19 has almost no instructions beyond the small set: 13 that fit "read or write a special register", and one "wait for interrupt" | Likely; counted |
+| Core | Cortex-M0+ class. 48 handler entries (16 + 32). 2.19 has almost no instructions beyond the small set: 13 that fit "read or write a special register", and one "wait for interrupt". Its first 40 million instructions run on a core that refuses everything a Cortex-M0+ does not have | Likely; counted; run |
 | Program | Loads at `0x08003000`. 2.19: first instruction `0x08003188`, stack top `0x20003F48`. 1.91: stack top `0x20007938` | Read; counted |
 | Bootloader | `KSS16+Boot` v28 at `0x08000000`, 10,104 bytes, in `firmware/bms/`. Waits on port 0 pin 3, reads the flag at `0x08500BF1`, jumps to the program | Read: [bms/bootloader.md](bms/bootloader.md) |
 | Files | Plain, not encrypted | Read: [updates.md](updates.md) |

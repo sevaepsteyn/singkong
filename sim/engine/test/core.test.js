@@ -175,7 +175,7 @@ test('as the small processor the core has the special registers, barriers and hi
   const runs = { 'msr primask, r0': [0xF380, 0x8810], 'msr control, r0': [0xF380, 0x8814], 'msr psp, r0': [0xF380, 0x8809], 'msr apsr, r0': [0xF380, 0x8800], 'mrs r1, msp': [0xF3EF, 0x8108], 'mrs r1, ipsr': [0xF3EF, 0x8105],
     'dsb': [0xF3BF, 0x8F4F], 'dmb': [0xF3BF, 0x8F5F], 'isb': [0xF3BF, 0x8F6F], 'cpsid i': [0xB672], 'cpsie i': [0xB662], 'nop': [0xBF00], 'wfe': [0xBF20], 'wfi': [0xBF30], 'sev': [0xBF40] }
   const refused = { 'msr basepri, r0': [0xF380, 0x8811], 'msr basepri_max, r0': [0xF380, 0x8812], 'msr faultmask, r0': [0xF380, 0x8813], 'mrs r1, basepri': [0xF3EF, 0x8111], 'mrs r1, faultmask': [0xF3EF, 0x8113],
-    'cpsid f': [0xB671], 'cpsie if': [0xB663], 'clrex': [0xF3BF, 0x8F2F], 'it eq': [0xBF08], 'cbz r0': [0xB100], 'cbnz r0': [0xB900], 'b.w': [0xF000, 0xB800], 'nop.w': [0xF3AF, 0x8000] }
+    'cpsid f': [0xB671], 'cpsie if': [0xB663], 'clrex': [0xF3BF, 0x8F2F], 'it eq': [0xBF08], 'cbz r0': [0xB100], 'cbnz r0': [0xB900], 'b.w': [0xF000, 0xB800], 'mrs of a number with no register': [0xF3EF, 0x8104], 'a fourth barrier': [0xF3BF, 0x8F7F], 'bx with a stray bit': [0x4701], 'nop.w': [0xF3AF, 0x8000] }
   const once = (small, words) => {
     const core = new Core({ read: () => 0, write() {} }, { small })
     words.forEach((w, i) => core.write16(0x08001000 + 2 * i, w)); core.r[13] = 0x20001000; core.r[15] = 0x08001000
@@ -184,16 +184,16 @@ test('as the small processor the core has the special registers, barriers and hi
   for (const [name, words] of Object.entries(runs)) assert.equal(once(true, words).r[15], 0x08001000 + 2 * words.length, name)
   for (const [name, words] of Object.entries(refused)) {
     assert.throws(() => once(true, words), /instruction not known/, name)
-    assert.doesNotThrow(() => once(false, words), name)                      // the Cortex-M3 has them all
+    assert.doesNotThrow(() => once(false, words), name)                      // the core as a Cortex-M3 runs them all
   }
 })
 
 test('the small processor stops at an address that is not a multiple of the size, stepping and translated', () => {
-  const ldr = 0x6808, strh = 0x8008                                          // ldr r0, [r1]; strh r0, [r1]
-  for (const [word, address, good] of [[ldr, 0x20000102, 0x20000104], [strh, 0x20000101, 0x20000102]]) for (const hot of [1, 1e9]) {
+  const ldr = 0x6808, strh = 0x8008, ldm = 0xC903, stm = 0xC101              // ldr r0, [r1]; strh r0, [r1]; ldm r1, {r0, r1}; stm r1!, {r0}
+  for (const [word, address, good] of [[ldr, 0x20000102, 0x20000104], [strh, 0x20000101, 0x20000102], [ldm, 0x20000102, 0x20000100], [stm, 0x20000103, 0x20000100]]) for (const hot of [1, 1e9]) {
     const core = new Core({ read: () => 0, write() {} }, { small: true }); core.hot = hot
-    core.write16(0x08001000, word); core.write16(0x08001002, 0xE7FD)         // and round again
-    const go = a => { core.r[1] = a; core.r[15] = 0x08001000; core.run(200) }
+    core.write16(0x08001000, word); core.write16(0x08001002, 0xBE00)         // then one that is never translated
+    const go = a => { for (let i = 0; i < 3; i++) { core.r[1] = a; core.r[15] = 0x08001000; core.run(1) } }
     go(good); assert.equal(core.translated > 0, hot === 1)
     assert.throws(() => go(address), /is not a multiple of/)
   }

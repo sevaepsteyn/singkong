@@ -111,6 +111,8 @@ P3.4, are the firmware's numbers: its ports 0 to 3 are the BAT32G157's A to D, s
 
 **What 2.19 and 1.91 do on it** (run from power-on in the boot probe, whose chip answers are made up; not on a board): both work out a clock
 of 48 MHz and set a 1 ms tick. 2.19 talks to the DVC1124 by moving pins PD05 and PD06 itself; it uses no bus part of the chip for that.
+In the first 1.67 s of its time 2.19 uses only instructions and addresses that a Cortex-M0+ has (run on the simulator's core, which refuses
+others: [simulator.md](../simulator.md#the-smaller-processor-of-the-batterys-chip)). That fits the BAT32G157; it does not prove it.
 
 The chip's user manual was not found; the pack has the register list, the header and the maker's driver code.
 

@@ -158,9 +158,9 @@ no hashes, so for a new file the manifest records the hash of what was downloade
 | Open the 3D view | In the top folder: `python3 -m http.server 8000 --bind 127.0.0.1`, then open `http://localhost:8000/sim/web/`. Served from there, the page offers the decrypted controller files it finds in `firmware/controller/` for a live ride |
 | Only the measurements converter 2 makes and the program never reads (2.55 and 2.37, about 25 s) | `node --test sim/engine/test/unread.test.js` |
 | Only start all 20 versions on the JavaScript machine and compare with the probe | `node --test sim/engine/test/controller.test.js` |
-| Record a version's start for the JavaScript core to repeat, then repeat it | `.venv/bin/python -m sim.trace 2.55 20000000 /tmp/t.jsonl`, then `node sim/engine/lockstep.js firmware/controller/KS-S16Pt_v255-decrypted.bin /tmp/t.jsonl` |
+| Record a version's start for the JavaScript core to repeat, then repeat it | `.venv/bin/python -m sim.trace 2.55 20000000 /tmp/t.jsonl`, then `node sim/engine/lockstep.js firmware/controller/KS-S16Pt_v255-decrypted.bin /tmp/t.jsonl`. `sim.trace display` and `sim.trace battery` record those programs, for `test/lockstep.test.js` |
 | Record a display version's start the same way, with the made-up messages put into its memory | `.venv/bin/python -m sim.trace display 1.13 50000000 /tmp/d.jsonl` |
-| Make single-instruction cases with Unicorn, then run them in the JavaScript core | `.venv/bin/python -m sim.fuzz 300 1 /tmp/cases.jsonl`, then `node sim/engine/fuzz.js /tmp/cases.jsonl` |
+| Make single-instruction cases with Unicorn, then run them in the JavaScript core | `.venv/bin/python -m sim.fuzz 300 1 /tmp/cases.jsonl`, then `node sim/engine/fuzz.js /tmp/cases.jsonl` (`… cases.jsonl m0plus` makes them for the battery's kind of processor; `test/fuzz.test.js` runs those) |
 | Run the interrupt programs on rp2040js again and save what it did (only if the programs change; needs the rp2040js package, which is not kept here) | `npm pack rp2040js@1.4.3`, unpack it, then `node sim/rp2040js_reference.mjs path/to/package > sim/engine/test/rp2040js.json` |
 | Show a function | `.venv/bin/python tools/showfn.py analysis/controller/2.55 080183c0` |
 | Find uses of a variable | `.venv/bin/python tools/xref.py analysis/controller/2.55 LimitSpeed` |

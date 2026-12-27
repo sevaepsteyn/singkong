@@ -62,16 +62,21 @@ The owner answered the plan's eight questions (they are in the plan with the ans
   request (`sim/engine/test/packs.test.js`, job `lineSpeeds`; read in 2.55 at `080139c0`, `08009030`, `0800fc5c`). Written in
   `docs/controller/reference.md`; the old "speeds disagree" question is removed everywhere.
 
-## Being done now (26 December 2026, 21:00)
-Merging main into the branch, then one full `verify.py`, then B0 is reported. After that B1.
+- **Done, B1, the battery's kind of processor:** `new Machine({ small: true })`: `sim/engine/small.js`, `core.js`, `translate.js`,
+  `system.js`, `bus.js`; cases `sim.fuzz … m0plus`; `sim.trace battery`; 2.19's first 40 million instructions in lock-step
+  (`test/lockstep.test.js`). Broken on purpose in 24 places (`scratch/scripts/break-b1.py`). Source [63].
+
+## Being done now (26 December 2026, 21:35)
+Main is merged in at `62d2d43`. `verify.py --changed --jobs 8` is run for B0 and B1 together (the owner has loosened the rule: no full
+run at the end of a stage for now), then both are reported.
 
 ## Next
-1. B1: the engine's core and interrupt rules for an M0+ (`docs/real-parts-plan.md`, stages). The battery's interrupts are
-   64 sources on 32 handlers with a flag and a mask byte each; the processor's own switch for each handler is on from the start.
-2. B2: the chip parts in JavaScript, in the order `sim/battery.py` has them (it is the specification to copy: every part
+1. B2: the chip parts in JavaScript, in the order `sim/battery.py` has them (it is the specification to copy: every part
    there is marked as taken from names and driver code).
-3. B3: the DVC1124 as a device on two pins (PD05 clock, PD06 data, address `40`/`41`, CRC-8 after each byte: `0x08003BF0` in
+2. B3: the DVC1124 as a device on two pins (PD05 clock, PD06 data, address `40`/`41`, CRC-8 after each byte: `0x08003BF0` in
    2.19), and charging in the real battery program.
+- For B2: ARM's Cortex-M0+ technical manual is in `scratch/docs/armv6m/` too (`t.txt`): its table 3-1 gives cycles for each
+  instruction, mostly 1 or 2. The engine's 2 for each is a guess, likely too many, and moves the program's times.
 
 ## Where things are
   - Exploring scripts (ignored by git): `scratch/scripts/explore.py` (a probe with the names of the maker's register
