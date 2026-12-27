@@ -2,6 +2,8 @@
 // Nothing here reads the real time, so a run with the same inputs always gives the same result.
 // Order: by time; events for the same time fire in the order they were added. Times are whole cycles.
 // A count stays exact up to 2^53 cycles: about four years of the wheel at 72 MHz.
+// An event belongs to the chip, unless it is added as one of the world outside: the motor, the battery and the wheel. When
+// the chip loses its power, cut() ends all of the chip's events, and time goes on for the world alone.
 
 // Complain unless t is a whole, exact number of cycles
 function whole(t) {
@@ -12,16 +14,18 @@ export class Clock {
   now = 0          // cycles since the start
   #heap = []       // waiting events as a binary heap: the next one is first
   #added = 0       // how many events were ever added: breaks ties between events for the same time
+  #dead = false    // the chip has lost its power: only the world's events are taken
 
-  // Fire run() when the clock reaches this time. Returns the event, for cancel()
-  at(time, run) {
+  // Fire run() when the clock reaches this time. Returns the event, for cancel(). world: it is not the chip's (see the top)
+  at(time, run, world = false) {
     whole(time)
     if (time < this.now) throw new RangeError(`cannot add an event in the past: ${time} is before ${this.now}`)
-    return this.#push({ time, order: this.#added++, run, period: 0, cancelled: false })
+    const event = { time, order: this.#added++, run, period: 0, cancelled: false, world }
+    return this.#dead && !world ? event : this.#push(event)
   }
 
   // Fire run() this many cycles from now
-  after(delay, run) { return this.at(this.now + delay, run) }
+  after(delay, run, world = false) { return this.at(this.now + delay, run, world) }
 
   // Fire run() every period cycles, first one period from now. It keeps to exact multiples: no drift
   every(period, run) {
@@ -34,6 +38,14 @@ export class Clock {
 
   // Take an event back. Cancelling twice, or after it has fired, does nothing
   cancel(event) { event.cancelled = true }
+
+  // The chip has lost its power: its events end here, and it can add no more. The world's stay, in their order
+  cut() {
+    this.#dead = true
+    const kept = this.#heap.filter(event => event.world && !event.cancelled)
+    this.#heap = []
+    for (const event of kept) this.#push(event)
+  }
 
   // The time of the next event, or Infinity. The processor may run up to here without missing anything
   next() {

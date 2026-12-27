@@ -15,7 +15,7 @@ export class Pins extends Part {
   #out = 0                       // the output data register
   #lock = 0
   #outside = new Array(16).fill(null)                    // what the board drives each pin to: 0, 1 or null for nothing
-  #watchers = new Map()          // pin -> { run, level }
+  #watchers = []                 // { pin, run, level }: each is told of every change
   #listeners = new Map()         // pin -> run: told when the board changes the pin
 
   // low, high: the two setting registers after reset, if not all floating inputs
@@ -46,12 +46,12 @@ export class Pins extends Part {
   sense(pin, run) { this.#listeners.set(pin, run) }
 
   // Call run(level) whenever the program changes the level of this pin as an output
-  watch(pin, run) { this.#watchers.set(pin, { run, level: this.#driven(pin) ? this.level(pin) : null }) }
+  watch(pin, run) { this.#watchers.push({ pin, run, level: this.#driven(pin) ? this.level(pin) : null }) }
 
   // Tell the watchers whose pin has changed
   #tell() {
-    for (const [pin, watcher] of this.#watchers) {
-      const level = this.#driven(pin) ? this.level(pin) : null
+    for (const watcher of this.#watchers) {
+      const { pin } = watcher, level = this.#driven(pin) ? this.level(pin) : null
       if (level !== watcher.level) { watcher.level = level; if (level !== null) watcher.run(level) }
     }
   }

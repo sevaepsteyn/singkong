@@ -97,6 +97,8 @@ time", "after this many cycles", "every so many cycles". Nothing reads the real 
 - A repeating event keeps to exact multiples of its period.
 - The count stays exact for about four years of the wheel at 72 MHz.
 - `next()` gives the time of the next event: the processor may run up to there without missing anything.
+- An event is the chip's, or the world's: the motor, the battery and the wheel. When the chip loses its power, `cut()` ends
+  the chip's events, and the world's go on. See [The power](#the-power).
 
 ```
 node --test sim/engine/test/
@@ -253,13 +255,13 @@ stand in for the rest. Done so far:
 | File | Part | What it does |
 |---|---|---|
 | `timer.js` | Timer 1, the motor timer | Counts up, or up and down, with divider, top value and repeat count. Update flag, interrupt and trigger output. PWM compare values, with buffering. Tells a watcher when an output rises. For the display's chip: a compare match or an update can ask for a transfer, and a transfer to the burst address goes on to the registers the burst setting names |
-| `converter.js` | Converters 1 and 2 | The list measured over and over with a transfer for each result, and the triggered list that breaks into it and ends with an interrupt. Sample times, alignment, offsets |
+| `converter.js` | Converters 1 and 2 | The list measured over and over with a transfer for each result (one clock event for the whole list where the results go nowhere: see [Speed of a ride](#speed-of-a-ride)), and the triggered list that breaks into it and ends with an interrupt. Sample times, alignment, offsets |
 | `transfer.js` | Transfer controllers 1 and 2 | Copies between a register and memory when a part asks: both directions, three sizes, once or round and round, with flags and interrupts |
 | `pins.js` | Ports A to D | Each pin as input, with or without a pull resistor, or as output. The board can drive a pin and follow an output |
 | `serial.js` | Serial lines 1, 3 and 4 | Bytes out and in at the set speed, through transfers or one at a time, with "line idle" after a message |
 | `spi.js` | SPI bus 1 | A byte out and a byte back, at the set clock. For the [display's chip](real-parts-plan.md), not used by the controller: the bus as a slave, with the master on the wire giving the clock, select by pin or by program, and transfers both ways |
 | `watchdog.js` | The watchdog | Counts down on its own clock once started, and stops the machine when it runs out: restarting is not modelled |
-| `flash.js` | The flash controller | Unlocking with the two keys, writing half-words to blank places, erasing a page, each with its time and flags. A write that breaks the rules is refused and counted |
+| `flash.js` | The flash controller | Unlocking with the two keys, writing half-words to blank places, erasing a page, each with its time and flags. The time counts from the instruction that writes. A write that breaks the rules is refused and counted |
 | `timer.js` again | Timer 3, the Hall timer | A change on a Hall pin keeps the count so far and starts the count again |
 | `timer.js` again | Timer 5 | The program's beat: 2,000 interrupts a second |
 | `spi.js` again | SPI bus 3 | The bus of the display and a memory chip. The display can be [connected](#battery-packs-and-display); the memory chip is not modelled: its bytes read 0 |
@@ -338,6 +340,8 @@ Step 4 of the plan: what sits outside the chip. Done so far:
 | `board.js` | The board around the chip | The power button, the lift switch, the Hall sensors' pins, the pin that holds the power on, a phone's bytes on the Bluetooth line, and the analogue inputs. `factory()` takes a new chip through its first power-on, gives it a serial number and returns the flash for later runs |
 
 **How it is checked**
+- `test/latch.test.js`: in a ride of 12 s every message of the motion sensor holds the readings of one moment (2.55 and 2.37).
+  See [Two faults of time](#two-faults-of-time).
 - Eight tests of the sensor alone, with values worked out from the ICM-42688-P's datasheet ([39] in [sources.md](sources.md#chip-documents)).
 - From end to end, in all 20 versions: the sensor is tilted 10° forward and 5° to one side, and the program's own variables
   must show it: the identity it found, the pull along each axis (4096 = 1 g), pitch and roll (4096 = 1°), and then the turning rates.
@@ -349,8 +353,10 @@ Step 4 of the plan: what sits outside the chip. Done so far:
   each battery pack, 72 MHz from the clock settings, and the real-time clock counting seconds.
 
 **What is made up or left out**
-- The older kind's registers are from memory of the MPU-6500's register list, which was not opened. Only what KingSong's program
+- The older kind's registers are from memory of the MPU-6500's register list, which was not opened; the MPU-6000's was, later ([68]), for how a message is read. Only what KingSong's program
   uses is there. The sensor has no noise, no offset and no delay, and no filter of its own.
+- That all readings of one message are from one moment is stated for the MPU-6000 [68]. The ICM-42688-P's datasheet [39] was
+  searched and does not say; it is taken to be the same there.
 - Which way the sensor is mounted in the wheel is not known. "Forward" here means along the sensor's x axis.
 - The memory chip on the display's bus is not there: nothing is known of what it holds, so a model would be made up from end
   to end. The battery packs and the display are [separate devices](#battery-packs-and-display) that a test connects when it
@@ -363,6 +369,43 @@ switches itself off. With a serial number and that calibration in flash, a press
 balancing, with no warnings and the motor outputs on. Without the factory step it does not balance; lifted, it does not
 balance until put down; with no press it holds its power for a moment and lets go. What this showed about the program is
 under [Switching on](controller/reference.md#switching-on).
+
+### The power
+**How it is known:** what the programs do with the pin is run, in all 20 versions (`test/power.test.js`). That the board's
+power hangs on it is likely, not known: no board was looked at.
+
+- **What gives the controller power:** the power button while it is pressed, pin PA12 while the program holds it high, and
+  a charger while one is plugged in. When the last of the three goes, the power goes.
+- **What the programs do:** with the button pressed, PA12 goes high 0.55 s after power-on. Switched off with the button, held for 3 s,
+  the program lets go of PA12 2.5 s after the button. By then the motor is off and nothing is being written to flash. Left
+  with its power for 3 s more, the program writes nothing, does not drive the motor and does not hold PA12 again. So stopping there loses nothing.
+- **A short tap does nothing:** a press shorter than about 0.55 s ends before PA12 is high, so the chip loses its power and the wheel stays off.
+  The owner says a real S16 Pro does the same: a short tap of the power button does nothing (the owner's word, 2026-12-27; no figure for how short).
+- **What the simulator does:** the chip runs no further instruction, and its parts do nothing (`machine.cut()`). Time goes on for
+  the motor, the battery and the wheel, which can roll and fall. KingSong's display on its own chip loses its power with the controller's (likely too).
+  Before, a wheel that had switched itself off went on running its program, and took nearly as much of the computer as a ride: 2.6 to 3.1 s of processor time for 10 s, now 0.05 s.
+- **Switching on again** is a new `Board` made from the old one's `flash()`, as the page has always done for the button and
+  for a charger. A button let go within the first half second no longer leaves the program running: the wheel does not come on.
+- A `Board` that is made and run without the button, the pin or a charger is taken to have its power from elsewhere, as on a
+  bench, until the first of them comes.
+- **Not here:** the time the supply takes to fall, and what the battery's own board does when the wheel is off.
+
+### Two faults of time
+Found by a review of the engine on 2026-12-26 and put right, each with a test that failed before (`test/latch.test.js`).
+
+- **The motion sensor mixed two moments in one message.** Our model worked out each byte as it was read, and the wheel moves on
+  16,000 times a second, so a message could begin before a step and end after it. In a ride of 12 s with about 24,000 messages, 2.55 got
+  462 (2.37: 250) that mixed two moments, and in 9 (7) of the values the high byte was from one moment and the
+  low byte from the next: a number that never was. The MPU-6000 copies its readings at once while nobody talks to it [68], so that a read
+  gets one moment. The model now keeps the readings as they are when the message starts.
+- **The controller's flash counted a write from the last clock event,** up to some thousandths of a millisecond before the
+  instruction that writes, so the write ended too soon. The display's chip already had this right.
+
+**The benchmark ride ends elsewhere since then:** 3.885876 km/h, 35.944176 m, pitch -0.013271735, where it was 3.909044 km/h,
+35.984297 m, -0.013232633. With display 1.13: 3.893531 km/h, 35.959417 m, -0.013263277, where it was 3.896520, 35.966947,
+-0.013231594. The new figures are the right ones, because the program is no longer given readings that the wheel never had. The
+difference, 4 cm in 36 m, is what a few changed readings do to a ride in which every step follows from the one before.
+Figures below that name the old end were measured before.
 
 **Found on the way:** the program [starts without a sensor, but not without the slow crystal](controller/reference.md#board-wiring);
 [how the controller reaches the display](controller/reference.md#board-wiring); a memory chip on the same bus; and a fault in our own transfer
@@ -591,7 +634,7 @@ display draw its bars to it.
 The display's chip costs more than the controller's although it runs fewer instructions (32 against 36 million a second):
 its two strip timers turn round 719,000 times a second each, and each turn is a clock event and one or three transfers.
 About a quarter of the time goes into the program's instructions. The controller's ride alone is as fast as before, and ends
-in the same place to the last digit. With the real display the ride ends a little elsewhere (3.896520 against 3.909044 km/h):
+in the same place to the last digit. With the real display the ride ends a little elsewhere (3.893531 against 3.885876 km/h; before the [two faults](#two-faults-of-time) were put right 3.896520 against 3.909044):
 the display's replies come at other moments than the model's.
 
 ## Motor and battery
@@ -700,6 +743,27 @@ wheeled inverted pendulum, with air drag and rolling resistance. The wheel is th
 body is everything that tilts: shell, batteries, pedals and a rider standing stiffly on them. The motor pushes the wheel
 forward and the body back by the same torque. The rider rides by `lean`: how far the weight is ahead of the shell's own
 upright line.
+
+**The page's rider keeps their own balance** (`poise` in `engine/wheel.js`, `POISE` in `engine/rider.js`; since 2026-12-26). Before, the
+lean was counted from the shell, so pedals that tilted took the rider's whole weight along. Seen with 2.55 and the 88.5 kg man, run in
+the simulator: after a short lean, upright again, the wheel went on from 15 to over 17 km/h; and after a 9.7° lean to 48 km/h, upright again,
+tilt-back dragged the rider back to -18°, through a standstill and into reverse at 35 km/h. That was our model's fault and not KingSong's program's.
+Now the page's lean is how far the weight is ahead of the **vertical**. The equations are the same; what follows is
+**made-up behaviour, not physics**, and none of it was measured on a rider:
+- **Ankles:** when the pedals tilt, the rider answers within about a quarter of a second, as far as 12°.
+- **Tilt-back beyond 12° takes the weight back.** So a rider who leans on is slowed. We chose this because a rider who stayed
+  upright on any pedals would not be slowed by tilt-back at all: only weight behind the axle brakes. A rider who never stops
+  leaning goes up and down between about 20 and 30 km/h on a new wheel (3° lean, 2.55), as the program raises and lowers the pedals.
+- **Upright at walking pace** (below 5 km/h) the rider leans a little against the roll until the wheel stands still.
+- **Asked to stop** (Space held) the rider leans up to 5° back until it stands still, and does not roll back.
+- **Upright at speed it only rolls out,** by drag and the made-up rolling resistance: about 0.1 km/h less each second at 6 km/h, 0.2 at 14 and 0.7 at 40 (run, 2.55). To
+  stay exactly upright while slowing, the motor has to push a little, so it rolls out longer than the resistance alone would give.
+- **The swinging pedals of 2.37 to 2.53** (below) are still there from about 18 km/h on: 2.37, 2.46 and 2.50 were looked at.
+- The test rides, the benchmark, the rides without a rider and `sim/bluetooth/run.sh live` do not use this: there the lean is still counted from the shell.
+
+**How it is checked:** `web/test/riding.test.js`, `engine/test/wheel.test.js`; ridden in Chrome on 2026-12-26 with 2.55 and the 88.5 kg man, at about 0.7 of real speed, before
+the last merge of main: two short taps to 8.4 km/h, Space held to a stop, switched off onto the stand, switched on, ridden to
+10.5 km/h, stopped, parked with L, stood up, 47 km/h with tilt-back to 13°, stopped from there; and steering both ways and backwards; no errors. With main merged in and the average female: 19 km/h, a stop, switched off, on again, parked with L.
 
 **Sideways** it is simpler and less of it is physics. While the rider balances, the lean to the side follows the angle
 the rider asks for, and the wheel turns at the rate of a banked turn: g × tan(lean) / speed, fading out below walking
@@ -990,7 +1054,8 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
 - **Parked on its stand,** where a ride starts and where the lift switch puts it: see [Parked on its stand](#parked-on-its-stand).
 - **Controls:** a held arrow key leans the rider further, up to 10° forward or back and 40° to the side. The lean forward or
   back stays when the key is let go (the owner's choice), the lean to the side dies away, and Space stands the rider upright
-  at once (`sim/web/keys.js`, `test/keys.test.js`; made-up figures for the feel of the keys).
+  at once and, held, brings the wheel to a stop. Every press leans the rider by at least 1°, however short: before, a press shorter than a frame did nothing.
+  The figures are in `sim/web/keys.js`; the lean is counted from the vertical ([Wheel and rider](#wheel-and-rider)). (`sim/web/keys.js`, `test/keys.test.js`; made-up figures for the feel of the keys).
   Until 2026-12-26 the limit was 20°: two taps left about 12° to 15° behind, which the wheel could not hold with the
   default rider from a standstill. It dipped its pedals and fell (seen in Chrome, 2.55).
   A press with Cmd, Ctrl or Alt is a browser shortcut and no key of the ride. Every held key and button is let go when the window
@@ -998,7 +1063,7 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   (`sim/web/held.js`, `test/held.test.js`).
   The keys do nothing while the wheel is being made ready or stood up. The power
   button and the switch under the handle work while they are held; what happens then is the program's own doing. Switched off at a
-  standstill with the rider on, a hand holds the wheel until the program balances again; with nobody on it, it goes onto its stand. "Stand it up" puts a fallen wheel upright and still, with the rider straight, the motor without current and the suspension at rest, and switches the controller off and on again with a hand on the wheel until it balances: after a fall the program keeps the motor off, so a wheel only set upright fell again at once (`test/stand.test.js`). The restart is ours; what a rider does on a wheel after a fall was not looked into.
+  standstill, the rider steps off and it goes onto its stand. "Stand it up" puts a fallen wheel upright and still, with the rider straight, the motor without current and the suspension at rest, and switches the controller off and on again with a hand on the wheel until it balances: after a fall the program keeps the motor off, so a wheel only set upright fell again at once (`test/stand.test.js`). The restart is ours; what a rider does on a wheel after a fall was not looked into.
 - **Display and lights:** the Display panel and the model show what the controller's live-status message asks for: the
   number on the 16 x 16 screen, the battery bar, and the light strips (red at the third alarm speed, red when braking,
   amber when turning). The rules are the ones read in the display program ([overview](display/overview.md)); the digits,
@@ -1357,6 +1422,13 @@ back. The stand is not modelled: parked is taken as the wheel leaning back 45°.
 - **To ride:** hold P for two seconds, press Space. In the other order it works too: a hand holds the wheel upright until it is switched on.
 - **To park:** hold the lift switch (L) at a standstill. If the program stops the motor, the rider steps off and the wheel
   goes back onto its stand. If it does not, as when rolling, the wheel rides on and the page says so. Nothing is forced.
+- **Switched off with the power button,** at a standstill or up to 3 km/h: the same. The program stops the motor when the button is let go, and the power goes
+  about 2.5 s later (run, 2.40 and 2.55). Until 2026-12-26 the page waited for the power to go, so for those seconds nobody
+  held the wheel, and with the least lean it fell with its rider. From the stand, P and Space start it as at the start of a ride.
+- **Switched off while riding:** the program refuses (P held for 4 s from 2.5 km/h up to 15 km/h, 2.55; 2.5 and 15 km/h, 2.40). If the motor stops above 3 km/h for any
+  other reason, nobody steps off in time and the wheel falls: we kept that, as it is the honest result.
+- **The hand waits after a start.** Just started, the program has the motor's outputs on for about a second, then off for 0.4 s, before it
+  balances (run, 2.55; 2.40 alike). In the first 5 s the hand therefore lets go only after 1.5 s of a quiet motor.
 - **To pick it up:** let the switch go and press Space, or "Stand it up". A hand brings it upright, KingSong's program starts by
   itself, **with no restart**, and when the motor has stopped pushing against the hand, the hand lets go and the rider is back.
 - **What is made up:** the angle is the owner's "about 45 degrees", taken as 45. The rest is ours: with nobody on it and no motor
@@ -1365,10 +1437,10 @@ back. The stand is not modelled: parked is taken as the wheel leaning back 45°.
   20° to the side falls instead. The suspension carries the 25 kg shell as if it stood upright. In our drawing the tyre
   touches the road and the mudguard hangs 3 cm above it: which part a real wheel rests on is not known.
 - **Falls stay falls:** with a rider on, or sideways, or forwards.
-- **Not looked after:** a level calibration from the App settings with "No rider" ends with the wheel on its stand; bring it
-  upright with Space before the press that calibrates.
+- **The level calibration** from the App settings does not end on the stand, where it would take 45° for level: a hand holds the wheel upright from
+  the program's restart until it balances again.
 - **How it is checked:** `engine/test/wheel.test.js` (tipping back against the pendulum formula, the sensor at rest),
-  `web/test/park.test.js` (the start, parking, refusing while rolling, picking up, with 2.55), `web/test/model.test.js` (the
+  `web/test/park.test.js` (the start, parking, refusing while rolling, picking up, switching off at a standstill and while riding, with 2.55), `web/test/riding.test.js` (the keyboard rides: speeding up, stopping, tilt-back, parking and riding again, with 2.37, 2.50, 2.54 and 2.55), `web/test/model.test.js` (the
   picture and the shadow). Seen in Chrome on 2026-12-26 with 2.55: the start, power and Space, L at a standstill, the wheel on
   its stand in both views, picking it up, and L at 3 to 11 km/h, which the program refused; no errors. On a busy computer
   getting ready took over 30 s, not ten.
@@ -1537,6 +1609,18 @@ second in 2.55, plus the chip's parts, the motor and the wheel. Two things make 
   does twice in every 13 instructions, the machine used to stop the processor, look for due events and a waiting
   interrupt, and start it again. Now the core asks the machine first (`core.masked`), and goes on if no interrupt may
   come and the next clock event is still the one the run was planned up to. In that case stopping changed nothing.
+- **The idle loop is taken in one go.** About half of all instructions are the 13 that the program goes round when no task
+  has work: interrupts off, add 1 to a word in RAM, interrupts as before, an empty function, and again. One round
+  leaves nothing but that word, its flags and two registers that are the same each time. So the function of this loop adds up as many rounds
+  as fit before the next clock event, and leaves what they would leave (`idle()` in `translate.js`). Nothing can come in between: only a clock event
+  asks for an interrupt while the program uses no register of the chip, and the machine is asked first, as above.
+  Only these very instructions are taken for the loop. All 20 versions have it, in one place (2.55: `0800d82c`).
+- **A list of measurements that nobody looks at takes one clock event.** Converter 2 measures the same input 16 times in every
+  PWM period, and [the program never reads the result](controller/reference.md#board-wiring). While a list asks for no transfer and no interrupt, the
+  converter has one event at its end. If something looks at it or changes it before that, what is done by then is worked out from the time. One
+  exception: a program that reads a result in the middle of such a list gets the input as it is at that moment, less than one conversion late, the first time;
+  after that each conversion has its event again. KingSong's program does not read one.
+- **A wheel that is off runs nothing:** see [The power](#the-power).
 - Smaller: the search for the next interrupt ends at the highest interrupt ever asked for, and is skipped when none waits.
 
 **How it is checked**
@@ -1549,6 +1633,10 @@ second in 2.55, plus the chip's parts, the motor and the wheel. Two things make 
   the count of each interrupt and the wheel's place are the same at three moments.
 - The single-instruction cases that Unicorn makes for the core (`test/fuzz.test.js`) are run a second time through the
   translator: of about 30,000 cases it translates over 20,000, and each leaves what Unicorn leaves.
+- `test/translate.test.js` also runs the idle loop alone, with step() and in one go, over runs cut up in many ways, with its
+  word about to go round and with interrupts masked; with any one bit of its instructions changed it is not taken for the loop.
+- `test/converter.test.js` lets a made-up program do anything to a converter at any time, 3,000 times over, with one event
+  for a list and with one for each conversion: flags, results, interrupts and transfers are the same.
 - Small programs: a run cut into pieces gives the same as one run; a changed instruction or constant in flash is seen;
   a program that writes its own next instruction; a run never goes past the number of instructions asked for.
 - Every other test of the engine runs on translated code as well, the findings and recordings among them. None needed a new expected value.
@@ -1570,6 +1658,19 @@ its load average was between 8 and 250. So these numbers are rough, and the comp
 any one of them. In Chrome it was the headless browser started from the command line, not a window with the 3D view;
 the page itself was measured later: see [below](#in-a-chrome-window). Making the new chip takes 5 to 6 s in Node, about as before: translating pays only
 after a few seconds.
+
+**The idle loop, the converter's list and the power, 2026-12-26.** Processor time for the same 20 s ride of 2.55 (`cpu`), three
+runs of each in turn on the M4 laptop, load 9 to 50. All end in the same place, to the last digit.
+
+| | Processor time, three runs | Clock events a second | Calls of translated functions a second |
+|---|---|---|---|
+| Before (with the [two faults](#two-faults-of-time) put right) | 7.0, 7.0, 7.5 s | 433,000 | 3.44 million |
+| One event for a list nobody looks at | 5.3, 5.7, 7.2 s | 193,000 | 3.24 million |
+| And the idle loop in one go | 4.6, 5.0, 6.4 s | 193,000 | 2.64 million |
+
+The runs of one round are to be compared with each other: the third of each came when the computer was busier.
+Tried after that and left out: functions of up to 64 instructions in place of 32 (6.4 to 8.9 s against 6.7 to 7.2 s: no gain to be
+seen). A quicker way for a function that ends where it began was not built: that is 7 calls in a hundred.
 
 **What was tried and did not help:** translating an address the fourth time it is reached. The browser's own compiler
 then gets thousands of functions that are run only a few times each, and the whole ride ran five times slower than
@@ -1749,7 +1850,7 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 - How fast a ride with the real display runs in a browser window. Headless Chrome managed real time, only just.
 
 ## Source
-Our own code and runs. The chip parts follow ST's manual RM0008: [31] in [sources.md](sources.md#chip-documents). The LED decoders follow the TM1629A and WS2812B datasheets: [58] and [59] there. Sleeping at "wait for interrupt" follows ARM's ARMv7-M manual, from memory of it. The motion sensor follows its datasheet [39]. The idea of running whole firmware against a simulated wheel, a log for registers that are not modelled, and the
+Our own code and runs. The chip parts follow ST's manual RM0008: [31] in [sources.md](sources.md#chip-documents). The LED decoders follow the TM1629A and WS2812B datasheets: [58] and [59] there. Sleeping at "wait for interrupt" follows ARM's ARMv7-M manual, from memory of it. The motion sensor follows its datasheet [39], and for how a message is read the MPU-6000's register map [68]. The idea of running whole firmware against a simulated wheel, a log for registers that are not modelled, and the
 choice of 2 cycles an instruction follow EUC Studio: [30] in [sources.md](sources.md#related-projects). Its documents were read; no code was copied.
 The second opinion on the interrupt rules is rp2040js: [33] in [sources.md](sources.md#tools). It was run, and what it did is saved; no code was copied.
 The other emulators are [34] to [38] in [sources.md](sources.md#related-projects).
