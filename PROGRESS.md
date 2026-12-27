@@ -3,7 +3,7 @@
 **Goal.** The owner tried the page: two taps forward speed the wheel up, then it slows, the pedals tilt, Space does not bring it upright;
 switched off, it falls over. Make riding, stopping, parking and riding again work from the keyboard.
 
-## Being done now (2026-12-26, late)
+## Being done now (2026-12-27 00:00)
 Nothing in hand: built, checked file by file, ridden in Chrome, ready to merge. `verify.py --changed` is left to whoever merges.
 
 ## Done
@@ -16,4 +16,5 @@ Nothing in hand: built, checked file by file, ridden in Chrome, ready to merge. 
 - Nothing was tested on a wheel; the rider's behaviour is made up.
 - 2.37 to 2.53 still swing their pedals at speed under the heavy rider.
 - `sim/bluetooth/live.mjs` still leans the rider from the shell, so it has the old fault.
+- Main's `3e158a8` ("Stand it up" leaves a riding wheel alone) left two tests waiting for ever, `stand` and `worker`: mended here.
 - No full verify, no `--changed`.
