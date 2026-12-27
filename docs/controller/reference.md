@@ -185,12 +185,12 @@ numbers tried.
 ## Settings
 | Setting | After a reset | Allowed |
 |---|---|---|
-| Speed alarms 1, 2, 3 | 18, 19, 20 km/h | Up to 100 |
-| Speed limit | 20 km/h | Up to 100, but see above. 0 turns tilt-back off |
+| Speed alarms 1, 2, 3 | 18, 19, 20 km/h | From the app up to 50 or 60: see [The odometer](#the-odometer). The rest of the program would take up to 100 |
+| Speed limit | 20 km/h | The same, but see above. 0 turns tilt-back off |
 | Motor-load tilt-back | 85% | 30-90% |
 
 - **A settings reset puts the speed limit back to 20 km/h.**
-- **New wheels:** alarm and limit settings from the app are capped at 50 km/h for the first 5 km (likely unit).
+- **New wheels:** alarm and limit settings from the app are capped at 50 km/h until the wheel has gone 5 km: see [The odometer](#the-odometer).
 - **Acceleration assist** shifts the target pitch with acceleration, and backs off as tilt-back grows.
 - **Field weakening** adds motor current at high drive to reach more speed.
 - **Ride-mode strength** rises between 8 and 40 km/h.
@@ -224,10 +224,88 @@ flash before and after each command: [bluetooth-feasibility.md](../bluetooth-fea
 
 - **A changed setting is in both copies within a second** (run: `85`, `3F`, `5D`, `41`). It survives a power-off.
 - **Factory settings (`66`, `0800d938`)** writes the defaults to the block and erases `0803A000`. Alarms, idle time, lock and
-  password go back; the serial number stays (run).
-- **Command `40`** switches the wheel off and writes two bytes at `0803A000` (run). What that page holds is not known.
+  password go back; the serial number stays (run). **It also puts the odometer to 0** (`08019184`; run).
+- **Command `40`** switches the wheel off and writes two bytes at `0803A000` (run): how long this power-on lasted, see [The odometer](#the-odometer).
 - **Command `70`** writes `55AAAA55` at `0803D000` when the wheel is stopped (read in `08010350`; run). At the next start the
   program erases it (run, with no bootloader before the program).
+
+### The odometer
+How far the wheel has gone since it was new. It decides which speeds the program takes from the app. **How it is known:** read in 2.55; run in the
+simulator in all 20 versions (`sim/web/test/odometer.test.js`, with `KS_VERSIONS=all` for the 19 older ones). Nothing was tested on a wheel.
+
+- **In memory,** each 4 bytes (KingSong's names in brackets, from the parameter table):
+
+| 2.55 | What | Unit |
+|---|---|---|
+| `20003124` (`readoutmeter`) | The odometer as it was at power-on | m |
+| `20003128` (`kilometer`) | **The odometer now:** the one above plus the trip | m, in spite of its name |
+| `2000312C` (`currentmeter`) | Trip since power-on | m |
+| `20003130` | Time since power-on | s |
+| `20003138` | Time switched on, in all | s |
+| `2000313C` | Top speed since power-on | 0.001 km/h |
+| `20003160` (`kiloWh`) | Energy, in all | Likely Wh, not checked: watt-seconds divided by 3,600 |
+
+  In every version these lie the same way, starting `98` bytes (hexadecimal) before the block of settings.
+- **The trip is counted from the motor's Hall sensors:** 8 mm for each step, in either direction (`080182d0`: steps x 24 / 3,000; run: 500 steps gave 4 m).
+- **In flash** it is kept apart from the settings, twice: in the pages `0803E000`/`0803E800` and `0803F000`/`0803F800`. Each page
+  starts with a mark (`0000` in use, `EEEE` being filled) and has records of 20 bytes from `004` on; the last one counts. A record: the number 15; the
+  metres; the energy; a word that is always 0; a checksum of those 16 bytes (`080161bc`, the kind known as CRC-16/MODBUS). `0800e1c0` writes, `0800bec8`
+  loads the first pair, or the second if the first is bad. If both are bad the odometer starts from 0 (`080095e4`; read).
+- **When it is saved:** after two seconds almost at a standstill, if the wheel has gone more than 14.4 m since the last save (`080182d0`; run). So if the power is
+  lost while riding, the distance since the last stop is lost.
+- **Who is told:** the phone, in `A9` (odometer), `B9` (trip, time, top speed) and `F6` (energy, time in all): see
+  [app.md](../app.md#wheel-to-phone). The display is not told (read, `0801648c`). A log record for the [memory chip](#board-wiring) also has it (`08014a20`).
+- **Time in all** is not in those records: each power-on adds one number of 2 bytes, in tens of seconds, at `0803A000` (`0801958c`);
+  a full page is folded into the block of settings at `5E`. Run: it came back after a restart, up to 10 s short.
+
+**What it unlocks.** One thing only: the highest speed command `85` takes for the three alarms and for tilt-back (`08019c38`). Nothing else reads the
+odometer, but the lock's random number and the two reports above (read, 2.55).
+
+| Versions | Until the odometer is past | Taken up to | After that, up to |
+|---|---|---|---|
+| 2.37 to 2.45 | 2 km (2,000 m) | 33 km/h | 60 km/h, or 50 |
+| 2.46 to 2.51 | 2 km | 40 km/h | 60 km/h, or 50 |
+| 2.52, 2.53 | 5 km (5,000 m) | 40 km/h | 60 km/h, or 50 |
+| 2.54, 2.55 | 5 km | 50 km/h | 60 km/h, or 50 |
+
+- **60 or 50 hangs on the sixth character of the serial number** (`0800dfcc`): 60 if it is `3` or `4`, else 50. So in 2.54 and 2.55 a wheel with another
+  character there gains nothing from distance. With `1` or `2` the program also leaves "Pro" out of its Bluetooth name (`0800a0f8`, 2.54 and 2.55), so `3` or
+  `4` is likely an S16 Pro. The simulator's made-up number was `KSSE61...` until 2026-12-27; it is `KSSE63SIMULATED00` in the page now.
+- **Each of the four speeds is judged alone.** One that is too high stays as it was, and the others are taken.
+- **At exactly 5,000 m the higher speed is still refused; at 5,001 it is taken** (run). The number is looked at only when the command comes: a
+  new wheel does not become faster by itself, and a limit once taken stays if the odometer goes back to 0 (run).
+- This is not the [region limit](#region-limit) and does not change it.
+- **No command sets the odometer.** Only three functions write it (read in 2.55): loading at power-on (`080095e4`), counting and saving (`080182d0`), and putting it to 0
+  (`08019184`). The last is called by factory settings (`66`) and at a start with no good record. The diagnostic mode lists its three variables as read-only (the parameter table).
+  All settings of the page's panel were sent and it stayed (run). So **a real wheel offers no way to set it to a chosen number over Bluetooth, as far as we
+  found**, but anyone who can send `66` can put it to 0. The simulator's page writes the record into the simulated flash instead.
+
+### What the program knows and the page does not show
+Everything the program reports or keeps, as far as it was read in 2.55, that the simulator's page neither shows nor lets you change. "Cheap"
+means: one more line in `sim/web/store.js` and one in a panel. None of it is built.
+
+| What | Where it comes from | Cheap to show? |
+|---|---|---|
+| **The speed limit now,** after a low battery or a fault has lowered it | `F6` bytes 2-3; `200001F4` (`g_winespeed_lv`) | Yes. The address differs by version; it is in each parameter table |
+| **Temperatures:** motor electronics, motor, processor, motion sensor | `A9` and `B9` for the first two; `200030F8`, `200030F6`, `200030FA`, `200030FC` | Yes, but our simulated sensors stand still, so the numbers would too |
+| **How hard the motor is driven, %,** what motor-load tilt-back goes by | `F5` byte 15; `200030EC` (`VectorVol`, 32,000 = 100 %) | Yes |
+| **Fault and warning bits** behind the beeps and error numbers | `20003180` (`allwarnbit`); `F5` bytes 6-9; `C9`; `F6` bytes 14-15 | The bits: yes. In words: some work, as not every bit's meaning is known |
+| **Energy** in all, and used and put back this trip | `F6`; `20003160`, `20003164`, `20003168`, `2000316C` | Yes, once the unit is checked |
+| Lowest and highest voltage, highest current and temperatures of this trip | `20003140` to `20003157`, kept for the log | Yes |
+| The ride log: for each power-on the start and end time, voltages, highest speed, current and temperatures, average speed, odometer, trip, energy | 64 bytes, `08014a20`, written to the [memory chip](#board-wiring) from `400000` on (`08014f50`) and sent to a phone in `F9` | No: the simulator has no such chip. The record in RAM (`200071FA`) is filled only at switch-off |
+| Processor load; the program's own reading of the light sensor | `F5` byte 14; `20003102` (`lightad`) | Yes |
+| **Each battery pack's** cell voltages, temperatures, current, charge left, name and fault flags | The packs' answers, passed on in `F1` and `F2` (`D0`, `D1`) | Yes, but with our stand-in packs it only repeats our battery model. Worth it when KingSong's battery program runs |
+| The charge limit, 50 to 100 % | Settings block `4C`; command `8A` with 9 | Yes, and it can be changed: one more setting |
+| A second pair of ride settings, two numbers (`20003254` up to 100, `20003255` up to 50) | Settings block `98`, `99`; command `8A` with `10`, `11` (hexadecimal) | Yes. They bend the acceleration assist (`0801a38c`); what a rider feels was not looked at |
+| One on/off value | Settings block `AE`; command `8A` with 4 and 5 (`08019b9c`) | Yes, but what it does was not followed |
+| A style number from 0 to 2 for the display | Settings block `7D`; command `1B` with 3 | Yes; what it changes on the screen was not looked at here |
+| Styles of the display's other eight effects | Settings block, from `BE` | Yes: the panel has two of the ten |
+| Three sets of six numbers for custom ride modes | `92` to `94`, `82` to `84`; settings block `20` to `42` | Reading: yes. Changing them: not without knowing what each does to the balance |
+| The balance adjustment `8A` with 6 and 7; the lock; the passwords; the serial number; the ageing test | Settings block `58`, `90`, `92`, `A6`, `62` | Left out of the page on purpose, or not understood |
+| The display's version, and its music-mode answer | The display's answers `23` and `01`; `2000311A`, `200031AC` | Yes; the page knows the version from the file already |
+
+**The three that would be most useful:** the speed limit now (it explains a tilt-back on a low battery), how hard the motor is driven (it explains the
+motor-load tilt-back and its beeps), and the fault and warning bits (they explain the rest of the beeps).
 
 ## Bluetooth commands
 Commands are 20-byte messages starting `AA 55`, with the command number at byte 16, counting from 0. They set limits, alarms, pedal strength,
@@ -237,7 +315,7 @@ The commands KingSong's app uses, and the messages the controller sends back, ar
 
 ### Settings from the app
 Controller 2.55, handler `08010350`. "Run" means run in the simulator, where all 26 settings of the page's
-[App settings panel](../simulator.md#the-app-settings-panel) were set, read back and found in memory (`sim/web/test/settings-program.test.js`).
+[Wheel settings panel](../simulator.md#the-wheel-settings-panel) were set, read back and found in memory (`sim/web/test/settings-program.test.js`).
 
 | Command | Setting | Kept at | Allowed |
 |---|---|---|---|
@@ -760,7 +838,7 @@ The starting values of RAM hold 7 pointers into the program: see [rebuilding.md]
 - Charging: what pins PC1 and PB12 are wired to; the real scale and rest level of the charge-current sensor on PC0; whether the charger powers the board; what sets error 33, which the charging code only clears; whether anything stops a balancing wheel when a charger is plugged in (none found).
 - What the light mode and spectrum mode from the app were meant to do, and whether a newer app asks for the side lights in the form that is answered.
 - How the controller accepts its own updates: that is in the bootloader, which has not been seen.
-- What the controller does with the display's music-mode answer (`200031ac`). What the memory chip on the display's bus holds.
+- What the controller does with the display's music-mode answer (`200031ac`). The memory chip on the display's bus: a ride log is written to it (read; see [the table](#what-the-program-knows-and-the-page-does-not-show)); whether it holds more is not known.
 - How long a real wheel's pedals take to come level after a tilt-back, whether they go past level as in the simulation, and why KingSong made the return
   three times slower. Whether the faster return when rolling backwards is meant.
 - What PB9's 500 Hz output drives, and whether timer 8 drives the light strips.
@@ -768,7 +846,8 @@ The starting values of RAM hold 7 pointers into the program: see [rebuilding.md]
   the list. Whether it disturbs the battery-current reading: converter 1 measures PA0 too, at times that overlap, and for
   converters working as a pair the manual warns against that [31, 11.9.1]. Here they are not a pair.
 - Whether a wheel's board keeps the real-time clock running with the power off.
-- What the pages `0803A000`, `0803B000`, `0803E000` and `0803F000` hold. Three pairs of pages start with a mark `EEEE` or `0000` (`0800a5a4`), likely ST's way of keeping values in flash.
+- What the page `0803B000` holds. It and the [odometer's pages](#the-odometer) start with a mark `EEEE` or `0000` (`0800a5a4`), likely ST's way of keeping values in flash.
+- Whether a real S16 Pro's serial number has a `3` or `4` as its sixth character. Whether the 8 mm for each step of the Hall sensors is right for a real tyre. The unit of the energy.
 - What reads the flag `20000502` that command `70` sets, and whether the controller restarts by itself after it.
 - What converter 1's inputs on PC1 and PC0 measure, how the temperature inputs are scaled, and what PB12 is for.
 - Whether PA12 really holds the power on, and what else `0801a178` checks before the wheel may balance.

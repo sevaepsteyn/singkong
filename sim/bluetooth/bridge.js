@@ -3,7 +3,7 @@
 // - Out: the controller's bytes are gathered into messages, cut where the line goes quiet. What the controller says to the
 //   module itself (the name question, the name it sets, an AT text) is answered or dropped here and never reaches the phone.
 // - In: the phone's writes go to the line whole, one at a time, through the line's one queue (inbox.js), which the page's
-//   App settings panel uses too.
+//   Wheel settings panel uses too.
 // - The command that starts a controller update (70) is held back: the simulator has no bootloader for the chip to go to.
 // Nothing here needs Node, so that a page's worker can use it too. Times are seconds of the wheel's time (board.time).
 import { Inbox } from './inbox.js'

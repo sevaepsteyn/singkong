@@ -22,7 +22,7 @@ emulator and in the simulator, public datasheets and one repair video. "Likely" 
   chosen. An Architecture panel shows which parts are KingSong's program, which are our models and which are made-up
   inputs, and lights the links in use. With KingSong's display program chosen there, its music mode can be given a test
   tone or this computer's microphone, which is asked for only when you choose it. A Music panel plays one track in SoundCloud's own
-  player, and in Chrome its sound can be shared with that display. An App settings panel changes the
+  player, and in Chrome its sound can be shared with that display. A Wheel settings panel changes the
   wheel's settings with the commands of KingSong's app. See [Try the simulator](#try-the-simulator).
 - **KingSong's app:** its error texts, its Bluetooth messages and what it sends to KingSong: [app.md](docs/app.md).
 - **Updates and rebuilding:** how updates reach each part and what is checked ([updates.md](docs/updates.md)), and source

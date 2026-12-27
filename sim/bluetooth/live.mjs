@@ -29,7 +29,7 @@ import { Bridge } from './bridge.js'
 import { Audit } from './audit.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url)), DEGREES = 180 / Math.PI
-const SERIAL = 'KSSE61SIMULATED00'                 // plainly made up, in case an app passes it on
+const SERIAL = 'KSSE63SIMULATED00'                 // plainly made up, in case an app passes it on
 const args = process.argv.slice(2)
 const flag = name => args.includes(name), option = name => args.includes(name) ? args[args.indexOf(name) + 1] : undefined
 const hex = bytes => bytes.map(b => b.toString(16).padStart(2, '0')).join('')

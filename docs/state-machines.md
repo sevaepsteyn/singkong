@@ -20,7 +20,7 @@ the simulated wheel does; they were about what the page shows and about `verify.
 | 1 | After "The chip stopped", "Stand it up" said "Standing it up and switching on…" and then nothing ever happened: the ride's loop had ended and was not started again. Later the corner's button did not even offer it: it said Park | `sim/web/worker.js`, `ride()` and `take()`; `sim/web/corner.js` | model, run (a test) | `take()` starts the loop again when there is a new chip. The worker tells the page that the chip stopped (`halted`), and the button says Reset. A chip that stopped on the stand is replaced too |
 | 2 | Two changes of rider close together, the first refused (4 km/h or more) and the second taken: the list went back to the old rider and said "Changing the rider…" for good, while the second rider was on the wheel | `sim/web/app.js`, `swapped()` | model, run (the page) | The changes are numbered (`sim/web/newest.js`), and a refusal counts only if it answers the newest |
 | 3 | A key still down when the page's window lost the keyboard, or let go while the keyboard was in a text field, stayed down for the page: the power button stayed pressed for the wheel, a lean key went on leaning | `sim/web/app.js`, `keydown`, `keyup`, `hold()` | model, run (the page, with events sent by a script) | Repaired before, by another change: `letGo()` in `app.js` and `sim/web/held.js`. Nothing was left to do |
-| 4 | App settings: a value put back to what the wheel had all along, within 1.5 s of a change the wheel did not take, was called "The wheel did not take this", though the wheel held it | `sim/web/remote.js`, `tick()` | model, run (a test) | `tick()` compares the value with what the wheel holds before it calls it refused |
+| 4 | Wheel settings: a value put back to what the wheel had all along, within 1.5 s of a change the wheel did not take, was called "The wheel did not take this", though the wheel held it | `sim/web/remote.js`, `tick()` | model, run (a test) | `tick()` compares the value with what the wheel holds before it calls it refused |
 | 5 | Two programs chosen quickly: the ride could start with the one chosen first. For the display it could start with KingSong's program while the list said our model, and nothing on the page said so | `sim/web/app.js`, the `ride` button, `again()`, `chooseDisplay()` | model, run (the page, with one file made slow by a script) | The choices are numbered, of the controller and of the display apart, and a file that is not the newest one's is dropped |
 | 6 | `verify.py` remembered a pass under the hash of the files as they were when it started, also if a file changed before its check ran | `tools/verify.py`, `main()` | model, read | Repaired before, by another change: `timed()` hashes the files just before and just after each check, and the checks are chosen anew after the wait |
 | 7 | A run of `verify.py` in the main folder did not always go ahead of the worktrees' runs: three short gaps | `tools/verify_lib.py`, `Lock` | model, read; two of the gaps run (tests) | It marks its place before its first try and keeps it; a worktree's run holds the second file while it tries the lock |
@@ -39,7 +39,7 @@ TLC found no way to break these, within the bounds given in `tools/tla_check.py`
 - **The rider:** once every answer is back, the page knows who is on the wheel, and the list shows that rider.
 - **The keys:** the mark on the power button and the level the worker has are always the same; with no finger on a key,
   no key is down for the page.
-- **App settings:** once all is quiet, the page knows what the wheel holds, and calls no value refused that it holds.
+- **Wheel settings:** once all is quiet, the page knows what the wheel holds, and calls no value refused that it holds.
 - **The programs:** once every file has come, the ride runs the controller program in the list, and the page says rightly
   which display it has.
 - **Who holds the wheel:** the charger's cable is in only while the wheel is on its stand; the wheel is never in two of
@@ -140,7 +140,7 @@ page lets every key and both held buttons go when its window loses the keyboard 
 with Cmd, Ctrl or Alt; and a key's "up" is heard in a text field too. Read again on 2026-12-27: `letGo()` covers the
 power and lift buttons, also when they are held with the mouse.
 
-### 5. A setting in the App settings panel
+### 5. A setting in the Wheel settings panel
 `sim/web/remote.js`: `Remote`; `sim/web/worker.js`: `tell()`. Model: `tla/Remote.tla`.
 
 ```mermaid
@@ -240,7 +240,7 @@ A new fault that has to wait goes into `found.test.js` as a test marked `todo`, 
 - Whether any of this matters on KingSong's own parts: not looked at.
 - The repair of fault 3 with real key presses, and what the program does with a power button held for long.
 - Faults 6 and 7 with two real runs of `verify.py` at once: only the lock and the hashes were tested.
-- The music-light box does not follow the same setting when it is changed elsewhere, in the App settings panel's "Music
+- The music-light box does not follow the same setting when it is changed elsewhere, in the Wheel settings panel's "Music
   spectrum" or by a linked phone: read in the code, not repaired.
 - Whether a controller version other than 2.55 starts the motor again on a wheel that tips back with its rider beside it.
 - The bounds are small: at most four page messages after the first, three changes of rider, three settings sent, three

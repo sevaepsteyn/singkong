@@ -58,7 +58,7 @@ test('the recipe is made from every engine file that the making is built on: a c
   assert.equal(await recipe(async () => { throw new Error('not there') }), null)          // then no chip is kept
 })
 
-const file = files.findLast(f => f.includes('_v255')) ?? files.at(-1), SERIAL = 'KSSE61SIMULATED00'
+const file = files.findLast(f => f.includes('_v255')) ?? files.at(-1), SERIAL = 'KSSE63SIMULATED00'
 
 // Switch a chip on and ride it for a few seconds; the time to switch off when idle is changed on the way if asked. What it ends as, and its flash
 function ride(flash, changed = false) {

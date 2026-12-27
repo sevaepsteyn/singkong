@@ -1,4 +1,4 @@
-// The worker with the App settings panel in use: commands go in, what the wheel then holds comes back, and the level calibration goes the whole
+// The worker with the Wheel settings panel in use: commands go in, what the wheel then holds comes back, and the level calibration goes the whole
 // way: the program restarts, switches off, calibrates at the next press, switches off, and rides at the press after that.
 // Needs the controller files; takes about 10 s on a quiet computer. Run: node --test sim/web/test/worker-settings.test.js
 import test from 'node:test'
