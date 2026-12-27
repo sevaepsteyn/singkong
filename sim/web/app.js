@@ -17,8 +17,10 @@ import { gauge } from './gauge.js'
 import { Drawing } from './drawing.js'
 import { Activity } from './activity.js'
 import { thresholds } from './architecture.js'
+import { popouts } from './windows.js'
 
-const $ = id => document.getElementById(id)
+// An element of the page by its id. A panel can be in a window of its own (windows.js): its elements are found there
+const $ = popouts({ say: text => { $('banner').hidden = !text; $('banner').textContent = text ?? '' } })
 const scene = new Scene($('view'))
 // The wheel's parts come from our model file (made by models/build.mjs from wheel.js); the rider is built for a height and weight
 const wheelModel = read(await (await fetch(new URL('./models/s16-pro.gltf', import.meta.url))).json())
@@ -42,7 +44,7 @@ for (const button of document.querySelectorAll('[data-panel]')) {
   mark()
   const heading = panel.querySelector('h2')
   heading.addEventListener('pointerdown', down => {
-    if (down.target.closest('.close')) return
+    if (down.target.closest('.close, .pop') || panel.ownerDocument !== document) return      // not from a button, and not in a window of its own
     const box = panel.getBoundingClientRect(), dx = down.clientX - box.left, dy = down.clientY - box.top
     panel.style.transform = 'none'; panel.style.right = 'auto'
     const move = e => { panel.style.left = `${Math.max(0, Math.min(innerWidth - 80, e.clientX - dx))}px`; panel.style.top = `${Math.max(0, Math.min(innerHeight - 60, e.clientY - dy))}px` }
