@@ -67,7 +67,7 @@ export class System {
   }
 
   // Would the most urgent request end a "wait for interrupt"? As next(), but the mask that holds back every interrupt
-  // (PRIMASK) does not count: the processor wakes and goes on without starting the handler (ARMv7-M manual, B1.5.19)
+  // (PRIMASK) does not count: the processor wakes and goes on without starting the handler. ARM's rule, from memory of the ARMv7-M manual, which was not opened for this
   wakes() {
     if (this.#waiting === 0) return false
     const core = this.core, best = this.#best()

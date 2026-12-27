@@ -47,10 +47,10 @@ function slave(control = 0x240) {
 }
 
 // Two machines on an SPI wire. Returns everything, with a list of [master's cycle, byte out, byte back] for each byte
-function pair({ select = 0, quantum } = {}) {
+function pair({ select = 0, quantum, control = select ? 0x040 : 0x240 } = {}) {
   let spiA, spiB, pinsA, pinsB
   const a = machine(FAST, master(select), m => [[SPI, spiA = new Spi({ clock: m.clock, system: m.system, irq: 51, scale: 1 })], [PORT, pinsA = new Pins()]])
-  const b = machine(SLOW, slave(select ? 0x040 : 0x240), m => [[SPI, spiB = new Spi({ clock: m.clock, system: m.system, irq: 36, scale: 1 })], [PORT, pinsB = new Pins()]])
+  const b = machine(SLOW, slave(control), m => [[SPI, spiB = new Spi({ clock: m.clock, system: m.system, irq: 36, scale: 1 })], [PORT, pinsB = new Pins()]])
   const rig = new Rig(quantum ? { quantum } : {})
   rig.add(a); rig.add(b)
   const wire = new SpiWire(rig, { machine: a, spi: spiA, ...(select ? { pins: pinsA, pin: 2 } : {}) }, { machine: b, spi: spiB, ...(select ? { pins: pinsB, pin: 12 } : {}) })
@@ -214,4 +214,41 @@ test('a machine that has stopped for good does not hold the rig up', () => {
   rig.run(0.0001)
   assert.equal(a.clock.now, 14_400)
   assert.ok(b.clock.now < 6_410, `${b.clock.now}`)
+})
+
+test('a machine that stops for good in the middle of a run does not hold the rig up', { timeout: 20_000 }, () => {
+  const { rig, a, b } = pair()
+  b.clock.after(1_000, () => b.stop('test'))
+  rig.run(0.001)
+  assert.equal(a.clock.now, 72_000)
+  assert.ok(b.clock.now >= 1_000 && b.clock.now < 1_010, `${b.clock.now}`)
+})
+
+test('a machine cannot be brought up to a time from inside its own run', () => {
+  const { rig, a } = pair()
+  a.clock.after(100, () => rig.until(a, rig.unit))
+  assert.throws(() => rig.run(0.001), /wait for each other/)
+})
+
+test('an SPI wire needs two machines: the same one at both ends is refused', () => {
+  const { rig, a } = pair()
+  const spi = new Spi({ clock: a.clock, system: a.system, irq: 51, scale: 1 })
+  assert.throws(() => new SpiWire(rig, { machine: a, spi }, { machine: a, spi }), /before the slave/)
+})
+
+test('bytes that pass while the two ends are set to different clock edges are counted as skewed; with the same settings none are', () => {
+  const same = pair(), other = pair({ control: 0x241 })      // 0x241: the slave samples on the second edge
+  same.rig.run(0.001); other.rig.run(0.001)
+  assert.deepEqual([same.wire.bytes, same.wire.unheard, same.wire.skewed], [COUNT, 0, 0])
+  assert.deepEqual([other.wire.bytes, other.wire.unheard, other.wire.skewed], [COUNT, 0, COUNT])
+  assert.deepEqual(log(other.b, COUNT), log(same.b, COUNT))  // the bytes still pass whole
+})
+
+test('when the select line changes, the slave has been brought up to the master\'s time: within one of its instructions', () => {
+  const { rig, a, b, wire } = pair({ select: 3 })
+  const seen = []
+  wire.select = level => seen.push([level, rig.time(a), rig.time(b)])
+  rig.run(0.001)
+  assert.deepEqual(seen.map(([level]) => level), [0, 1])
+  for (const [, master, slave] of seen) assert.ok(slave >= master && slave < master + 2 * 9, `${slave} against ${master}`)   // 9 units in one of the slave's cycles
 })

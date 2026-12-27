@@ -42,7 +42,8 @@ export class Machine {
     // start an interrupt that may now come, and work out again how far the processor may go. None of that changes anything
     // if no interrupt may come and the next event is still the one the run was planned up to: then the processor goes on
     core.masked = () => this.stopped !== null || system.next() !== 0 || clock.next() !== this.#due
-    if (sleeps) core.wait = () => { if (!system.wakes()) { this.#asleep = true; core.attention = true } }
+    // Asleep from the next instruction on; run() wakes it at once if an interrupt is already asked for
+    if (sleeps) core.wait = () => { this.#asleep = true; core.attention = true }
   }
 
   // Copy a program into flash, or data into RAM

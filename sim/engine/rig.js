@@ -48,7 +48,7 @@ export class Rig {
   // Bring a machine up to a time, if it is behind. A machine that has stopped for good stays where it is
   until(machine, time) {
     const member = this.#members.get(machine), target = Math.ceil(time / member.per)
-    if (machine.clock.now >= target || machine.stopped) return
+    if (machine.clock.now >= target) return
     if (member.running) throw new Error('two machines wait for each other: a wire leads back to the machine that is running')
     member.running = true
     try { while (machine.clock.now < target && !machine.stopped) machine.run(Math.ceil((target - machine.clock.now) / machine.cycles)) }
