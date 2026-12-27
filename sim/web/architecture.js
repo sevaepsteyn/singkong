@@ -26,8 +26,9 @@ export const KINDS = {
   outside: 'Real, outside the simulator',
 }
 
-// A part or a link as it is drawn while the page's phone link is on: with the changes it names under `linked`, if it has any
-export const as = (item, linked) => linked && item.linked ? { ...item, ...item.linked } : item
+// A part or a link as it is drawn while the page's phone link is on: with the changes it names under `linked`, if it has any;
+// and one that is taken out of the wheel (a battery, with its pack) with those under `out`
+export const as = (item, linked, out = false) => linked && item.linked ? { ...item, ...item.linked } : out && item.out ? { ...item, ...item.out } : item
 
 const rate = text => ({ text })                                       // a count, said as so many a second
 const level = say => ({ say })                                        // a level, said in its own words
@@ -46,6 +47,10 @@ export const SIGNALS = {
   pack3Requests: rate('requests a second answered'), pack4Requests: rate('requests a second answered'),
   imuBytes: rate('bytes a second each way'),
   displayBytes: rate('bytes a second each way'), displayMessages: rate('messages a second taken by the display'),
+  ...Object.fromEntries([3, 4].flatMap(n => Object.entries({
+    fitted: level(v => v ? 'Fitted' : 'Not fitted'), volts: level(v => `${v.toFixed(1)} V`), amps: level(v => Math.abs(v) < 0.05 ? 'No current' : `${Math.abs(v).toFixed(1)} A ${v > 0 ? 'out of it' : 'into it'}`),
+    main: level(v => `${v.toFixed(1)} A to the motor's supply`), fed: level(v => `${v.toFixed(1)} A from the charger`), level: level(v => `Level ${(v * 100).toFixed(1)} %`),
+  }).map(([name, say]) => [name + n, say]))),
   voiceMessages: { total: n => n ? `${n} message${n > 1 ? 's' : ''} in this ride` : 'No message so far' }, voicePulses: rate('changes a second of the two pins'),
   voiceNumber: level(v => v ? `Last number: ${v}${NUMBERS[v] ? `, ${NUMBERS[v].when.toLowerCase()}` : ''}` : ''),
   otherBytes: rate('bytes a second each way'),
@@ -76,7 +81,7 @@ export const SIGNALS = {
 }
 
 // A level lights a part only when it is further from zero than this
-export const thresholds = () => ({ torque: 0.05, amps: 0.05, kmh: 0.05, chargeAmps: 0.05 })
+export const thresholds = () => ({ torque: 0.05, amps: 0.05, kmh: 0.05, chargeAmps: 0.05, ...Object.fromEntries([3, 4].flatMap(n => ['amps', 'main', 'fed'].map(name => [name + n, 0.05]))) })
 
 // What the last message on a line was, in words
 const REQUESTS = { 42: 'measurements', 44: 'status and faults', C1: 'its name', C2: '20 more bytes' }
@@ -183,15 +188,23 @@ export const PARTS = [
     linked: { kind: 'outside', name: ['Phone app, by this', "computer's own radio"], title: 'The phone app', signals: ['radioIn', 'radioOut'], also: ['serial1Out', 'serial1In'],
       about: "A real phone and its app, not ours and not simulated, reached through this computer's own Bluetooth radio: sim/bluetooth/run.sh page runs the radio, and the page talks to it over a socket on this computer. The update command (70) is held back; every write is in the audit log." } },
   { id: 'pack3', choice: 'pack', line: 1, kind: 'model', box: [10, 214, 150, 44], name: ['Battery pack, line 3:', 'emulated'], title: 'Emulated battery pack on line 3', signals: ['pack3Requests'], last: ['pack3', 'Last request answered', REQUESTS],
-    source: [M + 'pack.js'], about: "A small emulated battery pack, not its chip or its circuits. It answers the controller's four requests with the layout of KingSong's battery program 2.19, 5 ms after each (a made-up delay). It reports the battery model's voltage spread evenly over 20 cells, half of its current and its level; 25 °C, no faults. It protects nothing and saves nothing: a real pack keeps its settings in its own chip." },
+    source: [M + 'pack.js'], about: "A small emulated battery pack, not its chip or its circuits. It answers the controller's four requests with the layout of KingSong's battery program 2.19, 5 ms after each (a made-up delay). It reports the voltage of the battery behind it, spread evenly over 20 cells, that battery's current and its level; 25 °C, no faults. It protects nothing and saves nothing: a real pack keeps its settings in its own chip.",
+    out: { kind: 'absent', title: 'The pack on line 3, not fitted', signals: [], also: ['serial3Out'], last: undefined, about: "Taken out of the wheel with its battery. The controller goes on asking on line 3 and gets no answer: after a while it gives warning 27, a battery does not answer." } },
   { id: 'pack4', choice: 'pack', line: 1, kind: 'model', box: [10, 290, 150, 44], name: ['Battery pack, line 4:', 'emulated'], title: 'Emulated battery pack on line 4', signals: ['pack4Requests'], last: ['pack4', 'Last request answered', REQUESTS],
-    source: [M + 'pack.js'], about: 'A second copy of the same emulated pack, reporting the same. The controller asks for pack number 1 on both lines, and both answer as pack 1.' },
+    source: [M + 'pack.js'], about: 'A second copy of the same emulated pack, for the battery behind it. The controller asks for pack number 1 on both lines, and both answer as pack 1.',
+    out: { kind: 'absent', title: 'The pack on line 4, not fitted', signals: [], also: ['serial4Out'], last: undefined, about: "Taken out of the wheel with its battery. The controller goes on asking on line 4 and gets no answer: after a while it gives warning 27, a battery does not answer." } },
 
   // ---- the motor and the world ----
   { id: 'motor', kind: 'model', box: [880, 129, 100, 44], name: ['Motor:', 'our physics'], title: 'The motor', signals: ['driven'], also: ['torque'],
     source: [M + 'motor.js', M + 'drive.js'], about: 'Our model of the motor: three phases with resistance, inductance, flux and pole pairs, and three Hall sensors. Resistance, flux and pole pairs are the values the program itself works with; the inductance is made up. No saturation, no losses in the iron, no dead time, and nothing heats up.' },
-  { id: 'battery', choice: 'battery', line: 2, kind: 'model', box: [880, 292, 120, 70], name: ['Battery:', 'made-up model', 'level'], readings: [{ of: ['volts', 'amps'] }], title: 'The battery', signals: ['amps', 'chargeAmps'], also: ['volts'],
-    source: [M + 'motor.js', M + 'drive.js'], about: 'Our model of the battery that feeds the motor: 20 cells in a row, 84 V full, with one made-up resistance. Its voltage falls with the charge taken out and the current drawn, and the charger\'s current goes into it. The two packs the controller talks to report its state and do nothing else.' },
+  { id: 'battery3', choice: 'battery3', line: 2, kind: 'model', box: [1030, 284, 120, 70], name: ['Battery, line 3:', 'made-up model', 'level'], readings: [{ of: ['volts3', 'amps3'] }], title: 'The battery behind the pack on line 3', signals: ['amps3'], also: ['volts3', 'level3'], table: 'battery',
+    source: [M + 'supply.js', M + 'motor.js'], about: 'Our model of one of the two batteries: 20 cells in a row, 84 V full, half of the whole capacity, with a made-up resistance. Its voltage falls with the charge taken out and the current drawn. When the two are unequal the fuller one gives more, and feeds the other. Which of the two is on which line is not known.',
+    out: { kind: 'absent', title: 'The battery of line 3, not fitted', signals: [], also: ['level3'], about: 'Taken out of the wheel, with its pack. What it had left stays in it. All of the current goes through the other one now: its voltage sags twice as much, and the range is half. Put it back here.' } },
+  { id: 'battery4', choice: 'battery4', line: 2, kind: 'model', box: [1030, 366, 120, 70], name: ['Battery, line 4:', 'made-up model', 'level'], readings: [{ of: ['volts4', 'amps4'] }], title: 'The battery behind the pack on line 4', signals: ['amps4'], also: ['volts4', 'level4'], table: 'battery',
+    source: [M + 'supply.js', M + 'motor.js'], about: 'Our model of one of the two batteries: 20 cells in a row, 84 V full, half of the whole capacity, with a made-up resistance. Its voltage falls with the charge taken out and the current drawn. When the two are unequal the fuller one gives more, and feeds the other. Which of the two is on which line is not known.',
+    out: { kind: 'absent', title: 'The battery of line 4, not fitted', signals: [], also: ['level4'], about: 'Taken out of the wheel, with its pack. What it had left stays in it. All of the current goes through the other one now: its voltage sags twice as much, and the range is half. Put it back here.' } },
+  { id: 'join', kind: 'model', box: [880, 292, 120, 44], name: ['Supply:', 'where both meet'], readings: [{ of: ['volts', 'amps'] }], title: 'Where the two batteries meet', signals: ['amps'], also: ['volts'],
+    source: [M + 'supply.js', M + 'drive.js'], about: "The voltage that the wheel runs on, and the current of both batteries together. The wiring is made up: both batteries' leads meet at the controller with nothing between them. KingSong's note for battery 1.92 speaks of parallel batteries; how they are joined on the wheel is not known." },
   { id: 'wheel', kind: 'model', box: [1060, 122, 150, 58], name: ['Wheel and rider:', 'our physics'], readings: [{ of: ['kmh', 'lean'] }], title: 'The wheel and the rider', signals: ['kmh'], also: ['lean', 'tip', 'torque'],
     source: [M + 'wheel.js', M + 'rider.js'], about: "Our model of the wheel on the road with a rider on it: a body that tilts on a wheel, with drag, rolling resistance, turning, falling over, and leaning back onto its stand with nobody on it. The rider's weight and height come from the Rider panel. The scaling, the tyre and the wheel's own weight are made up." },
   { id: 'suspension', kind: 'model', box: [1080, 232, 110, 44], name: ['Suspension:', 'our physics'], title: 'The suspension', signals: ['suspensionMoves'],
@@ -214,7 +227,7 @@ export const PARTS = [
     source: [M + 'board.js', W + 'app.js'], about: "Your input: the time of day in the Scene panel, where you can set it. By day the sensor on converter input 15 (pin C5) shows a bright level, by night a dark one. The two levels, 0.6 and 0.05 of the converter's range, are made up. Low is dark to the program." },
   { id: 'fixed', kind: 'input', box: [758, 456, 120, 44], name: ['Other inputs:', 'fixed levels'], title: 'Converter inputs with nothing behind them', also: ['fixedSamples'],
     source: [M + 'controller.js', M + 'drive.js'], about: "Fixed inputs. The driver's temperature (input 8), the motor's (13), the chip's (16) and input 11, which is pin C1 that the program also drives as an output, stay at half of the range; the chip's reference (17) at 1.2 V. Nothing heats up in the simulator, so no ride here shows what the program does when hot." },
-  { id: 'charger', choice: 'charger', line: 1, kind: 'input', box: [1070, 456, 140, 44], name: ['Charger:', 'not plugged in'], title: 'The charger', signals: ['plugged'], also: ['chargeAmps'],
+  { id: 'charger', choice: 'charger', line: 1, kind: 'input', box: [1070, 500, 140, 44], name: ['Charger:', 'not plugged in'], title: 'The charger', signals: ['plugged'], also: ['chargeAmps'],
     source: [M + 'charger.js', M + 'drive.js', W + 'worker.js'], about: "Your input: the Charger panel, or the same controls when this box is clicked. Up to the chosen charger's current, less as the battery nears 84 V: how it falls is made up. It goes in only on the stand: the page's rule, not the program's. Plugged into a wheel that is off, it starts the chip: that the charger powers the board is likely, not known." },
 ]
 
@@ -259,26 +272,32 @@ export const LINKS = [
     about: "The emulated display has no pins, so there are no pulses: the number is taken from the controller's message as it comes in. With the display firmware it comes over that chip's pins A0 and A1. Lit when a message carries a number." },
   { id: 'sound', flow: 'one', when: 'real', from: ['microphone', 'bottom'], to: ['displaySound', 'top'], pins: { displayChip: ['PA3'] }, title: 'The microphone, converter input 3', signals: ['micSamples'],
     about: "Converter input 3 of the display's chip, pin A3. Lit when the program's converter measures it, which it does all the time, also when the level is fixed. What it reads is the level or the sound chosen at the microphone's box." },
-  { id: 'charge', flow: 'one', from: ['charger', 'top'], to: ['battery', 'right'], via: [[1140, 327]], label: [1146, 380, 'charge current', 'start'], readings: [{ at: [1146, 394, 'start'], of: ['chargeAmps'] }], title: "The charger's current, into the battery", signals: ['chargeAmps'], also: ['chargeStopped'],
-    about: "The charger model's current goes into the battery model while the charger is in and the program holds pin C1 low. That C1 switches the charging path is likely: the program raises it when it stops charging. Lit while more than 0.05 A flows." },
-  { id: 'chargeSense', flow: 'one', from: ['charger', 'top', 48 / 140], to: ['converters', 'bottom', 94 / 108], via: [[1118, 418], [762, 418]], pins: { chip: ['PC0'] }, title: "The charger's current, converter input 10", signals: ['chargeSamples'], also: ['chargeAmps'],
+  { id: 'charge3', flow: 'one', from: ['charger', 'top', 116 / 140], to: ['battery3', 'right', 41 / 70], via: [[1186, 325]], readings: [{ at: [1192, 480, 'start'], of: ['fed3'] }], title: "The charger's current, into the battery of line 3", signals: ['fed3'], also: ['chargeStopped'],
+    about: "The charger's current goes into the batteries while the charger is in and the program holds pin C1 low, shared equally by those that are fitted: made up. That C1 switches the charging path is likely: the program raises it when it stops charging. Lit while more than 0.05 A flows." },
+  { id: 'charge4', flow: 'one', from: ['charger', 'top', 100 / 140], to: ['battery4', 'right', 39 / 70], via: [[1170, 405]], readings: [{ at: [1164, 480, 'end'], of: ['fed4'] }], title: "The charger's current, into the battery of line 4", signals: ['fed4'], also: ['chargeStopped'],
+    about: "The charger's current goes into the batteries while the charger is in and the program holds pin C1 low, shared equally by those that are fitted: made up. That C1 switches the charging path is likely: the program raises it when it stops charging. Lit while more than 0.05 A flows." },
+  { id: 'chargeSense', flow: 'one', from: ['charger', 'top', 48 / 140], to: ['converters', 'bottom', 94 / 108], via: [[1118, 450], [1018, 450], [1018, 418], [762, 418]], pins: { chip: ['PC0'] }, title: "The charger's current, converter input 10", signals: ['chargeSamples'], also: ['chargeAmps'],
     about: "Converter input 10, pin C0: the charger's current as the program measures it, 17 mA for each step above the level it found at rest (read in 2.55). The level at rest is made up: half of the range. Lit when the program measures it, which it does all the time." },
-  { id: 'port', flow: 'both', from: ['charger', 'top', 0.2], to: ['pins', 'bottom', 116 / 216], via: [[1098, 429], [400, 429]], pins: { chip: ['PB12', 'PC1'] }, out: ['plugged'], back: ['chargeStopped'], readings: [{ at: [1092, 451, 'end'], of: ['plugged'], before: 'PB12 ' }, { at: [1022, 451, 'end'], of: ['chargeStopped'], before: 'PC1 ' }], title: "The charging port's pins, B12 and C1", signals: ['plugged', 'chargeStopped'],
+  { id: 'port', flow: 'both', from: ['charger', 'top', 0.2], to: ['pins', 'bottom', 116 / 216], via: [[1098, 461], [1007, 461], [1007, 429], [400, 429]], pins: { chip: ['PB12', 'PC1'] }, out: ['plugged'], back: ['chargeStopped'], readings: [{ at: [1092, 480, 'end'], of: ['plugged'], before: 'PB12 ' }, { at: [1092, 492, 'end'], of: ['chargeStopped'], before: 'PC1 ' }], title: "The charging port's pins, B12 and C1", signals: ['plugged', 'chargeStopped'],
     about: 'Pin B12 is high while a charger is in the port: after about 0.8 s the program counts it as in, or as out (read in 2.55, and run in all 20 versions). Pin C1 is the program\'s output: high to stop the charger\'s current. The way in is lit while the charger is in, the way out while C1 is high.' },
-  { id: 'reported', flow: 'one', from: ['battery', 'bottom'], to: ['pack4', 'bottom'], via: [[940, 407], [85, 407]], label: [166, 403, 'what the packs report', 'middle'], title: 'The battery model\'s state, to the emulated packs', signals: ['amps', 'chargeAmps'], also: ['volts'],
-    about: "Our own join, not a wire of the wheel: after each 20 ms the worker gives both packs the battery model's voltage, current and level, and they report those when the controller asks. Lit while current flows into or out of the battery model." },
-  { id: 'reported3', flow: 'one', from: ['pack4', 'top'], to: ['pack3', 'bottom'], title: 'The same, to the other pack', signals: ['amps', 'chargeAmps'],
-    about: 'The other pack is given the same voltage, half of the current and the same level. Drawn from pack to pack for want of room: it comes from the battery model, and nothing passes between the packs.' },
+  { id: 'reported3', flow: 'one', from: ['battery3', 'left', 60 / 70], to: ['pack3', 'bottom'], via: [[1012, 344], [1012, 400], [240, 400], [240, 274], [85, 274]], title: "What the pack on line 3 reports", signals: ['amps3'], also: ['volts3', 'level3'],
+    about: "Our own join, not a wire of the wheel: after each 20 ms the worker gives the pack its battery's voltage, current and level, and it reports those when the controller asks. Lit while current flows into or out of this battery." },
+  { id: 'reported4', flow: 'one', from: ['battery4', 'left', 43 / 70], to: ['pack4', 'bottom'], via: [[85, 409]], title: "What the pack on line 4 reports", signals: ['amps4'], also: ['volts4', 'level4'],
+    about: "Our own join, not a wire of the wheel: after each 20 ms the worker gives the pack its battery's voltage, current and level, and it reports those when the controller asks. Lit while current flows into or out of this battery." },
   { id: 'pwm', flow: 'one', from: ['timer1', 'right'], to: ['motor', 'left', 0.5], pins: { chip: ['PA8', 'PA9', 'PA10'] }, label: [846, 146, 'PWM', 'middle'], title: 'PWM to the motor', signals: ['driven'], also: ['timer1Interrupts'],
-    about: "Timer 1's three outputs, pins A8, A9 and A10. Once in every PWM period the simulator takes the part of the time each output is high, times the battery's voltage, as that phase's voltage. Lit while the program has the three outputs switched on." },
+    about: "Timer 1's three outputs, pins A8, A9 and A10. Once in every PWM period the simulator takes the part of the time each output is high, times the supply's voltage, as that phase's voltage. Lit while the program has the three outputs switched on." },
   { id: 'hall', flow: 'one', from: ['motor', 'left', 0.8], to: ['timer3', 'right'], via: [[862, 164.2], [862, 213]], pins: { chip: ['PC6', 'PC7', 'PC8'] }, label: [840, 208, 'Hall', 'middle'], title: 'The Hall signals', signals: ['hallEdges'],
     about: "The motor model's three Hall signals, on pins C6, C7 and C8, which timer 3 follows. Each changes at its own moment inside the PWM period. Lit when one changes, which is when the motor turns." },
   { id: 'phases', flow: 'one', from: ['motor', 'bottom', 0.3], to: ['converters', 'right', 14 / 68], via: [[910, 276]], pins: { chip: ['PA1', 'PA2', 'PA3'] }, label: [864, 271, 'phase currents', 'middle'], title: 'The phase currents', signals: ['phaseSamples'],
     about: "The motor model's three phase currents, on converter inputs 3, 2 and 1. A reading falls as the current into the motor rises. The program measures two of them in every PWM period, with the motor on or off. Lit when it measures." },
-  { id: 'supply', flow: 'one', from: ['battery', 'left', 24 / 70], to: ['converters', 'right', 54 / 68], pins: { chip: ['PA0', 'PB1'] }, label: [848, 311, 'volts, amps', 'middle'], title: "The battery's voltage and current", signals: ['batterySamples'], also: ['volts', 'amps'],
-    about: "The battery model's voltage on converter input 9 and its current on input 0, two of the nine inputs that converter 1 goes round. The scales are the program's own; the zero level of the current sensor is made up. Lit when the program measures them." },
-  { id: 'current', flow: 'both', from: ['battery', 'top', 0.625], to: ['motor', 'bottom', 0.75], out: ['amps+'], back: ['amps-'], label: [963, 230, 'current', 'start'], readings: [{ at: [963, 244, 'start'], of: ['amps'] }], title: 'Current between the battery and the motor', signals: ['amps'], also: ['volts'],
-    about: 'The current the three phases draw from the battery model, or give back to it when braking. Lit while it is more than 0.05 A either way.' },
+  { id: 'supply', flow: 'one', from: ['join', 'left', 24 / 44], to: ['converters', 'right', 54 / 68], pins: { chip: ['PA0', 'PB1'] }, label: [848, 311, 'volts, amps', 'middle'], title: "The batteries' voltage and current", signals: ['batterySamples'], also: ['volts', 'amps'],
+    about: "The voltage where the two batteries meet on converter input 9, and the current of both together on input 0, two of the nine inputs that converter 1 goes round. The scales are the program's own; the zero level of the current sensor is made up. Lit when the program measures them." },
+  { id: 'current3', flow: 'both', from: ['battery3', 'left', 30 / 70], to: ['join', 'right', 22 / 44], out: ['main3+'], back: ['main3-'], title: "The current of the battery of line 3", signals: ['main3'], also: ['volts3'],
+    about: 'What this battery gives to the motor, or takes back when braking or when the other one is fuller. The charger\'s current does not come this way. Lit while it is more than 0.05 A either way.' },
+  { id: 'current4', flow: 'both', from: ['battery4', 'left', 19 / 70], to: ['join', 'bottom', 80 / 120], via: [[960, 385]], out: ['main4+'], back: ['main4-'], title: "The current of the battery of line 4", signals: ['main4'], also: ['volts4'],
+    about: 'What this battery gives to the motor, or takes back when braking or when the other one is fuller. The charger\'s current does not come this way. Lit while it is more than 0.05 A either way.' },
+  { id: 'current', flow: 'both', from: ['join', 'top', 0.625], to: ['motor', 'bottom', 0.75], out: ['amps+'], back: ['amps-'], label: [963, 230, 'current', 'start'], readings: [{ at: [963, 244, 'start'], of: ['amps'] }], title: 'Current between the batteries and the motor', signals: ['amps'], also: ['volts'],
+    about: 'The current the three phases draw from the batteries, or give back to them when braking. Lit while it is more than 0.05 A either way.' },
   { id: 'torque', flow: 'both', from: ['motor', 'right'], to: ['wheel', 'left'], out: ['torque'], back: ['kmh'], label: [1020, 145, 'torque', 'middle'], readings: [{ at: [1020, 164, 'middle'], of: ['torque'] }], title: 'Torque to the wheel, speed back', signals: ['torque', 'kmh'],
     about: "The motor model's torque turns the wheel model, and the wheel's speed turns the motor. Lit while there is torque or speed." },
   { id: 'motion', flow: 'one', from: ['wheel', 'top', 0.1], to: ['imu', 'right'], via: [[1075, 21]], label: [920, 16, 'tilt and turning', 'middle'], title: 'What the motion sensor feels', signals: ['motionChanges'],
@@ -370,7 +389,7 @@ export function ways(link) {
 // How fast the dashes of a way run, in the drawing's units a second: with the logarithm of how many a second pass, or
 // of the size of a current, a torque or a speed, so that both a few bytes and 300,000 measurements can be told apart.
 // A level that is only on or off runs at one slow pace. The paces are picked for the eye: none is the speed of anything
-const SIZES = ['torque', 'amps', 'kmh', 'chargeAmps']
+const SIZES = ['torque', 'amps', 'kmh', 'chargeAmps', 'amps3', 'amps4', 'main3', 'main4', 'fed3', 'fed4']
 export function pace(names, activity) {
   let most = 0
   for (const signed of names) {
@@ -433,6 +452,7 @@ export function shown(value) {
 // A live number as it is written on the drawing itself: short, with its unit
 const one = (value, unit) => `${value.toFixed(1).replace(/^-0\.0$/, '0.0')} ${unit}`, high = value => value ? 'high' : 'low'
 const BRIEF = {
+  volts3: v => one(v, 'V'), amps3: v => one(v, 'A'), fed3: v => one(v, 'A'), volts4: v => one(v, 'V'), amps4: v => one(v, 'A'), fed4: v => one(v, 'A'),
   volts: v => one(v, 'V'), amps: v => one(v, 'A'), chargeAmps: v => one(v, 'A'), torque: v => one(v, 'N·m'), kmh: v => one(v, 'km/h'),
   lean: v => `lean ${one(v * DEGREES, '°').replace(' °', '°')}`, tip: v => `side ${one(v * DEGREES, '°').replace(' °', '°')}`, headlight: v => `${Math.round(v * 100)} %`,
   voiceNumber: v => v ? `last: ${v}` : 'none so far',

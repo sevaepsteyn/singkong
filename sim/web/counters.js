@@ -37,6 +37,8 @@ export const COUNTS = [
   'displayTransferInterrupts', 'displaySoundInterrupts', 'displayBeatInterrupts',     // handlers of the display program: transfers, timer 2, timer 6
 ]
 export const LEVELS = ['voiceNumber', 'driven', 'torque', 'amps', 'volts', 'kmh', 'lean', 'tip', 'powered', 'button', 'lifted', 'headlight', 'light', 'supply',       // supply: the display program's supply pin, 0 without that program
+  // each of the two batteries, by the line of its pack: in the wheel or not; its volts, its current out, that of its main lead, the charger's into it, its level
+  ...[3, 4].flatMap(n => ['fitted', 'volts', 'amps', 'main', 'fed', 'level'].map(name => name + n)),
   'plugged', 'chargeAmps', 'chargeStopped']         // the charger: in the port; its current into the battery; pin C1 high, by which the program stops it
 
 // Converter inputs by what the simulator puts behind them (drive.js, board.js): the three phase currents; the battery's
@@ -159,8 +161,9 @@ export class Counters {
     if (this.#seen.motion && motion !== this.#seen.motion) this.totals.motionChanges++
     if (this.#seen.used !== null && Math.abs(suspension.used - this.#seen.used) > STILL) this.totals.suspensionMoves++
     this.#seen = { motion, used: suspension.used }
-    const powered = board.powered
-    return { time, counts: { ...this.totals }, last: { ...this.last }, levels: { voiceNumber: this.voice.number,
+    const powered = board.powered, cells = {}
+    for (const n of [3, 4]) { const b = drive.battery?.shown?.[n - 3]; for (const name of ['fitted', 'volts', 'amps', 'main', 'fed', 'level']) cells[name + n] = Number(b?.[name] ?? 0) }
+    return { time, counts: { ...this.totals }, last: { ...this.last }, levels: { ...cells, voiceNumber: this.voice.number,
       driven: timer.drives(1) && timer.drives(2) && timer.drives(3) ? 1 : 0, torque: drive.torque, amps: drive.current, volts: drive.volts,
       kmh: wheel.velocity * 3.6, lean: wheel.asked, tip: wheel.tip ?? 0, powered: powered ? 1 : 0, button: parts.pinsC.level(13), lifted: parts.pinsA.level(11),
       headlight: powered ? board.headlight : 0, light: board.analog[15], supply: real && powered && real.machine.supply() ? 1 : 0,

@@ -149,7 +149,8 @@ body.popped #arch-stage { flex: 1 0 200px; aspect-ratio: auto; min-height: 200px
 .card .kind { display: block; font-size: 12px; font-weight: 400; color: var(--model); }
 .card .kind.kingsong { color: var(--kingsong); } .card .kind.input { color: var(--input); } .card .kind.absent { color: var(--absent); } .card .kind.outside { color: var(--outside); }
 .card.wide { width: min(460px, calc(100vw - 16px)); max-height: min(560px, calc(100vh - 16px)); }
-/* The voice chip's numbers (voiceview.js) */
+/* The voice chip's numbers (voiceview.js), and what riding on one battery means (batteryview.js) */
+.voices h3 { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
 .voices { margin: 6px 0; padding: 6px 0; border: solid var(--line); border-width: 1px 0; }
 .voices table { width: 100%; margin: 6px 0; border-collapse: collapse; font-size: 12px; } .voices th { color: var(--quiet); font-weight: 500; }
 .voices th, .voices td { padding: 3px 8px 3px 0; text-align: left; } .voices td { border-top: 1px solid #ffffff1a; font-variant-numeric: tabular-nums; } .card .voices .legend { font-size: 12px; }

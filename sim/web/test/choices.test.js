@@ -4,7 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { carriers, label, plug, played, charged, told, fit, CHOICES } from '../choices.js'
+import { taking, carriers, label, plug, played, charged, told, fit, CHOICES } from '../choices.js'
 import { PARTS } from '../architecture.js'
 import { CHARGERS } from '../../engine/charger.js'
 
@@ -14,7 +14,7 @@ test('which box carries which choice: the program its version, the display its k
   assert.deepEqual(carriers('controller').map(p => p.id), ['program'])
   assert.deepEqual(carriers('display').map(p => p.id), ['display', 'displayProgram'])        // one in each way the display is drawn
   assert.deepEqual(carriers('pack').map(p => p.id), ['pack3', 'pack4'])
-  assert.deepEqual(carriers('charger').map(p => p.id), ['charger']); assert.deepEqual(carriers('battery').map(p => p.id), ['battery'])
+  assert.deepEqual(carriers('charger').map(p => p.id), ['charger']); for (const n of [3, 4]) assert.deepEqual(carriers(`battery${n}`).map(p => p.id), [`battery${n}`])
   assert.deepEqual([...new Set(PARTS.flatMap(p => p.choice ?? []))].sort(), Object.keys(CHOICES).sort())
   // the line of the box's name that shows the choice is one the box has
   for (const p of PARTS) if (p.choice) assert.ok(p.line >= 1 && p.line < p.name.length, p.id)
@@ -71,7 +71,7 @@ test('told: with no controller file found, the controller\'s box says so and ask
 test('the charger works at once: its box says which is plugged in, or none, and nothing waits for a new ride; the battery\'s box keeps its words', () => {
   assert.deepEqual(told('charger', { running: plug(true, CHARGERS[0]), picked: plug(true, CHARGERS[0]) }), { text: 'stock: in', note: '' })
   assert.deepEqual(told('charger', { running: plug(false), picked: plug(false) }), { text: 'not plugged in', note: '' })
-  assert.deepEqual(told('battery', { running: null, picked: null }), { text: null, note: '' })
+  assert.deepEqual(told('battery3', { running: null, picked: null }), { text: null, note: '' })
   // the words fit the charger's box, and the box starts with the words for "not plugged in"
   const box = PARTS.find(p => p.id === 'charger')
   for (const words of [plug(false).short, ...CHARGERS.map(kind => plug(true, kind).short)]) assert.equal(fit(words, box.box[2]), words)
@@ -88,8 +88,8 @@ test('the sound works at once: the beeper\'s box says whether its beeps are play
 })
 
 test('the battery model\'s level works at once and is shown on its button; the words fit the box', () => {
-  assert.deepEqual(told('battery', { running: charged(0.6), picked: charged(0.6) }), { text: 'level 60 %', note: '' })
-  const box = PARTS.find(p => p.id === 'battery')
+  assert.deepEqual(told('battery3', { running: charged(0.6), picked: charged(0.6) }), { text: 'level 60 %', note: '' })
+  const box = PARTS.find(p => p.id === 'battery3')
   assert.equal(fit(charged(1).short, box.box[2]), 'level 100 %'); assert.equal(box.name[1], 'made-up model', 'that it is made up stays on the box')
 })
 
@@ -105,4 +105,12 @@ test('fit: a text too long for its box is cut, with a mark that it was', () => {
   // every box that carries a choice of program or model has room for the shortest thing it may have to show
   // (the charger's box is checked with its own words above; the battery's box keeps its words)
   for (const p of PARTS) if (['controller', 'display', 'pack'].includes(p.choice)) assert.equal(fit('emulated, as 1.13', p.box[2]), 'emulated, as 1.13', p.id)
+})
+
+test('a battery that is out is said so on its box, and the last one cannot be taken out: the card says why', () => {
+  assert.equal(charged(0.6, false).short, 'not fitted'); assert.equal(fit('not fitted', PARTS.find(p => p.id === 'battery4').box[2]), 'not fitted')
+  const both = [{ line: 3, fitted: true }, { line: 4, fitted: true }], one = [{ line: 3, fitted: false }, { line: 4, fitted: true }]
+  assert.deepEqual(taking(both, 3, true), { text: 'Take it out', can: true, note: '' }); assert.deepEqual(taking(one, 3, true), { text: 'Put it back', can: true, note: '' })
+  const last = taking(one, 4, true); assert.deepEqual([last.text, last.can], ['Take it out', false]); assert.match(last.note, /last one stays in/)
+  assert.equal(taking(both, 3, false).can, false); assert.equal(taking(undefined, 3, true).can, false)
 })
