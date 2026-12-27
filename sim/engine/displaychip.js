@@ -64,6 +64,15 @@ export function display(image, { quick = true } = {}) {
   const spi2 = new Spi({ clock, system, irq: 36, scale: 2 })
   bus.add(0x40021000, 0x400, clocks); bus.add(0x40022000, 0x400, flash)
   bus.add(0x40010800, 0x400, pinsA); bus.add(0x40010C00, 0x400, pinsB)
+  // The two ports lie side by side. Setting and clearing their outputs needs no clock: only the screen, the strips' supply and
+  // the outside look at them, and none of those has an event of its own
+  if (quick) bus.still = { first: 0x40010800, size: 0x800, write: (o, value) => {
+    const register = o & 0x3FF
+    if (register !== 0x10 && register !== 0x14) return false
+    const pins = o < 0x400 ? pinsA : pinsB
+    pins.turn(register === 0x10 ? value : value << 16)
+    return true
+  } }
   bus.add(0x40020000, 0x400, transfers); bus.add(0x40012400, 0x400, converter)
   bus.add(0x40012C00, 0x400, timer1); bus.add(0x40000000, 0x400, timer2); bus.add(0x40000400, 0x400, timer3); bus.add(0x40001000, 0x400, timer6)
   bus.add(0x40003800, 0x400, spi2)

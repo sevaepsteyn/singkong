@@ -72,6 +72,13 @@ export class Pins extends Part {
     }
   }
 
+  // The program sets and clears output bits: a write to the "set and clear" register, or to the "clear" register with its value
+  // in the high half. The display does this 190,000 times a second for its screen
+  turn(value) {
+    const before = this.#out, out = this.#out = (before & ~(value >>> 16) | value) & 0xFFFF
+    if (out !== before || this.#moved) this.#tell(before ^ out)
+  }
+
   get(offset) {
     switch (offset) {
       case CRL: return this.#low
@@ -89,11 +96,10 @@ export class Pins extends Part {
       case CRL: this.#low = (this.#low & ~mask | value) >>> 0; break
       case CRH: this.#high = (this.#high & ~mask | value) >>> 0; break
       case ODR: this.#out = (this.#out & ~mask | value) & 0xFFFF; break
-      case BSRR: this.#out = (this.#out & ~(value >>> 16) | value) & 0xFFFF; break       // low half sets, high half clears, set wins
-      case BRR: this.#out &= ~value & 0xFFFF; break
+      case BSRR: return this.turn(value)                     // low half sets, high half clears, set wins
+      case BRR: return this.turn(value << 16)
       case LCKR: this.#lock = (this.#lock & ~mask | value) >>> 0; break
     }
-    // The program sets the display's screen pins 190,000 times a second: only the pins of the bits that changed are looked at
     this.#tell(offset === CRL || offset === CRH ? 0xFFFF : before ^ this.#out)
   }
 }
