@@ -1,11 +1,17 @@
 # Progress: architecture
 
-The Architecture panel, after the owner's review of it at a window of 1363 x 732 (2026-12-26). Main is merged in at `60ce745`.
+The Architecture panel, after the owner's review of it at a window of 1363 x 732 (2026-12-26). Main is merged in at `20dbd2e`.
 
 ## State (2026-12-27)
-**Being done (2026-12-27): the voice chip as a live part,** the owner's words: "could we wire it in, add info pop up, S16P doesn't have "FindMy"". A small model behind pins A0
-and A1 of the display's chip reads the number off the pulses (`sim/engine/voicechip.js`, test first), the box in the drawing becomes live with a card, the page's voice says what that model
-heard, and Find My goes out of the box. Main is merged in at `20dbd2e`.
+**Done, ready to merge (2026-12-27): the voice chip as a live part,** the owner's words: "could we wire it in, add info pop up, S16P doesn't have "FindMy"". A stand-in on pins A0
+and A1 of the display's chip reads the number off the pulses (`sim/engine/voicechip.js`); its box is live with either display, with a card (`sim/web/voiceview.js`); the page's voice says what
+was counted there; Find My is out of the box. How it works: [docs/simulator.md](docs/simulator.md#the-voice-chip). Main is merged in at `20dbd2e`.
+
+**Next, not started: two batteries,** one behind each pack, each with its own current line, and a choice to take one out (the owner's wish, 2026-12-27). It waits for the engine side
+(`sim/engine/supply.js`, from the battery-firmware agent) and the names of its levels. Room planned, not drawn or tested:
+- New layout: both at x 1290, 120 wide, in place of the one box: one level with pack 3, one level with pack 4 and lower; the lines to the motor join below them.
+- Old layout: the second under or right of today's box at [880, 292]; the packs are at the far left there, so the reporting lines go under the chip as now.
+- A battery that is taken out keeps its box, grey and dashed, so nothing moves.
 
 **Merged (2026-12-27), three requests of the owner:**
 1. The Wheel settings box and its three lines are off the drawing; serial line 1, RAM and Flash say what the panel does there. Merged into main at `60ce745`.
@@ -23,7 +29,7 @@ part on each emulated chip, each with its own box and card (`sim/web/memory.js` 
 5. Live numbers on boxes and lines; each way lit by itself, with dashes that run faster for more.
 
 ## Checked
-`node --test`, all pass (2026-12-27): `architecture`, `cards`, `choices`, `viewport`, `memory`, `panels`. `verify.py --changed` was not run for the layouts: that is for the merge. Last run: 33 checks passed on `8a33015`.
+`node --test`, all pass (2026-12-27), for the voice chip: `voicechip`, `architecture`, `sound`, `view`, `counters`, `cards`, `worker`, `displaychip`, `activity`, `memory`. Earlier: `architecture`, `cards`, `choices`, `viewport`, `memory`, `panels`. `verify.py --changed` was not run for the layouts: that is for the merge. Last run: 33 checks passed on `8a33015`.
 
 ## Open
 - Not checked: Firefox, Safari, a phone, touch, a screen reader; how the panel's own window looks; frame rate on a quiet computer.

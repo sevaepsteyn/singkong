@@ -3,11 +3,11 @@
 // send only a message number (docs/troubleshooting.md): here the browser's own voice says the number and what it is for.
 
 // The numbers whose use is known, as in docs/troubleshooting.md. known: 'run' if a run of the controller's program sent it for that,
-// 'read' if it was only read in the code. What the wheel's voice says for any of them is not known
-const run = when => ({ when, known: 'run' }), read = when => ({ when, known: 'read' })
+// 'part' if a run did for only one of the things named (10: charging faults, 11: the speed alarm), 'read' if it was only read in the code. What the wheel's voice says for any of them is not known
+const run = when => ({ when, known: 'run' }), part = when => ({ when, known: 'part' }), read = when => ({ when, known: 'read' })
 export const NUMBERS = {
   1: run('Switched on'), 3: read('Beep asked for in the app'), 4: read('Switching off'), 6: run('Charger connected'), 8: run('Charger disconnected'),
-  10: run('Hall sensor, battery or charging fault'), 11: run('Third speed alarm, or low battery speed limit'), 15: read('Too much current'),
+  10: part('Hall sensor, battery or charging fault'), 11: part('Third speed alarm, or low battery speed limit'), 15: read('Too much current'),
   16: read('Motor or electronics too hot'), 23: run('Light on'), 24: run('Light off'), 25: read('Moved while locked'),
 }
 

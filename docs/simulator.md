@@ -462,6 +462,7 @@ KingSong's display program can run too, on a second simulated chip next to the c
 |---|---|
 | `displaychip.js` | `display(image)`: the display program on a machine of 64 MHz, with the chip's parts at an STM32F103's addresses: clock control, flash, two ports, timers 1, 2, 3 and 6, a converter, a transfer controller, SPI 2 as a slave. On its pins: the screen's four LED driver chips and the four strips (`leds.js`), the supply pin, the microphone as a level. `connect()` joins it to a board's SPI bus 3; `attach()` does that and gives a page the picture |
 | `feed.js` | Lets the two strip timers work ahead of the clock, which makes a ride with this chip about twice as fast and changes no result: see [below](#the-strip-timers-work-ahead) |
+| `voicechip.js` | `VoiceChip`: a stand-in for the voice chip on pins A0 and A1: see [below](#the-voice-chip) |
 | `microphone.js` | Sound for the microphone input: a test tone, a test sweep, or samples handed in from outside, such as the page's microphone: see [below](#the-microphone) |
 | `rig.js` | `Rig`: runs its machines in turn, in beats of 0.1 ms that always fall at the same moments, so a run does not depend on how it is cut into slices. Time is counted in a unit that every machine's cycle divides: 1/576,000,000 s for 72 and 64 MHz. `SpiWire`: when the master's byte ends, or its select pin changes, the slave is first brought up to that very time, then the byte passes: exact to the instruction. `SerialWire`: a byte one end has sent is handed to the other at the next beat, so up to 0.1 ms late; bytes sent at another speed than the receiver's are dropped and counted |
 
@@ -469,7 +470,7 @@ KingSong's display program can run too, on a second simulated chip next to the c
 - Both chips start at the same moment. Whether the wheel does that is not known.
 - An instruction takes two cycles on the display's chip too.
 - With the supply pin off, the page shows the screen and the strips dark. That the pin switches their supply is likely, not known.
-- The microphone is a steady level, half of the converter's range, unless a sound is chosen: see [The microphone](#the-microphone). That silence is half of the range, and that the loudest sound just fills it, is made up. The voice chip's pins and the Find My pins go nowhere.
+- The microphone is a steady level, half of the converter's range, unless a sound is chosen: see [The microphone](#the-microphone). That silence is half of the range, and that the loudest sound just fills it, is made up. A stand-in for the voice chip listens on pins A0 and A1: see [The voice chip](#the-voice-chip). Pins A7 and A8 go nowhere: the S16 Pro has no Find My module (the owner's word, 2026-12-27).
 - A write into flash by the display's program takes its time from the instruction that makes it. Before the strip timers were made to work ahead it was counted from the last clock event, up to 89 cycles earlier; so displays 1.11 and 1.12, which save their colours at the start, now run a few cycles differently from before. The controller's chip is as it was.
 - Bits on the wire are not modelled. If the two ends were set to different clock edges the bytes would still pass; the wire counts that, and it is 0.
 - Three blocks of the display's chip are plain registers that only keep what is written: backup registers, power control, pin remap. No register has a made-up answer.
@@ -1272,7 +1273,8 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   lets the microphone go at once). The voice always uses the default speaker.
   Seen in Chrome: the switch in both places. Not tried: a second speaker. A beep for each time the beeper's pin goes high, and the browser's own
   voice for a voice message. Both are stand-ins: the beeper's pitch is not known, and the wheel's speech is not in
-  KingSong's programs, so the voice says the message's number and what it is for.
+  KingSong's programs, so the voice says the message's number and what it is for. With the display firmware the number is the one [the voice chip's stand-in](#the-voice-chip) read off the
+  display's pins; with the emulated display it is the one in the controller's message. There is one count of messages, so none is said twice.
 - **Suspension:** the **Suspension** panel has the spring in pounds an inch, its preload in millimetres of spring, and
   the damping going in and coming out; it shows the spring as the wheel feels it, the sag in mm and percent, how far the
   wheel and the shock are pushed in, and how often it hit the stop. A bar shows where it is between fully out and the
@@ -1399,12 +1401,12 @@ recording's exact row, where a part sits in the exported 3D file, and the batter
 now catches it. One miss made no difference to any result. One is a guard in the 3D file's padding that no shape reaches.
 
 ### The Architecture panel
-The **Architecture** button opens a drawing of the simulator as the page runs it: 38 boxes and 28 lines
+The **Architecture** button opens a drawing of the simulator as the page runs it: 40 boxes and 29 lines
 (`sim/web/architecture.js`). It is there so that nobody takes a model for the real thing.
 
 **The display is drawn as the ride has it.** The page starts with "Display firmware" at the display's box, on the newest
 display file this copy holds (the owner's choice); without one it starts with "Emulated display 1.13". With the emulated display the
-drawing is as described below. With the display firmware it changes from the next new ride: 52 boxes and 34 lines, with a
+drawing is as described below. With the display firmware it changes from the next new ride: 54 boxes and 35 lines, with a
 second chip drawn beside the first. See [With KingSong's display program](#with-kingsongs-display-program).
 
 **Two layouts of the same drawing** (`sim/web/layouts.js`). The button **Layout: new** in the panel's heading goes over to the other one at once, and its
@@ -1412,7 +1414,7 @@ name changes to **Layout: old**; open cards and the ride go on. The browser reme
 
 | Layout | Where things lie | Lines that cross, with the emulated display / the display firmware |
 |---|---|---|
-| New (2026-12-27) | The inputs along the top, the outputs along the bottom, the chips in the middle, the other parts at the sides | 1 / 1 |
+| New (2026-12-27) | The inputs along the top, the outputs along the bottom, the chips in the middle, the other parts at the sides | 1 / 2 |
 | Old | As it was, with the places beside each part in `architecture.js` | 15 / 16 |
 
 The lines are about as long in all as before (3 to 4 % longer). What a part is, how it is joined and what lights it is written once, for both.
@@ -1514,7 +1516,7 @@ the page marks its pages; what each card holds). Seen in Chrome with 2.55 and di
 | Kind | Looks like | Which |
 |---|---|---|
 | KingSong's own program, run as it is | Orange, filled, thick outline | The controller program, with its version. The only one, unless KingSong's display program is chosen: then that one too |
-| An emulated part, or a model of our own | Blue, thin outline | The processor core; the parts of the emulated STM32F103 (serial lines 1, 3 and 4, SPI buses 1 and 3, timers 1, 3 and 5, the two converters, the two transfer controllers, the pins, flash, RAM, the watchdog, the clocks); the emulated ICM-42688-P motion sensor; the emulated display and battery packs; and our own models: the motor, the battery, the wheel and rider, the suspension; the screen and light strips as the page draws them; the power hold, the beeper and the headlight as the page follows them |
+| An emulated part, or a model of our own | Blue, thin outline | The processor core; the parts of the emulated STM32F103 (serial lines 1, 3 and 4, SPI buses 1 and 3, timers 1, 3 and 5, the two converters, the two transfer controllers, the pins, flash, RAM, the watchdog, the clocks); the emulated ICM-42688-P motion sensor; the emulated display and battery packs; a stand-in for the voice chip; and our own models: the motor, the battery, the wheel and rider, the suspension; the screen and light strips as the page draws them; the power hold, the beeper and the headlight as the page follows them |
 | An input: yours, made up or fixed | Violet, rounded like a pill | The rider's lean (the keys), the power button, the lift switch, the charger (yours to plug in; made up), the light sensor (from the time of day in the Scene panel; its two levels, dark and bright, are made up), and the converter inputs with nothing behind them (the temperatures and two of unknown use at half of the range, the reference at 1.2 V); with KingSong's display program also the microphone (fixed, made up, or yours) |
 | Real, outside the simulator | Green, long dashes, rounded | The phone app and this computer's own Bluetooth radio, only while the **Phone link** in the Controls panel is on ([bluetooth-feasibility.md](bluetooth-feasibility.md#12-the-wheel-in-the-3d-page-behind-the-radio)) |
 | Not modelled, or not connected | Grey, dashed | The Bluetooth module on serial line 1, unless the **Phone link** is on; the external flash on the display's bus (every byte reads 0), which the [controller's page](controller/reference.md#board-wiring) calls the memory chip, and timers 4 and 8 with the other plain registers |
@@ -1606,6 +1608,25 @@ held button or the motor outputs, lights for as long as it is on; current, torqu
 many a second of the wheel's time over the last second, or the level now. The boxes and lines are SVG (`sim/web/drawing.js`),
 written only when a light changes by a tenth or a number changes. The moving light is on a canvas over them, drawn 30 times a second. Nothing is drawn while the panel is closed.
 
+#### The voice chip
+The owner asked for it to be wired in, with a card (2026-12-27). Until then its box said "not modelled".
+
+**The stand-in** (`sim/engine/voicechip.js`) listens on pins A0 and A1 of the display's chip and works out the number from the lengths of the pulses:
+three times number x 2 ms on A0 while A1 is high ([how the program sends them](display/reference.md#voice-messages)). It keeps the last number and a count.
+- **Made up:** that a number counts when A1 falls; that all three pulses must say the same number; and that each may be off by half a millisecond.
+  A train that does not fit is counted apart, as unclear; none came in the runs.
+- **Not known:** which part the wheel has, and what it says. It plays nothing here.
+
+**In the drawing** its box is there with either display, in the same place, and shows the last number. With the display firmware its line comes from pins A0
+and A1 and lights with the pulses. With the emulated display, which has no pins, the line comes from that box and the number from the controller's message (our choice, so that
+the numbers can be seen either way). The card says how a number gets there, the last one, how many in this ride, and the numbers whose use is known (`NUMBERS` in `sim/web/sound.js`;
+a test holds them against [troubleshooting.md](troubleshooting.md#sounds)).
+
+**Checked:** `sim/engine/test/voicechip.test.js`: with controller 2.55 and display 1.13, switched on and the power button pressed three times, the controller's messages held 1, 23, 23 and 24, and the
+stand-in read the same four, none missed; all 11 display versions send 6, 11 and 24 so that it reads them. `test/counters.test.js`: with the display's own chip the controller's
+message alone counts nothing. Seen in Chrome at 1239 x 704, both displays and both layouts, on a busy computer: the same four numbers, each given to the browser's voice once
+(the sound itself was not listened to). Not tried there: the speed alarm (11) and the charger (6, 8).
+
 #### With KingSong's display program
 When a ride runs [the display's own program](#the-display-on-its-own-chip), the box "Display: emulated" and its line
 to the page's picture are not drawn. In their place:
@@ -1617,10 +1638,9 @@ to the page's picture are not drawn. In their place:
 | The screen's four LED drivers (emulated TM1629A); the four light strips (emulated, WS2812B-style); the screen and lights as the page draws them | Emulated, or our own |
 | The small emulated display, which here only listens on the wire, for the words under the page's picture. It answers nothing | Emulated |
 | The microphone: a fixed level, or what was chosen on this box: a test tone, a test sweep, or "yours: listening" while the computer's microphone is used | An input |
-| The voice chip and the Find My module | Not modelled |
 
 The lines: SPI bus 3 from the controller's chip to SPI bus 2 of the display's; the same bytes to the listening model, and
-its words to the page; twelve pins to the LED drivers; four timer outputs to the strips; the dots and the colours to the
+its words to the page; pins A0 and A1 to the voice chip; twelve pins to the LED drivers; four timer outputs to the strips; the dots and the colours to the
 page; the microphone's input. A test demands that every part of the engine's display chip (`displaychip.js`) is drawn,
 under its name there, and only in this picture.
 
@@ -1630,6 +1650,7 @@ Counted for these, in the same way, and all 0 in a ride with the emulated displa
 |---|---|
 | Instructions of the display program; its handlers started (transfers, timer 2, timer 6); rounds of colours the strips took | Counts the engine keeps anyway, read at each sample |
 | Changes of the twelve pins to the LED drivers | In front of the screen's `pin` |
+| Changes of pins A0 and A1, and the voice messages read off them | In front of the voice chip's `data` and `enable`, and its `played` |
 | Measurements of the microphone's input | In front of the display chip's converter `input` |
 | Whether the display program holds its supply pin high | Read at each sample |
 | Bytes on SPI bus 3 while the display is selected; the controller's messages and the last one's kind | As before, through the model that listens: its `select` tells when the display is selected |

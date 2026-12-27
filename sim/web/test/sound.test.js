@@ -25,8 +25,8 @@ test('the table of numbers: each has words and says how they are known, and thos
   const page = readFileSync(new URL('../../../docs/troubleshooting.md', import.meta.url), 'utf8').split('| Voice message | When |')[1].split('\n\n')[0]
   const listed = [...page.matchAll(/^\| ([\d; ]+) \|/gm)].flatMap(([, numbers]) => numbers.split(';').map(Number)).sort((a, b) => a - b)
   assert.deepEqual(Object.keys(NUMBERS).map(Number), listed)
-  for (const [number, { when, known }] of Object.entries(NUMBERS)) { assert.ok(['run', 'read'].includes(known) && when, number); assert.equal(spoken(number), `Message ${number}. ${when}.`) }
-  assert.deepEqual(Object.keys(NUMBERS).filter(n => NUMBERS[n].known === 'run').map(Number), [1, 6, 8, 10, 11, 23, 24])        // engine/test/: voicechip, charging, limits, headlight
+  for (const [number, { when, known }] of Object.entries(NUMBERS)) { assert.ok(['run', 'part', 'read'].includes(known) && when, number); assert.equal(spoken(number), `Message ${number}. ${when}.`) }
+  assert.deepEqual(Object.keys(NUMBERS).filter(n => NUMBERS[n].known === 'run').map(Number), [1, 6, 8, 23, 24])        // engine/test/: voicechip, charging, limits, headlight
 })
 
 test('outputs: the speakers among the devices, the default first, and a plain name when the browser gives none', () => {
