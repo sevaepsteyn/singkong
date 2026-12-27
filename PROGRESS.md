@@ -3,21 +3,21 @@
 **Goal** (the owner's words): "speeding up display firmware 10x". What KingSong's display program, on its own simulated chip,
 adds to the cost of a ride is to fall to a tenth, with nothing that it shows or answers changed.
 
-## Where it stands, 2026-12-27 01:27
-- **Being done now:** the plan below, first step.
-- **Next:** the plan:
-  1. Hot code of the display as whole loops in JavaScript, registers in local variables (`region.js`, new); the idle loop in one go.
-  2. The strips' bits read a whole stretch at a time.
-  3. The screen's pins: look only at pins that changed.
-  4. The converter's measurements worked out when something reads them.
-  5. Smaller: events, rig steps.
+## Where it stands, 2026-12-27 02:42
+- **Not a tenth: about a quarter to a fifth.** Figures, what was done and what stands in the way: `docs/simulator.md`, "Several times cheaper".
+- **Being done now:** last measurements, `verify.py ahead` with every display file, then main merged in and `verify.py --changed`.
+- **Next, if more is wanted:** timer 2's handler in one go (likely 10 to 20 % of what is left); WebAssembly for the regions (not tried, a larger piece of work).
 
 ## Done
-- Measured before any change; the breakdown is in `docs/simulator.md`, "What the display's chip costs": the display adds 3.25 thousand million
-  of Node's instructions to each second of a ride. The goal is 0.33.
+- Measured before any change ("What the display's chip costs").
+- Regions, strip loops and idle loop in one go; the converter put off; pins, strips' bits and timers cheaper; no beats without a serial line; numbers past 32 bits.
+- Tests: `region.test.js` (new), `ahead.test.js` with a tone and switching off for every display file, a rig test without beats.
+
+## For whoever adds a line between machines (the battery's branch)
+- `Rig` has beats only when `rig.beats` is true. `SerialWire` sets it. Anything else that uses `rig.post()` must set it, or post() complains.
 
 ## Where things are
-- The engine: `sim/engine/` (displaychip.js, feed.js, timer.js, transfer.js, leds.js, converter.js, translate.js, core.js, machine.js, rig.js).
-- To measure: `node sim/bench.mjs 255 20 cpu` against `node sim/bench.mjs 255 20 cpu 113`, in turn. They must end at
-  3.885876 km/h, 35.944176 m, pitch -0.013271735 and 3.893531 km/h, 35.959417 m, pitch -0.013263277.
-- Last `verify.py` result: none on this branch yet.
+- The engine: `sim/engine/`: region.js and strips.js (new); core, translate, machine, clock, bus, system, timer, converter, pins, rig (shared); feed, leds, displaychip (the display's).
+- To measure: `/usr/bin/time -l node sim/bench.mjs 255 20 cpu` against the same with `113` after it, in turn, "instructions retired". They must end at
+  3.885876 km/h, 35.944176 m, pitch -0.013271735 and 3.893531 km/h, 35.959417 m, pitch -0.013263277. `slow` after `113` is the old way.
+- Last `verify.py` result: see the end of this file.

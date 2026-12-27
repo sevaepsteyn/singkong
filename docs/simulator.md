@@ -461,9 +461,10 @@ KingSong's display program can run too, on a second simulated chip next to the c
 | File | What it is |
 |---|---|
 | `displaychip.js` | `display(image)`: the display program on a machine of 64 MHz, with the chip's parts at an STM32F103's addresses: clock control, flash, two ports, timers 1, 2, 3 and 6, a converter, a transfer controller, SPI 2 as a slave. On its pins: the screen's four LED driver chips and the four strips (`leds.js`), the supply pin, the microphone as a level. `connect()` joins it to a board's SPI bus 3; `attach()` does that and gives a page the picture |
-| `feed.js` | Lets the two strip timers work ahead of the clock, which makes a ride with this chip about twice as fast and changes no result: see [below](#the-strip-timers-work-ahead) |
+| `feed.js` | Lets the two strip timers work ahead of the clock, and puts the converter's measurements off until something looks at them: see [below](#the-strip-timers-work-ahead) and [Several times cheaper](#several-times-cheaper-2026-12-27) |
+| `region.js`, `strips.js` | Speed, for this chip only: a whole region of the program as one JavaScript function, and the program's two strip loops in one go: see [Several times cheaper](#several-times-cheaper-2026-12-27) |
 | `microphone.js` | Sound for the microphone input: a test tone, a test sweep, or samples handed in from outside, such as the page's microphone: see [below](#the-microphone) |
-| `rig.js` | `Rig`: runs its machines in turn, in beats of 0.1 ms that always fall at the same moments, so a run does not depend on how it is cut into slices. Time is counted in a unit that every machine's cycle divides: 1/576,000,000 s for 72 and 64 MHz. `SpiWire`: when the master's byte ends, or its select pin changes, the slave is first brought up to that very time, then the byte passes: exact to the instruction. `SerialWire`: a byte one end has sent is handed to the other at the next beat, so up to 0.1 ms late; bytes sent at another speed than the receiver's are dropped and counted |
+| `rig.js` | `Rig`: runs its machines in turn. If a serial line joins two of them, in beats of 0.1 ms that always fall at the same moments; without one, each in one go to the time asked for. Either way a run does not depend on how it is cut into slices. Time is counted in a unit that every machine's cycle divides: 1/576,000,000 s for 72 and 64 MHz. `SpiWire`: when the master's byte ends, or its select pin changes, the slave is first brought up to that very time, then the byte passes: exact to the instruction. `SerialWire`: a byte one end has sent is handed to the other at the next beat, so up to 0.1 ms late; bytes sent at another speed than the receiver's are dropped and counted |
 
 **What is made up or left out**
 - Both chips start at the same moment. Whether the wheel does that is not known.
@@ -496,7 +497,7 @@ Each of the two strip timers turns round 719,000 times a second, and at each tur
 RAM as its next pulse lengths. With a clock event for every turn, that was 2.9 million events a second on the display's
 clock, and the processor ran in pieces of about 22 instructions between them. Now (`feed.js`, and "Speed" at the top of `timer.js`):
 
-- A timer in that one steady state sets a single event up to 64 periods ahead, and works the periods in between out
+- A timer in that one steady state sets a single event as far ahead as the end of the channel's round (at first 64 periods at most), and works the periods in between out
   late, one after the other, each exactly as its events would have: when that event comes, or sooner when anything
   reads or writes the timer or the transfer channel, or asks for the strips.
 - The event is never later than the period in which the channel has something to say: the end of its round, where the
@@ -511,11 +512,12 @@ clock, and the processor ran in pieces of about 22 instructions between them. No
   ways, a repeat count, a transfer that goes anywhere but compare values 2 to 4, a buffer outside RAM.
 - One case is decided by the code and not by the order of events: another part's transfer writing into the strip's
   buffer in the very cycle of a period. The period reads first. No program of KingSong's does that.
-- `display(image, { quick: false })` and `node sim/bench.mjs 255 20 wall 113 slow` keep the old way, to compare.
+- `display(image, { quick: false })` and `node sim/bench.mjs 255 20 wall 113 slow` keep the old way, to compare: an event for every period and
+  every conversion, no regions, no strip loops in one go, no quick way to the pins.
 
 Seen with 2.55 and 1.13 (run): clock events on the display's chip fell from 2.9 million a second to 0.1 million, the
-processor's runs from 1.5 million a second to 0.1 million; about 33,000 writes a second meet the fence, and all but a few
-of the 1.44 million periods a second are worked out late.
+processor's runs from 1.5 million a second to 0.1 million; and all but a few
+of the 1.44 million periods a second are worked out late. (The later steps below brought both to about 0.03 million.)
 
 **Speed, measured** (run) on a laptop that other work kept busy, so compare the lines of one round with each other and
 not with the older table further down. Each round ran the three rides one after the other, 20 s of riding each:
@@ -532,9 +534,7 @@ most that was seen. Each pair of rides ends at the same numbers, digit for digit
 3.889499 km/h, 35.960330 m in Chrome (Chrome and Node differ from each other as they did before, see "Not known").
 Chrome without a window was not measured this time, and no measurement was made on a quiet computer.
 
-What is left on the display's chip (run, 1.13): about half of its instructions build the strips' buffers and about 45 %
-are a loop that waits for the next job without putting the processor to sleep. Skipping that loop would be the next
-gain; it was not tried.
+What was left on the display's chip then, and what was done about it, is under [What the display's chip costs](#what-the-displays-chip-costs).
 
 **That nothing changes is checked** as the translation was:
 - `test/feed.test.js`, no firmware: two machines with two timers and a transfer controller, one with feeds and one
@@ -591,13 +591,59 @@ counted; 1.04, 1.08 and 1.12 have the same loops at other addresses and the same
 | Clock, machine and interrupts (105,000 events a second: 42,000 of the converter, 22,000 of the strip timers; 14,000 interrupts) | 5 % |
 | The other timers' registers, the converter and its transfers | 5 % |
 
+### Several times cheaper, 2026-12-27
+The goal was a tenth of that cost. **It was not reached: the display now adds about a quarter to a fifth of what it did.** @@TABLE@@
+
+**What was done,** the biggest first. All of it is for the display's chip, unless it says otherwise:
+
+- **Whole regions of the program as one function** (`region.js`). The translator makes a function of at most 32 instructions in a row. Here one function
+  takes in up to 240, with their loops and the small functions they call, and keeps the registers and flags in local variables. It can be
+  entered at every eighth instruction or so, and stops at the very instruction where the next event is due. What an instruction does still comes from `translate.js`.
+- **The idle loop in one go,** as on the controller's chip. The fence over RAM had been in the way: now only the loop's one word is asked about.
+- **The two strip loops in one go** (`strips.js`). They are known by a check sum over their code, which is the same to the byte in all 11 files. Every
+  byte is written at the time of its own instruction if a strip timer might read it, and the registers, flags and count come out as the program leaves them.
+- **The converter's 42,328 measurements a second are put off.** They all go to one place in RAM (`2000010E`), over and over, with no interrupt. That place
+  is marked for reads too (`core.glass`): when the program reads it, or anybody stops the run, the last measurement is made
+  with the input as it was at its time. The ones before it left no trace. A sound source is asked for those levels only.
+- **No beats without a serial line** (`rig.js`). The rig stopped both chips 10,000 times a second so that a serial line could hand over its bytes. Between the
+  controller and the display there is none. The SPI wire brings the display up to the time of each byte by itself.
+- **The strips' bits, the pauses between them and the screen's pins** are worked out many at a time: whole bytes of colour, a whole pause, and only
+  the pins that changed. Setting and clearing pins no longer brings the clock up to date: nothing on those pins has an event of its own.
+- **Numbers that outgrow 32 bits** (`clock.js`, `made()`). V8, the engine of Chrome and Node, keeps small whole numbers in a form of their own. The clock and the
+  count of instructions outgrew that after 33 and 67 s, and all code compiled so far was made again. They now start as the wide form. This helps the controller too.
+- Smaller, on both chips: a timer that only counts and interrupts (timers 2 and 6, 12,000 times a second) turns round without planning everything anew; the search for the next
+  interrupt looks only at those asked for.
+
+**One moment differs from before,** and it is a small fault put right: the display loses its power at the same moment as the controller. Before, it was
+cut wherever the last beat had left it, up to 0.1 ms too early. Compared with the engine as it was before all this (run once, 1.13, 10 s with a tone and
+switching off, a look every 50 ms): dots, strips, supply, registers, RAM and every message are the same up to that moment, and after it the display had finished one more
+round of the strips. The benchmark's two rides end at the same digits as before.
+
+**How it is checked**
+- `test/region.test.js`: 400 runs from any instruction that 1.13 was seen to run, with made-up registers and marks on RAM, cut up at any place, with regions and with
+  `step()` alone: state, RAM and every use of the bus the same. Both strip loops stopped after 150 different numbers of instructions. Two faults put
+  in on purpose, one in each file, were caught.
+- `test/ahead.test.js`: every display file, the fast way and the slow way: a ride, as before; and a tone on the microphone, then switching off with the button until the power
+  goes. The dots, the strips, the supply pin and the chip's state every 50 ms, and each message with its time, are the same.
+- `test/feed.test.js`, `timer`, `converter`, `leds`, `pins`, `rig` as before, with few changes: two that counted transfers or fenced writes now count what they mean.
+
+**What stands in the way of a tenth** (profile of the display alone; run). No single thing is large any more:
+
+- 14,000 interrupts a second, 10,000 of them timer 2's, whose handler (25 instructions) takes a sample of the microphone. Each stops what is running. With timer 2 switched off the
+  display alone costs about a fifth less; the program would not hear music then.
+- The program's own work on the screen, over 60 regions of code, 3 million instructions a second. With timer 6's interrupt off, which starts that work, it costs about half.
+- The strips: 1.44 million periods a second still have to be read as bits.
+
+Tried, no gain, left out: short functions for the pieces that an event cuts in two, in place of `step()` (half as many steps, the same cost). Not tried: WebAssembly in place of
+JavaScript, which would spare the compiler's guesses about numbers; taking timer 2's handler in one go, as the strip loops are.
+
 ### The microphone
 The display chip's microphone input can be given a sound, so that the display program's music mode has something to
 hear. What the program does with it is in [display/reference.md](display/reference.md#microphone-and-music-mode).
 
 - `microphone.js`: `Microphone` is off (the fixed level), a test tone (1 kHz), a test sweep (200 to 4,000 Hz in 4 s) or
   "live", which plays samples that are pushed in. `machine.sound`, if set, is asked for the level at the chip's own time
-  each time the converter measures the input; unset, the level is the fixed one, and nothing differs from before.
+  of each measurement whose result something looks at (the program does 10,000 times a second, of 42,328 measurements); unset, the level is the fixed one, and nothing differs from before.
 - **Live sound** comes at the page's pace and is used at the chip's. `Heard` keeps at most a quarter of a second: the
   first sample is played when the chip next asks, the rest at 10,000 a second; if the chip runs out it gets silence,
   and if it falls behind, the oldest sound is dropped. So a ride with the computer's microphone is not repeatable, and a
@@ -1700,7 +1746,7 @@ second in 2.55, plus the chip's parts, the motor and the wheel. Two things make 
   exception: a program that reads a result in the middle of such a list gets the input as it is at that moment, less than one conversion late, the first time;
   after that each conversion has its event again. KingSong's program does not read one.
 - **A wheel that is off runs nothing:** see [The power](#the-power).
-- Smaller: the search for the next interrupt ends at the highest interrupt ever asked for, and is skipped when none waits.
+- Smaller: the search for the next interrupt looks only at the interrupts that are asked for, and is skipped when none waits.
 
 **How it is checked**
 - `test/translate.test.js`, on all 20 versions: wherever a running program comes to an address in flash, the function
