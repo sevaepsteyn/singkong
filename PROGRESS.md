@@ -60,4 +60,4 @@ code and the three rides stay. `docs/tools.md` and `docs/simulator.md` mark the 
 - Code: `sim/web/counters.js`, `activity.js`, `architecture.js`, `drawing.js`; the worker's part in `worker.js`; the page's in `app.js`.
 - Tests: `node --test sim/web/test/` (about 10 s; `worker.test.js` needs the controller files).
 - Pop-outs and choices: `sim/web/popout.js`, `windows.js`, `choices.js`; tests `popout.test.js`, `choices.test.js`.
-- Last `verify.py` result: see the last commit of this file.
+- Last `verify.py` result: the full run with `--jobs 8` passed on 2026-12-26 at `65b6a25`: all 84 checks.
