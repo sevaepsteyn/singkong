@@ -1171,7 +1171,7 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   there; "Park" while the program balances the wheel, greyed above 3 km/h; "Reset" after a fall, or when the wheel is off with nothing
   holding it. Park does what a rider does by hand: it brakes to a standstill with the lift switch held, the program stops the motor,
   the rider steps off and the wheel goes onto its stand; then the switch is let go. It gives up after 8 s. Space is unchanged: it never parks.
-  The messages and the worker's fall message still say "Stand it up" where the button now reads Reset. Tests: `sim/web/test/corner.test.js`,
+  The fall messages say "Reset" too. Tests: `sim/web/test/corner.test.js`,
   and the Park ride in `sim/web/test/pause.test.js`. Not seen in a browser.
 - **The wheel's buttons are also in the bottom left corner,** beside the speaker: Power, Lift switch and Stand it up (the owner's wish,
   2026-12-26). They are the same buttons as in the Controls panel. The page's messages name the button, not a key: "Hold the power button", not "Hold P".
