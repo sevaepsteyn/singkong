@@ -114,7 +114,7 @@ function power(flash) {
 // Put the ride's rider on the wheel or take them off: the weight that tilts and the load on the suspension change with it
 function mount(on) {
   const load = carrying(on ? who : { mass: 0, height: 0 })
-  aboard = on && who.mass > 0; wheel.carry(load.wheel); suspension.mass = load.carried; wheel.poise = aboard ? POISE : null; wheel.lean = wheel.asked = wheel.tip = 0; wheel.stopping = false
+  aboard = on && who.mass > 0; wheel.carry(load.wheel); suspension.mass = load.carried; wheel.poise = aboard ? POISE : null; wheel.lean = wheel.asked = wheel.tip = 0; wheel.stopping = wheel.pushing = false
 }
 
 // Bring a wheel that rests on its stand, or is on its way there, upright by hand, but not with the charger's cable in it. The program is left as it is: it starts to balance by itself if it will
@@ -323,6 +323,7 @@ function take(data) {
     if (data.lean !== undefined) { wheel.asked = data.lean; if (!wheel.poise) wheel.lean = data.lean }
     if (data.tip !== undefined) wheel.tip = data.tip
     if (data.stopping !== undefined) wheel.stopping = data.stopping
+    if (data.pushing !== undefined) wheel.pushing = data.pushing
   }
   if (data.lifted !== undefined) { if (data.lifted && !lift) picked = false; lift = data.lifted; board.lifted(lift) }
   if (data.upright) upright()
