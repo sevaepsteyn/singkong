@@ -37,7 +37,7 @@ test('label: a choice in a few words for the box, and in full for a sentence', (
   assert.deepEqual(label('display', { kind: 'model', version: [1, 13] }), { short: 'emulated, as 1.13', long: 'emulated, reporting as 1.13' })
   assert.deepEqual(label('display', { kind: 'model', version: [1, 7] }), { short: 'emulated, as 1.07', long: 'emulated, reporting as 1.07' })
   assert.deepEqual(label('display', { kind: 'model' }), { short: 'emulated', long: 'emulated' })      // no list of versions in reach
-  assert.deepEqual(label('display', { kind: 'real', file: '1.13 (KS-S16DIS)' }), { short: '1.13 (KS-S16DIS)', long: "KingSong's program 1.13 (KS-S16DIS)" })
+  assert.deepEqual(label('display', { kind: 'real', file: '1.13 (KS-S16DIS)' }), { short: '1.13 (KS-S16DIS)', long: "Display firmware 1.13 (KS-S16DIS)" })
   assert.deepEqual(label('pack', { kind: 'model', version: [2, 19] }), { short: 'emulated, as 2.19', long: 'emulated, reporting as 2.19' })
   assert.equal(label('controller', {}), null); assert.equal(label('display', { kind: 'real' }), null)   // nothing chosen yet
 })
@@ -50,7 +50,7 @@ test('told: with a ride running the box shows what the ride has', () => {
 
 test('told: a choice that differs from the ride is said to wait for the next new ride, and the box still shows the ride', () => {
   const now = label('display', { kind: 'model', version: [1, 13] }), next = label('display', { kind: 'real', file: '1.13 (KS-S16DIS)' })
-  assert.deepEqual(told('display', { running: now, picked: next }), { text: 'emulated, as 1.13', note: "Chosen: KingSong's program 1.13 (KS-S16DIS). It applies from the next new ride." })
+  assert.deepEqual(told('display', { running: now, picked: next }), { text: 'emulated, as 1.13', note: "Chosen: Display firmware 1.13 (KS-S16DIS). It applies from the next new ride." })
   assert.deepEqual(told('display', { running: next, picked: now }), { text: '1.13 (KS-S16DIS)', note: 'Chosen: emulated, reporting as 1.13. It applies from the next new ride.' })
 })
 

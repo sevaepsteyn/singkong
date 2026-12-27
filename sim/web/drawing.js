@@ -16,7 +16,7 @@ const DASH = 7                                       // a dash and the gap after
 const LIT = '#fff0b8'
 const CORNER = { kingsong: 9, model: 9, input: 24, absent: 9, outside: 24 }       // an input's box is rounded like a pill
 const HELP = 'Point at a part for its numbers, click it for what it is. Scroll or + to come nearer, drag to move.'
-const LEGEND = { kingsong: "KingSong's own program", model: 'Emulated, or a model of ours', input: 'Input: yours, made up or fixed', absent: 'Not modelled or not connected', outside: 'Real, outside the simulator' }
+const LEGEND = { kingsong: "KingSong's firmware", model: 'Emulated, or a model of ours', input: 'Input: yours, made up or fixed', absent: 'Not modelled or not connected', outside: 'Real, outside the simulator' }
 const LEGENDS = [['lit', 'Lit: active, that way; faster for more']]
 
 // A new SVG element with these attributes, inside a parent

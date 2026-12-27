@@ -16,7 +16,7 @@ export const shows = (item, variant) => !item.when || item.when === variant
 
 // The kinds of part, told apart by colour and by the box's outline
 export const KINDS = {
-  kingsong: "KingSong's own program, run as it is",
+  kingsong: "KingSong's firmware, run as it is",
   model: 'An emulated part, or a model of our own',
   input: 'An input: yours, made up or fixed',
   absent: 'Not modelled, or not connected',
@@ -81,7 +81,7 @@ export const PARTS = [
   { id: 'chip', kind: 'model', frame: true, box: [250, 64, 560, 328], name: ['STM32F103', 'likely, or a GD32F30x', 'emulated here'], label: [547, 92], title: 'Emulated STM32F103, the controller\'s chip',
     source: [M + 'controller.js', M + 'bus.js'],
     about: "The chip the program runs on: the parts of an STM32F103 that the program uses, each written from ST's manual. The wheel's chip is likely an STM32F103 or a GD32F30x; no board was looked at. What is not emulated is a plain register that keeps what was written. The package, so the number and order of its pins, is not known: the named pins are the program's." },
-  { id: 'program', choice: 'controller', line: 2, kind: 'kingsong', box: [420, 134, 200, 66], name: ["KingSong's own", 'controller program', ''], title: "KingSong's controller program", signals: ['steps'],
+  { id: 'program', choice: 'controller', line: 2, kind: 'kingsong', box: [420, 134, 200, 66], name: ['Controller', 'firmware', ''], title: 'Controller firmware', signals: ['steps'],
     source: [M + 'controller.js', W + 'firmware.js'],
     about: "KingSong's controller program, the file itself, run instruction by instruction from power-on. Nothing in it is changed or left out. It is the only program of KingSong's that runs in the page, unless the display's own is chosen at the display's box. Click this box to choose the version." },
   { id: 'core', kind: 'model', box: [420, 206, 200, 36], name: ['Emulated Cortex-M3,', 'interrupts and clock'], title: 'Emulated Cortex-M3, the processor', signals: ['steps'],
@@ -132,7 +132,7 @@ export const PARTS = [
   { id: 'displayChip', when: 'real', kind: 'model', frame: true, box: [-372, 64, 340, 328], name: ['STM32F103', 'likely, or one like it; emulated here'], label: [-203, 301], title: "Emulated STM32F103, the display's chip",
     source: [M + 'displaychip.js', M + 'rig.js', M + 'bus.js'],
     about: "A second simulated chip, for the display, run beside the controller's in steps of 0.1 ms. Its parts are the controller chip's, at an STM32F103's addresses; the display's chip is only likely one, or a compatible one. Backup registers, power control and pin remap are plain registers. Both chips start at the same moment, which is made up. The package, so the number and order of its pins, is not known." },
-  { id: 'displayProgram', choice: 'display', line: 2, when: 'real', kind: 'kingsong', box: [-313, 134, 200, 66], name: ["KingSong's own", 'display program', ''], title: "KingSong's display program", signals: ['displaySteps'],
+  { id: 'displayProgram', choice: 'display', line: 2, when: 'real', kind: 'kingsong', box: [-313, 134, 200, 66], name: ['Display', 'firmware', ''], title: 'Display firmware', signals: ['displaySteps'],
     source: [M + 'displaychip.js', W + 'firmware.js'],
     about: "KingSong's display program, the file itself, run instruction by instruction from power-on on its own chip. Nothing in it is changed or left out. Click this box to choose the file, or to go back to the small emulated display. Nothing was tried on a display." },
   { id: 'displayCore', when: 'real', kind: 'model', box: [-313, 206, 200, 36], name: ['Emulated Cortex-M3,', 'interrupts and clock'], title: "Emulated Cortex-M3, the display chip's processor", signals: ['displaySteps'],
