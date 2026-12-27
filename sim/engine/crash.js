@@ -39,6 +39,8 @@ const SLIP = 0.05                                    // friction has its full fo
 const FINEST = 1e-4                                  // the longest step it is worked out in [s]
 const KICK = 2                                       // how fast the leaving rider's feet tip the wheel to a side [rad/s], made up
 const PUSH = 45                                      // and how much rider and wheel push one another aside [N s], at 3 m/s and faster; so that they do not lie on one spot. Made up
+const SAND = { drag: 450, prop: 11, give: 0.12, twist: 1.3 }          // the deepest soft sand (desert.js) round the tyre of a wheel that got stuck: it holds the axle [N], and against leaning over [N m], in full after this lean [rad]; and slows its turning round [N m s]. Made up
+const WRENCH = 4                                     // from this speed on [m/s] a rider who goes on without a stuck wheel kicks it to a side as hard as any other: slower, less. Made up
 const VEER = 400                                     // how fast the pull to one side grows on a wheel that rolls on with nobody on it [rad/s^2 for each second]. Made up, so that it is down as soon as the owner has seen real ones go down
 const LOOSE = 0.15                                   // and it starts as if the wheel had rolled alone for this long already [s]. Made up
 const PAST = 0.14                                    // it counts as rolling on its tyre until the shell is tipped this much further than its stand lets it lean [rad], 8 degrees
@@ -61,8 +63,11 @@ const DEGREES = 180 / Math.PI
 export class Crash {
   who = null                     // the rider on the wheel, { mass, height }, or null: the page's worker keeps it up to date
   ground = () => [0, 0, 0]       // the ground at x, z: its height [m] and its slope ahead and to the right
+  bog = () => 0                  // how soft the sand at x, z is, 0 to 1 (track.js)
   time = 0                       // seconds since the wheel went over
   settled = true                 // the wheel lies still
+  stands = false                 // it does not lie: it stands, held up by the soft sand it is stuck in
+  #leans = 0                     // the lean to the right that the sand round the tyre has taken on
   faller = null                  // the rider's own fall (faller.js), or null
   place = [0, 0, 0]              // the centre of the weight
   velocity = [0, 0, 0]
@@ -98,7 +103,8 @@ export class Crash {
   begin(wheel, thrown = false) {
     const { heading, pitch, roll } = wheel, dirt = wheel.terrain, flying = dirt?.air > 0
     this.time = this.slid = this.helped = this.#worn = this.#still = this.#tipping = this.#balanced = 0; this.#rolled = LOOSE; this.#least = Math.cos(wheel.stand + PAST); this.settled = false; this.#side = chance(wheel); this.folds = [0, 0]; this.over = this.furthest = pitch
-    this.heading = heading
+    this.heading = heading; this.stands = false; this.#leans = Math.sin(roll)
+    const stuck = dirt?.stuck ?? null, hard = stuck === null ? 1 : Math.min(1, stuck / WRENCH)       // stopped by soft sand: the rider goes on over it, straight ahead
     const half = (a, k) => { const q = [Math.cos(a / 2), 0, 0, 0]; q[k] = Math.sin(a / 2); return q }
     this.turn = product(product(half(-heading, 2), half(roll, 1)), half(-pitch, 3)); this.#turned()
     const [ahead, up, right] = this.#axes, [x, z] = wheel.place, base = flying ? dirt.suspension.bottom : this.ground(x, z)[0]
@@ -106,7 +112,7 @@ export class Crash {
     const go = [Math.cos(heading), 0, Math.sin(heading)], aside = [-go[2], 0, go[0]]
     // turning: to the side about the way it goes, forwards about the axle, and round
     const world = [0, 1, 2].map(k => rollRate * go[k] - rate * right[k] + (k === 1 ? -yawRate : 0))
-    const kick = this.who ? this.#kick(wheel) : 0; if (kick) this.#side = kick * Math.abs(this.#side)
+    const kick = this.who ? this.#kick(wheel) * hard : 0; if (kick) this.#side = Math.sign(kick) * Math.abs(this.#side)
     this.rates = [dot(world, ahead) + KICK * kick * Math.cos(pitch), dot(world, up) + KICK * kick * Math.sin(pitch), dot(world, right)]
     this.spin = spin; this.turned = wheel.position / wheel.radius - pitch
     // the wheel leans about the tyre's contact: where that puts the axle, and how fast the axle goes
@@ -117,11 +123,11 @@ export class Crash {
     this.place = axle.map((a, k) => a + this.up * up[k])
     const swing = cross(world, up.map(u => u * this.up)); this.velocity = going.map((a, k) => a + swing[k])
     // rider and wheel part: the rider to the side they fall to, or away from where the wheel tips
-    const apart = Math.abs(roll) > 0.6 ? Math.sign(roll) : -kick, push = this.who?.mass ? PUSH * Math.min(1, Math.abs(v) / 3) : 0
+    const apart = Math.abs(roll) > 0.6 ? Math.sign(roll) : -kick, push = this.who?.mass && stuck === null ? PUSH * Math.min(1, Math.abs(v) / 3) : 0
     this.velocity = this.velocity.map((a, k) => a - apart * push / this.mass * aside[k])
     this.#free()
     const way = Math.abs(roll) > 0.6 ? (roll > 0 ? 'to the right' : 'to the left') : pitch < 0 ? 'backwards' : 'forwards'
-    this.began = { kmh: Math.abs(v) * 3.6, way: thrown ? null : way, thrown }
+    this.began = { kmh: (stuck ?? Math.abs(v)) * 3.6, way: thrown ? null : way, thrown, stuck: stuck !== null }
     this.faller = this.who?.mass ? new Faller(this.who, wheel, { ground: this.ground, high: base, climb, aside: apart, push }) : null
     this.#shown(wheel)
   }
@@ -229,8 +235,9 @@ export class Crash {
     const flat = Math.max(FADE, Math.hypot(v[0], v[2])), most = 0.25 * mass / h, soft = Math.min(SOFT * dents / flat, most), long = Math.hypot(right[0], right[2]) || 1
     const go = [right[2] / long, -right[0] / long], scrub = Math.min(SOFT * Math.max(0, force[1] - dents) / flat, most) * (v[0] * go[0] + v[2] * go[1])
     force[0] -= soft * v[0] + scrub * go[0]; force[2] -= soft * v[2] + scrub * go[1]
+    const held = this.#sand(offset, world, force, moment)
     // the motor turns the tyre one way and the shell the other; the hub drags on both
-    const drive = torque - BEARING * Math.tanh(this.speed / 0.5), late = Math.max(0, this.time - LONG)
+    const drive = torque - BEARING * Math.tanh(this.speed / 0.5), late = this.stands ? 0 : Math.max(0, this.time - LONG)
     const m = [dot(moment, ahead), dot(moment, up), dot(moment, right) + drive]
     const l = [inertia[0] * w[0], inertia[1] * w[1], inertia[2] * w[2] - disc * this.spin], gyro = cross(w, l)
     const round = Math.hypot(...w), stops = DENT * dents / Math.max(1, round)
@@ -243,13 +250,25 @@ export class Crash {
     this.place = this.place.map((p, k) => p + this.velocity[k] * h)
     this.rates = w.map((r, k) => (r + faster[k] * h) * less)
     this.spin = (this.spin + (drive - grip) / disc * h) * less; this.turned += this.speed * h
-    // a wheel that rolls on with nobody on it does not stay up: a pull to one side grows, and it curves off that way and goes down
-    if (rolls && up[1] > this.#least && !this.#tipping && Math.hypot(v[0], v[2]) > 1) { this.#rolled += h; this.#lean(-this.#side * VEER * this.#rolled * h, right) }
+    // a wheel that rolls on with nobody on it does not stay up: a pull to one side grows, and it curves off that way and goes down (not one that soft sand holds)
+    if (rolls && !held && up[1] > this.#least && !this.#tipping && Math.hypot(v[0], v[2]) > 1) { this.#rolled += h; this.#lean(-this.#side * VEER * this.#rolled * h, right) }
     else if (rolls) this.#rolled = 0
     // a wheel that stands still by itself on some edge is tipped over to the side, gently
     if (this.#tipping) this.#lean(this.#tipping * 160 * this.#balanced * h, right)
     const [a, b, c] = this.rates, q = this.turn, moved = product(q, [0, a, b, c]).map((d, k) => q[k] + d * h / 2), size = Math.hypot(...moved)
     this.turn = moved.map(d => d / size); this.#turned()
+  }
+
+  // Soft sand round the tyre: it holds the axle back, and props the wheel up like a wedge that gives way when it is pushed too hard. Returns whether it does
+  #sand(offset, world, force, moment) {
+    const [, up, right] = this.#axes, soft = up[1] > 0.3 ? this.bog(this.place[0] - offset[0], this.place[2] - offset[2]) : 0
+    if (!soft || this.place[1] - offset[1] - this.radius > this.ground(this.place[0], this.place[2])[0] + 0.05) return false
+    const by = cross(world, offset), going = [this.velocity[0] - by[0], 0, this.velocity[2] - by[2]], hold = soft * SAND.drag / Math.max(0.05, Math.hypot(...going))
+    const drag = going.map(v => -hold * v), turned = cross(offset.map(o => -o), drag), lean = -right[1], give = SAND.give
+    this.#leans = Math.max(lean - give, Math.min(lean + give, this.#leans))
+    const prop = soft * SAND.prop * (lean - this.#leans) / give + soft * SAND.twist * this.rates[0], to = cross(right, [0, prop, 0])
+    for (let k = 0; k < 3; k++) { force[k] += drag[k]; moment[k] += turned[k] + to[k] - (k === 1 ? soft * SAND.twist * world[1] : 0) }
+    return true
   }
 
   // Turn faster to the side by this much [rad/s], positive to the left, and count the work
@@ -268,6 +287,9 @@ export class Crash {
       if (Math.abs(this.over) > Math.abs(this.furthest)) this.furthest = this.over
     }
     this.#still = slow ? this.#still + dt : 0
+    // stuck in soft sand it may stand: then it is left standing, and moves as it will
+    this.stands = Math.abs(right[1]) < 0.6 && up[1] > 0.6 && (this.stands || this.#still > 0.3) && this.bog(this.place[0] - this.up * up[0], this.place[2] - this.up * up[2]) > 0.2
+    if (this.stands) { this.#tipping = this.#balanced = 0; return }
     // it stands on some edge: tipped to the side from now on, harder and harder, until it lies
     if (Math.abs(right[1]) >= LYING) this.#tipping = this.#balanced = 0
     else if (this.#tipping) this.#balanced += dt
@@ -297,7 +319,7 @@ export class Crash {
   }
 
   // Whether both the wheel and the rider are still
-  get done() { return this.settled && (!this.faller || this.faller.settled) }
+  get done() { return (this.settled || this.stands) && (!this.faller || this.faller.settled) }
 
   // How often it went end over end, in half turns: 1 is upside down and on
   get halves() { return Math.floor(Math.abs(this.furthest) / Math.PI) }
@@ -305,7 +327,7 @@ export class Crash {
   // What the page draws: the axle, the shell's three axes (ahead, up, right), the tyre in it, the pedals' folds, and the rider
   shown() {
     const up = this.#axes[1]
-    return { axle: this.place.map((p, k) => p - this.up * up[k]), axes: this.#axes, spin: this.turned, folds: [...this.folds], heading: this.heading, time: this.time, rider: this.faller?.shown() ?? null, done: this.done }
+    return { axle: this.place.map((p, k) => p - this.up * up[k]), axes: this.#axes, spin: this.turned, folds: [...this.folds], heading: this.heading, time: this.time, stands: this.stands, rider: this.faller?.shown() ?? null, done: this.done }
   }
 
   // What happened, in words, once both are still
@@ -314,6 +336,7 @@ export class Crash {
     const how = began.thrown ? `The landing was too hard at ${began.kmh.toFixed(0)} km/h and threw the rider off.` : `The wheel went over ${began.way} at ${began.kmh.toFixed(0)} km/h.`
     const flip = halves < 1 ? '' : halves === 1 ? ' went over its top and' : ` went ${Math.floor(halves / 2) === 1 ? 'once' : Math.floor(halves / 2) === 2 ? 'twice' : `${Math.floor(halves / 2)} times`} end over end and`
     const rider = !this.faller ? '' : this.faller.ran ? ' The rider ran it out and stayed up.' : ` The rider went down and slid to a stop after ${metres(this.faller.gone)}.`
+    if (began.stuck) return `Soft sand stopped the wheel, which went into it at ${began.kmh.toFixed(0)} km/h, and the rider went on without it. The wheel ${this.stands ? 'got stuck and still stands in the sand' : 'fell over'}.${rider} "Reset" starts again.`
     return `${how} ${began.thrown ? 'The wheel' : 'It'}${flip} came to rest after ${metres(slid)}.${rider} "Reset" starts again.`
   }
 }

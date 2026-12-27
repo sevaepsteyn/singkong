@@ -5,21 +5,21 @@ Branch `battery-firmware`, worktree `worktrees/battery-firmware`, made from main
 **Goal:** run KingSong's battery program (2.19 first) in the JavaScript simulator on its own emulated chip, so that in the
 end the page can offer "Battery firmware" in place of the small emulated pack. Plan: [docs/real-parts-plan.md](docs/real-parts-plan.md), stages B2 to B7.
 
-## State (2026-12-27, B5 begun 02:55)
-- **B2, B3 and B4 are done and merged into main** (`916fc80`, `3e0bb1d`), and main is merged back here.
-- Being done: B5. Two real packs as the wheel's supply (a new `supply.js` in place of `Battery`, with each pack's switches), the start through the bootloader, what cuts the wheel's power.
-- Next: B6, the page's choice, off by default until measured with the display firmware in a browser. The older nine battery files later (B7).
-- Not wired into the page.
+## State (2026-12-27, 03:52)
+- **B2, B3 and B4 are done and merged into main** (`916fc80`, `3e0bb1d`).
+- **B5 is done, with the owner's two batteries in it.** Main at `829043c` is merged in here. Being done: `verify.py --changed`, then the report, so that it can be merged.
+- What B5 has: `supply.js` (two batteries, each behind its pack; either can be out), for small and for real packs; the packs' switches cut the wheel's power;
+  real packs start through the bootloader; the page's worker takes `{ battery: { line, fitted } }` and gives `batteries` in its state.
+- Next: B6, the page's choice "Battery firmware", off by default until measured with the display firmware in a browser. The older nine battery files later (B7).
 
 ## Open or not checked
-- Nothing was tested on a battery or a board. The registers' places in the DVC1124 come from the program, so the model cannot show the program's own mistakes there.
-- The current in a pack is set by hand, the motor does not draw it yet. The controller was run with one real pack and one small pack; two real packs only in the benchmark.
-- Speed on a quiet computer and in a browser. On the busy one: two packs 1.2 to 2.4 s of processor time in 20 s; with the display program too the ride just kept up in Node.
-- `lockstep`'s speed limit has not passed on this busy computer; the coordinator runs it when it is quieter.
+- Nothing was tested on a wheel, a battery or a board. How the two batteries and the switches are wired is mostly made up: see [docs/simulator.md](docs/simulator.md#the-wheels-two-batteries).
+- Real packs are not wired into the page. Speed in a browser is not measured. The real packs must run about 15 s before the wheel is switched on.
+- The Architecture drawing's texts (`sim/web/architecture.js`) still speak of one battery: the Architecture agent's work.
+- A pack left alone did not go to sleep in 400 s; not traced.
 
 ## Where things are
-- Engine: `sim/engine/realpack.js`, `dvc1124.js`, `cells.js`, `i2c.js`, `batterychip.js`, `bat32-*.js`. Shared files touched: `machine.js` (`spin`), `rig.js` (`from`), `sim/bench.js`, `sim/bench.mjs` (`packs`).
-- Tests: `sim/engine/test/` `dvc1124` (22), `realpack` (19), `bat32` (29), `batterychip` (9), `rig` (18).
-- `node sim/bench.mjs 255 20` ends as before: 3.885876 km/h, 35.944176 m, pitch -0.013271735. With `cpu none packs`: 3.879617 km/h, 35.938786 m.
-- Last `verify.py --changed` (02:40 to 02:47, load 54 to 60, main at `97eca3f` merged in): 71 of 72 pass. `riding` was stopped by its 300 s limit; run again by name it passed in 201 s (02:51), with main at `7d21802` merged in.
-  After that second merge `realpack`, `batterychip`, `rig` and the benchmark were run by hand too, and pass; `--changed` was not run again.
+- Engine: `sim/engine/supply.js`, `realpack.js`, `dvc1124.js`, `cells.js`, `i2c.js`, `batterychip.js`, `bat32-*.js`. Shared files touched: `drive.js`, `board.js`, `rig.js`, `pack.js`, `sim/bench.js`, `sim/bench.mjs` (`packs`), `sim/web/worker.js`, `sim/web/charging.js`.
+- Tests: `sim/engine/test/` `supply` (17), `realpack` (23), `rig` (21), `packs` (8), `dvc1124`; `sim/web/test/` `batteries` (1), `charging` (6).
+- `node sim/bench.mjs 255 20` ends as before: 3.885876 km/h, 35.944176 m, pitch -0.013271735. With `packs`: 3.881570 km/h, 35.939453 m.
+- Last `verify.py --changed`: running.

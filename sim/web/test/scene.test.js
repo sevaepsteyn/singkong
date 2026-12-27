@@ -9,6 +9,7 @@ import { wheelParts } from '../wheel.js'
 import { riderParts } from '../rider.js'
 import { mound, sign, standing } from '../dirtroad.js'
 import { SERIES, DIRT, profile } from '../../engine/track.js'
+import { PATCHES, CELLS } from '../../engine/desert.js'
 
 // A WebGL that does nothing but count its calls, and list for each drawElements the buffers and the colour in use
 function standIn() {
@@ -36,6 +37,12 @@ function scene() {
   return { glass, view }
 }
 const STATE = { x: 3, z: 0.2, heading: 0.1, roll: 0.02, pitch: 0.03, lean: 0.05, spin: 1, ground: 0, rise: 0.04 }
+
+test('the soft patches are painted from the engine\'s own table', () => {
+  const glass = standIn(), sent = []; const gl = new Proxy(glass.gl, { get: (on, name) => name === 'texImage2D' ? (...all) => sent.push(all) : on[name] })
+  globalThis.devicePixelRatio = 2; new Scene({ getContext: () => gl, clientWidth: 800, clientHeight: 600 })
+  assert.equal(sent.length, 1); assert.equal(sent[0].at(-1), PATCHES); assert.equal(sent[0][3], CELLS); assert.equal(PATCHES.length, 4 * CELLS * CELLS); assert.equal(CELLS & CELLS - 1, 0)       // WebGL repeats a picture only if its size is a power of two
+})
 
 test('every shape is drawn with its own corners, directions and triangles, in its own colour, two pictures running', () => {
   const { glass, view } = scene()

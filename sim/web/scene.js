@@ -7,7 +7,7 @@ import { sky } from './sky.js'
 import { box } from './shapes.js'
 import { standing } from './dirtroad.js'
 import { FIRST, PERIOD, PAVED, DIRT } from '../engine/track.js'
-import { EDGE, desert } from '../engine/desert.js'
+import { EDGE, FIRM, CELL, CELLS, WIDEST, RIM, PATCHES, desert } from '../engine/desert.js'
 import { sand, grass, stones, bushes, middle } from './land.js'
 import { multiply, translate, perspective, lookAt } from './matrix.js'
 
@@ -37,10 +37,17 @@ void main() {
 // the sand's own hills use these, so that the two look alike and meet without a line
 const LAND = `
 precision highp float;
-uniform vec3 eye, haze; uniform vec4 shadow, beam; uniform vec2 other; uniform float ground, lamp;
+uniform vec3 eye, haze; uniform vec4 shadow, beam; uniform vec2 other; uniform float ground, lamp; uniform sampler2D patches;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 // soft spots: the same between the corners of a square metre as at them
 float spots(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y); }
+// how soft the sand is, 0 to 1: the patch in the square p is in, from the engine's own table (engine/desert.js, bog)
+float bog(vec2 p) {
+  vec2 at = (p - vec2(0.0, ${FIRM.toFixed(1)})) / ${CELL.toFixed(1)}; if (at.y < 0.0) return 0.0;
+  vec4 one = texture2D(patches, (floor(at) + 0.5) / ${CELLS.toFixed(1)});
+  float t = clamp((one.b * ${WIDEST.toFixed(1)} - distance(fract(at) * ${CELL.toFixed(1)}, one.rg * ${CELL.toFixed(1)})) / ${RIM.toFixed(1)}, 0.0, 1.0);
+  return one.a * t * t * (3.0 - 2.0 * t);
+}
 // p: metres ahead and to the right, off the paved road; fine: how much of that one dot of the picture covers
 vec3 land(vec2 p, float fine) {
   float near = smoothstep(0.35, 0.03, fine);
@@ -56,6 +63,8 @@ vec3 land(vec2 p, float fine) {
   if (p.y > ${(EDGE - 0.6).toFixed(1)}) {
     vec3 dune = mix(vec3(0.25, 0.185, 0.11), vec3(0.31, 0.24, 0.15), 0.7 * spots(p * 0.35) + 0.3 * spots(p * 2.1));
     dune *= 1.0 + near * (0.10 * sin(p.x * 30.0 + 7.0 * spots(p * 0.8) + p.y * 9.0) + 0.12 * (hash(floor(p * 30.0)) - 0.5));
+    // a patch of soft sand: paler and smooth, more so the deeper it is
+    float soft = bog(p); dune = mix(dune, vec3(0.36, 0.3, 0.205), min(1.0, soft * 1.2));
     c = mix(c, dune, smoothstep(-0.08, 0.08 + fine, p.y - ${EDGE.toFixed(1)} - wander));
   }
   return c;
@@ -158,6 +167,9 @@ export class Scene {
     this.world = program(gl, WORLD_VERTEX, DERIVATIVES + LAND + WORLD_FRAGMENT, ['eye', 'right', 'up', 'ahead', 'lens', 'shadow', 'time', 'sun', 'sunLight', 'haze', 'mid', 'zenith', 'stars', 'ground', 'lamp', 'beam'], ['corner'])
     this.land = program(gl, LAND_VERTEX, DERIVATIVES + LAND + LAND_FRAGMENT, ['camera', 'eye', 'sun', 'haze', 'shadow', 'beam', 'other', 'ground', 'lamp', 'tint'], ['position', 'normal'])
     this.sheet = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.sheet); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
+    // the desert's soft patches, as they are in the engine: one dot of four numbers for each square, the same again for ever. The only picture the drawing uses, so it stays in its place
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, CELLS, CELLS, 0, gl.RGBA, gl.UNSIGNED_BYTE, PATCHES)
+    for (const name of ['TEXTURE_MIN_FILTER', 'TEXTURE_MAG_FILTER']) gl.texParameteri(gl.TEXTURE_2D, gl[name], gl.NEAREST)
     this.parts = []
     this.post = { colour: [0.98, 0.45, 0.2], ...this.#load(box(0.06, 0.9, 0.06)) }
     this.dot = { colour: [1, 1, 1], ...this.#load(box(DISPLAY[2] * 0.8, 0.002, DISPLAY[2] * 0.8)) }

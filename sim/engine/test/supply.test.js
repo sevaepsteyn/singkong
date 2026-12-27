@@ -53,6 +53,9 @@ test('with no output on there is no supply', () => {
   const rig = beats(), packs = [stand(78, false), stand(79, false)], supply = new Supply(packs, rig)
   assert.equal(supply.live, false); close(supply.volts(0), 79); close(supply.resistance, 0.12); assert.deepEqual(supply.amps, [0, 0])
   packs[1].chip.output = true; supply.step(0.001, 0); assert.equal(supply.live, false); rig.beat(); assert.equal(supply.live, true)
+  // one of them is taken out as well: what is left to be seen is the other's
+  const two = [stand(78, false), stand(79, false)], left = new Supply(two, beats()); left.fit(1, false); close(left.volts(0), 78); close(left.resistance, 0.24)
+  assert.deepEqual(two.map(p => p.fitted), [undefined, false])
 })
 
 test('a charger\'s current goes in equal parts to the packs with their charge switch on', () => {
@@ -67,6 +70,7 @@ test('a charger\'s current goes in equal parts to the packs with their charge sw
 test('each pack hears its mean current once in a millisecond, at the rig\'s next beat', () => {
   const rig = beats(), packs = [stand(78), stand(78)], supply = new Supply(packs, rig)
   for (let i = 0; i < 9; i++) supply.step(0.0001, i < 5 ? 40 : 20)
+  assert.equal(rig.beats, true)                                                        // it asks the rig for its beats
   assert.equal(rig.posted.length, 0); supply.step(0.0001, 20); supply.step(0.0001, 20); assert.equal(rig.posted.length, 1)
   rig.beat(); packs.forEach(p => close(p.chip.last, (5 * 40 + 6 * 20) / 11 / 2, 1e-9))
   for (let i = 0; i < 10; i++) supply.step(0.0001, 0); rig.beat(); close(packs[0].chip.last, 0)
@@ -111,6 +115,13 @@ test('a ride on two real packs is the ride on the small battery: the same speed,
   const [small, real] = [false, true].map(real => { const w = wheel(real); w.lean(3); w.rig.run(4); w.lean(-3); w.rig.run(2); return w })
   assert.ok(small.wheel.velocity > 1); close(real.wheel.velocity, small.wheel.velocity, 0.01); close(real.drive.volts, small.drive.volts, 0.02); close(real.battery.charge, small.battery.charge, 1e-5)
   assert.deepEqual([real.v('allwarnbit'), real.v('motionstep')], [0, 4]); assert.ok(real.packs.every(p => p.cells.charge[0] < 0.8))
+})
+
+test('a real pack taken out with its battery is silent, the wheel stands on the other, and put back it answers again', { skip }, () => {
+  const w = wheel(), line = w.board.machine.parts.serial3; let heard = 0; const { feed } = line; line.feed = bytes => { heard += bytes.length; feed.call(line, bytes) }
+  const during = seconds => { heard = 0; w.rig.run(seconds); return heard }
+  assert.ok(during(3) > 0); w.battery.fit(0, false); w.rig.run(0.1); assert.equal(during(3), 0); assert.equal(w.board.off, false); assert.equal(w.v('motionstep'), 4)
+  w.battery.fit(0, true); assert.ok(during(3) > 0)
 })
 
 test('both packs too hot: while riding the power stays and the controller warns; standing still, both packs switch off and the wheel has no power', { skip }, () => {

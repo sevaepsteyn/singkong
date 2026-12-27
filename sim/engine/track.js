@@ -12,7 +12,7 @@
 // The shapes are made up. To the right of it, for as far as anyone rides, is the desert (desert.js); to the left, grass.
 
 import { S16 } from './motor.js'
-import { EDGE, SOFT, desert } from './desert.js'
+import { EDGE, SOFT, bed, bog } from './desert.js'
 
 export const PAVED = 3.2                             // the paved road and its edge reach this far to both sides of its middle [m]
 export const DIRT = { middle: 8, half: 2, shoulder: 0.4 }                  // the dirt road's middle, half of its width, and the part of that where an obstacle runs out to nothing [m]
@@ -75,11 +75,12 @@ export function across(z) {
 }
 
 // The dirt road, and the desert beside it, as dirt.js takes them: whether a place across is on either; the height [m] of a wheel's lowest point at x, z with
-// the ground's slope ahead and to the right; the obstacle at x if the wheel is on it, or null; and how much more the ground there holds a wheel back, as a part of the weight
+// the ground's slope ahead and to the right; the obstacle at x if the wheel is on it, or null; how much more the ground there holds
+// a wheel back, as a part of the weight; and how soft a patch of sand the wheel is in, 0 to 1
 export const track = {
   on: z => z > DIRT.middle - DIRT.half,
   ground(x, z) {
-    if (z >= EDGE) return desert(x, z)
+    if (z >= EDGE) return bed(x, z)
     table ??= rolled(S16.radius)
     const [side, turn] = across(z)
     if (!side) return [0, 0, 0]
@@ -88,6 +89,7 @@ export const track = {
   },
   over(x, z = DIRT.middle) { const o = obstacle(x); return z < EDGE && x < o.start + o.long ? o : null },
   soft: z => z < EDGE ? 0 : SOFT,
+  bog: (x, z) => z < EDGE ? 0 : bog(x, z)[0],
 }
 let table = null
 
