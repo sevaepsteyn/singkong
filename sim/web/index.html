@@ -23,6 +23,7 @@
     <button class="pill" data-panel="charts">Charts</button>
     <button class="pill" data-panel="alone">Wheel</button>
     <button class="pill" data-panel="built">Architecture</button>
+    <button class="pill" data-panel="changes">Changelog</button>
     <button class="pill" data-panel="about">About</button>
   </nav>
 </header>
@@ -114,12 +115,15 @@
       <span class="quiet" id="own">KingSong's programs are not part of this project: choose a decrypted controller file from your own
       copy (<code>firmware/controller/…-decrypted.bin</code>).</span>
       <label class="pill small file">Choose a controller file<input type="file" id="firmware" accept=".bin"></label>
+      <button class="pill small" data-changes="controller">Changelog</button>
       <span class="note" id="note-controller"></span>
+      <span class="quiet more" id="standing"></span>
     </div>
     <div class="choice" data-choice="display" hidden>
       <label class="row">Display <select id="screen-kind" class="pill small"><option value="model">Our model of 1.13</option><option value="real" disabled>KingSong's program</option></select></label>
       <label class="row" id="screen-row">reports as <select id="screen" class="pill small"></select></label>
       <label class="row" id="screen-file-row" hidden>file <select id="screen-file" class="pill small"></select></label>
+      <button class="pill small" data-changes="display">Changelog</button>
       <span class="note" id="note-display"></span>
       <span class="quiet more">Our model answers as display program 1.13 does; the version chosen is only what it reports to the
       controller. "KingSong's program" runs the display's own program as well, on a second simulated chip: it takes about
@@ -128,6 +132,7 @@
     <div class="choice" data-choice="pack" hidden>
       <label class="row">Both battery packs <select id="pack-kind" class="pill small"><option value="model">Our model of 2.19</option><option value="real" disabled>KingSong's program (not built yet)</option></select></label>
       <label class="row">report as <select id="pack" class="pill small"></select></label>
+      <button class="pill small" data-changes="bms">Changelog</button>
       <span class="note" id="note-pack"></span>
       <span class="quiet more">Our model answers as battery program 2.19 does; the version chosen is only what both packs report to
       the controller. Running KingSong's battery program is not built yet.</span>
@@ -135,6 +140,24 @@
     <button class="pill small" id="ride">Start a new ride</button>
   </div>
   <div id="arch-words"></div>
+</section>
+
+<section class="panel" id="changes" style="left:50%; top:96px; width:min(880px, 94vw); transform:translateX(-50%)" hidden>
+  <h2>Changelog <button class="close" aria-label="Close">×</button></h2>
+  <div class="row">
+    <select id="changes-part" class="pill small"><option value="controller">Controller</option><option value="display">Display</option><option value="bms">Battery</option></select>
+    <select id="changes-version" class="pill small"></select>
+  </div>
+  <div id="changes-body">
+    <h3 class="theirs">KingSong's own notes</h3>
+    <p class="quiet">As KingSong published them, word for word, with the day each was written. They are KingSong's
+    claims, not checked here; what the code shows is in the second part.</p>
+    <div id="changes-theirs"></div>
+    <h3 class="ours">What this project found</h3>
+    <p class="quiet">Ours, not KingSong's: read in the decompiled code and, where it says so, run in an emulator.
+    "Likely" marks inference. Nothing was tested on a wheel.</p>
+    <div id="changes-ours"></div>
+  </div>
 </section>
 
 <section class="panel" id="about" style="left:50%; top:120px; width:440px; transform:translateX(-50%)" hidden>

@@ -17,6 +17,8 @@ import { gauge } from './gauge.js'
 import { Drawing } from './drawing.js'
 import { Activity } from './activity.js'
 import { thresholds } from './architecture.js'
+import { tag, preferred, WORDS } from './status.js'
+import { changelog } from './changes.js'
 import { CHOICES, carriers, label, told as says, fit } from './choices.js'
 import { popouts } from './windows.js'
 
@@ -272,8 +274,8 @@ const picked = new Map()
 function picks() {
   const real = $('screen-kind').value === 'real'
   return {
-    controller: label('controller', { name: $('version').selectedOptions[0]?.textContent }),
-    display: label('display', real ? { kind: 'real', file: $('screen-file').selectedOptions[0]?.textContent } : { kind: 'model', version: picked.get($('screen').value)?.version }),
+    controller: label('controller', { name: $('version').selectedOptions[0]?.dataset.label }),
+    display: label('display', real ? { kind: 'real', file: $('screen-file').selectedOptions[0]?.dataset.label } : { kind: 'model', version: picked.get($('screen').value)?.version }),
     pack: label('pack', { kind: 'model', version: picked.get($('pack').value)?.version }),
   }
 }
@@ -322,17 +324,29 @@ function startLive(name, firmware) {
   worker.postMessage({ firmware, rider: { mass: rider.mass, height: rider.height }, parts, suspension: Object.fromEntries(SETTINGS.map(([name]) => [name, sprung[name]])), road: $('road').value, daylight: daylight() })
 }
 $('firmware').addEventListener('change', async e => { const file = e.target.files[0]; if (file) startLive(file.name, new Uint8Array(await file.arrayBuffer())) })
-$('ride').addEventListener('click', async () => { const option = $('version').selectedOptions[0]; if (option) startLive(option.textContent, await bytes(option.value)) })
+$('ride').addEventListener('click', async () => { const option = $('version').selectedOptions[0]; if (option) startLive(option.dataset.label, await bytes(option.value)) })
+
+// The Changelog panel, opened from a box's choice at the version that box has now, or from its own button
+const changes = changelog($)
+const versionOf = { controller: () => picks().controller?.short, display: () => picks().display?.short, bms: () => picks().pack?.short }
+for (const button of document.querySelectorAll('[data-changes]')) button.addEventListener('click', () => {
+  changes(button.dataset.changes, versionOf[button.dataset.changes]()?.match(/\d\.\d\d/)?.[0])
+  document.querySelector('[data-panel=changes]').classList.add('on')
+})
+document.querySelector('[data-panel=changes]').addEventListener('click', () => { if (!$('changes').hidden) changes($('changes-part').value, $('changes-version').value) })
 
 // Offer the controller files that this copy of the project holds, if the page is served from one, with the battery and
-// display programs it lists, and start a ride with the newest controller. Without them, say so and point at the file chooser
+// display programs it lists, and start a ride with the newest controller that is on KingSong's main list. Without them, say so and point at the file chooser
 async function offerLocal() {
   const [files, packs, screens, programs] = await Promise.all([available(), parts('bms'), parts('display'), displayFiles()])
   // KingSong's display program can be chosen if this copy of the project holds display files
-  programs.forEach(item => { const option = document.createElement('option'); option.value = item.file; option.textContent = item.label; $('screen-file').append(option) })
+  // a program's option says its standing and how that is known (status.js); the page starts with the newest stable one
+  const offer = (id, list) => { list.forEach(item => { const option = new Option(`${item.label} · ${tag(item.name)}`, item.file); option.dataset.label = item.label; $(id).append(option) }); $(id).selectedIndex = preferred(list) }
+  offer('screen-file', programs)
   if (programs.length) $('screen-kind').querySelector('[value=real]').disabled = false
   const fill = (id, list, key) => list.forEach((item, k) => { const option = document.createElement('option'); option.value = key(item, k); option.textContent = item.label; $(id).append(option) })
-  fill('version', files, item => item.file)
+  offer('version', files)
+  $('standing').textContent = Object.values(WORDS).join(' ')
   fill('pack', packs, (item, k) => { picked.set(`pack ${k}`, item); return `pack ${k}` })
   fill('screen', screens, (item, k) => { picked.set(`screen ${k}`, item); return `screen ${k}` })
   showChoices()

@@ -36,11 +36,39 @@ another branch does to put a control on a box.
 for now -- it will come bak later". No control, key, text or description in `sim/web/` mentions recorded rides; the
 code and the three rides stay. `docs/tools.md` and `docs/simulator.md` mark the recording command as set aside.
 
-## Being done now (2026-12-26 18:35 PST)
-- The full `verify.py --jobs 8`, then the report.
+**D. The stable default and a Changelog panel: half done, paused on 2026-12-26 at about 19:05 PST** (the owner is near
+a usage limit). The owner's words: "i think 2.55 firmware is labeled test, use the last stable by default, add viewable
+changelog (kingsong's and reverse egineered to the gui)".
+
+What was found about 2.55's status (read on disk only; no server was contacted):
+- **Nothing of KingSong's marks 2.55 as test.** `firmware/controller/release-notes.json` gives all 21 entries the same
+  `status` 1 and `useRange` 1. The only difference is the list's name: 2.53 and 2.55 are on `KS-S16Pt`.
+- "t is likely test" is this project's own guess (`docs/controller/versions.md`, "What the list names may mean").
+  `KS-S16PB` (2.48) is the one list whose own note says "test". `KS-S16P` is taken to be the riders' main list, also a guess.
+- So the page says "stable (main list)", "test (guessed)", "test (KingSong's note)", "unknown (side list)", and
+  explains each under the selector. The newest on the main list is 2.54; the display's is 1.13.
+
+Written, with tests first (all in `sim/web/`): `status.js` (standing, tag, the default), `notes.js` (KingSong's notes
+from `release-notes.json` and the lists' intro column; a CSV reader), `markdown.js` (the changelog pages' Markdown to
+HTML, escaped), `changes.js` (the Changelog panel), their tests `test/status.test.js`, `notes.test.js`,
+`markdown.test.js`; `firmware.js` gives each file its list's name; `index.html`, `style.css`, `app.js` wired.
+
+**Not done, not checked:**
+- **Never opened in a browser**: the new default, the tags in the selectors, the Changelog panel and its buttons.
+- `test/worker.test.js` failed once in the last run of `node --test sim/web/test/` (44 s, the computer was loaded);
+  not looked into. It may be a time limit, or it may be this work. The other 113 passed before the last small fix
+  to `test/real.test.js`, which was not run again.
+- No `verify.py` run since `bfa6112`. Nothing in `docs/` written for D.
+
+## Being done now
+- Nothing: paused.
 
 ## Next
-- Nothing planned. Merging is the coordinator's.
+1. Run `node --test sim/web/test/`; look into `worker.test.js` if it still fails.
+2. Open the page (`python3 -m http.server 8137 --bind 127.0.0.1`): it should start with 2.54; try the Changelog panel
+   from each box, with and without the local files, and in a window of its own.
+3. Write D up in `docs/simulator.md`, correct "rides the newest" there and in `README.md` (line 106), then
+   `verify.py --changed` and the full run.
 
 ## Open or not checked
 - Pop-out windows were never seen, only read from the page (the testing tool cannot picture them). Seven of the eleven
