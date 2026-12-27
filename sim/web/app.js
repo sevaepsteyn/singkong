@@ -467,13 +467,19 @@ $('speaker-ask').addEventListener('click', async () => {
 })
 navigator.mediaDevices?.addEventListener?.('devicechange', listSpeakers); listSpeakers()
 
+// The ride's keys work wherever the keyboard last was, except while words or numbers are being typed. A button, a list,
+// a tick box or a slider that was used with the mouse gives the keyboard back at once, so that Space and the arrows go
+// on riding and do not press or change that control again
+const typing = target => Boolean(target?.closest?.('textarea, [contenteditable], input:not([type=checkbox], [type=radio], [type=range], [type=button], [type=file])'))
+addEventListener('change', e => { if (e.target.matches?.('select, input[type=checkbox], input[type=radio], input[type=range]')) e.target.blur() })
+addEventListener('click', e => { if (e.detail > 0) e.target.closest?.('button, summary')?.blur() })
 addEventListener('keydown', e => {
-  if (!live || e.target.closest?.('input, select')) return
+  if (!live || typing(e.target)) return
   const key = e.key.toLowerCase()
   if (!e.repeat) { keys.add(key); if (key === 'p') press(true); if (key === 'l') lift(true) }
   if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) e.preventDefault()
 })
-addEventListener('keyup', e => { const key = e.key.toLowerCase(); keys.delete(key); if (key === 'p') press(false); if (key === 'l') lift(false) })
+addEventListener('keyup', e => { if (typing(e.target)) return; const key = e.key.toLowerCase(); keys.delete(key); if (key === 'p') press(false); if (key === 'l') lift(false) })
 
 const LEAN = 20, TIP = 40                           // how far the keys lean the rider: forward and back, and to the side [degrees]
 
