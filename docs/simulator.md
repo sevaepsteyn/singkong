@@ -706,7 +706,7 @@ humidity sensor, the clock and the log memory, the slow line to a second pack. T
 - The same file, on controller 2.55's own line 3, with our small pack on line 4: all four messages are asked for and answered, and the wheel stands ready with no warning. An empty cell makes the controller tilt
   the pedals back after about 20 s; a hot pack makes it warn and leaves the pedals level, as in its [fault table](controller/reference.md#battery-faults).
 - All eight programs that know this battery chip (2.14, 2.17 to 2.19, 3.14, 3.16 to 3.18) read the cells and switch the output on. 2.03, 3.04 and `KSS16pA` run but have no code for it and report zeros.
-- The new code was broken on purpose in 62 places. The tests missed 21 at first; two of those were conditions that could never matter, and were taken out, and tests were added for the others.
+- The new code was broken on purpose in 62 places. The tests missed 22 at first; two of those were conditions that could never matter, and were taken out, and tests were added for the others.
 
 **Speed.** Two such packs cost about 1.2 to 2.4 s of processor time in a ride of 20 s, 3 to 6% of one processor core each: `node sim/bench.mjs 255 20 cpu none packs` against the same without `packs`,
 five times in turn on 27 December 2026 (load 15 to 220, so the times vary by more than two to one). Lowest of the five: 8.2 s without and 9.8 s with the packs; with the display program 1.13 too, 16.2 s

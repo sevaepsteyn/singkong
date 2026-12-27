@@ -22,5 +22,5 @@ end the page can offer "Battery firmware" in place of the small emulated pack. P
 
 ## Where things are
 - Engine: `sim/engine/realpack.js`, `dvc1124.js`, `cells.js`, `i2c.js`, `batterychip.js`, `bat32-*.js`. Shared files touched: `machine.js` (`spin`), `rig.js` (`from`), `sim/bench.js`, `sim/bench.mjs` (`packs`).
-- Tests: `sim/engine/test/` `dvc1124` (22), `realpack` (18), `bat32` (29), `batterychip` (9).
+- Tests: `sim/engine/test/` `dvc1124` (22), `realpack` (18), `bat32` (29), `batterychip` (9), `rig` (18).
 - `node sim/bench.mjs 255 20` ends as before: 3.885876 km/h, 35.944176 m, pitch -0.013271735. With `cpu none packs`: 3.879617 km/h, 35.938786 m.
