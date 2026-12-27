@@ -315,8 +315,8 @@ manual was opened later, for the parts the simulator models; read every "use" be
 | Real-time clock (full start) | | On a 32,768 Hz crystal, counting seconds. A mark `5050` in backup register 1 says it is set (`0800de58`) | |
 | Outputs (full start) | PB2, PC1, PC2 | | PC1: high to stop the charger's current (run): see [Charging](#charging). PB2, PC2: not known |
 | Serial 1 | PB6 out, PB7 in | 115,200 baud | Bluetooth: its send routine `08009744` is called by the status-message code `0800a0f8` |
-| Serial 3 | PB10 out, PB11 in | 9,600 baud | One battery pack: send routine `0800979c`, called by the battery code `08014800` |
-| Serial 4 | PC10 out, PC11 in | 9,600 baud | The other pack: send routine `080097fc`, same caller. Which pack is on which line is not known |
+| Serial 3 | PB10 out, PB11 in | 9,600 baud, then 115,200 before the first request: see below | One battery pack: send routine `0800979c`, called by the battery code `08014800` |
+| Serial 4 | PC10 out, PC11 in | The same as serial 3 | The other pack: send routine `080097fc`, same caller. Which pack is on which line is not known |
 | Output | PA12 | High while the program wants to stay on | Likely holds the board's power on: see [Switching on](#switching-on) |
 | Output | PB8 | | The beeper (`0801a0f0`, 2.55, read; beeps counted on it in all 20 versions) |
 | Output | PB9 | Timer 4, output 4: 500 times a second, in 2,000 steps | The headlight's brightness (`08017818`, 2.55, read; run in all 20 versions): see [the headlight](#the-headlight) |
@@ -360,6 +360,12 @@ manual was opened later, for the parts the simulator models; read every "use" be
 - **Each battery line sends 60 bytes about 0.6 s after power-on:** three times eleven `FF` then nine `00`, at 9,600 baud, 62 ms in
   all. The 0.6 s is for a new chip, which first spends about 0.2 s erasing its settings pages; that time is an estimate. The same in all 20 versions, on both lines at once. Likely a signal to wake the packs; the battery's code was not
   checked for it. The Bluetooth line sends nothing in the first 0.9 s.
+- **Then both battery lines change to 115,200 baud** (115,385 by the setting), and stay there. Run in the simulator, all 20 versions, on a chip
+  that already has its settings: 9,600 from about 0.37 s after power-on, the 60 bytes gone at 0.43 s, the change at about 0.62 s, the first
+  request after it at 115,200 (`test/packs.test.js`). Read in 2.55: `080139c0` sets both lines to 9,600 and sends the 60 bytes;
+  `08009030`, which runs over and over, waits until both sends have ended (`200002bc`, `200002bd`), then calls `0800fc5c` once, which sets both
+  lines to 115,200. This is the speed of the battery program's [serial unit 1](../bms/reference.md#chip-wiring), which also takes the
+  controller's frames as they are. So a pack's unit 1 is likely what the controller's lines are joined to. No board was looked at.
 - **The Bluetooth line first asks the Bluetooth module for its name** (2.55, read in `0800a0f8`; run with the simulator's
   board, `sim/bluetooth_line.mjs`). `BC 01 00 00 13 00` every 0.8 s, first at 0.8 s on a chip that already has its settings. The
   answer must start `BC`, with `13` as its fifth byte and the name after it. A different name is replaced: `BC 09 00 00 12`
@@ -665,7 +671,7 @@ The starting values of RAM hold 7 pointers into the program: see [rebuilding.md]
 - The motor's real resistance, flux and inductance, the tyre's real size, and the real units of current: 0.01 A for the battery and about 0.035 A for a phase are likely.
 - Whether the free-spin stop works on a lifted wheel: see [Motor](#motor).
 - Why the program's figure for the voltage the motor generates did not follow the battery down on the roller.
-- Which battery pack is on which serial line, and how a pack knows its number: the controller asks for pack 1 on both. Also, both lines start at 9,600 baud, while the battery's
-  [changelog](../bms/changelog.md) says packs from 2.88 on talk at 115,200. Whether the controller changes the speed later was not traced.
+- Which battery pack is on which serial line, and how a pack knows its number: the controller asks for pack 1 on both.
+- What the 60 bytes at 9,600 baud are for, now that the requests are known to go out at 115,200.
 - The crystal's frequency: 8 MHz is assumed.
 - Why the tick keeps priority 0, the most urgent. It still had it 2 s after power-on on the simulator's machine, with everything started (2.55).

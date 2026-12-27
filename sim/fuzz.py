@@ -1,6 +1,6 @@
 """Single-instruction cases: run made-up instructions in Unicorn with random register values, for the JavaScript core to repeat.
 
-Usage: .venv/bin/python -m sim.fuzz <cases of each kind of instruction> <seed> <output file>
+Usage: .venv/bin/python -m sim.fuzz <cases of each kind of instruction> <seed> <output file> [m0plus]
 Each line is one case, a JSON list:
   [text, code as hex, instructions to run, before, after, memory changes]
   before: r0-r12, stack pointer, link register, flags.   after: r0-r15, flags.   memory changes: [address, byte] pairs.
@@ -10,11 +10,17 @@ Left out: instructions that need a handler or special registers (supervisor call
 of KingSong's programs covers those. Also left out: uses of the program counter and stack pointer that ARM calls unpredictable,
 and the exclusive stores, whose result depends on an earlier case in Unicorn (the core has its own test for them).
 
+With "m0plus" the cases are for a Cortex-M0+, the kind of processor the battery's chip has. What that processor refuses is part
+of the check: a case it must not run has null after `before`, and nothing else. That is every instruction that is not in ARM's
+list of Cortex-M0+ instructions (docs/sources.md [63], table 3-1), and every load or store at an address that is no multiple of
+its size (section 3.3.4 there). Unicorn 2.1.4 cannot say so itself: its Cortex-M0 model runs the Cortex-M3's instructions and
+unaligned loads as well (tests/test_fuzz.py shows it). So Unicorn gives the results, and the list gives the refusals.
+
 The code sits at CODE in flash. Flash around it and the start of RAM hold a fixed pattern, so that loads have something to read.
 """
 import json, random, struct, sys
 from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB, CS_MODE_MCLASS
-from unicorn import Uc, UcError, UC_ARCH_ARM, UC_MODE_THUMB, UC_MODE_MCLASS
+from unicorn import Uc, UcError, UC_ARCH_ARM, UC_MODE_THUMB, UC_MODE_MCLASS, UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE
 from unicorn.arm_const import *
 
 FLASH, RAM, SIZE = 0x8000000, 0x20000000, 0x20000
@@ -26,6 +32,10 @@ KINDS = set('''adc adcs add adds addw adr and ands asr asrs b bl blx bx cbz cbnz
     ldrsb ldrsh ldrex ldrexb ldrexh lsl lsls lsr lsrs mla mls mov movs movt movw mul muls mvn mvns nop orn orns orr orrs pop push rbit rev rev16
     revsh ror rors rrx rrxs rsb rsbs sbc sbcs sbfx sdiv smlal smull ssat stm stmdb str strb strd strh sub subs subw sxtb sxth
     sxtab sxtah tbb tbh teq tst ubfx udiv umlal umull usat uxtb uxth uxtab uxtah pld pli
+    beq bne bhs blo bmi bpl bvs bvc bhi bls bge blt bgt ble'''.split())
+# ARM's list of Cortex-M0+ instructions [63], less the ones left out above. All are 16 bits long but the call, bl
+SMALL = set('''adcs add adds adr ands asrs b bics bl blx bx cmn cmp eors ldm ldr ldrb ldrh ldrsb ldrsh lsls lsrs mov movs muls mvns nop orrs
+    pop push rev rev16 revsh rors rsbs sbcs stm str strb strh sub subs sxtb sxth tst uxtb uxth
     beq bne bhs blo bmi bpl bvs bvc bhi bls bge blt bgt ble'''.split())
 # First halves of the long instructions, by group, so that each group gets its share of the random tries
 # The last four are narrow kinds that random bytes rarely hit (divide, table branch, multiply, count and reverse bits): for those,
@@ -44,15 +54,21 @@ PATTERN = bytes(pattern(i) for i in range(WINDOW))
 
 class Reference:
     """Unicorn as a Cortex-M3 with patterned memory, ready to run one case after another."""
-    def __init__(self):
+    # small: watch for unaligned addresses. Only then, as such a hook makes Unicorn go wrong in a conditional group (sim/probe.py)
+    def __init__(self, small=False):
         u = self.u = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS); u.ctl_set_cpu_model(UC_CPU_ARM_CORTEX_M3)
         u.mem_map(FLASH, SIZE); u.mem_map(RAM, SIZE)
         u.mem_write(FLASH, b'\xff' * SIZE); u.mem_write(FLASH, PATTERN)
+        self.unaligned = False                         # the last case used an address that is no multiple of the size used there
+        if small: u.hook_add(UC_HOOK_MEM_READ | UC_HOOK_MEM_WRITE, self.used)
+
+    # Unicorn read or wrote memory for the instruction
+    def used(self, u, access, address, size, value, _): self.unaligned |= address % size != 0
 
     # Run code from the given state: `count` instructions, or with count 0 until the end of the code is reached.
     # Returns (registers r0-r15 and flags, memory changes), or None on a fault
     def run(self, code, before, count):
-        u = self.u; u.mem_write(RAM, PATTERN); u.mem_write(CODE, PATTERN[CODE - FLASH:CODE - FLASH + 16]); u.mem_write(CODE, code)
+        u = self.u; self.unaligned = False; u.mem_write(RAM, PATTERN); u.mem_write(CODE, PATTERN[CODE - FLASH:CODE - FLASH + 16]); u.mem_write(CODE, code)
         u.ctl_remove_cache(CODE, CODE + 16)            # or Unicorn runs its translation of the previous case's instruction
         for r, v in zip(REGS, before): u.reg_write(r, v)
         u.reg_write(UC_ARM_REG_XPSR, before[15] | 1 << 24)
@@ -72,9 +88,10 @@ def value(rnd):
     return rnd.choice((0, 1, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF, 0xFFFF, 0x8000, 0xFF, 0x80, 31, 32, 33))
 
 
-def cases(each, seed, tries=3_000_000):
-    """Make up to `each` cases of every kind of instruction (by name) from a seed. The same seed always gives the same cases."""
-    rnd, ref, decoder, out, made = random.Random(seed), Reference(), Cs(CS_ARCH_ARM, CS_MODE_THUMB | CS_MODE_MCLASS), [], {}
+def cases(each, seed, tries=3_000_000, small=False):
+    """Make up to `each` cases of every kind of instruction (by name) from a seed. The same seed always gives the same cases.
+    small: for a Cortex-M0+, with the cases it must refuse."""
+    rnd, ref, decoder, out, made = random.Random(seed), Reference(small), Cs(CS_ARCH_ARM, CS_MODE_THUMB | CS_MODE_MCLASS), [], {}
     for _ in range(tries):
         if rnd.randrange(3) == 0: code = struct.pack('<H', rnd.randrange(0xE800))
         else:
@@ -82,22 +99,28 @@ def cases(each, seed, tries=3_000_000):
         found = list(decoder.disasm(code, CODE))
         if len(found) != 1 or found[0].size != len(code): continue
         i = found[0]; name = i.mnemonic.removesuffix('.w'); text = f'{i.mnemonic} {i.op_str}'
-        if name not in KINDS or made.get(name, 0) >= each: continue
+        if name not in KINDS: continue
+        refused = small and (name not in SMALL or len(code) == (2 if name == 'bl' else 4)); kind = (name, refused)
+        if made.get(kind, 0) >= each: continue
         if 'pc' in i.op_str.split('[')[0] and name not in ('ldr', 'pop', 'mov', 'add'): continue      # the program counter as a result
         if 'sp' in i.op_str and not name.startswith(('add', 'sub', 'ldr', 'str', 'push', 'pop', 'mov', 'cmp')): continue
         before = [value(rnd) for _ in range(13)] + [POINTER + 4 * rnd.randrange(-64, 64), value(rnd), rnd.getrandbits(5) << 27]
         steps = 1
-        if rnd.randrange(2) and not name.startswith(NOT_IN_GROUP) and 'pc' not in i.op_str and name not in ('cmp', 'cmn', 'tst', 'teq'):
+        if not small and rnd.randrange(2) and not name.startswith(NOT_IN_GROUP) and 'pc' not in i.op_str and name not in ('cmp', 'cmn', 'tst', 'teq'):
             code, steps, text = struct.pack('<H', 0xBF08 | rnd.randrange(14) << 4) + code, 2, 'it; ' + text
         # Unicorn does not count the "it" as an instruction, so a case in a group runs to the end of its code instead
-        result = ref.run(code, before, 0 if steps == 2 else 1)
-        if result is None: continue
-        made[name] = made.get(name, 0) + 1; out.append([text, code.hex(), steps, before, result[0], result[1]])
+        result = None if refused else ref.run(code, before, 0 if steps == 2 else 1)
+        if result is None and not refused: continue
+        if small and ref.unaligned and not refused: refused, kind = True, (name, 'unaligned')
+        if made.get(kind, 0) >= each: continue
+        made[kind] = made.get(kind, 0) + 1
+        if refused: out.append([text, code.hex(), steps, before, None]); continue
+        out.append([text, code.hex(), steps, before, result[0], result[1]])
     return out
 
 
 if __name__ == '__main__':
-    made = cases(int(sys.argv[1]), int(sys.argv[2]))
+    made = cases(int(sys.argv[1]), int(sys.argv[2]), small='m0plus' in sys.argv[4:])
     with open(sys.argv[3], 'w') as f:
         for c in made: f.write(json.dumps(c, separators=(',', ':')) + '\n')
     print(f'{len(made):,} cases')

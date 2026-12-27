@@ -79,7 +79,8 @@ normally.
 ### 2.88
 About 100 routines changed. The note could refer to several of them.
 - Battery 1 can pass messages and firmware updates on to battery 2.
-- The main serial connection runs at 115,200 baud instead of 9,600.
+- The main serial connection runs at 115,200 baud instead of 9,600. The controller's battery lines also run at 115,200, in all 20
+  versions looked at (2.37 to 2.55, run in the simulator): see [controller/reference.md](../controller/reference.md#board-wiring).
 - The power switches warn at 70 °C and cut off at 75. Before, it was 90 and 95.
 - A cut-off by the battery chip itself no longer switches charging off.
 - Sleep, waking and recovery after too much current were reworked, and some waiting times doubled.

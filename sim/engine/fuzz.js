@@ -15,10 +15,11 @@ const NAMES = [...Array.from({ length: 13 }, (_, i) => 'r' + i), 'sp', 'lr', 'pc
 const h = v => (v >>> 0).toString(16).padStart(8, '0')
 
 // Run every case. Returns the differences as text, one for each case that differs. translated: run each case as a
-// translated function where there is one; `made` then counts the cases that had one
-export function check(cases, translated = false, made = { count: 0 }) {
+// translated function where there is one; `made` then counts the cases that had one. small: on a Cortex-M0+. A case with null
+// for its result must be refused: the core must stop with an error that says so
+export function check(cases, translated = false, made = { count: 0 }, small = false) {
   const bus = { read(a) { throw new Error(`read outside memory: ${h(a)}`) }, write(a) { throw new Error(`write outside memory: ${h(a)}`) } }
-  const core = new Core(bus), ram = new Uint8Array(core.ram.buffer), differences = []
+  const core = new Core(bus, { small }), ram = new Uint8Array(core.ram.buffer), differences = []
   core.load(FLASH, PATTERN)
   for (const [text, code, steps, before, after, memory] of cases) {
     ram.set(PATTERN)
@@ -30,11 +31,12 @@ export function check(cases, translated = false, made = { count: 0 }) {
     let problem = ''
     try {
       let left = steps
-      const found = translated && core.it === 0 ? translate(core.flash, CODE, steps) : null
+      const found = translated && core.it === 0 ? translate(core.flash, CODE, steps, small) : null
       if (found) { left -= build(found.source)(core, core.r, core.ram, core.flash, steps); made.count++ }
       if (left > 0) core.run(left)
     } catch (e) { problem = e.message }
-    if (!problem) {
+    if (after === null) problem = /not known|not a multiple/.test(problem) ? '' : `must be refused, but ${problem || 'it ran'}`
+    else if (!problem) {
       const mine = [...core.r, (core.xpsr & 0xFE00FC00) >>> 0]
       const wrong = NAMES.filter((_, k) => mine[k] !== after[k] >>> 0).map(n => `${n}: core ${h(mine[NAMES.indexOf(n)])}, reference ${h(after[NAMES.indexOf(n)])}`)
       const changed = []

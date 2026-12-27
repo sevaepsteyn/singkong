@@ -14,6 +14,8 @@
 // still fits in the limit. Constants that an instruction loads from flash are read here, once. The core is told every
 // address that was read (`used`) and throws the function away when flash changes there.
 
+import { small as known } from './small.js'
+
 const FLASH = 0x08000000, FLASH_SIZE = 0x80000, RAM = 0x20000000, RAM_SIZE = 0x20000
 const LONGEST = 32                                   // the most instructions in one function
 const PIECE = 4                                      // the most instructions before it looks at the limit again
@@ -23,6 +25,9 @@ const CONDITIONS = ['c.z !== 0', 'c.z === 0', 'c.c !== 0', 'c.c === 0', 'c.n !==
   '(c.c !== 0 && c.z === 0)', '(c.c === 0 || c.z !== 0)', 'c.n === c.v', 'c.n !== c.v', '(c.n === c.v && c.z === 0)', '(c.n !== c.v || c.z !== 0)']
 
 const u32 = x => x >>> 0
+
+// For the small processor (core.js): stop with an error if the address in a is not a multiple of the size
+const aligned = (at, size) => at.small && size > 1 ? `if (a & ${size - 1}) { ${careful(at)} c.unaligned(a, ${size}); } ` : ''
 
 // End the function here: this instruction was number at.k in it. The next address must be in r[15] already
 const leave = at => `c.steps = s + ${at.k};${at.it ? ` c.it = ${at.it};` : ''} return ${at.k};`
@@ -77,14 +82,14 @@ const asked = (size, signed) => size === 4 ? 'c.read32(a)' : size === 2 ? (signe
 // Load from an address: RAM straight from its memory, anything else through the core; if that was not flash, leave.
 // give(value) is the statement that uses what was read; `then` follows it on every path
 function load(at, size, signed, address, give, then = '') {
-  return `a = (${address}) >>> 0; o = (a - ${RAM}) >>> 0; if (o < ${RAM_SIZE - size + 1}) { ${give('ram.' + got(size, signed))} ${then} } ` +
+  return `a = (${address}) >>> 0; ${aligned(at, size)}o = (a - ${RAM}) >>> 0; if (o < ${RAM_SIZE - size + 1}) { ${give('ram.' + got(size, signed))} ${then} } ` +
     `else { ${careful(at)} ${give(asked(size, signed))} ${then} if ((a - ${FLASH}) >>> 0 >= ${FLASH_SIZE - size + 1}) { ${leave(at)} } }`
 }
 
 // Store to an address: RAM straight into its memory, anything else through the core, and then leave
 function store(at, size, address, value) {
   const put = size === 4 ? `setUint32(o, ${value}, true)` : size === 2 ? `setUint16(o, ${value}, true)` : `setUint8(o, ${value})`
-  return `a = (${address}) >>> 0; o = (a - ${RAM}) >>> 0; if (o < ${RAM_SIZE - size + 1}) ram.${put}; ` +
+  return `a = (${address}) >>> 0; ${aligned(at, size)}o = (a - ${RAM}) >>> 0; if (o < ${RAM_SIZE - size + 1}) ram.${put}; ` +
     `else { ${careful(at)} c.write${size * 8}(a, ${value}); ${leave(at)} }`
 }
 
@@ -95,14 +100,14 @@ function loadWords(at, registers, jump, then = '') {
   const total = registers.length + (jump ? 1 : 0), plus = j => j ? ` + ${4 * j}` : ''
   const fast = registers.map((n, j) => `r[${n}] = ram.getUint32(o${plus(j)}, true);`).join(' ') + (jump ? ` x = ram.getUint32(o${plus(registers.length)}, true);` : '')
   const slow = registers.map((n, j) => `r[${n}] = c.read32(a${plus(j)});`).join(' ') + (jump ? ` x = c.read32(a${plus(registers.length)});` : '')
-  return `o = (a - ${RAM}) >>> 0; if (o < ${RAM_SIZE - 4 * total + 1}) { ${fast} ${then} ${jump ? jumped(at) : ''} } ` +
+  return `${aligned(at, 4)}o = (a - ${RAM}) >>> 0; if (o < ${RAM_SIZE - 4 * total + 1}) { ${fast} ${then} ${jump ? jumped(at) : ''} } ` +
     `else { ${careful(at)} ${slow} ${then} ` + (jump ? `${JUMP} ${leave(at)} }` : `if ((a - ${FLASH}) >>> 0 >= ${FLASH_SIZE - 4 * total + 1}) { ${leave(at)} } }`)
 }
 
 // Store these registers as words from the address in a on. `then` (which may use a) runs after the stores
 function storeWords(at, registers, then = '') {
   const plus = j => j ? ` + ${4 * j}` : ''
-  return `o = (a - ${RAM}) >>> 0; if (o < ${RAM_SIZE - 4 * registers.length + 1}) { ${registers.map((n, j) => `ram.setUint32(o${plus(j)}, r[${n}], true);`).join(' ')} ${then} } ` +
+  return `${aligned(at, 4)}o = (a - ${RAM}) >>> 0; if (o < ${RAM_SIZE - 4 * registers.length + 1}) { ${registers.map((n, j) => `ram.setUint32(o${plus(j)}, r[${n}], true);`).join(' ')} ${then} } ` +
     `else { ${careful(at)} ${registers.map((n, j) => `c.write32(a${plus(j)}, r[${n}]);`).join(' ')} ${then} ${leave(at)} }`
 }
 
@@ -456,7 +461,7 @@ function single(at, hw1, hw2) {
 // known, or { source, fits, used }: the text of the function's body, the limit it needs at least, and the addresses in
 // flash that it was made from (each stands for itself and the three bytes after it). longest: the most instructions to
 // take, for tests that want a function of one instruction
-export function translate(flash, start, longest = LONGEST) {
+export function translate(flash, start, longest = LONGEST, small = false) {
   const used = [], pieces = [], returns = []
   let pc = start, it = 0, count = 0, body = '', ended = false, since = 0
   // Close the piece of the function that ends here, at the instruction about to be translated
@@ -465,6 +470,7 @@ export function translate(flash, start, longest = LONGEST) {
     const o = pc - FLASH
     if (o < 0 || o > FLASH_SIZE - 4) break
     const hw = flash.getUint16(o, true), long = hw >= 0xE800, next = pc + (long ? 4 : 2), grouped = it !== 0
+    if (small && !known(hw, long ? flash.getUint16(o + 2, true) : 0)) break
     if (since >= PIECE && !grouped) cut()
     if (!long && (hw & 0xFF0F) !== 0xBF00 && (hw & 0xFF00) === 0xBF00) {             // the start of a conditional group
       if (grouped) break
@@ -474,7 +480,7 @@ export function translate(flash, start, longest = LONGEST) {
     let cond = 15, then = 0
     if (grouped) { cond = it >> 4; then = it & 7 ? it & 0xE0 | it << 1 & 0x1F : 0 }
     const direct = cond >= 14                         // not conditional: the function can go on wherever this instruction goes
-    const at = { pc, next, k: count + 1, it: then, set: !grouped, flash, used, direct, back: direct && returns.length ? returns.at(-1) : 0 }
+    const at = { pc, next, k: count + 1, it: then, set: !grouped, flash, used, direct, small, back: direct && returns.length ? returns.at(-1) : 0 }
     const one = long ? wide(at, hw, flash.getUint16(o + 2, true)) : short(at, hw)
     if (one === null) break
     used.push(pc); it = then; count++; since++; pc = next
