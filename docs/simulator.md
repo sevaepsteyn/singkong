@@ -853,7 +853,7 @@ switch, and its current is shared equally by the packs that take it; the control
 - Both packs too hot, one pack too hot, too much current, both cut while riding, and charging: what comes out is in [bms/overview.md](bms/overview.md#4-switching-the-output-off).
 - One battery out, with the small packs: all 20 controller versions.
 - A real pack taken out with its battery is silent, and answers again once it is back.
-- 23 faults were put into this code one at a time. The tests found 17; five of the missing six got a check of their own, and one a new test. Now all 23 are found.
+- 23 faults were put into this code one at a time. The tests found 15. Checks were added for the other eight, and each of those is now found too.
 
 **Speed.** Node, processor time for 10 s of the benchmark ride, three times in turn on 27 December 2026 with a load near 12 at the end (`node sim/bench.mjs 255 10 cpu 113 packs`; `none` in place of 113 for our display model):
 

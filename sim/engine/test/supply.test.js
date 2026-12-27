@@ -163,6 +163,7 @@ test('the charger\'s current waits for a pack that takes it, and goes to that pa
   const drive = new Drive(board, { motor: new Motor(S16.motor), battery, load: new Wheel(RIDDEN), charger }); board.run(0.05); rig.beat(); charger.plugged = true
   board.run(0.05); assert.equal(board.charging, true); assert.equal(drive.charging, 0); rig.beat(); packs[1].chip.charge = true; board.run(0.05); rig.beat(); board.run(0.05)
   close(drive.charging, 5); assert.deepEqual(battery.amps.map(a => Math.round(a * 1000) / 1000 + 0), [0, -5])
+  rig.beat(); close(packs[0].chip.last, 0, 0.1); close(packs[1].chip.last, -5, 0.1)                                 // and that is what the packs hear
 })
 
 test('a hard ride on one battery: its pack finds more than 40 A for 2.5 s and the controller warns, but the power stays; with both fitted there is nothing', { skip }, () => {
