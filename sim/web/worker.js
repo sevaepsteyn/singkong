@@ -5,7 +5,8 @@
 // (engine/rig.js, engine/displaychip.js), in place of our small model of the display. The rider's weight and
 // height come with the controller file, and the battery's level; one of the chargers can be plugged in and out (engine/charger.js),
 // { charger: its id, or null for out }, but only while the wheel is parked on its stand, and with one in it cannot be stood up;
-// and the two packs report the battery model's state. The rider's weight and height: the wheel and the suspension's load are made for that rider when a ride starts.
+// and the two packs report the battery model's state. The rider's weight and height: the wheel and the suspension's load are made for that rider when a ride starts,
+// and for another one while it goes on ({ swap: the rider }), if the wheel is slower than 4 km/h. The answer is { swapped: { rider, done } }.
 // With KingSong's display program, the page may also choose the sound on the display chip's microphone input: a test tone, a sweep, or
 // samples from the computer's microphone, which the page sends as they come (engine/microphone.js). They are kept for a
 // quarter of a second at most, and go nowhere but to the simulated chip.
@@ -146,6 +147,23 @@ function stand() {
   board.button(true); run(1.5); board.button(false); run(2.5); wheel.held = false
 }
 
+// Another rider in this ride's place, or nobody (a mass of 0). Only slower than this [m/s], 4 km/h, the owner's choice. The program is
+// not told and not restarted: the weights change under it, and the suspension moves to the new load by itself. The wheel's speed and tilt stay.
+// Whoever is off the wheel (it is parked, held up by a hand, or fallen) is only replaced: the new rider is the one who steps on later
+const CHANGING = 4 / 3.6
+function swap(rider) {
+  const done = Math.abs(wheel.velocity) < CHANGING
+  if (done) {
+    who = rider
+    const alone = !aboard && timer.drives(1) && !wheel.held && !wheel.parked && !wheel.loose && !wheel.fallen       // balanced by the program with nobody on it
+    if (wheel.fallen) aboard = aboard && who.mass > 0
+    else if (aboard && who.mass) { const load = carrying(who); wheel.carry(load.wheel); suspension.mass = load.carried }        // one for the other: the lean stays as the keys have it
+    else if (aboard) { mount(false); if (!timer.drives(1)) wheel.held = false }               // off, and with no motor the wheel goes onto its stand
+    else if (alone && who.mass) mount(true)
+  }
+  postMessage({ swapped: { rider, done } })
+}
+
 // The same with a chip that has not been started: only what a hand does to the wheel, a millisecond at a time, without a motor
 function still(seconds) { for (let k = Math.round(seconds * 1000); k > 0; k--) wheel.step(0.001, 0) }
 
@@ -176,10 +194,15 @@ function tell() {
 
 let said = ''                                      // what the page was last told of the ride; forgotten when a notice comes in between
 // Keep the wheel's time in step with the clock on the wall, a fiftieth of a second at a time
+// The page is out of sight: the ride waits, and goes on from where it was when the page is seen again
+let paused = false, resume = null
+function pause(on) { paused = on; if (!on && resume) { const go = resume; resume = null; go() } }
+
 function ride() {
   const now = () => performance.now() / 1000, beat = new Beat(now(), ridden)
   said = ''
   const turn = () => {
+    if (paused) { resume = turn; return }
     let ran = 0
     while (beat.wait(now(), ridden) < 0 && ran < 3) {        // if the computer is too slow, the ride runs slow
       step(); ran++; postMessage({ state: state() })
@@ -245,6 +268,7 @@ function take(data) {
   if (data.sound) { microphone.push(data.sound); return }
   if (data.microphone) microphone.set(data.microphone.mode, data.microphone.sound)
   if (data.watch !== undefined) watched = data.watch
+  if (data.pause !== undefined) pause(data.pause)
   if (data.settings !== undefined) shown = data.settings ? '' : null       // the App settings panel was opened or closed
   if (data.radio) { if (data.radio.key !== undefined) link.connect(address(data.radio.key)); else link.disconnect() }
   if (!wheel) return
@@ -266,5 +290,6 @@ function take(data) {
   if (data.suspension) Object.assign(suspension, data.suspension)
   if (data.spring) Object.assign(suspension.spring, data.spring)
   if (data.daylight !== undefined) { daylight = data.daylight; board?.daylight(daylight) }
+  if (data.swap) swap(data.swap)
   if (data.road) road = ROADS[data.road] ?? ROADS.smooth
 }
