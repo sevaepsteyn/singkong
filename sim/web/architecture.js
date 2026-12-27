@@ -7,9 +7,10 @@
 
 // The display is drawn in one of two ways, as the ride has it: 'model' for our small model of it, 'real' for KingSong's
 // display program on a second simulated chip. A part or link with `when` belongs to that way only; the rest are in both.
-// The part of the plane the drawing takes, in its own units: left, top, width, height, as an SVG view box. The second
-// chip is drawn beside the first, so that way's picture is wider
-export const VIEWS = { model: [-2, -8, 1230, 516], real: [-380, -8, 1608, 600] }
+// The part of the plane the drawing takes, in its own units: left, top, width, height, as an SVG view box. It is the same for both
+// ways, so that nothing moves when the display is changed: the second chip has its room beside the first, and the emulated display
+// stands there while that chip is not in the picture. The places here are those of the `old` layout; layouts.js has another
+export const VIEW = [-380, -8, 1608, 600]
 
 // Whether a part or a link is in the picture when the display is drawn this way
 export const shows = (item, variant) => !item.when || item.when === variant
@@ -124,9 +125,9 @@ export const PARTS = [
     source: [M + 'bus.js', M + 'controller.js'], about: 'Timers 4 and 8, pin remapping, power control and the backup registers are not modelled: plain registers that keep what the program writes and do nothing. Timer 8 likely sends the light strips their data, which is not followed. The headlight is read from what the program wrote for timer 4.' },
 
   // ---- on the buses ----
-  { id: 'picture', when: 'model', kind: 'model', box: [10, 0, 150, 42], name: ['Screen and lights', 'as the page draws them'], title: 'The screen and the light strips in the page', signals: ['displayMessages'],
+  { id: 'picture', when: 'model', kind: 'model', box: [-290, 540, 136, 44], name: ['Screen and lights', 'as the page draws them'], title: 'The screen and the light strips in the page', signals: ['displayMessages'],
     source: [W + 'screen.js'], about: "The dots and the light strips as this page draws them, from the controller's last live-status message. The rules were read in KingSong's display program; the digits, the padlock and the colours are our own, and music mode and the moving effects are left out." },
-  { id: 'display', choice: 'display', line: 1, when: 'model', kind: 'model', box: [262, 0, 150, 42], name: ['Display:', 'emulated'], title: 'Emulated display', signals: ['displayMessages'], last: ['display', 'Last message taken', MESSAGES],
+  { id: 'display', choice: 'display', line: 1, when: 'model', kind: 'model', box: [-313, 134, 200, 66], name: ['Display:', 'emulated'], title: 'Emulated display', signals: ['displayMessages'], last: ['display', 'Last message taken', MESSAGES],
     source: [M + 'display.js'], about: "A small emulated display, not its chip: it takes the controller's 21-byte message while pin D2 is low and answers in the next transfer, with the bytes KingSong's display program 1.13 gives in the emulator. It draws nothing and drives no lights. KingSong's display program itself does not run here." },
   { id: 'memory', kind: 'model', box: [420, 0, 110, 42], name: ['External flash:', 'emulated, 8 MB'], title: 'External flash', signals: ['otherBytes'], also: ['externalPrograms'], memory: 'external', store: 'log',
     source: [M + 'extflash.js', M + 'ridelog.js', W + 'external.js'], about: "A separate chip where the program keeps two logs: a record for each switch-off, and the state of the wheel at every event. A phone can read them and have them cleared. Which chip a wheel has is not known: this is a common kind that takes the program's commands, with the times of one datasheet. It starts erased with each new ride and keeps its logs while the wheel is switched off and on." },
@@ -228,11 +229,11 @@ export const LINKS = [
     about: 'Serial line 4 at 9,600 baud: pin C10 out, C11 in. The same four requests as on line 3, to the second emulated pack.' },
   { id: 'sensorBus', flow: 'both', from: ['spi1', 'top'], to: ['imu', 'bottom', 0.5], pins: { chip: ['PA4', 'PA5', 'PA6', 'PA7'] }, out: ['imuBytes'], back: ['imuBytes'], readings: [{ at: [693, 54, 'start'], of: ['imuBytes'] }], title: 'SPI bus 1, to the motion sensor', signals: ['imuBytes'],
     about: 'SPI bus 1: pins A5, A6 and A7, with pin A4 as the select line. The program reads the sensor\'s readings over and over while it runs.' },
-  { id: 'displayBus', flow: 'both', when: 'model', from: ['spi3', 'top'], to: ['display', 'bottom', 83 / 150], pins: { chip: ['PB3', 'PB4', 'PB5', 'PD2'] }, out: ['displayBytes'], back: ['displayBytes'], readings: [{ at: [353, 54, 'start'], of: ['displayBytes'] }], title: 'SPI bus 3, to the display', signals: ['displayBytes'], also: ['displayMessages'], last: ['display', 'Last message taken', MESSAGES],
+  { id: 'displayBus', flow: 'both', when: 'model', from: ['spi3', 'top'], to: ['display', 'right'], via: [[345, 52], [-12, 52], [-12, 167]], pins: { chip: ['PB3', 'PB4', 'PB5', 'PD2'] }, out: ['displayBytes'], back: ['displayBytes'], readings: [{ at: [60, 46, 'start'], of: ['displayBytes'] }], title: 'SPI bus 3, to the display', signals: ['displayBytes'], also: ['displayMessages'], last: ['display', 'Last message taken', MESSAGES],
     about: 'SPI bus 3: pins B3, B4 and B5, with pin D2 as the select line. The program makes a transfer of 21 bytes every 20 ms; one in ten carries a message and the others are zeros.' },
   { id: 'memoryBus', flow: 'both', from: ['spi3', 'right'], to: ['memory', 'bottom', 3 / 11], via: [[450, 104]], pins: { chip: ['PA15'] }, out: ['otherBytes'], back: ['otherBytes'], title: 'SPI bus 3, to the external flash', signals: ['otherBytes'], also: ['externalReads'],
     about: "The display's bus with pin A15 as the select line. In its first second the program searches for the end of both logs. After that the line is quiet until an event is written, some 27 seconds after it happened, or the wheel is switched off." },
-  { id: 'told', flow: 'one', when: 'model', from: ['display', 'left'], to: ['picture', 'right'], label: [211, 16, 'what it is told', 'middle'], title: 'From the display model to the page', signals: ['displayMessages'],
+  { id: 'told', flow: 'one', when: 'model', from: ['display', 'bottom'], to: ['picture', 'top', 77 / 136], label: [-207, 380, 'what it is told', 'start'], title: 'From the display model to the page', signals: ['displayMessages'],
     about: 'The display model keeps the last live-status message. The worker sends its contents to the page with each state of the ride, and the page draws the screen and the strips from it.' },
   { id: 'displayWire', flow: 'both', when: 'real', from: ['spi3', 'top'], to: ['displaySpi', 'right'], via: [[345, 52], [-12, 52], [-12, 104]], pins: { chip: ['PB3', 'PB4', 'PB5', 'PD2'], displayChip: ['PB12', 'PB13', 'PB14', 'PB15'] }, out: ['displayBytes'], back: ['displayBytes'], readings: [{ at: [60, 46, 'start'], of: ['displayBytes'] }], title: "SPI bus 3, to the display's chip", signals: ['displayBytes'], also: ['displayMessages'], last: ['display', 'Last message heard', MESSAGES],
     about: "The controller's SPI bus 3 as master, select on its pin D2, to SPI bus 2 of the display's chip with select on pin B12. 21 bytes every 20 ms; one transfer in ten carries a message. Before each byte the display's chip is brought up to the controller's time, so each chip gets the byte the other had ready. The display's program answers in the second transfer after a message." },
@@ -308,9 +309,10 @@ export function anchor(part, side, along = 0.5) {
 
 const part = id => PARTS.find(p => p.id === id)
 
-// The points a link's line goes through, from its first box to its second
+// The points a link's line goes through, from its first box to its second. A link of another layout brings its two boxes along (joins)
 export function route(link) {
-  return [anchor(part(link.from[0]), link.from[1], link.from[2]), ...link.via ?? [], anchor(part(link.to[0]), link.to[1], link.to[2])]
+  const [from, to] = link.joins ?? [part(link.from[0]), part(link.to[0])]
+  return [anchor(from, link.from[1], link.from[2]), ...link.via ?? [], anchor(to, link.to[1], link.to[2])]
 }
 
 // An arrowhead: its length along the line, and half its width, in the drawing's units
@@ -384,11 +386,11 @@ export function crossing(link, chip) {
   return null
 }
 
-// The named pins on a chip's edges in this picture: { name, link, side, x, y, turned }. The pins of one link lie side by
+// The named pins on a chip's edges in this picture, with the links of its layout: { name, link, side, x, y, turned }. The pins of one link lie side by
 // side around its line; a long row along the top or the bottom has its names turned
 export const PITCH = 11, WIDE = 26
-export function pinsOf(chip, variant) {
-  return LINKS.filter(link => shows(link, variant) && link.pins?.[chip.id]).flatMap(link => {
+export function pinsOf(chip, variant, links = LINKS) {
+  return links.filter(link => shows(link, variant) && link.pins?.[chip.id]).flatMap(link => {
     const names = link.pins[chip.id], { side, x, y } = crossing(link, chip), flat = side === 'top' || side === 'bottom', turned = flat && names.length > 4
     return names.map((name, k) => { const off = (k - (names.length - 1) / 2) * (flat && !turned ? WIDE : PITCH); return { name, link: link.id, side, x: flat ? x + off : x, y: flat ? y : y + off, turned } })
   })
@@ -396,8 +398,8 @@ export function pinsOf(chip, variant) {
 
 // The pins without a name that fill the edges between them. They only make the drawing look like a chip: the package of
 // the wheel's chips, and so the number and the order of their pins, is not known
-export function plainPins(chip, variant) {
-  const [left, top, wide, high] = chip.box, named = pinsOf(chip, variant), found = []
+export function plainPins(chip, variant, links = LINKS) {
+  const [left, top, wide, high] = chip.box, named = pinsOf(chip, variant, links), found = []
   for (const side of ['left', 'right', 'top', 'bottom']) {
     const flat = side === 'top' || side === 'bottom', from = flat ? left : top, long = flat ? wide : high
     for (let at = from + 14; at <= from + long - 14; at += PITCH) {

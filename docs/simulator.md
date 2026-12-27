@@ -1428,6 +1428,21 @@ display file this copy holds (the owner's choice); without one it starts with "E
 drawing is as described below. With the display firmware it changes from the next new ride: 52 boxes and 34 lines, with a
 second chip drawn beside the first. See [With KingSong's display program](#with-kingsongs-display-program).
 
+**Two layouts of the same drawing** (`sim/web/layouts.js`). The button **Layout: new** in the panel's heading goes over to the other one at once, and its
+name changes to **Layout: old**; open cards and the ride go on. The browser remembers the last one looked at. `START` in that file says which comes first: the new one.
+
+| Layout | Where things lie | Lines that cross, with the emulated display / the display firmware |
+|---|---|---|
+| New (2026-12-27) | The inputs along the top, the outputs along the bottom, the chips in the middle, the other parts at the sides | 1 / 1 |
+| Old | As it was, with the places beside each part in `architecture.js` | 15 / 16 |
+
+The lines are about as long in all as before (3 to 4 % longer). What a part is, how it is joined and what lights it is written once, for both.
+
+**Nothing moves when the display is changed.** In each layout a part has one place and the view one size, whichever display is chosen. The emulated display stands where the
+display firmware's box is, and "Screen and lights" stays; the second chip comes into room kept for it. For this the old layout was changed in one thing: with the
+emulated display, that box and its screen are now at the left, and the picture is as wide as with the display firmware. Tests: `test/architecture.test.js`, each layout in both ways.
+Seen in Chrome at 1239 x 755: no box moved by a point when the display was changed, in either layout.
+
 **The firmware choices are on the drawing,** at the part each one changes. There is no Firmware panel any more. A box
 that carries a choice has a button marked ▾ with what the ride has now. The button, or a click on the box, opens a card beside
 the box with the choice: the lists of programs are written out, so a second click picks one.

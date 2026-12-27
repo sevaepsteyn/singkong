@@ -5,7 +5,11 @@
 //
 // The drawing keeps its size whatever is clicked. The words and the choice of a clicked part are in a card beside it
 // (cards.js), and what is pointed at is said in one line in the panel's heading.
-import { KINDS, PARTS, LINKS, VIEWS, shows, drawn, heads, trace, as, ways, pace, reading, pinsOf, plainPins } from './architecture.js'
+//
+// Where things lie comes from a layout (layouts.js), and the button "Layout" in the heading goes to the next one: everything in the SVG is then made anew. The
+// parts and links of a layout are copies with places of their own; the cards and the pointing go by the ones in architecture.js.
+import { KINDS, PARTS, LINKS, shows, drawn, heads, trace, as, ways, pace, reading, pinsOf, plainPins } from './architecture.js'
+import { LAYOUTS, START } from './layouts.js'
 import { whole, nearer, shifted, spot } from './viewport.js'
 import { Cards, words } from './cards.js'
 import { FlashView, RamView } from './memoryview.js'
@@ -50,6 +54,7 @@ export class Drawing {
   #memories = new Map(); #seen = []; #kept = ''      // a part's id -> { memory: its chip, view: what fills its card }; the newest figures; a sentence on the kept chip
   #activity = null; #riding = false                  // what light() was last given
   #parts                         // the elements of the panel, by their short names
+  #layout; #shaped = null; #names = new Map()    // the layout that is drawn: { view, parts, links }; `id line` -> what the page wrote there, for a new layout
   #variant = null; #size = { width: 0, height: 0 }; #view = null; #moved = false
   #linked = false                // whether the page's phone link is on: the phone and its line are then drawn as live
   #drew = 0; #wrote = 0; #said = ''
@@ -63,17 +68,38 @@ export class Drawing {
       more: item => { if (!item.memory) return null; const view = new ({ ram: RamView, flash: FlashView, log: LogView }[item.store])(svg.ownerDocument); this.#memories.set(item.id, { memory: item.memory, view }); this.#remember(); return view.element },
       changed: () => this.#mark(), ride: () => $('ride').click(), ready: () => !$('local').hidden,
     })
-    for (const link of LINKS) {
+    for (const [kind, text] of [...Object.entries(LEGEND), ...LEGENDS]) add(this.#parts.legend, 'span', `key ${kind}`, text)
+    this.#look(); this.#lay(START); this.show('model')
+  }
+
+  // Draw this layout: all parts and links in their places, with nothing yet of the way the display is drawn (show)
+  #lay(name) {
+    const { svg, marks } = this.#parts, { parts, links } = this.#layout = LAYOUTS[name]
+    this.#shaped = null; this.#view = null
+    svg.replaceChildren(); marks.replaceChildren()
+    this.#lights = []; this.#numbers = []; for (const map of [this.#lines, this.#marks, this.#groups, this.#chips]) map.clear()
+    for (const link of links) {
       const group = make(svg, 'g', { class: 'link' }), [path, tips] = shapes(link)
       make(group, 'path', { class: 'wire', d: path }); make(group, 'path', { class: 'tip', d: tips }); make(group, 'path', { class: 'hit', d: path })
       if (link.label) { const [x, y, text, at] = link.label; make(group, 'text', { class: 'tag', x, y, 'text-anchor': at }, text) }
       for (const what of link.readings ?? []) { const [x, y, at] = what.at; this.#numbers.push({ element: make(group, 'text', { class: 'number', x, y, 'text-anchor': at }), what, item: link, said: '' }) }
       this.#listen(group, link)
     }
-    for (const part of PARTS) if (part.frame) this.#chip(part); else this.#box(part)
-    for (const [kind, text] of [...Object.entries(LEGEND), ...LEGENDS]) add(this.#parts.legend, 'span', `key ${kind}`, text)
-    this.#look(); this.show('model')
+    for (const part of parts) if (part.frame) this.#chip(part); else this.#box(part)
   }
+
+  // Go over to a layout while a picture is shown: the names, the phone link and the open cards stay as they are
+  layout(name) {
+    if (!LAYOUTS[name] || LAYOUTS[name] === this.#layout) return
+    const variant = this.#variant, linked = this.#linked
+    this.#lay(name); this.#variant = null; this.#linked = false
+    for (const [at, text] of this.#names) { const [id, line] = at.split(' '); this.#lines.get(id)[line].textContent = text }
+    this.show(variant); this.link(linked); this.#mark()
+  }
+
+  // The names of the layouts, and of the one that is drawn
+  get layouts() { return Object.keys(LAYOUTS) }
+  get drawn() { return this.layouts.find(name => LAYOUTS[name] === this.#layout) }
 
   // A part's box: its name, its live numbers under it, and a button at the line that shows its choice
   #box(part) {
@@ -89,13 +115,13 @@ export class Drawing {
     // the box is reached by the keyboard at its button, so not a second time by itself
     const mark = add(this.#parts.marks, 'button', `pick ${part.kind}`, ''), said = add(mark, 'span', '', part.name[part.line])
     add(mark, 'i', '', '▾'); mark.type = 'button'; mark.setAttribute('aria-haspopup', 'dialog'); mark.setAttribute('aria-expanded', false)
-    const name = () => { mark.setAttribute('aria-label', `${part.title}: ${said.textContent}. Choose`); mark.title = said.textContent }
+    const own = PARTS.find(({ id }) => id === part.id), name = () => { mark.setAttribute('aria-label', `${part.title}: ${said.textContent}. Choose`); mark.title = said.textContent }
     name(); this.#marks.set(part.id, mark)
     this.#lines.set(part.id, part.name.map((_, k) => k === part.line ? { set textContent(text) { said.textContent = text; name() } } : lines[k < part.line ? k : k - 1]))
-    mark.addEventListener('click', event => this.#toggle(part, event.detail === 0 ? mark : null))       // 0: pressed with a key, so go on in the card
+    mark.addEventListener('click', event => this.#toggle(own, event.detail === 0 ? mark : null))       // 0: pressed with a key, so go on in the card
     for (const [name, on] of [['pointerenter', true], ['pointerleave', false], ['focus', true], ['blur', false]]) mark.addEventListener(name, () => {
       if (name === 'focus' && !mark.matches(':focus-visible')) return
-      if (on) { this.#point(part); if (name === 'focus') this.#reveal(part) } else if (this.#pointed === part) this.#point(null)
+      if (on) { this.#point(own); if (name === 'focus') this.#reveal(own) } else if (this.#pointed === own) this.#point(null)
     })
   }
 
@@ -121,10 +147,10 @@ export class Drawing {
   // Draw the pins of a chip in this picture: a stub for each, a name for those that a line leaves by, and a bar across the
   // stubs that belong to one line. The names lie over the line, inside the edge
   #pins(chip, variant) {
-    const group = this.#chips.get(chip.id), named = pinsOf(chip, variant), out = { left: [-6, 0], right: [6, 0], top: [0, -6], bottom: [0, 6] }
+    const { links } = this.#layout, group = this.#chips.get(chip.id), named = pinsOf(chip, variant, links), out = { left: [-6, 0], right: [6, 0], top: [0, -6], bottom: [0, 6] }
     group.replaceChildren(); this.#groups.get(chip.id).querySelector('.names')?.remove()
     const stubs = pins => pins.map(({ side, x, y }) => `M${x} ${y}l${out[side].join(' ')}`).join('')
-    make(group, 'path', { class: 'stub', d: stubs(plainPins(chip, variant)) }); make(group, 'path', { class: 'stub named', d: stubs(named) })
+    make(group, 'path', { class: 'stub', d: stubs(plainPins(chip, variant, links)) }); make(group, 'path', { class: 'stub named', d: stubs(named) })
     let bars = ''
     for (const link of new Set(named.map(pin => pin.link))) { const own = named.filter(pin => pin.link === link), [dx, dy] = out[own[0].side]; if (own.length > 1) bars += `M${own[0].x + dx} ${own[0].y + dy}L${own.at(-1).x + dx} ${own.at(-1).y + dy}` }
     make(group, 'path', { class: 'bar', d: bars })
@@ -138,15 +164,14 @@ export class Drawing {
   }
 
   // Draw the display as a ride has it: 'model' for the small emulated display, 'real' for KingSong's program on its own chip. The parts
-  // and links of the other way are taken out of the picture, and the picture takes the room its parts need
+  // and links of the other way are taken out of the picture. Nothing else moves, and the view stays as it is
   show(variant) {
     if (variant === this.#variant) return
-    this.#variant = variant; this.#view = null
-    const { svg, stage } = this.#parts
-    stage.parentElement.closest('.panel').dataset.variant = variant  // the panel is as wide as the picture needs (style.css)
+    this.#variant = variant
+    const { svg } = this.#parts
     for (const item of [...PARTS, ...LINKS]) { this.#groups.get(item.id).style.display = shows(item, variant) ? '' : 'none'; const mark = this.#marks.get(item.id); if (mark) mark.hidden = !shows(item, variant) }
     this.#blocked = []; for (const names of svg.querySelectorAll('.pin-names')) names.remove()
-    for (const part of PARTS) if (part.frame && shows(part, variant)) this.#pins(part, variant)
+    for (const part of this.#layout.parts) if (part.frame && shows(part, variant)) this.#pins(part, variant)
     this.#route()
     // a card whose box is not in this picture goes on with the box that carries the same choice here
     for (const item of this.#cards.items) if (!shows(item, variant)) {
@@ -158,20 +183,20 @@ export class Drawing {
 
   // The ways the light can run in this picture, as paths for the canvas
   #route() {
-    this.#lanes = LINKS.filter(link => shows(link, this.#variant)).flatMap(link => ways(as(link, this.#linked))).map(({ names, points, head }) => ({ names, line: new Path2D(trace(points)), head: new Path2D(`${trace(head)}Z`), at: 0 }))
+    this.#lanes = this.#layout.links.filter(link => shows(link, this.#variant)).flatMap(link => ways(as(link, this.#linked))).map(({ names, points, head }) => ({ names, line: new Path2D(trace(points)), head: new Path2D(`${trace(head)}Z`), at: 0 }))
   }
 
   // Zooming and dragging: the wheel and the two buttons, and a drag from anywhere on the drawing. A drag is not a click
   #look() {
     const { stage, zoom } = this.#parts
     const place = event => { const box = stage.getBoundingClientRect(); return [event.clientX - box.left, event.clientY - box.top] }
-    const zooms = (by, at) => { const view = nearer(this.#view, by, at, VIEWS[this.#variant], this.#size); this.#moved = view.scale > whole(VIEWS[this.#variant], this.#size).scale; this.#see(view) }
+    const zooms = (by, at) => { const view = nearer(this.#view, by, at, this.#layout.view, this.#size); this.#moved = view.scale > whole(this.#layout.view, this.#size).scale; this.#see(view) }
     stage.addEventListener('wheel', event => {
       if (!this.#view) return
       if (event.deltaY > 0 && !this.#moved) return                   // nothing further away to show: the panel may scroll instead
       event.preventDefault(); zooms(Math.exp(-event.deltaY * (event.deltaMode ? 16 : 1) * (event.ctrlKey ? 0.01 : 0.002)), place(event))
     }, { passive: false })
-    const [closer, further, all] = zoom.children, middle = () => [this.#size.width / 2, this.#size.height / 2]
+    const [, closer, further, all] = zoom.children, middle = () => [this.#size.width / 2, this.#size.height / 2]
     closer.addEventListener('click', () => zooms(1.4, middle())); further.addEventListener('click', () => zooms(1 / 1.4, middle())); all.addEventListener('click', () => zooms(0, middle()))
     let dragged = false
     stage.addEventListener('pointerdown', down => {
@@ -181,7 +206,7 @@ export class Drawing {
       const move = event => {
         const by = [event.clientX - down.clientX, event.clientY - down.clientY]
         if (!dragged) { if (Math.hypot(...by) < 5 || !this.#moved) return; dragged = true; stage.setPointerCapture(down.pointerId) }
-        this.#see(shifted(start, by, VIEWS[this.#variant], this.#size))
+        this.#see(shifted(start, by, this.#layout.view, this.#size))
       }
       const end = () => { stage.removeEventListener('pointermove', move); for (const name of ['pointerup', 'pointercancel']) stage.removeEventListener(name, end) }
       stage.addEventListener('pointermove', move); for (const name of ['pointerup', 'pointercancel']) stage.addEventListener(name, end)
@@ -199,30 +224,37 @@ export class Drawing {
     // the buttons are never smaller than can be read and pressed, however small the drawing; near by they grow a little. They lie at the foot of their boxes, and are hardly wider than those
     marks.style.fontSize = `${Math.round(11 * Math.max(1, Math.min(1.5, view.scale)) * 10) / 10}px`
     for (const [id, mark] of this.#marks) {
-      const [x, y, wide, high] = PARTS.find(part => part.id === id).box, [left, foot] = spot(view, [x + wide / 2, y + high])
+      const [x, y, wide, high] = this.#place(id), [left, foot] = spot(view, [x + wide / 2, y + high])
       mark.style.transform = `translate(${Math.round(left)}px, ${Math.round(foot - 3 * view.scale)}px) translate(-50%, -100%)`; mark.style.maxWidth = `${Math.max(40, Math.round(wide * view.scale + 10))}px`
     }
   }
 
+  // A part's box in this layout
+  #place(id) { return this.#layout.parts.find(part => part.id === id).box }
+
   // Move a box into sight that the keyboard has come to, if the view is a near one
   #reveal(part) {
     if (!this.#view || !this.#moved) return
-    const [x, y, wide, high] = part.box, [left, top] = spot(this.#view, [x, y]), { width, height } = this.#size, { scale } = this.#view
-    if (left < 0 || top < 0 || left + wide * scale > width || top + high * scale > height) this.#see(shifted(this.#view, [width / 2 - left - wide * scale / 2, height / 2 - top - high * scale / 2], VIEWS[this.#variant], this.#size))
+    const [x, y, wide, high] = this.#place(part.id), [left, top] = spot(this.#view, [x, y]), { width, height } = this.#size, { scale } = this.#view
+    if (left < 0 || top < 0 || left + wide * scale > width || top + high * scale > height) this.#see(shifted(this.#view, [width / 2 - left - wide * scale / 2, height / 2 - top - high * scale / 2], this.#layout.view, this.#size))
   }
 
   // The size of the stage, after a change. The canvas has a point for each point of the screen
   #fit() {
-    const { stage, flow } = this.#parts, width = stage.clientWidth, height = stage.clientHeight, sharp = stage.ownerDocument.defaultView?.devicePixelRatio ?? 1
+    const { stage, flow } = this.#parts, page = stage.ownerDocument, [, , wide, high] = this.#layout.view
+    // the panel is as wide as the picture needs (style.css); said to the page the panel is in now, as it can be in a window of its own
+    if (this.#shaped !== page) { this.#shaped = page; page.documentElement.style.setProperty('--aspect', wide / high) }
+    const width = stage.clientWidth, height = stage.clientHeight, sharp = stage.ownerDocument.defaultView?.devicePixelRatio ?? 1
     if (!width || !height) return false
     if (flow.width !== Math.round(width * sharp) || flow.height !== Math.round(height * sharp)) { flow.width = Math.round(width * sharp); flow.height = Math.round(height * sharp) }
-    if (width !== this.#size.width || height !== this.#size.height || !this.#view) { this.#size = { width, height }; this.#moved = false; this.#see(whole(VIEWS[this.#variant], this.#size)) }
+    if (width !== this.#size.width || height !== this.#size.height || !this.#view) { this.#size = { width, height }; this.#moved = false; this.#see(whole(this.#layout.view, this.#size)) }
     return true
   }
 
   // Pointing at a part or a link says its numbers; a click, or Enter with the keyboard on it, opens its card, and a second one closes it
-  #listen(group, item) {
-    this.#groups.set(item.id, group)
+  #listen(group, { id }) {
+    const item = [...PARTS, ...LINKS].find(item => item.id === id)
+    this.#groups.set(id, group)
     group.addEventListener('pointerenter', () => this.#point(item))
     group.addEventListener('pointerleave', () => { if (this.#pointed === item) this.#point(null) })
     group.addEventListener('focus', () => { if (group.matches(':focus-visible')) { this.#point(item); this.#reveal(item) } })
@@ -265,7 +297,7 @@ export class Drawing {
   link(on) {
     if (on === this.#linked) return
     this.#linked = on
-    for (const item of [...PARTS, ...LINKS]) {
+    for (const item of [...this.#layout.parts, ...this.#layout.links]) {
       if (!item.linked) continue
       const now = as(item, on), group = this.#groups.get(item.id)
       if (item.kind) { group.classList.remove(...Object.keys(KINDS)); group.classList.add(now.kind); for (const box of group.querySelectorAll('rect')) box.setAttribute('rx', CORNER[now.kind]) }
@@ -281,7 +313,7 @@ export class Drawing {
   }
 
   // Change one line of a part's name, such as the controller program's version; a line that shows a choice is its button's
-  name(id, line, text) { this.#lines.get(id)[line].textContent = text; this.#cards.lists() }
+  name(id, line, text) { this.#names.set(`${id} ${line}`, text); this.#lines.get(id)[line].textContent = text; this.#cards.lists() }
 
   // One more sentence for a part's words, such as what a pack reports as; nothing takes it away again
   detail(id, text) { if (text) this.#details.set(id, text); else this.#details.delete(id); this.#said = '' }
