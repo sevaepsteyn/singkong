@@ -19,7 +19,8 @@ emulator and in the simulator, public datasheets and one repair video. "Likely" 
   it shows what the program does, not what a real wheel does. See [simulator.md](docs/simulator.md).
 - **A 3D view in the browser:** ride any controller version with the arrow keys and watch the display, the light strips,
   the headlight and the readings. The wheel is our own drawing made to look like the S16 Pro, and the rider can be
-  chosen. See [Try the simulator](#try-the-simulator).
+  chosen. An Architecture panel shows which parts are KingSong's program, which are our models and which are made-up
+  inputs, and lights the links in use. See [Try the simulator](#try-the-simulator).
 - **KingSong's app:** its error texts, its Bluetooth messages and what it sends to KingSong: [app.md](docs/app.md).
 - **Updates and rebuilding:** how updates reach each part and what is checked ([updates.md](docs/updates.md)), and source
   that builds to KingSong's exact files ([rebuilding.md](docs/rebuilding.md)).
@@ -131,6 +132,7 @@ firmware the page asks for a decrypted controller file. Details and limits: [sim
 | **KingSong's app:** error texts, Bluetooth messages, what it sends to KingSong | [app.md](docs/app.md) |
 | Rebuilding the firmware from source | [rebuilding.md](docs/rebuilding.md) |
 | Simulator: KingSong's controller program riding a simulated wheel, with a 3D view | [simulator.md](docs/simulator.md) |
+| Running the display's own program in the simulator, on a second simulated chip (built); the battery's (plan, not built) | [simulator.md](docs/simulator.md#the-display-on-its-own-chip), [real-parts-plan.md](docs/real-parts-plan.md) |
 | A simulated wheel that a phone app can connect to over Bluetooth: the study, the helper, and what KingSong's iPhone app wrote to it | [bluetooth-feasibility.md](docs/bluetooth-feasibility.md) |
 | **Tools,** and where the files came from | [tools.md](docs/tools.md) |
 | **Sources and credits** | [sources.md](docs/sources.md) |

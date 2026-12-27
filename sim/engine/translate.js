@@ -278,7 +278,7 @@ function misc16(at, hw) {
     case 6:                                           // interrupt masks
       if ((hw & 0xFFE8) !== 0xB660 || !at.set) return null
       return { text: `${hw & 2 ? `c.primask = ${hw >> 4 & 1}; ` : ''}${hw & 1 ? `c.faultmask = ${hw >> 4 & 1}; ` : ''}${masks(at)}` }
-    case 15: return hw & 15 ? null : { text: '' }     // a hint, such as "nothing" or "wait for interrupt"
+    case 15: return hw & 15 || hw === 0xBF30 ? null : { text: '' }     // a hint, such as "nothing"; "wait for interrupt" is left to step()
   }
   return null
 }

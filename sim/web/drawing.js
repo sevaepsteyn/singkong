@@ -1,0 +1,109 @@
+// Puts the Architecture panel's drawing on the page: the boxes and lines of architecture.js as SVG, lit from an Activity,
+// with the words for the part or line that is pointed at. The page calls light() for each picture while the panel is
+// open; an element is written only when its light has changed by a step, so a quiet drawing costs nothing.
+import { KINDS, PARTS, LINKS, VIEWS, shows, route, trace, facts } from './architecture.js'
+
+const SVG = 'http://www.w3.org/2000/svg'
+const STEPS = 10                                     // a light has this many steps between dark and full
+const CORNER = { kingsong: 9, model: 9, input: 24, absent: 9 }       // an input's box is rounded like a pill
+const HELP = 'Point at a part or a line, or click one to keep it. A line lights when something passes along it in the running simulator, a box when that part is at work; both fade in under a second.'
+
+// A new SVG element with these attributes, inside a parent
+function make(parent, name, attributes = {}, text) {
+  const element = document.createElementNS(SVG, name)
+  for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value)
+  if (text !== undefined) element.textContent = text
+  return parent.appendChild(element)
+}
+
+export class Drawing {
+  #lights = []                   // { glow: the element to light, names: its signals, step: the last step written }
+  #lines = new Map()             // part id -> the text elements of its name
+  #groups = new Map()            // id -> the group of a part or a link
+  #details = new Map()           // id -> one more sentence for its words, set by the page
+  #pointed = null; #chosen = null
+  #svg; #variant = null
+  #said = ''
+  #title; #kind; #about; #facts
+
+  // svg: the element to draw in. words: the element for the words under it. legend: the element for the list of kinds
+  constructor(svg, words, legend) {
+    this.#svg = svg
+    for (const link of LINKS) {
+      const group = make(svg, 'g', { class: 'link' }), path = trace(route(link))
+      make(group, 'path', { class: 'wire', d: path })
+      const glow = make(group, 'path', { class: 'glow', d: path })
+      make(group, 'path', { class: 'hit', d: path })
+      if (link.label) { const [x, y, text, at] = link.label; make(group, 'text', { class: 'tag', x, y, 'text-anchor': at }, text) }
+      this.#listen(group, link); this.#lights.push({ glow, names: link.signals ?? [], step: 0 })
+    }
+    for (const part of PARTS) {
+      const [x, y, width, height] = part.box, frame = Boolean(part.frame)
+      const group = make(svg, 'g', { class: `part ${part.kind}${frame ? ' frame' : ''}` }), rx = frame ? 16 : CORNER[part.kind]
+      if (frame) svg.prepend(group)                                  // the chip's frame lies under everything in it
+      make(group, 'rect', { class: 'box', x, y, width, height, rx })
+      const glow = frame ? null : make(group, 'rect', { class: 'glow', x, y, width, height, rx })
+      // the name: its lines in the middle of the box, or for the chip's frame at the place given
+      const [left, top] = part.label ?? [x + width / 2, y + height / 2 - (part.name.length - 1) * 6.5 + 4]
+      this.#lines.set(part.id, part.name.map((line, k) => make(group, 'text', { x: left, y: top + k * 13, 'text-anchor': part.label ? 'start' : 'middle', class: k ? 'second' : '' }, line)))
+      this.#listen(group, part)
+      if (glow) this.#lights.push({ glow, names: part.signals ?? [], step: 0 })
+    }
+    for (const [kind, text] of Object.entries(KINDS)) { const item = legend.appendChild(document.createElement('span')); item.className = `key ${kind}`; item.textContent = text }
+    const lit = legend.appendChild(document.createElement('span')); lit.className = 'key lit'; lit.textContent = 'Lit: active now'
+    this.#title = words.appendChild(document.createElement('b')); this.#kind = words.appendChild(document.createElement('span'))
+    this.#about = words.appendChild(document.createElement('p')); this.#facts = words.appendChild(document.createElement('p'))
+    this.#kind.className = 'kind'; this.#facts.className = 'facts'
+    svg.addEventListener('click', event => { if (!event.target.closest('.part, .link')) this.#choose(null) })
+    this.show('model')
+  }
+
+  // Draw the display as a ride has it: 'model' for our model, 'real' for KingSong's program on its own chip. The parts
+  // and links of the other way are taken out of the picture, and the picture takes the room its parts need
+  show(variant) {
+    if (variant === this.#variant) return
+    this.#variant = variant
+    this.#svg.setAttribute('viewBox', VIEWS[variant].join(' '))
+    for (const item of [...PARTS, ...LINKS]) this.#groups.get(item.id).style.display = shows(item, variant) ? '' : 'none'
+    if (this.#chosen && !shows(this.#chosen, variant)) this.#choose(null)
+    this.#pointed = null
+  }
+
+  // Pointing at a part or a link shows its words; a click keeps them, and a second click lets go
+  #listen(group, item) {
+    this.#groups.set(item.id, group)
+    group.addEventListener('pointerenter', () => { this.#pointed = item })
+    group.addEventListener('pointerleave', () => { if (this.#pointed === item) this.#pointed = null })
+    group.addEventListener('click', event => { event.stopPropagation(); this.#choose(this.#chosen === item ? null : item) })
+  }
+
+  #choose(item) {
+    if (this.#chosen) this.#groups.get(this.#chosen.id).classList.remove('chosen')
+    this.#chosen = item
+    if (item) this.#groups.get(item.id).classList.add('chosen')
+  }
+
+  // Change one line of a part's name: the controller program's version
+  name(id, line, text) { this.#lines.get(id)[line].textContent = text }
+
+  // One more sentence for a part's words, such as what a pack reports as; nothing takes it away again
+  detail(id, text) { if (text) this.#details.set(id, text); else this.#details.delete(id) }
+
+  // Light every part and link from the activity, at this time on the wall clock [s], and bring the words up to date
+  light(activity, now, riding) {
+    for (const light of this.#lights) {
+      const step = light.names.length ? Math.round(activity.glow(light.names, now) * STEPS) : 0
+      if (step !== light.step) { light.step = step; light.glow.style.opacity = step / STEPS }
+    }
+    const item = this.#pointed ?? this.#chosen
+    const lines = !item ? [] : !riding ? ['No ride is running.'] : facts(item, activity)
+    const said = `${item?.id} ${this.#details.get(item?.id)} ${lines.join('|')}`
+    if (said === this.#said) return
+    this.#said = said
+    this.#title.textContent = item ? item.title : 'How the simulator is put together'
+    this.#kind.textContent = item?.kind ? KINDS[item.kind] : item ? 'A link' : ''
+    this.#kind.className = `kind ${item?.kind ?? ''}`
+    this.#about.textContent = item ? [item.about, this.#details.get(item.id)].filter(Boolean).join(' ') : HELP
+    this.#facts.textContent = lines.join(' · ')
+  }
+}

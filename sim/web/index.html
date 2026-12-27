@@ -23,6 +23,7 @@
     <button class="pill" data-panel="speed">Performance</button>
     <button class="pill" data-panel="charts">Charts</button>
     <button class="pill" data-panel="alone">Wheel</button>
+    <button class="pill" data-panel="built">Architecture</button>
     <button class="pill" data-panel="about">About</button>
   </nav>
 </header>
@@ -33,12 +34,15 @@
     <label class="row">Controller <select id="version" class="pill small"></select></label>
     <label class="row">Battery <select id="pack-kind" class="pill small"><option value="model">Our model of 2.19</option><option value="real" disabled>KingSong's program (not built yet)</option></select></label>
     <label class="row sub">reports as <select id="pack" class="pill small"></select></label>
-    <label class="row">Display <select id="screen-kind" class="pill small"><option value="model">Our model of 1.13</option><option value="real" disabled>KingSong's program (not built yet)</option></select></label>
-    <label class="row sub">reports as <select id="screen" class="pill small"></select></label>
+    <label class="row">Display <select id="screen-kind" class="pill small"><option value="model">Our model of 1.13</option><option value="real" disabled>KingSong's program</option></select></label>
+    <label class="row sub" id="screen-row">reports as <select id="screen" class="pill small"></select></label>
+    <label class="row sub" id="screen-file-row" hidden>file <select id="screen-file" class="pill small"></select></label>
     <p><button class="pill small" id="ride">Start a new ride</button></p>
     <p class="quiet">The controller's program is KingSong's own and really runs. The battery and the display are our
     small models, made to answer as battery program 2.19 and display program 1.13 do; the version chosen is only what
-    they report to the controller. Running KingSong's battery and display programs themselves is not built yet.</p>
+    they report to the controller. For the display, "KingSong's program" runs the display's own program as well, on a
+    second simulated chip: it takes about twice the computer's time, and applies from the next new ride. Running
+    KingSong's battery program is not built yet.</p>
   </div>
   <p class="quiet" id="own">KingSong's programs are not part of this project: choose a decrypted controller file from your own
   copy (<code>firmware/controller/…-decrypted.bin</code>).</p>
@@ -82,9 +86,10 @@
 <section class="panel" id="shown" style="right:24px; top:420px; width:250px">
   <h2>Display <button class="close" aria-label="Close">×</button></h2>
   <canvas id="dots" width="352" height="352"></canvas>
-  <div class="strips"><span id="strip-left"></span><span id="strip-right"></span></div>
+  <div class="strips" id="strips-drawn"><span id="strip-left"></span><span id="strip-right"></span></div>
+  <canvas id="leds" width="320" height="32" hidden></canvas>
   <p id="shown-text" class="quiet"></p>
-  <p class="quiet">What the controller tells the display, drawn our way: not KingSong's font, effects or colours.</p>
+  <p class="quiet" id="shown-how">What the controller tells the display, drawn our way: not KingSong's font, effects or colours.</p>
 </section>
 
 <section class="panel" id="springs" style="right:300px; top:132px; width:300px" hidden>
@@ -118,6 +123,13 @@
   <h2>Charts <button class="close" aria-label="Close">×</button></h2>
   <p class="quiet">The last minute of the ride.</p>
   <canvas id="chart" width="700" height="420"></canvas>
+</section>
+
+<section class="panel" id="built" style="left:50%; top:84px; width:min(1000px, calc(100vw - 48px)); transform:translateX(-50%)" hidden>
+  <h2>Architecture <button class="close" aria-label="Close">×</button></h2>
+  <svg id="arch" role="img" aria-label="The parts of the simulator and the links between them"></svg>
+  <div id="arch-legend" class="quiet"></div>
+  <div id="arch-words"></div>
 </section>
 
 <section class="panel" id="about" style="left:50%; top:120px; width:440px; transform:translateX(-50%)" hidden>

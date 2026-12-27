@@ -91,3 +91,17 @@ test('controller 2.55: a state after every branch for the first 2 million instru
     assert.ok(result.states > 300_000, JSON.stringify(result))
   } finally { rmSync(folder, { recursive: true }) }
 })
+
+const DISPLAY = join(ROOT, 'firmware/display/KS-S16DIS_v113_id41.bin')
+
+test('display 1.13: the first 50 million instructions after power-on match the reference, with messages, timers and transfers', { skip: !(existsSync(DISPLAY) && existsSync(PYTHON)) && 'needs the display file and .venv' }, () => {
+  // 1.56 s of the display's time, in the story of sim/display.py: start, live status, speed, alarm, light settings and a version query
+  const folder = mkdtempSync(join(tmpdir(), 'lockstep-'))
+  try {
+    execFileSync(PYTHON, ['-m', 'sim.trace', 'display', '1.13', '50000000', join(folder, 'display.jsonl'), '1000'], { cwd: ROOT })
+    const result = replay(readFileSync(DISPLAY), 0x8004000, read(join(folder, 'display.jsonl')))
+    assert.equal(result.steps, 50_000_000)
+    assert.ok(result.states >= 49_000 && result.interrupts > 10_000 && result.uses > 100_000, JSON.stringify(result))
+  } finally { rmSync(folder, { recursive: true, force: true }) }
+})
+
