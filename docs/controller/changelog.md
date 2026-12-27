@@ -23,7 +23,10 @@ tested on a wheel. "Likely" marks inference.
 - **No note mentions that tilt-back starts 4 km/h late.** No version changes that: see [controller/tilt-back.md](tilt-back.md).
 
 ## Version by version
-KingSong's notes are translated from Chinese where needed. The originals are in `firmware/controller/release-notes.json`.
+KingSong's notes are translated from Chinese where needed; the translation is this project's own. The originals are in
+`firmware/controller/release-notes.json`, and the full translations in [release-notes-en.json](release-notes-en.json),
+which the page's Changelog panel shows beside KingSong's words. No English notes from KingSong were found: its server
+gave Chinese for 18 of the 21 notes when `tools/fetch_release_notes.py` asked for English (`lang=en`). Other places were not searched.
 Upload dates are in [controller/versions.md](versions.md#all-versions-in-upload-order).
 
 | Version | KingSong says | The code shows | Match |
@@ -42,10 +45,10 @@ Upload dates are in [controller/versions.md](versions.md#all-versions-in-upload-
 | 2.48 (`KS-S16Pdb`) | Zero reading at power-on delayed | Start-up now waits about 2 seconds | Yes |
 | 2.48 (`KS-S16PB`) | Large-packet battery update test | Larger messages to the battery | Yes |
 | 2.49 | App settings no longer beep | Beeps in the app command code cut from 32 to 1. Built on 2.48 `KS-S16Pdb`: the larger battery messages of the other 2.48 are gone | Yes |
-| 2.50 | Charging alarm information adjusted | More warning fields read from the battery; the condition for showing them changed. A pack's "cell voltage too high" flag brings a warning up to 2.49 and none from 2.50 on | Likely; the flag was run on the [simulator](../simulator.md#battery-packs-and-display), all 20 versions |
+| 2.50 | Charging alarm information adjusted | More warning fields read from the battery; the condition for showing them changed. A pack's "cell voltage too high" flag brings a warning (error 26) up to 2.49 and none from 2.50 on; charging goes on in 2.50 to 2.52 ([Charging](reference.md#charging)) | Likely; the flag was run on the [simulator](../simulator.md#battery-packs-and-display), all 20 versions |
 | 2.51 | "findmy" | Find My messages to the display added. *Not in the notes:* the fault tilt-back change above | Yes, incomplete |
 | 2.52 | "speed unlimit odc 5km" | The new-wheel cap of 40 km/h on settings lasts 5 km instead of 2 (likely unit). Nothing else changed | Yes |
-| 2.53 | Compatible with a new battery | A new battery message type and extra fields. No ride-control change found | Yes |
+| 2.53 | Compatible with a new battery | A new battery message type and extra fields. No ride-control change found. **Charging changed, not in the notes** (run on the simulator, all 20 versions): the battery level told to the display is the packs' own and no longer worked out from the voltage, and a pack's "cell voltage too high" flag stops the charge current after about 5.5 s, with no error shown | Yes, as far as it goes |
 | 2.54 | Five items and a warning | See [2.54](#254) | All, incomplete |
 | 2.55 | "25km/h limit, shake with lower voltage warn" | See [2.55](#255) | Yes, incomplete |
 

@@ -1,6 +1,8 @@
 """Reference trace: run a program in the boot probe and write down what the processor did, for the JavaScript core to repeat.
 
 Usage: .venv/bin/python -m sim.trace <version> <steps> <output file> [instructions between states, default 1000]
+       .venv/bin/python -m sim.trace display <version> <steps> <output file> [instructions between states]     a display file, with the story of sim/display.py
+       .venv/bin/python -m sim.trace battery <version> <steps> <output file> [instructions between states]     a battery program, which is asked one question on the way
        .venv/bin/python -m sim.trace all <steps> <output folder> [instructions between states]     one file for each controller file
 One JSON list on each line:
   ["c", steps, [r0 .. r12, sp, lr, pc, flags]]   the processor's state before instruction number `steps`
@@ -8,11 +10,12 @@ One JSON list on each line:
   ["w", address, size, value]                    the program wrote a register
   ["x", steps, number]                           the probe started this interrupt before instruction number `steps`
   ["m", address, hex bytes]                      an effect changed memory behind the program's back (a flash erase)
+  ["m", address, hex bytes, steps]               the same, but not at a register use: before instruction number `steps` (a message arriving)
   ["end", steps, why]
 The JavaScript core is given the same program, gets its register values and interrupts from this list, and must produce the same
 states and the same register writes: sim/engine/lockstep.js.
 """
-import json, multiprocessing, pathlib, sys
+import heapq, json, multiprocessing, pathlib, sys
 from unicorn.arm_const import *
 from sim.probe import Probe, SVC, controller_image, R
 
@@ -59,7 +62,66 @@ def record(image, steps, every, out):
     return f'{pathlib.Path(out).name}: {len(t.events):,} entries, stopped: {r.why} after {r.steps:,} instructions'
 
 
+# The same for a display file: the display's probe, with its timers, transfers and made-up messages, kept as a recording
+def record_display(version, steps, every, out):
+    from sim.display import DisplayProbe, display_image
+
+    class DisplayTracer(Tracer, DisplayProbe):
+        def __init__(self, image):
+            self.events, self.every, self.due, self.between = [], every, 0, False
+            DisplayProbe.__init__(self, image)
+
+        # Memory changed from outside. Inside a block it follows a register write and needs no count; between blocks it does
+        def fill(self, address, data):
+            DisplayProbe.fill(self, address, data)
+            self.events.append(['m', address, bytes(data).hex()] + ([self.steps] if self.between else []))
+
+        def block(self, u, address, size, _):
+            self.between = True
+            while self.waiting and self.waiting[0][0] <= self.cycles(): heapq.heappop(self.waiting)[2]()
+            self.between = False
+            super().block(u, address, size, _)
+
+    t = DisplayTracer(display_image(version)); r = t.run(steps)
+    with open(out, 'w') as f:
+        for e in t.events: f.write(json.dumps(e, separators=(',', ':')) + '\n')
+    return f'{pathlib.Path(out).name}: {len(t.events):,} entries, stopped: {r.why} after {r.steps:,} instructions'
+
+
+# The same for a battery program: the battery's probe, given the controller's request for the measurements after three quarters of the run.
+# What lies in flash below the program (the bootloader's bytes) is not in the recording
+def record_battery(version, steps, every, out):
+    from sim.battery import BatteryProbe, BASE, files
+    from sim.pack_frames import request
+
+    class BatteryTracer(Tracer, BatteryProbe):
+        def __init__(self, image, below):
+            self.events, self.every, self.due, self.between = [], every, 0, False
+            BatteryProbe.__init__(self, image, BASE, below=below); self.events.clear()
+
+        # As for the display: memory changed between two blocks carries the count of instructions
+        def fill(self, address, data):
+            BatteryProbe.fill(self, address, data)
+            self.events.append(['m', address, bytes(data).hex()] + ([self.steps] if self.between else []))
+
+        def block(self, u, address, size, _):
+            self.between = True
+            while self.waiting and self.waiting[0][0] <= self.cycles(): heapq.heappop(self.waiting)[2]()
+            self.between = False
+            super().block(u, address, size, _)
+
+    found = files(); t = BatteryTracer(found[version].read_bytes(), found['boot'].read_bytes())
+    r = Probe.run(t, steps * 3 // 4); t.receive(1, request(0x42)); r = t.run(steps - r.steps)
+    with open(out, 'w') as f:
+        for e in t.events: f.write(json.dumps(e, separators=(',', ':')) + '\n')
+    return f'{pathlib.Path(out).name}: {len(t.events):,} entries, stopped: {r.why} after {r.steps:,} instructions, {len(t.sent[1])} bytes sent'
+
+
 if __name__ == '__main__':
+    if sys.argv[1] == 'battery':
+        print(record_battery(sys.argv[2], int(sys.argv[3]), int((sys.argv[5:] + [1000])[0]), sys.argv[4])); sys.exit()
+    if sys.argv[1] == 'display':
+        print(record_display(sys.argv[2], int(sys.argv[3]), int((sys.argv[5:] + [1000])[0]), sys.argv[4])); sys.exit()
     version, steps, out, every = sys.argv[1], int(sys.argv[2]), pathlib.Path(sys.argv[3]), int((sys.argv[4:] + [1000])[0])
     if version == 'all':
         files = sorted((R / 'firmware/controller').glob('*-decrypted.bin'))

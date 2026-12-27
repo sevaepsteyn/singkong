@@ -13,10 +13,10 @@ KS-S16Pdb_v248-decrypted.bin,93312,cccc,KS-S16Pdb_v248.bin,dddd,not filled in
 
 test('the manifest gives the files newest first, each with its version and list name', () => {
   assert.deepEqual(listed(MANIFEST), [
-    { file: 'KS-S16Pt_v255-decrypted.bin', label: '2.55 (KS-S16Pt)' },
-    { file: 'KS-S16PB_v248-decrypted.bin', label: '2.48 (KS-S16PB)' },
-    { file: 'KS-S16Pdb_v248-decrypted.bin', label: '2.48 (KS-S16Pdb)' },
-    { file: 'KS-S16P_v237-decrypted.bin', label: '2.37 (KS-S16P)' },
+    { file: 'KS-S16Pt_v255-decrypted.bin', label: '2.55 (KS-S16Pt)', name: 'KS-S16Pt' },
+    { file: 'KS-S16PB_v248-decrypted.bin', label: '2.48 (KS-S16PB)', name: 'KS-S16PB' },
+    { file: 'KS-S16Pdb_v248-decrypted.bin', label: '2.48 (KS-S16Pdb)', name: 'KS-S16Pdb' },
+    { file: 'KS-S16P_v237-decrypted.bin', label: '2.37 (KS-S16P)', name: 'KS-S16P' },
   ])
 })
 
@@ -34,6 +34,6 @@ bms,KSS16+B_Temp1_2,318,1041,KS-S16PRO,3062,2026-11-09 13:45:51,Temp1_2,KSS16+B_
     { name: 'KSS16+A', version: [2, 19], compiled: '3062', label: '2.19 (KSS16+A)' },
     { name: 'KSS16+B_Temp1_2', version: [3, 18], compiled: '3062', label: '3.18 (KSS16+B_Temp1_2)' },
   ])
-  assert.deepEqual(released('kind,name,version,id,model,compiled\ndisplay,KS-S16DIS,113,41,KS-S16PRO,,2025-08-19\n'), [{ name: 'KS-S16DIS', version: [1, 13], compiled: '', label: '1.13 (KS-S16DIS)' }])
+  assert.deepEqual(released('kind,name,version,id,model,compiled\ndisplay,KS-S16DIS,113,41,KS-S16PRO,,2025-08-19\n'), [{ name: 'KS-S16DIS', version: [1, 13], compiled: '', label: '1.13 (KS-S16DIS)', name: 'KS-S16DIS' }])
   assert.deepEqual(released(''), [])
 })

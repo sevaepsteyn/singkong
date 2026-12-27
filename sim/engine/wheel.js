@@ -20,6 +20,12 @@
 // (`balancing = false`) everything falls over as one stiff piece about the point where the tyre touches the ground.
 // Turning does not change the forwards-and-backwards equations here.
 //
+// With nobody on it and no motor (`loose`), the shell tips back until its rear rests on the road: its stand. `parked` is
+// that rest, not a fall; `raise()` brings the wheel upright again by hand. That the wheel leans back about 45 degrees on
+// its shell is the owner's description of a real S16 Pro, not measured. How it gets there is made up: the shell's weight
+// is taken to sit `rear` behind the upright line while it is loose, so that it goes back and not forward, and it stops
+// dead where it lands, without a bounce.
+//
 // Fits Drive as its load: `speed` is what the motor turns at, `step(dt, torque)` moves it on, `sensor()` is what the
 // motion sensor shows.
 
@@ -35,6 +41,9 @@ export class Wheel {
   lean = 0                       // radians: how far the weight is ahead of the shell's upright line
   acceleration = 0               // metres a second squared, in the last step
   held = false                   // a hand holds the wheel still and at its angle
+  raising = 0                    // radians a second: how fast that hand is bringing it upright, 0 when it only holds
+  loose = false                  // nobody is on it and the motor does not drive: it tips back onto its stand
+  parked = false                 // it rests on its stand
   fallen = false                 // it went over as far as the ground allows, forwards, backwards or sideways
   roll = 0                       // radians: lean to the rider's right
   rollRate = 0                   // radians a second
@@ -49,9 +58,13 @@ export class Wheel {
   // radius [m]; wheelMass [kg], wheelInertia [kg m^2] of what turns; bodyMass [kg], height [m] of its centre of mass
   // above the axle, bodyInertia [kg m^2] about that centre; drag [kg/m]: half the air's density x drag coefficient x
   // frontal area; rolling: the tyre's rolling resistance as a part of the weight; ground [rad]: the pitch at which it lies
-  // down; side [rad]: the lean to the side at which it lies down
-  constructor({ radius, wheelMass, wheelInertia, bodyMass, height, bodyInertia, drag = 0, rolling = 0, ground = Math.PI / 2, side = 1.4, gravity = 9.81 }) {
-    Object.assign(this, { radius, drag, rolling, ground, side, gravity })
+  // down; side [rad]: the lean to the side at which it lies down; stand [rad]: how far back it rests on its stand;
+  // rear [rad]: how far behind the upright line the weight of a loose wheel sits
+  constructor(shape) { this.carry(shape) }
+
+  // Take on the weights of this shape, as when a rider steps on or off. Where the wheel is and how it moves stay
+  carry({ radius, wheelMass, wheelInertia, bodyMass, height, bodyInertia, drag = 0, rolling = 0, ground = Math.PI / 2, side = 1.4, gravity = 9.81, stand = Math.PI / 4, rear = Math.PI / 90 }) {
+    Object.assign(this, { radius, drag, rolling, ground, side, gravity, stand, rear })
     this.along = bodyMass + wheelMass + wheelInertia / radius ** 2
     this.about = bodyInertia + bodyMass * height ** 2
     this.arm = bodyMass * height
@@ -61,15 +74,18 @@ export class Wheel {
     this.topple = (bodyMass * up + wheelMass * radius) * gravity / (bodyInertia + bodyMass * up ** 2 + wheelMass * radius ** 2 + wheelInertia / 2)
   }
 
+  // Bring it upright by hand at this rate [rad/s], and hold it there: from its stand, or from any tilt
+  raise(rate = Math.PI / 4) { this.held = true; this.parked = false; this.raising = rate }
+
   // What the motor turns at [rad/s]: the wheel's turning as seen from the shell
-  get speed() { return this.held || this.fallen ? 0 : this.velocity / this.radius - this.rate }
+  get speed() { return this.held || this.fallen || this.parked ? 0 : this.velocity / this.radius - this.rate }
 
   // The force that holds it back at this speed [N], against the direction of travel
   #resistance(velocity) { return this.drag * velocity * Math.abs(velocity) + this.rolling * this.weight * Math.tanh(velocity / 0.01) }
 
   // The two accelerations [x'', p''] in this state with this motor torque
   #accelerations(velocity, pitch, rate, torque) {
-    const a = pitch + this.lean, c = this.arm * Math.cos(a)
+    const a = pitch + (this.loose ? -this.rear : this.lean), c = this.arm * Math.cos(a)
     const push = torque / this.radius - this.#resistance(velocity) + this.arm * Math.sin(a) * rate * rate
     const turn = this.arm * this.gravity * Math.sin(a) - torque
     const d = this.along * this.about - c * c
@@ -78,7 +94,11 @@ export class Wheel {
 
   // Move on by dt seconds with this motor torque [N m]. Fourth-order Runge-Kutta
   step(dt, torque) {
-    if (this.held || this.fallen) { this.velocity = 0; this.rate = 0; this.acceleration = 0; this.rollRate = 0; this.yawRate = 0; return }
+    if (this.held || this.fallen || this.parked) {
+      this.velocity = 0; this.rate = 0; this.acceleration = 0; this.rollRate = 0; this.yawRate = 0
+      if (this.held && this.raising) this.#raised(dt)
+      return
+    }
     const f = (v, p, w) => { const [dv, dw] = this.#accelerations(v, p, w, torque); return [v, dv, w, dw] }
     const { position: x, velocity: v, pitch: p, rate: w } = this
     const k1 = f(v, p, w)
@@ -89,9 +109,16 @@ export class Wheel {
     this.position = x + sum(0); this.velocity = v + sum(1); this.pitch = p + sum(2); this.rate = w + sum(3)
     this.acceleration = this.#accelerations(this.velocity, this.pitch, this.rate, torque)[0]
     this.#sideways(dt, this.position - x)
-    if (Math.abs(this.pitch) >= this.ground) { this.fallen = true; this.pitch = Math.sign(this.pitch) * this.ground }
+    if (this.loose && this.pitch <= -this.stand) { this.parked = true; this.pitch = -this.stand }
+    else if (Math.abs(this.pitch) >= this.ground) { this.fallen = true; this.pitch = Math.sign(this.pitch) * this.ground }
     if (Math.abs(this.roll) >= this.side) { this.fallen = true; this.roll = Math.sign(this.roll) * this.side }
-    if (this.fallen) { this.velocity = 0; this.rate = 0; this.acceleration = 0; this.rollRate = 0; this.yawRate = 0 }
+    if (this.fallen || this.parked) { this.velocity = 0; this.rate = 0; this.acceleration = 0; this.rollRate = 0; this.yawRate = 0 }
+  }
+
+  // The hand's part of a step: turned towards upright, and only held once it is there
+  #raised(dt) {
+    const way = -Math.sign(this.pitch), by = this.raising * dt
+    if (Math.abs(this.pitch) <= by) { this.pitch = 0; this.raising = 0 } else { this.pitch += way * by; this.rate = way * this.raising }
   }
 
   // The lean to the side, the turn it gives and the place on the ground, moved on by dt. moved: metres ridden in this step
@@ -127,7 +154,10 @@ export class Wheel {
   }
 }
 
-// An S16 Pro with a rider, for rides. Only the radius is from KingSong's program (motor.js). The rest is made up to be
-// plausible: a rider of 80 kg on a wheel of about 30 kg, of which 8 kg turn; the centre of the tilting weight 0.75 m above
-// the axle; a standing person's drag; a soft tyre's rolling resistance; the pedal touches the road at about 45 degrees
+// An S16 Pro with a rider, for the test rides. Only the radius is from KingSong's program (motor.js). The rest is made up
+// to be plausible: a rider of 80 kg on a wheel of about 30 kg, of which 8 kg turn; the centre of the tilting weight 0.75 m
+// above the axle; a standing person's drag; a soft tyre's rolling resistance; the pedal touches the road at about 45 degrees.
+// Not the page's riders (rider.js), and on purpose: with the default rider's 35 kg m^2 here in place of 12, the versions up
+// to 2.53 swing their pedals by several degrees from about 18 km/h on, and the rides behind the findings move. See
+// "Wheel and rider" in docs/simulator.md before changing these
 export const RIDDEN = { radius: S16.radius, wheelMass: 8, wheelInertia: 0.2, bodyMass: 102, height: 0.75, bodyInertia: 12, drag: 0.4, rolling: 0.01, ground: Math.PI / 4 }

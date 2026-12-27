@@ -3,6 +3,8 @@
 Run: .venv/bin/python -m unittest discover -s sim/tests -t .
 """
 import unittest
+from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_MODE_MCLASS
+from unicorn.arm_const import UC_ARM_REG_R0
 from sim.fuzz import Reference, cases, CODE, POINTER
 
 FLAGS = dict(n=1 << 31, z=1 << 30, c=1 << 29, v=1 << 28)
@@ -55,6 +57,25 @@ class TestFuzz(unittest.TestCase):
         self.assertGreater(len(set(names)), 60)
         self.assertTrue(any(len(c[1]) == 4 for c in a) and any(len(c[1]) == 8 for c in a) and any(c[2] == 2 for c in a))
         for c in a: self.assertEqual((len(c[3]), len(c[4])), (16, 17))
+
+    def test_unicorns_cortex_m0_does_not_refuse_what_a_cortex_m0_must(self):
+        """Why the refusals come from ARM's list and not from Unicorn: its Cortex-M0 divides and loads from an odd address."""
+        from unicorn.arm_const import UC_CPU_ARM_CORTEX_M0
+        for code, registers, expected in (('b1fbf2f0', [0, 30, 3], 10), ('0868', [0, POINTER + 1], None)):
+            u = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS); u.ctl_set_cpu_model(UC_CPU_ARM_CORTEX_M0)
+            u.mem_map(0x8000000, 0x2000); u.mem_map(0x20000000, 0x4000); u.mem_write(CODE, bytes.fromhex(code))
+            for n, v in enumerate(registers): u.reg_write(UC_ARM_REG_R0 + n, v)
+            u.emu_start(CODE | 1, CODE + len(code) // 2)
+            if expected is not None: self.assertEqual(u.reg_read(UC_ARM_REG_R0), expected)
+
+    def test_cases_for_the_small_processor(self):
+        """Short instructions and the call have a result; long ones, compare-and-branch and unaligned addresses are refused."""
+        found = cases(3, 7, 40_000, small=True); names = {}
+        for c in found: names.setdefault(c[0].split()[0], set()).add('refused' if c[4] is None else 'runs')
+        self.assertEqual(names['adds'], {'runs'}); self.assertEqual(names['bl'], {'runs'}); self.assertEqual(names['muls'], {'runs'})
+        for name in ('cbz', 'movw', 'udiv', 'adds.w', 'ldr.w', 'tbb', 'clz'): self.assertEqual(names[name], {'refused'}, name)
+        self.assertEqual(names['ldrh'], {'refused', 'runs'}); self.assertEqual(names['ldrb'], {'runs'})
+        self.assertFalse(any(c[0].startswith('it') for c in found))
 
 
 if __name__ == '__main__':

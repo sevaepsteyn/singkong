@@ -16,9 +16,13 @@ emulator and in the simulator, public datasheets and one repair video. "Likely" 
   KingSong's own release notes.
 - **A simulator:** KingSong's controller program runs instruction by instruction on a model of its chip, with a motor,
   a battery, a wheel and a rider. All 20 versions start and ride in it. The motor, the rider and the tyre are made up, so
-  it shows what the program does, not what a real wheel does. See [simulator.md](docs/simulator.md).
+  it shows what the program does, not what a real wheel does. Parked, it can be charged with one or two stock chargers or a fast one. See [simulator.md](docs/simulator.md).
 - **A 3D view in the browser:** ride any controller version with the arrow keys and watch the display, the light strips,
-  the headlight and the readings. See [Try the simulator](#try-the-simulator).
+  the headlight and the readings. The wheel is our own drawing made to look like the S16 Pro, and the rider can be
+  chosen. An Architecture panel shows which parts are KingSong's program, which are our models and which are made-up
+  inputs, and lights the links in use. With KingSong's display program chosen there, its music mode can be given a test
+  tone or this computer's microphone, which is asked for only when you choose it. An App settings panel changes the
+  wheel's settings with the commands of KingSong's app. See [Try the simulator](#try-the-simulator).
 - **KingSong's app:** its error texts, its Bluetooth messages and what it sends to KingSong: [app.md](docs/app.md).
 - **Updates and rebuilding:** how updates reach each part and what is checked ([updates.md](docs/updates.md)), and source
   that builds to KingSong's exact files ([rebuilding.md](docs/rebuilding.md)).
@@ -55,6 +59,11 @@ This list covers problems found so far. Other builds have not been shown to be s
 - KingSong's release notes are mostly accurate but leave out changes that affect riding, such as later tilt-back in 2.46 and 2.54.
 
 - Low battery voltage, too much discharge current or a battery chip cut-off gives a tilt-back below 20 km/h. A hot battery only gives a warning.
+- Charging, as the controller's program does it (read and run in the simulator, not tested on a wheel): it stops the charge current above
+  12 A, above 86 V, at your charge limit and when a battery reports that it is too hot to charge. For a battery's "too cold", "too much
+  charge current" and "pack voltage high" it only shows error 26 and the current flows on (run in four versions); there the battery's
+  own switch has to act. A wheel that balances goes on
+  balancing when a charger is plugged in. See [controller/reference.md](docs/controller/reference.md#charging).
 - A phone cannot send the battery's power-off command through controller 2.55. It can restart a battery into update mode while the wheel is
   stopped, using a fixed, public code. See [controller/reference.md](docs/controller/reference.md#commands-passed-on-to-the-battery).
 
@@ -98,13 +107,14 @@ The documentation and the decompiled code of the battery and display can be read
 ## Try the simulator
 After the commands above, in the top folder:
 
-    python3 -m http.server 8000 --bind 127.0.0.1
-    # then open http://localhost:8000/sim/web/
+    python3 tools/serve.py
+    # then open http://localhost:8000/
 
-The page starts a ride with the newest controller program it finds. Lean with the arrow keys; hold `P` for the power
-button. Panels show the display, the suspension, the time of day and how fast the ride runs. Keep `--bind 127.0.0.1`:
-the server gives out the whole folder, KingSong's files included. Without the firmware the page plays three recorded
-rides. Details and limits: [simulator.md](docs/simulator.md#recordings-and-the-3d-view).
+The page starts with the newest controller program that it finds, 2.55. It is on a side list that is likely for tests
+(a guess); 2.54 is the newest on KingSong's main list. A Changelog panel shows KingSong's notes and, apart from them, what the code shows. The wheel starts parked on its
+stand and switched off: hold `P` for two seconds to switch it on, then press `Space` to stand it up. Lean with the arrow keys; hold `L` at a standstill to park it again. Panels show the display, the suspension, a choice of rider, the wheel alone, the time of day and how fast the
+ride runs. `tools/serve.py` listens on this computer only (127.0.0.1); keep it so: the server gives out the whole folder, KingSong's files included. Without the
+firmware the page asks for a decrypted controller file. Details and limits: [simulator.md](docs/simulator.md#recordings-and-the-3d-view).
 
 ## Documentation
 | Subject | Read |
@@ -130,6 +140,9 @@ rides. Details and limits: [simulator.md](docs/simulator.md#recordings-and-the-3
 | **KingSong's app:** error texts, Bluetooth messages, what it sends to KingSong | [app.md](docs/app.md) |
 | Rebuilding the firmware from source | [rebuilding.md](docs/rebuilding.md) |
 | Simulator: KingSong's controller program riding a simulated wheel, with a 3D view | [simulator.md](docs/simulator.md) |
+| The suspension: what KingSong publishes about it, what the simulator makes of that, and the plan for more | [suspension-plan.md](docs/suspension-plan.md) |
+| Running the display's own program in the simulator, on a second simulated chip (built); the battery's (it starts and answers in the boot probe; not in the simulator yet) | [simulator.md](docs/simulator.md#the-display-on-its-own-chip), [real-parts-plan.md](docs/real-parts-plan.md) |
+| A simulated wheel that a phone app can connect to over Bluetooth: the study, the helper, and what KingSong's iPhone app wrote to it | [bluetooth-feasibility.md](docs/bluetooth-feasibility.md) |
 | **Tools,** and where the files came from | [tools.md](docs/tools.md) |
 | **Sources and credits** | [sources.md](docs/sources.md) |
 

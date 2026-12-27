@@ -21,6 +21,21 @@ test('with two healthy packs answering, every version stands ready with no warni
   }
 })
 
+test('both battery lines start at 9,600 baud and change to 115,200 before the first request, in every version', { skip }, async () => {
+  // by hand, at 72 MHz with the lines' bus at half of that: 9,600 baud is 3,750 bus cycles a bit. 115,200 is 312.5, and the
+  // whole number below it, 312, gives 115,385. A byte is ten bits
+  const SLOW = 10 * 3750 * 2, FAST = 10 * 312 * 2, request = [...'~25014642E00201FD30\r'].map(c => c.charCodeAt(0))
+  const gaps = sent => sent.slice(1).map((s, k) => s[0] - sent[k][0])
+  for (const r of await each(JOBS, 'lineSpeeds')) for (const [name, { sent, speeds }] of Object.entries(r.lines)) {
+    const where = [r.version, name]
+    assert.deepEqual([...where, speeds.map(s => s[1])], [...where, [SLOW, FAST]])
+    assert.ok(speeds[0][0] > 0.3 && speeds[0][0] < 0.45 && speeds[1][0] > 0.55 && speeds[1][0] < 0.7, `${where}: ${text(speeds)}`)
+    assert.deepEqual([...where, gaps(sent.slice(0, 60))], [...where, Array(59).fill(SLOW)])
+    assert.deepEqual([...where, sent.slice(60, 60 + request.length).map(s => s[1])], [...where, request])
+    assert.deepEqual([...where, gaps(sent.slice(60, 60 + request.length))], [...where, Array(request.length - 1).fill(FAST)])
+  }
+})
+
 test('when the pack on line 4 reports its voltage low, every version warns and goes to forced tilt-back', { skip }, async () => {
   for (const r of await run()) {
     const low = r.faults[0]

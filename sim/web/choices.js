@@ -1,0 +1,55 @@
+// The choices that sit on the boxes of the Architecture drawing: which program the controller runs, what the display
+// is, what the battery packs report as; and two controls that work at once: the charger's plug and the battery model's level. A box of architecture.js names its choice (`choice`) and the line of its name
+// that shows it (`line`). The controls themselves are in index.html, in the Architecture panel: one
+// `<div class="choice" data-choice="…">` for each choice, shown when a box that carries it is clicked.
+//
+// To put one more control on a box: add it inside that box's div in index.html. For a new choice: give the box
+// `choice` and `line` in architecture.js, add a div with that name and a `<span id="note-…">` for its note, list it
+// here, and have the page say what is picked and what the ride has (app.js, showChoices).
+import { PARTS } from './architecture.js'
+
+// Each choice, with the ids of its controls in the page
+export const CHOICES = {
+  controller: { controls: ['version', 'firmware'] },
+  display: { controls: ['screen-kind', 'screen', 'screen-file'] },
+  pack: { controls: ['pack-kind', 'pack'] },
+  microphone: { controls: ['microphone'] },         // one element, filled by microphone.js; it takes effect at once, not at the next ride
+  charger: { controls: ['charger-kind', 'charger'] },   // works at once, in the ride that is running; the Charger panel has the same two
+  battery: { controls: ['level'] },               // the same
+  sound: { controls: ['sound-on', 'speaker'] },   // the same: the page's sound, and the speaker its beeps go to
+}
+
+// The boxes that carry a choice
+export const carriers = choice => PARTS.filter(part => part.choice === choice)
+
+const version = ([whole, hundredths]) => `${whole}.${String(hundredths).padStart(2, '0')}`
+
+// A choice in words: { short: for the box, long: for a sentence }, or null if nothing is chosen.
+// controller: { name }. display and pack: { kind: 'model', version: [whole, hundredths] or none } or { kind: 'real', file: its label }
+export function label(choice, pick) {
+  if (choice === 'controller') return pick.name ? { short: pick.name, long: pick.name } : null
+  if (pick.kind === 'real') return pick.file ? { short: pick.file, long: `KingSong's program ${pick.file}` } : null
+  return pick.version ? { short: `emulated, as ${version(pick.version)}`, long: `emulated, reporting as ${version(pick.version)}` } : { short: 'emulated', long: 'emulated' }
+}
+
+// The charger's plug in words, for its box. kind: the one of engine/charger.js's CHARGERS that is in
+export const plug = (plugged, kind) => { const words = plugged ? `${kind.short}: in` : 'not plugged in'; return { short: words, long: words } }
+
+// The page's sound in words, for the beeper's box: its beeps are played here, or only counted
+export const played = on => ({ short: on ? 'played here' : 'counted', long: on ? 'played here' : 'counted' })
+
+// What a choice's boxes show, and the note under the drawing. running: the label of what the ride has, or null with no
+// ride. picked: the label of what is chosen now, or null. text null: the box keeps its own words
+export function told(choice, { running, picked }) {
+  if (running && picked && picked.long !== running.long) return { text: running.short, note: `Chosen: ${picked.long}. It applies from the next new ride.` }
+  if (running) return { text: running.short, note: '' }
+  if (picked) return { text: picked.short, note: 'It applies when a ride starts.' }
+  if (choice === 'controller') return { text: 'no file yet: click here', note: 'No controller program was found here. Choose a controller file from your own copy.' }
+  return { text: null, note: '' }
+}
+
+// A text cut to what a box of this width has room for at the size names are drawn, with a mark if it was cut
+export function fit(text, width) {
+  const room = Math.floor((width - 6) / 5.9)
+  return text.length <= room ? text : `${text.slice(0, room - 1)}…`
+}
