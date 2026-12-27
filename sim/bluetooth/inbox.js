@@ -1,5 +1,5 @@
 // The one way into the simulated wheel's Bluetooth line (serial line 1 of the controller): a queue that puts whole
-// messages on the line, one after another. Everything that writes there shares it: the page's App settings panel and the
+// messages on the line, one after another. Everything that writes there shares it: the page's Wheel settings panel and the
 // bridge of the phone link. The controller takes a pause as the end of a message, so two messages without a pause between
 // are both lost, and bytes of two writers must never mix. Times are seconds of the wheel's time (board.time).
 

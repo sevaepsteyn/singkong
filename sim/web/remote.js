@@ -1,6 +1,7 @@
-// The state behind the App settings panel: what the wheel's memory holds, what was sent, and whether the program took it.
+// The state behind the Wheel settings panel: what the wheel's memory holds, what was sent, and whether the program took it.
 // No page and no worker here, so that it can be tested alone. Times are seconds of the wheel's time.
 import { setting, action, same } from './settings.js'
+import { FURTHEST } from './odometer.js'
 
 const WAIT = 1.5                                     // how long a change has to show in the wheel's memory
 
@@ -52,4 +53,22 @@ export function sentence({ riding, state, version, known }) {
   if (!state.powered) return `${off} These are the settings saved in its flash memory; they can be changed only while it is on.`
   return 'Read from the memory of the simulated chip.' + (known.lock ? ' The wheel is locked.' : '')
     + (known.password ? ' It has a connection password: until a phone has logged in, the program takes no changes.' : '')
+}
+
+const time = s => s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min`
+
+// The wheel's counters in words. distance: as store.js gives it, or null. Those of this power-on are there only while the wheel is on
+export function travelled(distance) {
+  if (!distance) return { total: '…', trip: '…', on: '…', top: '…', all: '…', caps: '' }
+  const { odometer, trip, on, all, top, caps } = distance, off = 'switched off', past = odometer > caps.over
+  const now = `the program takes alarms and tilt-back up to ${past ? caps.above : caps.below} km/h.`
+  return { total: `${(odometer / 1000).toFixed(odometer < 1e5 ? 2 : 1)} km`, trip: trip === undefined ? off : `${(trip / 1000).toFixed(2)} km`, on: on === undefined ? off : time(on),
+    top: top === undefined ? off : `${top.toFixed(1)} km/h`, all: time(all),
+    caps: past ? `Past ${caps.over / 1000} km ${now}` : `Up to ${caps.over / 1000} km ${now}${caps.above > caps.below ? ` Past that, up to ${caps.above}.` : ''}` }
+}
+
+// What was typed as an odometer in km, in whole metres; null if it is not a distance the page sets
+export function metres(typed) {
+  const m = typed.trim() === '' ? NaN : Math.round(Number(typed.replace(',', '.')) * 1000)
+  return m >= 0 && m <= FURTHEST ? m : null
 }

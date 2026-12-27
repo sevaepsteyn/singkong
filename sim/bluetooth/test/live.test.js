@@ -22,7 +22,7 @@ test('a phone on the pipe gets the model, the serial number and the status messa
   const sent = JSON.parse(readFileSync(log)).map(line => { assert.match(line, /^send ([0-9a-f]{2})+$/); return line.slice(5).match(/../g).map(h => parseInt(h, 16)) })
   const kind = n => sent.filter(m => m.length === 20 && m[16] === n)
   assert.equal(String.fromCharCode(...kind(0xBB)[0].slice(2, 14)), 'KS-S16P-0255')
-  assert.equal(String.fromCharCode(...kind(0xB3)[0].slice(2, 16), ...kind(0xB3)[0].slice(17)), 'KSSE61SIMULATED00')
+  assert.equal(String.fromCharCode(...kind(0xB3)[0].slice(2, 16), ...kind(0xB3)[0].slice(17)), 'KSSE63SIMULATED00')
   const speeds = kind(0xA9).map(m => (m[4] | m[5] << 8) / 100)
   assert.ok(speeds.length >= 6, `status messages for about six seconds: ${speeds.length}`)
   assert.ok(Math.max(...speeds) > 3, `the scripted rider gets the wheel moving: ${speeds}`)

@@ -237,7 +237,7 @@ The commands KingSong's app uses, and the messages the controller sends back, ar
 
 ### Settings from the app
 Controller 2.55, handler `08010350`. "Run" means run in the simulator, where all 26 settings of the page's
-[App settings panel](../simulator.md#the-app-settings-panel) were set, read back and found in memory (`sim/web/test/settings-program.test.js`).
+[Wheel settings panel](../simulator.md#the-wheel-settings-panel) were set, read back and found in memory (`sim/web/test/settings-program.test.js`).
 
 | Command | Setting | Kept at | Allowed |
 |---|---|---|---|

@@ -39,7 +39,7 @@ import { Player, needs, sentence as needed } from './music.js'
 import { Radio } from './radio.js'
 import { plain } from './image.js'
 import { Remote, sentence } from './remote.js'
-import { controls } from './remotepanel.js'
+import { controls, counters } from './remotepanel.js'
 
 // An element of the page by its id. A panel can be in a window of its own (windows.js): its elements are found there
 const $ = popouts({ say: text => bar.notice(text) })
@@ -363,17 +363,19 @@ function showBuilt(now) {
 
 // ---- the settings of KingSong's app --------------------------------------------------------------------------------------
 
-// The App settings panel: remote.js keeps what the wheel holds and what was sent, remotepanel.js draws it. The worker reads the
+// The Wheel settings panel: remote.js keeps what the wheel holds and what was sent, remotepanel.js draws it. The worker reads the
 // wheel's memory only while the panel is open
 let reading = false, layout                        // whether the worker reads the wheel's settings for this panel or the Music panel; the version it knows the program as
 const remote = new Remote(commands => live?.worker.postMessage({ commands }))
+const distances = counters($('remote-list'), metres => live?.worker.postMessage({ odometer: metres }))      // the odometer and the other counters, first
+let distance = null                                // the counters, as the worker read them last
 const showControls = controls($('remote-list'), remote, () => state.time ?? 0)
 function showRemote() {
   const open = !$('remote').hidden, wanted = open || !$('music').hidden, powered = Boolean(live) && state.time !== undefined && state.powered
   if (wanted !== reading) { reading = wanted; live?.worker.postMessage({ settings: wanted }) }      // the Music panel shows one of them
   remote.tick(state.time ?? 0, powered)
   if (!open) return
-  showControls(powered)
+  showControls(powered); distances.show(live ? distance : null)
   const words = sentence({ riding: Boolean(live), state, version: layout, known: remote.known })
   if ($('remote-say').textContent !== words) $('remote-say').textContent = words
 }
@@ -420,7 +422,7 @@ function picks() {
   }
 }
 // The microphone of KingSong's display program: its own control, in its own element (microphone.js). Its switch for the music
-// light is the App settings panel's "Music spectrum", sent the same way
+// light is the Wheel settings panel's "Music spectrum", sent the same way
 const microphone = new MicrophoneControl($('microphone'), { send: message => live?.worker.postMessage(message), light: on => remote.set('music', on ? 1 : 0, state.time ?? 0) })
 let running = {}                                   // the same for the ride that is running: what it was started with
 // Write each choice on the boxes that carry it, and say in the card when a choice waits for the next ride
@@ -444,7 +446,7 @@ function startLive(name, firmware) {
   stopLive(); last = { name, firmware }; mount(chosen())
   state = { ...RESTING, rise: sprung.travel - sprung.sag }; sayRider()      // not the last picture of the ride before
   const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
-  live = { worker, lean: 0, tip: 0, busy: true, real: Boolean(realDisplay) }; pace.clear(); history.clear(); activity.clear(); watching = false; remote.forget(); reading = false; layout = undefined
+  live = { worker, lean: 0, tip: 0, busy: true, real: Boolean(realDisplay) }; pace.clear(); history.clear(); activity.clear(); watching = false; remote.forget(); reading = false; layout = undefined; distance = null
   radio.reset()                                    // a new ride has a new worker, whose link is off
   // the Architecture panel draws the display as this ride has it: our model, or KingSong's program on its own chip,
   // and its boxes show what this ride was started with
@@ -455,7 +457,8 @@ function startLive(name, firmware) {
   worker.onmessage = ({ data }) => {
     if (data.say) { if (live?.worker === worker) live.busy = Boolean(data.busy); $('live-state').textContent = data.say; banner(data.busy || data.hint ? data.say : null) }
     if (data.swapped && live?.worker === worker) swapped(data.swapped)
-    if (data.settings !== undefined) { remote.has(data.settings); layout = data.version }
+    if (data.settings !== undefined) { remote.has(data.settings); layout = data.version; distance = data.distance ?? null }
+    if (data.wound) distances.answer(data.wound)
     if (data.activity) activity.take(data.activity, performance.now() / 1000)
     if (data.radio) radio.take(data.radio)
     if (data.chip) { live.kept = data.chip.kept; $('forget-say').textContent = '' }

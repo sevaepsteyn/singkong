@@ -20,8 +20,9 @@
 // engine/rider.js). With no rider it is how far the wheel's own weight is ahead of its upright line.
 // The suspension's settings come as { suspension: its damping } and { spring: the rate and preload of the spring behind the linkage }.
 // Commands of KingSong's app (settings.js) go to the program on its serial line 1, whole and one after another, through the one
-// queue that the phone link uses too (bluetooth/inbox.js). While the page's App settings panel is open, what the wheel holds
-// is read from the chip's memory (store.js) and sent as `settings` when it has changed.
+// queue that the phone link uses too (bluetooth/inbox.js). While the page's Wheel settings panel is open, what the wheel holds
+// is read from the chip's memory (store.js) and sent as `settings`, with its counters, when it has changed. { odometer: metres } sets the
+// odometer in the chip's flash (odometer.js), which no command does; the answer is { wound: { metres, done } }.
 // While the page's Architecture panel is open it also sends, ten times a second of the wheel's time, what passed between the parts.
 // If the page asks for the phone link, the wheel's Bluetooth line is joined to a socket on this computer, behind which
 // sim/bluetooth/run.sh page has a real radio: a phone app then talks to this wheel (bluetooth/link.js).
@@ -46,6 +47,7 @@ import { Counters } from './counters.js'
 import { Link, address } from '../bluetooth/link.js'
 import { Inbox } from '../bluetooth/inbox.js'
 import { Store } from './store.js'
+import { wind } from './odometer.js'
 
 let board, wheel, drive, timer, display, motor, battery, packs
 const charger = new Charger()                      // what is in the charging ports, or was last
@@ -65,8 +67,8 @@ let daylight = 0.5                                 // the light sensor's level, 
 let beeps = 0                                      // how many times the beeper's pin went high
 const microphone = new Microphone()                // the sound on the real display's microphone input: off unless the page says
 const counters = new Counters()                    // what passes between the parts, for the Architecture panel
-let watched = false, since = 0                     // whether that panel is open, and steps since the last look for this panel and for App settings
-const inbox = new Inbox()                          // the one way into serial line 1, for the App settings panel and the phone link
+let watched = false, since = 0                     // whether that panel is open, and steps since the last look for this panel and for Wheel settings
+const inbox = new Inbox()                          // the one way into serial line 1, for the Wheel settings panel and the phone link
 let store = null, shown = null                     // reads the settings of this ride's program; what the page was last told, null while its panel is closed
 const CALM = 2                                     // newton metres: a motor that pushes less than this against the hand is taken to balance; made up
 const STEEP = 20 / 180 * Math.PI                   // a wheel that leans less than this to the side can still go back onto its stand; made up
@@ -75,7 +77,9 @@ const WALK = 0.83                                  // metres a second, 3 km/h: u
 const SAMPLE = 5                                   // a sample every so many steps: ten a second
 const suspension = suspended(0)                    // KingSong's travel and spring behind an even linkage; the load comes with the rider
 const chips = new Chips({ store: storage(), make: factory, recipe: globalThis.indexedDB ? recipe() : null })       // made chips, kept by this browser
-const SERIAL = 'KSSE61SIMULATED00'                 // the wheel's serial number: plainly made up, in case a phone app passes it on
+// The wheel's serial number: plainly made up, in case a phone app passes it on. The 3 makes it a Pro to the program: with 1 or 2 there its
+// Bluetooth name lacks "Pro", and only with 3 or 4 does it take speeds above 50 km/h (docs/controller/reference.md, "The odometer")
+const SERIAL = 'KSSE63SIMULATED00'
 const dirt = new Dirt(suspension, track)           // the dirt road beside the paved one: on it the ground and the suspension act on the ride, and the wheel can leave the ground
 // The link to a phone, through the radio that run.sh page starts. Off until the page asks; then the page is told how it stands
 const link = new Link({ open: url => new WebSocket(url), tell: status => postMessage({ radio: status }), inbox, note: (name, by) => counters.note(name, by), about: { serial: SERIAL } })
@@ -210,11 +214,20 @@ function step() {
   fault = !charger.plugged ? 0 : (board.powered && display.status?.error) || (board.charging ? 0 : fault)
 }
 
-// While the page's App settings panel is open: tell the page what the wheel's memory holds, when that has changed
+// While the page's Wheel settings panel is open: tell the page what the wheel's memory holds, when that has changed
 function tell() {
   counters.note('settingsRead')
-  const settings = store.read(board), text = JSON.stringify(settings)
-  if (text !== shown) { shown = text; postMessage({ settings, version: store.version }) }
+  const settings = store.read(board), distance = store.counters(board), text = JSON.stringify([settings, distance])
+  if (text !== shown) { shown = text; postMessage({ settings, distance, version: store.version }) }
+}
+
+// Set the odometer: write it into the chip's flash and, if the program is running, start it again at once, as it would write its own copy
+// back. Not while the wheel rolls, falls or is held by a hand, and not with the lift switch held or a charger in; switched off, always
+function odometer(metres) {
+  const { powered } = board, balances = timer.drives(1) && !wheel.held && !wheel.fallen && !lift && Math.abs(wheel.velocity) < WALK
+  const done = store.known && (!powered || !charger.plugged && (wheel.parked || balances)) && wind(board, metres)
+  if (done && powered && wheel.parked) { power(board.flash()); board.button(true); run(1.5); board.button(false); run(2.5) } else if (done && powered) stand()
+  postMessage({ wound: { metres, done } })
 }
 
 let back = false                                   // the pedals are tilted back at speed, as when the program slows the rider down
@@ -251,7 +264,7 @@ function ride() {
       : wheel.fallen && dirt.thrown ? 'The landing was too hard: the rider is thrown off, and the wheel is down. "Reset" starts again.'
       : wheel.fallen ? 'The wheel is down. "Reset" starts again.'
       : !board.powered ? 'The wheel is off. Hold the power button for two seconds to switch it on.'
-      : back ? 'The program tilts the pedals back to slow you down. A new wheel does this from 24 km/h; App settings can raise its speed limit.'
+      : back ? 'The program tilts the pedals back to slow you down. A new wheel does this from 24 km/h; Wheel settings can raise its speed limit.'
       : timer.drives(1) ? 'Riding. Lean with the arrow keys, brake to a stop with the space bar.' : wheel.held || aboard ? 'Switched on, the motor is off.' : 'The motor is off, and the wheel goes onto its stand.'
     if (say !== said) { said = say; postMessage({ say, hint: !wheel.fallen && (wheel.parked || !board.powered || refused || back || (wheel.held && picked)) }) }       // hint: what to do next, shown even with every panel closed
     if (board.machine.stopped) return
@@ -299,7 +312,7 @@ function take(data) {
   if (data.microphone) microphone.set(data.microphone.mode, data.microphone.sound)
   if (data.watch !== undefined) watched = data.watch
   if (data.pause !== undefined) pause(data.pause)
-  if (data.settings !== undefined) shown = data.settings ? '' : null       // the App settings panel was opened or closed
+  if (data.settings !== undefined) shown = data.settings ? '' : null       // the Wheel settings panel was opened or closed
   if (data.radio) { if (data.radio.key !== undefined) link.connect(address(data.radio.key)); else link.disconnect() }
   if (!wheel) return
   if (data.lean !== undefined || data.tip !== undefined) counters.note('leanChanges')
@@ -319,6 +332,7 @@ function take(data) {
   if (data.park && !parking && timer.drives(1) && !wheel.held && !wheel.fallen && Math.abs(wheel.velocity) < WALK) { parking = ridden; picked = false; lift = true; board.lifted(true) }
   if (data.stand) { if (wheel.parked || wheel.loose || (picked && wheel.held)) upright(); else if (wheel.fallen || board.machine.stopped) stand() }       // riding as it should: nothing to stand up, and no restart
   if (!asleep) for (const bytes of data.commands ?? []) { inbox.put(bytes); counters.note('settingsSent', bytes.length) }
+  if (data.odometer !== undefined) odometer(data.odometer)
   if (data.suspension) Object.assign(suspension, data.suspension)
   if (data.spring) Object.assign(suspension.spring, data.spring)
   if (data.daylight !== undefined) { daylight = data.daylight; board?.daylight(daylight) }

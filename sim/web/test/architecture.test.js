@@ -52,7 +52,7 @@ test('the three kinds the owner asked for are there, with one more for what is m
   assert.deepEqual(parts('model').filter(p => p.dchip || p.id.startsWith('display') && p.id !== 'display'), [])
   assert.match(part('heard').about, /answers nothing/)
   assert.equal(part('microphone').kind, 'input'); assert.match(part('microphone').about, /fixed level, half of the range, unless you choose/)
-  // the App settings panel is an input of yours, on the line with nothing between; the module is not there
+  // the Wheel settings panel is an input of yours, on the line with nothing between; the module is not there
   assert.deepEqual([part('phone').kind, part('phone').name[1], part('phone').signals], ['absent', 'not connected', undefined]); assert.match(part('phone').about, /unless the phone link .* is on/)
   assert.equal(part('settings').kind, 'input'); assert.match(part('settings').about, /no Bluetooth module between/)
   const link = id => LINKS.find(l => l.id === id)

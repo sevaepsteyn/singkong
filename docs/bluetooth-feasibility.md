@@ -192,7 +192,7 @@ free in the App Store (seen in search summaries of their store pages only). Neit
    (the text `KS-S16P-0255`). **After it, about ten notifications a second should keep coming**, each 20 bytes; the long
    battery pages come as several pieces.
 5. Write `AA55000000000000000000000000000063145A5A`: one more notification, with the serial number
-   `KSSE61SIMULATED00` in it.
+   `KSSE63SIMULATED00` in it.
 6. The log prints the bytes sent every five seconds, and how many pieces wait. A waiting count that keeps growing means the
    radio cannot keep up.
 
@@ -249,7 +249,7 @@ address (an iPhone app never sees one), any third-party app, and any Android app
 address, then the serial number with the phone's position ([section 1](#kingsongs-server-and-how-to-keep-away-from-it)).
 The iPhone app's code was not read, so whether it did is not known. If it did, the serial number was the recording's
 `KSSE6100000000001`, the model text `KS-S16P-0255` and the name `KSN-S16P-SIM`. That serial number has the form of a real one,
-and we cannot show that no wheel carries it. **The simulated wheel now uses `KSSE61SIMULATED00`,** which keeps the
+and we cannot show that no wheel carries it. **The simulated wheel now uses `KSSE63SIMULATED00`,** which keeps the
 start the controller insists on (`KSSE6` and a digit) and is plainly not a factory number. 2.55 accepts it and balances (run).
 
 ### What KingSong's iPhone app writes
@@ -291,7 +291,7 @@ the battery, a pack on each battery line, the display and a rider. Its Bluetooth
 
 | File | What it is |
 |---|---|
-| `bridge.js` | Joins the controller's serial line 1 to a radio. Out: gathers the controller's bytes into messages, cut where the line goes quiet. Plays the Bluetooth module: answers the name question, and keeps that talk from the phone. In: feeds the phone's writes whole, one at a time, 10 ms of the wheel's time apart, through `inbox.js`: in the page, the App settings panel's commands go through the same queue. Holds back command `70`. No Node needed, so a page can use it |
+| `bridge.js` | Joins the controller's serial line 1 to a radio. Out: gathers the controller's bytes into messages, cut where the line goes quiet. Plays the Bluetooth module: answers the name question, and keeps that talk from the phone. In: feeds the phone's writes whole, one at a time, 10 ms of the wheel's time apart, through `inbox.js`: in the page, the Wheel settings panel's commands go through the same queue. Holds back command `70`. No Node needed, so a page can use it |
 | `live.mjs` | The wheel, the clock, the keys, and the pipe to the helper |
 | `helper/main.swift`, `Pipe.swift` | The helper, a plain radio: the phone's writes come out as lines `write <hex>`, lines `send <hex>` go to the phone in pieces of 20 bytes. It stops when the other program closes the pipe, so it is never left on the air |
 | `test/bridge.test.js`, `test/live.test.js`, `test/fake-helper.mjs` | 13 checks of the bridge, three of them with controller 2.55, one being the iPhone app's opening writes; and the whole live program against a stand-in for the radio |
@@ -312,7 +312,7 @@ port is opened, so nothing else on the computer can reach it.
 
 **What the app should show:** the speed on the bottom line (the app's is the controller's own reading, in the app's units);
 84.5 V at rest, a little less while speeding up and back up while braking; current that follows the lean; the model, the
-serial number `KSSE61SIMULATED00`, both batteries' version; and real answers when a setting is changed. Lifting should stop
+serial number `KSSE63SIMULATED00`, both batteries' version; and real answers when a setting is changed. Lifting should stop
 the motor. The app's power button should switch the wheel off when it stands still (bottom line: `switched off`); `p` switches
 it on again.
 
@@ -431,7 +431,7 @@ All of this was run on controller 2.55 in the simulator, through the bridge, wit
 
 ### Keeping the wheel between runs
 - **Off unless asked for.** `sim/bluetooth/run.sh live` starts every run from the same new wheel: serial number
-  `KSSE61SIMULATED00`, not locked, no password. So nothing an app does can leave the simulated wheel locked or behind a
+  `KSSE63SIMULATED00`, not locked, no password. So nothing an app does can leave the simulated wheel locked or behind a
   password the next time. This is the safer choice while KingSong's app, which can lock a wheel on its server's word
   ([app.md](app.md)), is being tried.
 - **`--keep`** saves the chip's flash when the run ends and when the wheel switches off, to
@@ -488,7 +488,7 @@ The phone app can talk to the same wheel that the [3D page](simulator.md) shows 
   controller's serial line 1 and the socket, exactly as `live.mjs` does, and makes the audit log's records.
 - **The same rules as the live wheel:** `70` is held back and the page says so; every write is in the audit log, in a session
   marked `"mode":"page"` (the worker makes the records, the relay adds them to the file); the page's wheel now always has the
-  serial number `KSSE61SIMULATED00`. **The page keeps nothing:** a new ride is a new wheel. There is no `--keep` for the page.
+  serial number `KSSE63SIMULATED00`. **The page keeps nothing:** a new ride is a new wheel. There is no `--keep` for the page.
 - **A write while no page is connected** cannot reach a wheel. The relay logs it itself, as `"bridge":"no page"`.
 - **In the Architecture panel** the phone's box changes from "not connected" to "Phone app, by this computer's own radio",
   in a kind of its own, "Real, outside the simulator": the app and the radio are real things, not ours and not modelled.

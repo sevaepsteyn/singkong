@@ -90,6 +90,7 @@ select.pill option { color: #15132f; }
 #remote-list .word { margin: -4px 0 8px; font-size: 12px; }
 #remote-list .word:empty { display: none; }
 #remote-list .refused { color: var(--accent); }
+#remote-list input[type=text] { width: 90px; font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px; }
 #remote-list :disabled { opacity: 0.45; cursor: default; }
 .colours { display: flex; gap: 6px; }
 .colours input { width: 34px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; cursor: pointer; }

@@ -184,11 +184,11 @@ test('the music light switch asks for the setting, again in a new ride if it is 
   assert.ok(told >= 2)
 })
 
-test('the page: the control has its place in the Architecture panel, the worker takes its two messages, and the switch goes the App settings panel\'s way', () => {
+test('the page: the control has its place in the Architecture panel, the worker takes its two messages, and the switch goes the Wheel settings panel\'s way', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), worker = readFileSync(new URL('../worker.js', import.meta.url), 'utf8')
   assert.match(html, /<div class="choice" data-choice="microphone" hidden>\s*<div id="microphone"><\/div>/)
   for (const message of ['data.microphone', 'data.sound']) assert.ok(worker.includes(message), message)
-  // the switch sends nothing of its own: it is a change of the App settings panel's "music", which goes out as that panel's do
+  // the switch sends nothing of its own: it is a change of the Wheel settings panel's "music", which goes out as that panel's do
   assert.match(readFileSync(new URL('../app.js', import.meta.url), 'utf8'), /new MicrophoneControl\([^\n]*light: on => remote\.set\('music', on \? 1 : 0, /)
   const out = []; new Remote(commands => out.push(...commands)).set('music', 0, 0)
   assert.deepEqual(out[0], setting('music').write(0)[0])

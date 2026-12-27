@@ -1,7 +1,8 @@
-// Draws the App settings panel from the list in settings.js: a folding group of controls for each group there. What is
+// Draws the Wheel settings panel from the list in settings.js: a folding group of controls for each group there. What is
 // known and what is sent is kept by remote.js; this file only shows it. The panel can be moved to a window of its own, so
 // its elements are held here and never looked up.
 import { GROUPS, SETTINGS, ACTIONS, same } from './settings.js'
+import { travelled, metres } from './remote.js'
 
 const ABSENT = 'This controller version does not have it.'
 const REFUSED = 'The wheel did not take this.', STANDING = ' It takes it only at a standstill.', NEW = ' A new wheel also refuses high speeds.'
@@ -63,5 +64,25 @@ export function controls(place, remote, time) {
       if (word !== row.said) { row.said = word; row.word.textContent = word === 'refused' ? REFUSED + (row.one.standing ? STANDING : '') + (row.one.capped ? NEW : '') : word === 'absent' ? ABSENT : row.one.note ?? ''; row.word.classList.toggle('refused', word === 'refused') }
       if (usable !== row.on) { row.on = usable; for (const input of row.made.inputs) input.disabled = !usable }
     }
+  }
+}
+
+// Fill `place` with the wheel's counters and a field for the odometer. set(metres) is called when another one was typed in. Returns
+// show(distance), for what store.js reads, and answer({ metres, done }), for what came of setting it
+export function counters(place, set) {
+  const rows = { total: 'Odometer', trip: 'This trip, since it was switched on', top: 'Top speed of this trip', on: 'Time switched on, this trip', all: 'Time switched on, in all' }
+  const outputs = Object.fromEntries(Object.keys(rows).map(id => [id, make('output', { textContent: '…' })])), caps = make('p', { className: 'quiet' }), says = make('p', { className: 'quiet word' })
+  const field = make('input', { type: 'text', inputMode: 'decimal', size: 9, ariaLabel: 'New odometer in km' }), button = make('button', { className: 'pill small', textContent: 'Set' })
+  const say = (text, refused) => { says.textContent = text; says.classList.toggle('refused', refused) }
+  const go = () => { const m = metres(field.value); if (m === null) say('Type a distance from 0 to 999,999 km.', true); else { say('Setting it…', false); set(m) } }
+  button.addEventListener('click', go); field.addEventListener('keydown', event => { if (event.key === 'Enter') go() })
+  const row = id => make('p', { className: 'row' }, rows[id], outputs[id])
+  place.append(make('details', { open: true }, make('summary', { textContent: 'Distance' }), row('total'), make('p', { className: 'row' }, 'Set the odometer, km', make('span', {}, field, ' ', button)), says, caps,
+    make('p', { className: 'quiet' }, "A real wheel does not offer this: no command of KingSong's program sets the odometer, only the factory settings put it to 0. Here it is written into the simulated chip's flash. If the wheel is on, it is started again."),
+    row('trip'), row('top'), row('on'), row('all')))
+  let was = ''
+  return {
+    show(distance) { const words = travelled(distance), all = JSON.stringify(words); if (all === was) return; was = all; for (const id in rows) outputs[id].textContent = words[id]; caps.textContent = words.caps; field.disabled = button.disabled = !distance },
+    answer({ metres: m, done }) { if (done) { field.value = ''; say(`Set to ${m / 1000} km.`, false) } else say('Not set. The wheel must be off, resting on its stand, or balancing at a standstill, with no charger in and the lift switch let go.', true) },
   }
 }

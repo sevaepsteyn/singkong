@@ -362,7 +362,7 @@ Step 4 of the plan: what sits outside the chip. Done so far:
   to end. The battery packs and the display are [separate devices](#battery-packs-and-display) that a test connects when it
   wants them. The program rides without all three: two seconds after a press its warning word is 0 in every version. What it
   does after a longer silence from the packs was not run.
-- The serial number is made up: `KSSE6100000000001` in the engine's tests, and `KSSE61SIMULATED00` in the page and wherever a real phone can connect, so that it cannot be a real wheel's. The phone is only a way to put bytes on the Bluetooth line.
+- The serial number is made up: `KSSE6100000000001` in the engine's tests, and `KSSE63SIMULATED00` in the page and wherever a real phone can connect, so that it cannot be a real wheel's. The phone is only a way to put bytes on the Bluetooth line.
 
 **Reaching "ready"** (`test/ready.test.js`, all 20 versions). A new chip calibrates its sensor at the first power-on and
 switches itself off. With a serial number and that calibration in flash, a press of the button brings every version to
@@ -581,7 +581,7 @@ hear. What the program does with it is in [display/reference.md](display/referen
   is recorded, stored, sent or played. Without a microphone or without permission the fixed level stays, and the
   control says why. With the small emulated display the control is disabled, with the reason. A switch beside it turns
   the wheel's music light on or off; the wheel has it on as it comes. It is the "Music spectrum" of the
-  [App settings panel](#the-app-settings-panel) and goes out the same way, as the phone's command `7D` through the same
+  [Wheel settings panel](#the-wheel-settings-panel) and goes out the same way, as the phone's command `7D` through the same
   queue. It does not follow a change made in that panel or by a real phone.
 - **Checked:** `test/microphone.test.js` (engine): the tone, the sweep, the scaling, the resampling and the queue
   against values worked by hand; then controller 2.55 and display 1.13 from power-on: silent, a 1 kHz tone, a 2 kHz
@@ -1262,7 +1262,7 @@ belongs to the ride. The lines cannot be reached with the keyboard. Which part o
 |---|---|---|
 | KingSong's own program, run as it is | Orange, filled, thick outline | The controller program, with its version. The only one, unless KingSong's display program is chosen: then that one too |
 | An emulated part, or a model of our own | Blue, thin outline | The processor core; the parts of the emulated STM32F103 (serial lines 1, 3 and 4, SPI buses 1 and 3, timers 1, 3 and 5, the two converters, the two transfer controllers, the pins, flash, the watchdog, the clocks); the emulated ICM-42688-P motion sensor; the emulated display and battery packs; and our own models: the motor, the battery, the wheel and rider, the suspension; the screen and light strips as the page draws them; the power hold, the beeper and the headlight as the page follows them |
-| An input: yours, made up or fixed | Violet, rounded like a pill | The rider's lean (the keys), the [App settings panel](#the-app-settings-panel) (its commands go into serial line 1), the power button, the lift switch, the charger (yours to plug in; made up), the light sensor (from the time of day in the Scene panel; its two levels, dark and bright, are made up), and the converter inputs with nothing behind them (the temperatures and two of unknown use at half of the range, the reference at 1.2 V); with KingSong's display program also the microphone (fixed, made up, or yours) |
+| An input: yours, made up or fixed | Violet, rounded like a pill | The rider's lean (the keys), the [Wheel settings panel](#the-wheel-settings-panel) (its commands go into serial line 1), the power button, the lift switch, the charger (yours to plug in; made up), the light sensor (from the time of day in the Scene panel; its two levels, dark and bright, are made up), and the converter inputs with nothing behind them (the temperatures and two of unknown use at half of the range, the reference at 1.2 V); with KingSong's display program also the microphone (fixed, made up, or yours) |
 | Real, outside the simulator | Green, long dashes, rounded | The phone app and this computer's own Bluetooth radio, only while the **Phone link** in the Controls panel is on ([bluetooth-feasibility.md](bluetooth-feasibility.md#12-the-wheel-in-the-3d-page-behind-the-radio)) |
 | Not modelled, or not connected | Grey, dashed | The Bluetooth module on serial line 1, unless the **Phone link** is on; the memory chip on the display's bus (every byte reads 0), and timers 4 and 8 with the other plain registers |
 
@@ -1463,7 +1463,7 @@ back. The stand is not modelled: parked is taken as the wheel leaning back 45°.
   20° to the side falls instead. The suspension carries the 25 kg shell as if it stood upright. In our drawing the tyre
   touches the road and the mudguard hangs 3 cm above it: which part a real wheel rests on is not known.
 - **Falls stay falls:** with a rider on, or sideways, or forwards.
-- **The level calibration** from the App settings does not end on the stand, where it would take 45° for level: a hand holds the wheel upright from
+- **The level calibration** from the Wheel settings does not end on the stand, where it would take 45° for level: a hand holds the wheel upright from
   the program's restart until it balances again.
 - **How it is checked:** `engine/test/wheel.test.js` (tipping back against the pendulum formula, the sensor at rest),
   `web/test/park.test.js` (the start, parking, refusing while rolling, picking up, switching off at a standstill and while riding, with 2.55), `web/test/riding.test.js` (the keyboard rides: speeding up, stopping, tilt-back, parking and riding again, with 2.37, 2.50, 2.54 and 2.55), `web/test/model.test.js` (the
@@ -1518,7 +1518,7 @@ Seen in Chrome (2026-12-26): the three parts from their boxes at 2.54, 1.13 and 
 the panel; "All versions"; the panel in a window of its own; and, served without the files, the plain note. Not
 tried: the links to other pages, which open the Markdown file itself in a new tab.
 
-### The App settings panel
+### The Wheel settings panel
 The settings that KingSong's app offers, for the wheel in the ride: pedal angle, ride mode, speed alarms and tilt-back, lights and
 their colours, voice, units, idle time, the lift switch, the level calibration and the factory settings. No Bluetooth is involved:
 
@@ -1810,7 +1810,7 @@ starts the next rides from a copy.
   one imports. The page reads those files and hashes them, so no version number has to be raised by hand. The chips of
   an older recipe are deleted when a new one is kept. A copy that does not match its own hash is made again.
 - **What is not kept:** anything saved during a ride. The page never kept settings between rides, and still does not: a new ride
-  starts with a new wheel, as the App settings panel says. Only switching off and on, or "Stand it up", in the same ride keeps them.
+  starts with a new wheel, as the Wheel settings panel says. Only switching off and on, or "Stand it up", in the same ride keeps them.
 - **To clear it:** "Forget the kept chips" in the Performance panel, which also says whether this ride's chip was kept or newly made.
 - **Without storage** (Node, a browser that refuses it, a page neither from this computer nor over https) the chip is made every time, as before.
 - **How it is checked:** `sim/web/test/chips.test.js`, with a storage in memory: made once, made again when it should be, a ride's changes do not

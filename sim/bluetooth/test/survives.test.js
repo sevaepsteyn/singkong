@@ -43,7 +43,7 @@ function wheel() {
   }
   w.at = (address, n = 1) => [...w.board.flash().slice(address - BASE, address - BASE + n)]
   w.setting = (place, n = 1) => { const [a, b] = SETTINGS.map(page => w.at(page + place, n)); assert.deepEqual(a, b, 'the two copies agree'); return a }
-  w.power(prepared(file, 'KSSE61SIMULATED00').flash); w.changed()
+  w.power(prepared(file, 'KSSE63SIMULATED00').flash); w.changed()
   return w
 }
 
@@ -92,7 +92,7 @@ test('factory settings (66) puts the settings back, lock and password included, 
   const pages = w.changed()
   for (const page of SETTINGS) assert.ok(pages.includes(page), 'both copies are rewritten')
   assert.deepEqual([w.setting(ALARMS, 8), w.setting(IDLE, 2), w.setting(LOCK), w.setting(PASSWORD, 4)], [[18, 0, 19, 0, 20, 0, 20, 0], [600 & 255, 600 >> 8], [0], [255, 255, 255, 255]])
-  assert.equal(String.fromCharCode(...w.setting(SERIAL, 17)), 'KSSE61SIMULATED00', 'the serial number stays')
+  assert.equal(String.fromCharCode(...w.setting(SERIAL, 17)), 'KSSE63SIMULATED00', 'the serial number stays')
   assert.equal(w.send(command(0x5E))[0][2], 0, 'not locked any more: the reset took the lock off without the reply the unlock command needs')
   assert.equal(w.board.powered, true, 'the wheel stays on')
 })
