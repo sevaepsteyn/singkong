@@ -35,11 +35,58 @@ Two things for KingSong's display program on its own simulated chip (`sim/engine
   fence) passes; `sim/engine/test/ahead.test.js` (all 11 display files with 2.55 both ways, the two benchmark ends).
 
 ## Being done now
-- 2026-12-26 18:30: `verify.py ahead feed` is running (it waits its turn). Meanwhile: reading the display program for
-  what it expects of the microphone and how music mode is switched on (step 4).
+- **Paused on 2026-12-26 at about 18:40, at the owner's word (usage limit).** Nothing is running: the run of
+  `verify.py ahead feed` was stopped before it gave a result.
 
-## Next
-Steps 2 to 6 above.
+## Exactly where it stopped
+- **Task 1 (speed) is built but not fully checked.** Committed: `sim/engine/feed.js` (new), `timer.js`, `transfer.js`,
+  `core.js`, `translate.js`, `displaychip.js`, `sim/bench.js`, `sim/bench.mjs`, the tests `feed.test.js` and
+  `ahead.test.js`, and the job `aheadOrNot` in `test/display-jobs.js`.
+  - `feed.test.js`: all 9 tests passed when run on their own (`node --test sim/engine/test/feed.test.js`).
+  - `ahead.test.js`: its benchmark test passed in an earlier form (both rides ended on the old numbers, and the ride with
+    1.13 ended the same with and without working ahead). **Its first test, all 11 display files both ways, has not yet
+    run to the end**: the first try failed on a slip in the job's arguments, which is fixed, and the second run was
+    stopped for the pause. A scratch run of the same comparison for 1.13 alone (60 moments over 5.6 s) agreed.
+  - No `verify.py` run of any kind has passed on this branch yet. The other engine tests were not run after the
+    change to `core.js`, `translate.js`, `timer.js` and `transfer.js`.
+  - Not done: breaking the new code on purpose to see that the tests catch it; the docs (`docs/simulator.md`
+    "The display on its own chip" and "Speed of a ride", `docs/real-parts-plan.md`); a headless Chrome measurement.
+- **Task 2 (microphone) is only read into, nothing written.** Read in display 1.13's decompiled code, not yet in docs:
+  timer 2's handler `0x080065DC` takes the converter's reading from `0x2000010E`, shifts it right by 4 (0 to 4,095) and
+  keeps 64 of them, 9,997 a second, in one of two blocks at `0x200025C8`; `0x08008120` (called from the main task
+  `0x08004BD4`) runs a 64-point transform on a block (`0x08004320`), then 16 bands from a start band (at most 15) with
+  an automatic gain at `0x20000124` (40 to 1,200); `0x08009934` keeps a slow average of the level at `0x20000160`. No
+  bias is taken off before the transform. Message `01` byte 13 bit 1 is "music spectrum on" (already in
+  `docs/display/reference.md`). Not yet found: what the controller needs to set that bit (a phone setting?), and what
+  levels make the bands move. No page code, no module, no test was written.
+
+## Measurements so far (Node 26.15, the computer busy with other agents: load average 5 to 35)
+| | 20 s of ride took | Ends at |
+|---|---|---|
+| Controller 2.55 alone | 5.57 s (load 5) | 3.909044 km/h, 35.984297 m, pitch -0.013232633 |
+| With display 1.13, before | 18.1 s (load 5), 25.5 s (load 5 to 30) | 3.896520 km/h, 35.966947 m, pitch -0.013231594 |
+| With display 1.13, strip timers working ahead | 12.9 s, then 10.5 s with the plain-period path (load about 33) | the same |
+
+Clock events on the display's chip fell from 2.9 million a second to 0.1 million; the processor's runs from 1.5 million
+a second to 0.1 million. About 33,000 writes a second meet the fence. What is left of the display's cost is mostly its
+own instructions: 32 million a second, of which nearly half is the program's idle loop going through its scheduler
+(there is no "wait for interrupt" in it to skip). Not measured: a quiet computer, headless Chrome, the page.
+
+## Next three steps
+1. `.venv/bin/python tools/verify.py ahead feed`, then `tools/verify.py --changed` (it will run nearly every engine
+   test, since `core.js` changed). Fix what fails. Then break `feed.js` and the new parts of `timer.js` on purpose.
+2. Measure before and after side by side (`node sim/bench.mjs 255 20 wall 113 slow` is the old way) and in headless
+   Chrome (`sim/web/bench.html?version=255&seconds=20&display=113`); write Task 1 up in `docs/simulator.md` and
+   `docs/real-parts-plan.md`.
+3. Task 2: find how music mode is switched on from the controller's side; pure modules with tests first (resampling to
+   9,997 or 42,328 readings a second, scaling to the converter's 0 to 1, a test tone); the worker's input; a small
+   self-contained control (its own module, one element with an id, not tied to the Firmware panel's layout: another
+   agent is moving that panel's selectors onto the Architecture diagram); the Architecture panel's microphone box.
+
+## Questions for the owner
+- The fence adds one test to every store of the display's translated code and a null test to every interpreted RAM
+  write on both chips. The controller's translated code is the same text as before. Is that acceptable in `core.js`?
+- Is about 2 x real time in Node enough, or should the display's idle loop be looked at next (harder to prove exact)?
 
 ## Open, or not checked
 - Where the four strips sit on the wheel: not known; the 3D wheel shows their average colour. To be left unless
@@ -53,3 +100,4 @@ Steps 2 to 6 above.
   `sim/web/bench.html?version=255&seconds=20&display=113` (a browser worker).
 - Checks: `.venv/bin/python tools/verify.py --changed`; the full run `.venv/bin/python tools/verify.py --jobs 8`.
 - Last `verify.py` result on this branch: none yet (main's last full run passed, 82 checks, 2026-12-26).
+- `node sim/bench.mjs 255 20 wall 113 slow`: the ride with the strip timers the old way, to compare.
