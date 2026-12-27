@@ -44,8 +44,7 @@ Two things for KingSong's display program on its own simulated chip (`sim/engine
   music switch; no errors from the page. "This computer's microphone" was not chosen: the permission is the owner's.
 
 ## Being done now
-- 2026-12-26 20:22: the full `.venv/bin/python tools/verify.py --jobs 8`, waiting its turn behind other branches' runs.
-  After it passes: report, ready to merge.
+- 2026-12-26 20:39: nothing. Ready to merge; waiting for the owner's answers to the two questions below.
 
 ## Measurements (20 s of riding; the computer was busy with other agents throughout)
 | Where, load average | Controller alone | Display 1.13, one event a period | Display 1.13, working ahead |
@@ -78,5 +77,5 @@ Ends: controller alone 3.909044 km/h, 35.984297 m, pitch -0.013232633 (Node), as
 - Benchmarks: `node sim/bench.mjs 255 20` (controller alone), `node sim/bench.mjs 255 20 wall 113` (with display 1.13),
   `sim/web/bench.html?version=255&seconds=20&display=113` (a browser worker).
 - Checks: `.venv/bin/python tools/verify.py --changed`; the full run `.venv/bin/python tools/verify.py --jobs 8`.
-- Last `verify.py` result on this branch: three engine checks by name passed (19:55); the full run is pending.
+- Last `verify.py` result on this branch: the full run, all 89 checks passed, 2026-12-26 20:39, at commit `a23b3ad`.
 - `node sim/bench.mjs 255 20 wall 113 slow`: the ride with the strip timers the old way, to compare.
