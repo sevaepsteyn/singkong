@@ -5,8 +5,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Core } from '../core.js'
-import { translate } from '../translate.js'
-import { skip, each } from './versions.js'
+import { translate, idle } from '../translate.js'
+import { skip, each, files, image as controllerFile } from './versions.js'
 
 const BASE = 0x8008000
 const hex = s => Uint8Array.from(s.match(/../g), b => parseInt(b, 16))
@@ -92,6 +92,57 @@ test('an instruction that is not translated is left to step()', () => {
   const core = load(ALL, 1)
   assert.equal(translate(core.flash, BASE + 0x40 + 20), null)        // the supervisor call
   assert.ok(translate(core.flash, BASE + 0x40).source.includes('return'))
+})
+
+// KingSong's idle loop, as in 2.55 at 0800d82c, behind two instructions that make r4 = 20000000: the loop at 0C calls
+// "interrupts off" at 24, adds 1 to the word at r4 + 1C, calls "interrupts as before" at 2C and an empty function at 32
+const IDLE = '0010002009800008' + '20242406' + '00f00af8' + 'e169' + '491c' + 'e161' + '00f009f8' + '00f00af8' + 'f5e7' + '00bf00bf' + 'eff3108072b67047' + '80f310887047' + '7047', LOOP = BASE + 0x0C
+
+test('rounds of the idle loop taken in one go leave what the same number of instructions leaves, however the run is cut up', () => {
+  for (const [count, primask] of [[0, 0], [0x7FFFFFC0, 0], [0xFFFFFFA0, 0], [0xFFFFFFFF, 1]]) {
+    const plain = load(hex(IDLE), 0), quick = load(hex(IDLE), 1)
+    let asked = 0
+    plain.masked = () => false; quick.masked = () => { asked++; return false }
+    for (const core of [plain, quick]) { core.write32(0x2000001C, count); core.primask = primask }
+    for (let i = 0; i < 300; i++) {
+      const steps = 1 + (i * 37) % 211
+      assert.equal(quick.run(steps), plain.run(steps)); assert.equal(all(quick), all(plain), `from ${count}, run ${i}`)
+    }
+    const before = asked
+    assert.equal(quick.run(13 * 100_000), 13 * 100_000); plain.run(13 * 100_000); assert.equal(all(quick), all(plain))
+    assert.ok(asked - before < 20, `${asked - before} looks for 100,000 rounds`)               // and not two for each round
+  }
+})
+
+test('the idle loop is not taken in one go when an interrupt may come, when nobody can say, or when its word is not in RAM', () => {
+  for (const change of [core => { core.masked = () => true }, core => { core.masked = null }, core => { core.masked = () => false; core.r[4] = 0x40000000 }, core => { core.masked = () => false; core.r[4] = 0x20000001 }]) {
+    const plain = load(hex(IDLE), 0), quick = load(hex(IDLE), 1)
+    for (const core of [plain, quick]) { core.run(2); change(core) }
+    for (let i = 0; i < 200; i++) {
+      assert.equal(quick.run(50), plain.run(50)); quick.attention = plain.attention = false
+      assert.equal(all(quick), all(plain)); assert.equal(quick.bus.read(0x4000001C), plain.bus.read(0x4000001C))
+    }
+  }
+})
+
+test('only the very instructions of the idle loop are taken for it', () => {
+  const flash = bytes => load(bytes, 0).flash
+  assert.ok(idle(flash(hex(IDLE)), LOOP))
+  for (let at = LOOP - BASE; at < 0x34; at++) {
+    if (at >= 0x20 && at < 0x24) continue                    // between the loop and the functions it calls
+    for (let bit = 0; bit < 8; bit++) {
+      const bytes = hex(IDLE); bytes[at] ^= 1 << bit
+      assert.equal(idle(flash(bytes), LOOP), null, `with bit ${bit} at ${at.toString(16)} changed`)
+    }
+  }
+})
+
+test('every version has this loop, in one place', { skip }, () => {
+  for (const file of files) {
+    const bytes = controllerFile(file), { flash } = load(bytes, 0), found = []
+    for (let at = BASE; at < BASE + bytes.length - 20; at += 2) if (idle(flash, at)) found.push(at)
+    assert.equal(found.length, 1, file)
+  }
 })
 
 let compared, both

@@ -61,11 +61,11 @@ test('converter inputs: each measurement is counted under what is behind that in
   const m = made(), c = new Counters(); c.attach(m.board, m)
   const { converter1, converter2 } = m.parts
   m.board.analog[9] = 0.25
-  assert.equal(converter1.input(9), 0.25)                               // the level is passed on unchanged
-  for (const n of [3, 2, 3, 1]) converter2.input(n)                     // phase currents
-  converter1.input(0); converter1.input(15); converter1.input(15)
-  for (let k = 0; k < 16; k++) converter2.input(0)                      // the list that converter 2 runs through and the program does not read
-  for (const n of [8, 10, 11, 13, 16, 17]) converter1.input(n)                // 10 is the charger's current; the others stay at fixed levels
+  assert.equal(converter1.input(9), 0.25); converter1.counted(9)         // the level is passed on unchanged
+  for (const n of [3, 2, 3, 1]) converter2.counted(n)                     // phase currents
+  converter1.counted(0); converter1.counted(15); converter1.counted(15)
+  for (let k = 0; k < 16; k++) converter2.counted(0)                      // the list that converter 2 runs through and the program does not read
+  for (const n of [8, 10, 11, 13, 16, 17]) converter1.counted(n)                // 10 is the charger's current; the others stay at fixed levels
   const s = c.sample(0)
   assert.equal(s.counts.phaseSamples, 4); assert.equal(s.counts.batterySamples, 2); assert.equal(s.counts.lightSamples, 2); assert.equal(s.counts.fixedSamples, 5); assert.equal(s.counts.chargeSamples, 1); assert.equal(s.counts.spareSamples, 16)
 })

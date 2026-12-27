@@ -1,7 +1,7 @@
 // The display's strip timers work ahead of the clock so that a ride with KingSong's display program is fast enough
 // (feed.js; docs/simulator.md, "The display on its own chip"). That must change nothing. Here each of the 11 display
 // programs rides with controller 2.55 twice, with and without the working ahead, and everything is compared at six
-// moments; and the two benchmark rides must end where they ended before this was built. The smaller cases, with times
+// moments; and the two benchmark rides must end where they end without it. The smaller cases, with times
 // worked out by hand and made-up programs, are in feed.test.js.
 // Needs the decrypted controller files and the display files. Run: .venv/bin/python tools/verify.py ahead
 import test from 'node:test'
@@ -26,9 +26,10 @@ test('every display program with controller 2.55: the same ride, to the last bit
 
 test('the benchmark rides end where they ended before: controller 2.55 alone, and with display 1.13', { skip }, () => {
   const controller = image(controllers.at(-1)), end = r => [r.end.kmh.toFixed(6), r.end.metres.toFixed(6), r.end.pitch.toFixed(9)]
-  // The numbers of docs/simulator.md, measured before feed.js was written
-  assert.deepEqual(end(bench(controller, 20)), ['3.909044', '35.984297', '-0.013232633'])
+  // The numbers of docs/simulator.md ("Speed of a ride"). They were measured with an event for every period and every
+  // conversion, and moved once: when the motion sensor and the flash clock were put right (latch.test.js), not for speed
+  assert.deepEqual(end(bench(controller, 20)), ['3.885876', '35.944176', '-0.013271735'])
   const ahead = bench(controller, 20, undefined, displayImage(displays.at(-1)))
-  assert.deepEqual(end(ahead), ['3.896520', '35.966947', '-0.013231594'])
+  assert.deepEqual(end(ahead), ['3.893531', '35.959417', '-0.013263277'])
   assert.deepEqual(ahead.display.frames, [8094, 8094, 8094, 8094])
 })

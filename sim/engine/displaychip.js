@@ -82,8 +82,8 @@ export function display(image, { quick = true } = {}) {
   for (const [port, pin] of Screen.pins()) ports[port].watch(pin, level => screen.pin(port, pin, level))
   const strips = [0, 1, 2, 3].map(() => new StripDecoder())
   machine.feeds = quick ? feeds(machine, transfers, [[timer1, 2], [timer3, 6]]) : null
-  // The strips as they stand at the clock's time: a timer that works ahead is first brought up to it
-  Object.defineProperty(machine, 'strips', { get() { timer1.catchUp(clock.now); timer3.catchUp(clock.now); return strips } })
+  // The strips as they stand at the clock's time, or when the power went: a timer that works ahead is first brought up to it
+  Object.defineProperty(machine, 'strips', { get() { const time = machine.offAt ?? clock.now; timer1.catchUp(time); timer3.catchUp(time); return strips } })
   const feed = (timer, outputs) => {
     timer.updated = () => {
       const counts = timer.get(0x2C) + 1, ns = (timer.get(0x28) + 1) * 1e9 / HZ
@@ -113,15 +113,17 @@ export function connect(rig, board, machine) {
 //   picture()       { supply, rows, strips }: whether the program holds the supply pin on; the 16 rows of 16 dots the LED
 //                   drivers show; the four strips' LEDs, 3 bytes each in the order green, red, blue. With the supply off
 //                   everything is dark: that the pin switches the supply of the screen and the strips is likely, not known
+// The display loses its power together with the controller (board.js): likely too, as nothing else is known to feed it
 export function attach(rig, board, image, options) {
   const machine = rig.add(display(image, options)), wire = connect(rig, board, machine), heard = new Display()
+  board.follows.push(machine)
   wire.select = level => heard.select(level)
   wire.watch = out => { heard.exchange(out) }
   return {
     machine, wire, heard,
     get status() { return heard.status },
     picture() {
-      const supply = machine.supply()
+      const supply = !machine.off && machine.supply()
       return { supply, rows: supply ? machine.screen.rows() : new Array(16).fill(0), strips: machine.strips.map(s => supply ? s.shown.slice() : new Uint8Array(s.shown.length)) }
     },
   }

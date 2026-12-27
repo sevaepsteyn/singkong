@@ -96,8 +96,8 @@ export class Counters {
     parts.spi3.exchange = byte => { if (selected) totals.displayBytes++; else totals.otherBytes++; return bus ? bus(byte) : 0 }
     // the busiest of them, about 320,000 measurements a second in 2.55: counted by input in an array, and sorted when sampled
     for (const [k, converter] of [parts.converter1, parts.converter2].entries()) {
-      const input = converter.input, measured = this.#measured[k]
-      converter.input = n => { measured[n]++; return input(n) }
+      const measured = this.#measured[k]
+      converter.counted = n => { measured[n]++ }
     }
     const real = around.real
     if (real) {

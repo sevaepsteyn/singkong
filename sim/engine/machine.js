@@ -11,6 +11,9 @@
 // stops there until an interrupt is asked for that is switched on, masked or not, and the time up to the next clock event is
 // skipped in one go. The skipped time is counted in core.steps as if instructions had run, so the clock keeps to the same
 // rule, and an interrupt starts at the same cycle as it would after a loop of instructions that do nothing.
+// Without power: after cut() no instruction runs any more, and the chip's parts do nothing: their clock events are gone
+// (clock.js). run() then only passes the time, from one event of the world outside to the next, counted in core.steps as above.
+// RAM and registers stay as they were, to look at; the chip does not start again. Power-on is a new machine with this flash.
 // Not modelled: "wait for event", the deeper sleeps, faults, and restarting the chip: the program's own request sets system.resetAsked and nothing more, and a part
 // that would restart the chip, such as the watchdog, stops the machine for good with stop(why).
 // The same program and the same events always give the same run.
@@ -26,7 +29,8 @@ export class Machine {
   taken = new Uint32Array(256)                       // how many times each interrupt's handler was started
   stopped = null                                     // why the machine has stopped for good, or null while it can run
 
-  slept = 0                                          // instruction times skipped while asleep: they are part of core.steps too
+  offAt = null                                       // the clock's time when the chip lost its power, or null while it has it
+  slept = 0                                          // instruction times skipped while asleep or without power: they are part of core.steps too
 
   // cycles: processor cycles counted for each instruction. hz: processor cycles a second, for those who turn cycles into
   // seconds. sleeps: "wait for interrupt" stops the processor until an interrupt is asked for. small: a Cortex-M0+
@@ -67,14 +71,20 @@ export class Machine {
   // Stop for good after the present instruction, for a reason: the chip would restart here, which is not modelled
   stop(why) { this.stopped ??= why; this.core.attention = true }
 
+  // Take the chip's power away, in the middle of an instruction or between two
+  cut() { if (this.offAt === null) { this.offAt = this.clock.now; this.clock.cut(); this.core.attention = true } }
+
+  // Has the chip lost its power?
+  get off() { return this.offAt !== null }
+
   // Run this many instructions, or fewer if the machine stops. Returns the number run
   run(steps) {
     const core = this.core, clock = this.clock, system = this.system, cycles = this.cycles, from = core.steps, end = from + steps
     while (core.steps < end && !this.stopped) {
       clock.advance(this.#start + core.steps * cycles)                   // fires the events that came due during the last instructions
       if (this.stopped) break
-      if (this.#asleep) {
-        if (!system.wakes()) {                                           // nothing has come: skip to the next event, or to the end
+      if (this.#asleep || this.offAt !== null) {
+        if (this.offAt !== null || !system.wakes()) {                    // nothing has come: skip to the next event, or to the end
           const due = clock.next()
           let skip = end - core.steps
           if (due !== Infinity) skip = Math.min(skip, Math.max(1, Math.ceil((due - clock.now) / cycles)))

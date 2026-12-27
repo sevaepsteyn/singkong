@@ -18,7 +18,28 @@ export class Board {
     this.analog = this.machine.analog
     this.analog[9] = 0.7                               // battery voltage: 79 V
     this.lifted(false); this.button(false)
+    this.machine.parts.pinsA.watch(12, level => { if (level === 1) this.#fed = true; this.#supply() })
   }
+
+  // What gives the controller its power, as far as KingSong's program shows (docs/controller/reference.md, "Switching on"):
+  // the button while it is pressed, a charger while one is plugged in, and pin A12 while the program holds it high. The program
+  // sets A12 half a second after the button is pressed and lets go of it at the end of switching off, with the motor off and the flash
+  // written. That the power goes when none of the three is left is likely, not known: no board was looked at. When it goes the
+  // chip stops at once (machine.cut), and the boards fed with it (follows). To switch on again, make a new Board from flash().
+  // A board that is made and run without any of the three is taken to have its power from elsewhere, as on a bench,
+  // until the first of them comes
+  #pressed = false; #plugged = false; #fed = false
+  follows = []                                       // other machines that lose their power together with this one
+
+  // Look whether the power is gone now
+  #supply() {
+    if (!this.#fed || this.machine.off || this.#pressed || this.#plugged || this.powered) return
+    this.machine.cut()
+    for (const machine of this.follows) machine.cut()
+  }
+
+  // Has the chip lost its power?
+  get off() { return this.machine.off }
 
   // Seconds since power-on
   get time() { return this.machine.clock.now / HZ }
@@ -30,13 +51,13 @@ export class Board {
   }
 
   // The power button, on pin C13: high while pressed
-  button(pressed) { this.machine.parts.pinsC.drive(13, pressed ? 1 : 0) }
+  button(pressed) { this.machine.parts.pinsC.drive(13, pressed ? 1 : 0); this.#pressed = pressed; if (pressed) this.#fed = true; this.#supply() }
 
   // The switch under the handle, on pin A11: high while the wheel is lifted
   lifted(up) { this.machine.parts.pinsA.drive(11, up ? 1 : 0) }
 
   // A charger in the charging port: pin B12 is high while one is there (read in 2.55 at 08015a4c, and run)
-  charger(plugged) { this.machine.parts.pinsB.drive(12, plugged ? 1 : 0) }
+  charger(plugged) { this.machine.parts.pinsB.drive(12, plugged ? 1 : 0); this.#plugged = plugged; if (plugged) this.#fed = true; this.#supply() }
 
   // Whether the program lets the charger's current through: it holds pin C1 high to stop it (run in 2.55; that the pin
   // switches the charging path is likely, not known)
@@ -58,8 +79,8 @@ export class Board {
   // Whether the program holds the power on, with pin A12
   get powered() { return this.machine.parts.pinsA.level(12) === 1 }
 
-  // Bytes from the phone, on the Bluetooth line
-  phone(bytes) { this.machine.parts.serial1.feed(bytes) }
+  // Bytes from the phone, on the Bluetooth line. Nobody hears them while the chip has no power
+  phone(bytes) { if (!this.off) this.machine.parts.serial1.feed(bytes) }
 
   // Give the wheel a serial number, as KingSong's app does: command 61, with the last three characters after the command
   serial(text) {
