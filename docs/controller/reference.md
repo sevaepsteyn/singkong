@@ -181,7 +181,7 @@ manual was opened later, for the parts the simulator models; read every "use" be
 | Timer 1 | PA8, PA9, PA10 | PWM, counting up and down to 2,250 (3,000 before 2.42): 16,000 periods a second (12,000). The pin settings are locked | The three motor phases |
 | | PB13, PB14, PB15 | Plain outputs, low at start, locked. The timer could drive these pins itself, but that is not switched on | Likely the enable inputs of the three motor driver stages |
 | | PB12 | Input, pulled down. It is the timer's emergency-stop pin, but that function is off at start | Not known |
-| Converter 2 | PA3, then PA2 or PA1 | Measured once in every PWM period, started by timer 1's fourth compare output one count before the top of the count. When done, the interrupt runs the Hall code `0800b79c` and the motor code `0800b1a0` (handler `0800863c`) | Likely two of three phase currents. The program rewrites the list as it runs (`0800be40`). With the motor off, 2.48 and later measure PA3 and PA2; earlier versions PA3 and PA1 (full start) |
+| Converter 2 | PA3, then PA2 or PA1 | Measured once in every PWM period, started by timer 1's fourth compare output one count before the top of the count. When done, the interrupt runs the Hall code `0800b79c` and the motor code `0800b1a0` (handler `0800863c`) | Likely two of three phase currents. The program rewrites the list as it runs (`0800be40`). With the motor off, 2.48 and later measure PA3 and PA2; earlier versions PA3 and PA1 (full start). Its other list, 16 places of PA0, also runs once a period and is not read: see below |
 | Converter 1 | PB1, PB0, PA0, PC5, PC1, PC3, the chip's reference voltage, PC0, the chip's temperature | Measured over and over in this order and copied to `20003350` without the program's help | In this order: battery voltage, driver temperature, battery current, light, not known, motor temperature, reference, not known, chip temperature: see [Motor](#motor). PC1 is later made an output (`08016c08`, full start), so its place in the list reads the pin's own level |
 | Timer 3 | PC6, PC7, PC8 | Hall-sensor mode: the three inputs are combined and the counter restarts at every change. It counts 72 MHz / 401 | Hall sensors |
 | SPI 1 | PA5, PA6, PA7; select on PA4 | Master, 4.5 MHz at first, 18 MHz later | Motion sensor |
@@ -242,17 +242,42 @@ manual was opened later, for the parts the simulator models; read every "use" be
 - **With a pack answering, the program goes round four requests:** `42`, `44`, `C1`, `C2`, on each line. Run with the simulator's
   [stand-in pack](../simulator.md#battery-packs-and-display), all 20 versions: each request twice in 8 s up to 2.52, five times from 2.53 on.
   Both lines ask for pack number 1. An answer numbered 2 was not taken (2.55).
-- **Converter 2 also measures PA0 sixteen times in every PWM period, and the program does not read the result.** Run in
-  the simulator with motor, packs and display, counting each measurement by input: 256,000 a second in 2.55 and 192,000
-  in 2.37, next to the two phase currents once a period. Converter 2's first list is set to 16 places, all input 0. In
-  2.55 the program writes converter 2's control register 48,000 times a second; 16,000 of those writes leave it
-  unchanged (the instruction is at or just before `080087b2`), and by the manual's rule a write that sets "on" again and
-  changes nothing else starts the first list. The result register was not read once in a second. So it is likely a side
-  effect with no use. It rests on our model of that rule; a chip was not measured, and the code was not read.
-  `sim/web/test/worker.test.js` checks the count for 2.55.
+- **Converter 2 also measures PA0 sixteen times in every PWM period, and the program never reads the result.** It is
+  KingSong's program that does this, not a fault of the simulator: a side effect of two things in the code, with no use.
+  Read in the code of 2.55; the set-up seen in the probe in all 20 versions (`sim/tests/test_controller.py`); the run on
+  the simulator with motor, packs and display, 2.55 and 2.37 (`sim/engine/test/unread.test.js`), and once for 2.48.
+  - *A list 16 places long.* The set-up (`0800b18c`) gives the library routine `08008804` these settings for converter 2:
+    on its own (not paired with converter 1), go through the whole list, once, started by the program, and **0 inputs**.
+    The routine writes the number less one, cut to eight bits, into the length field, so register `4001282C` becomes
+    `0FF00000`: by the chip's manual 16 places ([31] in [sources.md](../sources.md#chip-documents), section 11.12.9; "[31, …]" below is the same manual). The program never chooses the inputs for those places (registers
+    `40012830` and `40012834` are not written), so all 16 are input 0, pin PA0. Converter 1 is given 9 inputs by the
+    same routine. Whether KingSong meant the 0 is not known.
+  - *A write that changes nothing.* In every PWM period timer 1's handler (`0800f018`) calls `0800be90`, which has
+    `080087a8` choose the trigger for the current measurement again: it reads converter 2's control register, sets the
+    same choice and writes the value back. By the manual a converter that is on starts its first list when "on" is
+    written again and no other bit of that register changes [31, 11.3.1, 11.3.4, 11.12.3]. The two other writes in a
+    period switch the trigger off (`0800baf0`, after the currents are measured) and on (`0800f018`); they change a bit
+    and start nothing. That is the 48,000 writes a second of 2.55, 16,000 of them unchanged.
+  - *Nobody reads it.* The program uses converter 2's status, its two control registers, its sample times, the length
+    field and the second list with its two results, and never its result register `4001284C`. The first list has no
+    interrupt. The transfer channel copies 16-bit results from converter 1 only (`0800bde0`), and the two converters are
+    not paired, so converter 2's result is not in the upper half of converter 1's either [31, 11.12.3, 11.12.14].
+  - *When.* On the simulator the list starts 32 µs after the trigger for the currents, takes 18.7 µs (16 times 14
+    periods of the converter's 12 MHz clock), and is over 9.9 µs before the next trigger in 2.55 and 2.48, 20 µs in
+    2.37. In 5 s of riding no trigger came while the list ran. An earlier version of this page said the current
+    measurement breaks into the list; that was not so in these rides. The times rest on the simulator's guess of two
+    cycles for each instruction.
+  - *The count:* 256,000 measurements a second in 2.55 and 192,000 in 2.37. `sim/web/test/worker.test.js` checks it for 2.55.
+  - PA0 carries the battery current, which converter 1 measures too. Converter 2 measures it only because its list was left empty.
+  - Seen on the way, on the simulator, and not followed: two to four triggers a second start no current measurement.
+    Likely the converter's handler ran late and switched the trigger off after the timer's handler had switched it on.
 - **The display is on SPI bus 3, selected by PD2.** Every 20 ms the program sends 21 bytes: `A5 55`, 15 bytes, their sum as two
   bytes, low byte first, and two zeros. That is the message the [display's own program](../display/reference.md) expects, found
   there separately. One transfer in ten carries a message, five a second; the others, and the first ones, are all zeros. Run on the simulator's machine, all 20 versions.
+- **The light styles the display is told** (2.55, read; seen on the simulator's wire). Ten bytes at `20000620`, one for each of the
+  display's [light effects](../display/reference.md#09-light-settings-byte-2-selects), sent in message `09` by `0801648c`. They are loaded from the saved
+  settings at `2000327a` (`08017bc0`); a new chip's are 2, 2, 2, 1, 2, 1, 2, 1, 1, 1 (`080188d8`). A phone command changes and
+  saves them (in `08010350`, `08019450`; not followed).
 - **The display's answer is read in the same transfer** (`080167dc`, 2.55, read in the code and run). The program looks for `A5 55` in the first
   four bytes that come back, at any bit position, then takes 10 bytes and their sum. Answer `23` gives the display's version, kept at `2000311a`.
   Answer `01` with a last byte above 100 (the display's music mode) sets `200031ac` to 200; what that does was not traced.
@@ -496,8 +521,9 @@ The starting values of RAM hold 7 pointers into the program: see [rebuilding.md]
 - How the controller accepts its own updates: that is in the bootloader, which has not been seen.
 - What the controller does with the display's music-mode answer (`200031ac`). What the memory chip on the display's bus holds.
 - What PB9's 500 Hz output drives, and whether timer 8 drives the light strips.
-- Whether the 16 measurements of PA0 that converter 2 makes in every PWM period are meant, and whether they disturb the
-  current measurement on a real chip. In the simulator the triggered measurement breaks into them.
+- Whether a real chip starts converter 2's list of 16 as the manual says: no chip was measured. Whether KingSong meant
+  the list. Whether it disturbs the battery-current reading: converter 1 measures PA0 too, at times that overlap, and for
+  converters working as a pair the manual warns against that [31, 11.9.1]. Here they are not a pair.
 - Whether a wheel's board keeps the real-time clock running with the power off.
 - What converter 1's inputs on PC1 and PC0 measure, how the temperature inputs are scaled, and what PB12 is for.
 - Whether PA12 really holds the power on, and what else `0801a178` checks before the wheel may balance.

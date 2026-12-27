@@ -802,7 +802,9 @@ from the page in the console.
   screen only. Nothing was tested on a wheel.
 
 **Found on the way** (2.55 and 2.37, run in the simulator): converter 2 measures input 0 sixteen times in every PWM
-period and the program does not read the result: see [Board wiring](controller/reference.md#board-wiring).
+period and the program does not read the result. KingSong's code was read for it since: the program does start that
+list, by a write that changes nothing, and the model follows the chip's manual. See
+[Board wiring](controller/reference.md#board-wiring).
 
 ### Panels in windows of their own
 Every panel's heading has a small ↗ button beside the ×: it opens the panel in a browser window of its own, sized to
