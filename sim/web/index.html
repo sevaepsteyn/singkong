@@ -41,16 +41,24 @@
   <div id="radio"></div>
 </section>
 
-<section class="panel" id="riders" style="left:380px; top:132px; width:300px" hidden>
+<section class="panel" id="riders" style="left:380px; top:132px; width:330px" hidden>
   <h2>Rider <button class="close" aria-label="Close">×</button></h2>
   <label class="row">Rider <select id="rider" class="pill small"></select></label>
+  <div id="rider-custom" hidden>
+    <label class="row">Build <select id="rider-build" class="pill small"><option value="female">Female</option><option value="male">Male</option></select></label>
+    <div class="row"><span>Height</span><span class="units"><label><input type="number" id="rider-cm" step="any" aria-label="Height in centimetres"> cm</label> or
+      <label><input type="number" id="rider-feet" step="any" aria-label="Height, feet"> ft</label> <label><input type="number" id="rider-inches" step="any" aria-label="Height, inches"> in</label></span></div>
+    <div class="row"><span>Weight</span><span class="units"><label><input type="number" id="rider-kg" step="any" aria-label="Weight in kilograms"> kg</label> or
+      <label><input type="number" id="rider-pounds" step="any" aria-label="Weight in pounds"> lb</label></span></div>
+    <p id="rider-refused" role="status"></p>
+  </div>
   <dl id="rider-list"></dl>
   <p id="rider-say" class="quiet"></p>
   <p><button class="pill small" id="rider-ride">Start a new ride with this rider</button></p>
   <p class="quiet">The rider's weight and height change the ride: the weight that tilts, how high its centre is, how hard
   it is to turn, the air's drag, and the load on the suspension. The scaling is simple and made up, and so is the wheel's
-  own weight. The average woman and man are the means of those aged 20 to 29 in the United States (CDC, 2015 to 2018).
-  One figure is drawn for every rider, in different sizes. With no rider only the wheel's own weight is carried, and the
+  own weight. The average female and male are the mean weight and height of women and men aged 20 to 29 in the United States
+  (CDC, 2015 to 2018). The build changes the figure only, not the ride. This browser remembers the custom rider. With no rider only the wheel's own weight is carried, and the
   simulator still keeps it from falling over sideways, which a real wheel would likely not do.</p>
 </section>
 

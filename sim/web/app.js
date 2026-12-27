@@ -15,6 +15,7 @@ import { spoken, Heard, Speaker, outputs } from './sound.js'
 import { differs } from './pace.js'
 import { suspended, POUND_INCH } from '../engine/linkage.js'
 import { ridden, RIDERS } from '../engine/rider.js'
+import { feet, metres, pounds, kilograms, number, refused, heavy, named, same, keep, found } from './custom.js'
 import { gauge } from './gauge.js'
 import { Drawing } from './drawing.js'
 import { Activity } from './activity.js'
@@ -192,7 +193,10 @@ function showTravel() {
 // ---- the rider -------------------------------------------------------------------------------------------------------------
 
 RIDERS.forEach((r, k) => { const option = document.createElement('option'); option.value = k; option.textContent = r.name; $('rider').append(option) })
-const chosen = () => RIDERS[$('rider').value]
+let store = null
+try { store = localStorage } catch { /* a browser that keeps nothing for this page: the custom rider is not remembered */ }
+let custom = found(store)                          // the rider somebody entered as Custom, the last one that may be used
+const chosen = () => { const pick = RIDERS[$('rider').value]; return pick.custom ? custom : pick }
 // Put a rider on the wheel: the load on the page's copy of the suspension. The figure follows with the next picture (dress)
 function mount(who) {
   rider = who; sprung.mass = ridden(rider).carried
@@ -214,8 +218,32 @@ const showRider = readout('rider-list', [
   ['Drag', () => `${ridden(chosen()).wheel.drag.toFixed(3)} kg/m`],
 ])
 // The rider is changed between rides: with no ride running at once, otherwise when the next one starts
-const sayRider = () => { $('rider-say').textContent = chosen() === rider ? (rider.mass ? 'This rider is on the wheel.' : 'Nobody is on the wheel.') : `On the wheel now: ${rider.name}. The change is made when a new ride starts.` }
-$('rider').addEventListener('change', () => { if (!live) mount(chosen()); showRider(); sayRider() })
+const sayRider = () => { $('rider-say').textContent = same(chosen(), rider) ? (rider.mass ? 'This rider is on the wheel.' : 'Nobody is on the wheel.') : `On the wheel now: ${named(rider)}. The change is made when a new ride starts.` }
+const changeRider = () => { if (!live) mount(chosen()); showRider(); sayRider() }
+$('rider').addEventListener('change', () => { $('rider-custom').hidden = !chosen().custom; changeRider() })
+// The custom rider's fields: either kind of unit may be typed in, and the other follows. Each quantity: its fields, how the
+// value is read from the kind that was typed in, and how the value is written in each kind
+const tidy = (value, places) => String(Number(value.toFixed(places)))
+const FIELDS = {
+  height: [[['rider-cm'], cm => cm / 100, m => [tidy(m * 100, 1)]], [['rider-feet', 'rider-inches'], metres, m => { const { feet: ft, inches } = feet(m); return [String(ft), String(inches)] }]],
+  mass: [[['rider-kg'], kg => kg, kg => [tidy(kg, 1)]], [['rider-pounds'], kilograms, kg => [tidy(pounds(kg), 1)]]],
+}
+// Write a quantity into its fields, all but the ones being typed in
+const fill = (name, value, but) => { for (const [ids, , write] of FIELDS[name]) if (ids !== but) write(value).forEach((text, k) => { $(ids[k]).value = text }) }
+const wrong = {}                                   // what is wrong with a height or a weight as it is typed now; the rider keeps the last good one
+const sayCustom = () => { $('rider-refused').textContent = [wrong.height, wrong.mass].filter(Boolean).join(' ') || heavy(custom) || '' }
+for (const [name, kinds] of Object.entries(FIELDS)) for (const [ids, value] of kinds) for (const id of ids) {
+  $(id).addEventListener('input', () => {
+    const typed = value(...ids.map(id => number($(id).value)))
+    wrong[name] = refused(name, typed)
+    for (const [all] of kinds) for (const other of all) $(other).classList.toggle('wrong', Boolean(wrong[name]) && all === ids)
+    if (!wrong[name]) { custom = { ...custom, [name]: typed }; fill(name, typed, ids); keep(store, custom); changeRider() }
+    sayCustom()
+  })
+  $(id).addEventListener('keydown', e => { if (e.key === 'Enter') $(id).blur() })      // and the keys ride again
+}
+$('rider-build').value = custom.build; fill('height', custom.height); fill('mass', custom.mass); sayCustom()
+$('rider-build').addEventListener('change', () => { custom = { ...custom, build: $('rider-build').value }; keep(store, custom); changeRider() })
 $('rider-ride').addEventListener('click', () => { if (last) startLive(last.name, last.firmware); else { mount(chosen()); sayRider() } })
 mount(rider); showRider(); sayRider()
 
