@@ -4,26 +4,24 @@
 when the lift switch is pressed and the program stops balancing. Simulate that: KingSong's program must decide, the rider
 is off the wheel while it is parked. Find and write down what the program does with the lift switch.
 
-## Being done now (2026-12-26 21:51)
-A new wish of the owner: the page starts with the wheel parked on its stand, switched off, with the firmware loaded and
-the chip made ready. A run of the lift-switch cases on all 20 versions goes on in the background.
-
-## Plan
-1. Read 2.55 and 2.54, then run them: lift switch at a standstill, rolling, tilted; the cut-off angle; at rest at 45 degrees; starting again. All 20 versions where cheap.
-2. The physics: tipping back with nobody on it and coming to rest on the stand (`sim/engine/wheel.js`), test first.
-3. The worker, test first, with KingSong's program: **no new buttons, by the owner's word**. The lift switch (button, L) parks; Space and "Stand it up" bring it upright, without a restart if the program allows it. The rider is off while it is parked and back when the program balances.
-4. The picture in both 3D views, the page's words, the readings.
-5. Docs: `docs/controller/reference.md`, `overview.md`, `docs/simulator.md`, the Architecture panel's texts. A look in a browser.
-
-6. The page starts parked and switched off; the power button, then Space, start the ride. Main merged in again (2.55 by default).
+## Being done now (2026-12-26 22:12)
+Nothing in hand: built, checked file by file, and ready to merge. `verify.py --changed` is left to whoever merges.
 
 ## Done
-- Read in 2.55 and 2.54 and run: the lift switch stops the motor after 0.41 s, below 0.3 km/h, whatever the tilt; pressed while rolling it is refused until let go; at 45 degrees with the motor running the program does **not** cut (it does at 48).
-- The physics (`loose`, `parked`, `raise`, `carry` in `sim/engine/wheel.js`), the worker (`handle`, `upright`, `mount`), Space, the readings, the shadow.
-- Tests that passed: engine `wheel.test.js`, web `park.test.js`, `model.test.js`, `scene.test.js`.
+- **What the program does:** read in 2.55, run on all 20 versions, written in `docs/controller/reference.md`, "The lift switch and the
+  stand". Test: `sim/engine/test/lift.test.js` (2.54 and 2.55).
+- **The stand** in the physics (`sim/engine/wheel.js`), **the worker** (`handle`, `upright`, `mount` in `sim/web/worker.js`), the page's messages, the shadow.
+- **No new buttons,** by the owner's word: L parks, Space or "Stand it up" picks up, without a restart.
+- **The page starts parked and switched off** with the program loaded, as the owner asked. Tests about riding start with `on: true`.
+- Docs: `docs/simulator.md`, "Parked on its stand"; overview, README, the page's own words.
+- Main is merged in, up to `b8de3db`.
 
 ## Checks
-Only the tests of the touched files, one at a time, by the owner's word. No `--changed` and no full run on this branch.
+Only the tests of the touched files, one at a time, by the owner's word; no `--changed`, no full run. Passed after the last merge of
+main: web `park` 4, `stand` 4, `model` 23, `architecture` 25, `worker` 2, `worker-settings` 1; Bluetooth `worker-link` 1. Before it: engine `wheel` 14,
+`lift` 8; web `scene` 3. Seen in Chrome with 2.55 (the list is in `docs/simulator.md`).
 
 ## Not checked, open
-Nothing was tested on a wheel. The stand's angle is the owner's "about 45 degrees".
+- Nothing was tested on a wheel. The angle is the owner's "about 45 degrees"; how the wheel gets there is made up.
+- In the browser only 2.55 with the default rider was tried; not "No rider", the display's own program, or a charger on the stand.
+- Two causes of a level calibration at the wrong lean: "No rider", and the wheel left on its stand. The page does not warn of it.

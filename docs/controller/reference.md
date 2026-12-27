@@ -476,11 +476,53 @@ program uses them. Nothing was tested on a wheel.
   balancing. A phone sets the number with Bluetooth command `61`: `AA 55`, the first 14 characters, `61`, the last 3
   characters, 20 bytes in all (`08010350`). The simulator uses the made-up number `KSSE6100000000001`.
 - **The lift switch is on PA11,** high when the wheel is lifted (`0800b57c`). While it is high the program does not start
-  balancing; when it goes low the program does.
+  balancing; when it goes low the program does. More: [The lift switch and the stand](#the-lift-switch-and-the-stand).
 - **With a number and a calibration saved, every version balances** within 2.5 s of a press, upright and standing still:
   `motionstep` 4, no warnings, PA12 high and the three motor outputs switched on. 2.48 to 2.53 take about 3.5 s.
 - **To start balancing the program needs** bits 0 and 2 of `200032da`, `200002be` at 1 (set in `0801a178`: serial number
   accepted, not locked, and more that was not followed) and `200003b4` at 0 (not lifted). Read in `0800c580`, 2.55.
+
+## The lift switch and the stand
+The owner, who rides an S16 Pro, says that the wheel leans back about 45° to rest on its shell, as on a stand; that the
+lift switch stops the balancing so that it can be put there; and that this works only standing still and upright. **That is
+the owner's description, not something we measured.** Below is what the program does. **How it is known:** read in 2.55
+(`0800b57c`, `0800c580`), and run on the simulator with the wheel moved by hand, all 20 versions, once
+(2026-12-26). `sim/engine/test/lift.test.js` repeats the main cases with 2.54 and 2.55.
+
+| Case (all 20 versions alike) | What the program does |
+|---|---|
+| Switch pressed, standing still | The motor's outputs go off after 0.41 s (41 counts of a task that runs 100 times a second), with 1 beep. State 2, "ready" |
+| Pressed for 0.3 s | Nothing |
+| Pressed at 5 km/h | **Refused:** it keeps driving, also after the wheel has come to a stop with the switch still held. The switch must be let go and pressed again at a standstill |
+| Pressed while tilted: 15°, 30°, 44° back, 20° forward, 30° to the side | The same as upright: off after 0.41 s |
+| Let go, upright and still | Drives again after 0.41 s, with 2 beeps, but not sooner than 2 s after it stopped |
+| Tilted back slowly, switch not touched | **Still driving at 45° back** (5 s tried). It stops at 48°, forward or back |
+| At rest 45° back, 10 s with the switch held, 10 s without | Motor off, power on, no error, no voice message. The beeps are the 2 for letting the switch go |
+| Raised from there at 5° a second, switch let go | Drives from 9.9° on, by its own reading |
+| Switched on while resting 45° back (2.55) | Stays in state 2 and waits |
+
+- **"No speed" is in the code.** When the count passes 40 the speed must be below 0.3 km/h by the program's own reading
+  (`VehicleSpeed` under 300). If it is not, a flag (`20000383`) refuses the switch until it has been let go below that speed.
+  At a steady 0.6 km/h the program still read 0 and took the press; at 0.8 km/h it read 0.78 and refused. A second
+  condition, in `0800c580`, wants the wheel not to have been above 3 km/h just before (`200032e4`).
+- **"Upright" is not in the code for the switch,** in any version: no tilt is looked at before the motor is cut. What makes
+  it look so is likely the wheel itself: a tilted wheel that balances rolls, and then the speed refuses the switch. Upright
+  is needed for **starting**: pitch and roll within 10° and the sensor feeling its weight the right way up (`acce_z` above 1024).
+- **Put on its stand without the lift switch, the program keeps driving the motor,** because 45° is short of its own 48°. By
+  the simulator only. On a wheel the last degrees may well differ.
+- **After starting tilted, it aims for that tilt first** and moves to level at 5° a second (`p_angleoffset_int`, 200 of 4096
+  every 10 ms). Brought upright faster than that by a hand, the simulated motor pushed against the hand for about 2 s, with up to 38 N·m.
+- **The display is told of stop mode** while the switch is held, from 2.42 on (byte 8, bit 6; `200031a6`). 2.37 to 2.41 do not
+  send it. Rolling faster than 0.2 km/h in stop mode gives 2 beeps again and again (`0801a178`).
+- **The setting of the switch** (`7E`): 0 off, 1 the switch, which is the factory value. With a higher value, from 2.42 on, the program
+  uses a tap instead: it starts or ends stop mode below 0.1 km/h, and a wheel that lies more than 45° over with its motor off leaves
+  stop mode. This mode was read, not run.
+- **A first power-on on the stand calibrates wrongly.** With the wheel 45° back, 2.54 and 2.55 calibrated all the same, took
+  that lean for level, then balanced there and refused to start upright (they read 45°). Run with a new chip. The same
+  can be expected of the level calibration from the app. **Calibrate only with the wheel upright.**
+
+Not known: what the wheel does in the moment between the cut and the stand; whether the real switch sits so that lifting
+or tilting by the handle presses it; whether a real wheel on its stand reads 45°.
 
 ## Motor
 What the program expects of the motor and of the board's sensors. **How it is known:** read in the code of 2.55, and run on

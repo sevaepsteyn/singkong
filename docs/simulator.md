@@ -692,7 +692,7 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   battery, a battery pack on each line, the display, the wheel, a rider and the suspension. KingSong's programs are not in
   this repository. Served from the top folder of a copy that has fetched and decrypted them, the page lists the versions it
   finds in `firmware/controller/` (from `manifest-decrypted.csv`) at the controller program's box in the **Architecture**
-  panel and rides the newest, 2.55 (see [Which version the page starts with](#which-version-the-page-starts-with)). Otherwise it says that no controller program was found, opens that panel at that box and
+  panel and gets the newest ready, 2.55 (see [Which version the page starts with](#which-version-the-page-starts-with)), parked and switched off (see [below](#parked-on-its-stand)). Otherwise it says that no controller program was found, opens that panel at that box and
   asks there for a controller file. It takes one as KingSong's update server gives it, or one already made readable by
   `tools/decrypt_controller.py`, and does not ask which: `sim/web/image.js` undoes the cipher in the browser
   ([encryption.md](controller/encryption.md)), checked against the Python tool's output for 2.55. The page's words do not
@@ -724,9 +724,10 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   (above); choosing another only changes the name and version they report to the controller. The panel has a choice
   between an emulated one and "KingSong's program" for each; the second is switched off, because running those two programs
   themselves is not built yet.
+- **Parked on its stand,** where a ride starts and where the lift switch puts it: see [Parked on its stand](#parked-on-its-stand).
 - **Controls:** the arrow keys lean the rider, up to 20° forward or back and 40° to the side (made-up limits). The power
   button and the switch under the handle work while they are held; what happens then is the program's own doing. Switched off at a
-  standstill, a hand holds the wheel until the program balances again. "Stand it up" puts a fallen wheel upright and still, with the rider straight, the motor without current and the suspension at rest, and switches the controller off and on again with a hand on the wheel until it balances: after a fall the program keeps the motor off, so a wheel only set upright fell again at once (`test/stand.test.js`). The restart is ours; what a rider does on a wheel after a fall was not looked into.
+  standstill with the rider on, a hand holds the wheel until the program balances again; with nobody on it, it goes onto its stand. "Stand it up" puts a fallen wheel upright and still, with the rider straight, the motor without current and the suspension at rest, and switches the controller off and on again with a hand on the wheel until it balances: after a fall the program keeps the motor off, so a wheel only set upright fell again at once (`test/stand.test.js`). The restart is ours; what a rider does on a wheel after a fall was not looked into.
 - **Display and lights:** the Display panel and the model show what the controller's live-status message asks for: the
   number on the 16 x 16 screen, the battery bar, and the light strips (red at the third alarm speed, red when braking,
   amber when turning). The rules are the ones read in the display program ([overview](display/overview.md)); the digits,
@@ -1014,6 +1015,35 @@ display is drawn. In a window of its own the panel's lines and heads were read f
 period and the program does not read the result. KingSong's code was read for it since: the program does start that
 list, by a write that changes nothing, and the model follows the chip's manual. See
 [Board wiring](controller/reference.md#board-wiring).
+
+### Parked on its stand
+The owner's wishes (2026-12-26): the wheel leans back onto its stand when the lift switch stops the program, with nobody on
+it; a ride starts there, switched off, with the program loaded; and no new buttons.
+
+- **At the start** (opening the page, "Start a new ride", or another program chosen) the wheel rests 45° back with
+  nobody on it, switched off. While the page says "Getting the wheel ready" it fetches the program, takes a new chip through the first power-on with its
+  calibration, and gives it a serial number. **Nothing of the program runs after that until the power button is pressed;** then it starts from
+  power-on, as a chip does, with no loading left to wait for. Keys pressed before the wheel is ready are ignored.
+- **That first calibration is done upright,** before the wheel is put on its stand: done on the stand, the
+  program would take 45° for level ([reference](controller/reference.md#the-lift-switch-and-the-stand)).
+- **To ride:** hold P for two seconds, press Space. In the other order it works too: a hand holds the wheel upright until it is switched on.
+- **To park:** hold the lift switch (L) at a standstill. If the program stops the motor, the rider steps off and the wheel
+  goes back onto its stand. If it does not, as when rolling, the wheel rides on and the page says so. Nothing is forced.
+- **To pick it up:** let the switch go and press Space, or "Stand it up". A hand brings it upright, KingSong's program starts by
+  itself, **with no restart**, and when the motor has stopped pushing against the hand, the hand lets go and the rider is back.
+- **What is made up:** the angle is the owner's "about 45 degrees", taken as 45. The rest is ours: with nobody on it and no motor
+  the shell's weight is taken 2° behind upright, so it goes backwards; it takes about 0.7 s and stops dead, with no bounce or sliding; the hand
+  turns it up at 45° a second and lets go when the motor has pushed less than 2 N·m for 0.3 s; a wheel leaning more than
+  20° to the side falls instead. The suspension carries the 25 kg shell as if it stood upright. In our drawing the tyre
+  touches the road and the mudguard hangs 3 cm above it: which part a real wheel rests on is not known.
+- **Falls stay falls:** with a rider on, or sideways, or forwards.
+- **Not looked after:** a level calibration from the App settings with "No rider" ends with the wheel on its stand; bring it
+  upright with Space before the press that calibrates.
+- **How it is checked:** `engine/test/wheel.test.js` (tipping back against the pendulum formula, the sensor at rest),
+  `web/test/park.test.js` (the start, parking, refusing while rolling, picking up, with 2.55), `web/test/model.test.js` (the
+  picture and the shadow). Seen in Chrome on 2026-12-26 with 2.55: the start, power and Space, L at a standstill, the wheel on
+  its stand in both views, picking it up, and L at 3 to 11 km/h, which the program refused; no errors. On a busy computer
+  getting ready took over 30 s, not ten.
 
 ### Which version the page starts with
 The page starts with **the newest controller file, 2.55** (the owner's choice, 2026-12-26). For a while it started with

@@ -109,8 +109,8 @@ After the commands above, in the top folder:
     # then open http://localhost:8000/
 
 The page starts with the newest controller program that it finds, 2.55. It is on a side list that is likely for tests
-(a guess); 2.54 is the newest on KingSong's main list. A Changelog panel shows KingSong's notes and, apart from them, what the code shows. Lean with the arrow keys; hold `P` for the power
-button. Panels show the display, the suspension, a choice of rider, the wheel alone, the time of day and how fast the
+(a guess); 2.54 is the newest on KingSong's main list. A Changelog panel shows KingSong's notes and, apart from them, what the code shows. The wheel starts parked on its
+stand and switched off: hold `P` for two seconds to switch it on, then press `Space` to stand it up. Lean with the arrow keys; hold `L` at a standstill to park it again. Panels show the display, the suspension, a choice of rider, the wheel alone, the time of day and how fast the
 ride runs. `tools/serve.py` listens on this computer only (127.0.0.1); keep it so: the server gives out the whole folder, KingSong's files included. Without the
 firmware the page asks for a decrypted controller file. Details and limits: [simulator.md](docs/simulator.md#recordings-and-the-3d-view).
 
