@@ -5,6 +5,8 @@
 import { pose, shadow, RADIUS, DISPLAY } from './model.js'
 import { sky } from './sky.js'
 import { box } from './shapes.js'
+import { standing } from './dirtroad.js'
+import { FIRST, PERIOD, PAVED, DIRT } from '../engine/track.js'
 import { multiply, translate, perspective, lookAt } from './matrix.js'
 
 const SOLID_VERTEX = `
@@ -41,6 +43,8 @@ uniform vec3 eye, right, up, ahead, sun, sunLight, haze, mid, zenith; uniform ve
 uniform float time, stars, ground, lamp;
 varying vec2 vCorner;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// soft spots: the same between the corners of a square metre as at them
+float spots(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y); }
 vec3 sky(vec3 d) {
   float h = clamp(d.y, 0.0, 1.0);
   vec3 c = mix(haze, mid, smoothstep(0.0, 0.22, h));
@@ -62,11 +66,17 @@ void main() {
   float edge = smoothstep(width, 0.0, abs(side - 2.9) - 0.06);
   float dash = smoothstep(width, 0.0, side - 0.06) * step(0.5, fract(p.x / 6.0));
   c = mix(c, vec3(0.93, 0.86, 0.74), max(edge, dash) * 0.85);
-  if (side > 3.2) {
-    c = mix(vec3(0.085, 0.1, 0.115), vec3(0.1, 0.118, 0.125), hash(floor(p.xz * 14.0)));
+  if (side > ${PAVED.toFixed(1)}) {
+    // grass on both sides
+    c = mix(vec3(0.065, 0.105, 0.07), vec3(0.085, 0.13, 0.08), hash(floor(p.xz * 14.0)));
     // faint lines every 5 m, so that speed and turning show away from the road too
     vec2 grid = abs(fract(p.xz / 5.0 + 0.5) - 0.5) * 5.0, thin = fwidth(p.xz) + 0.01;
     c += vec3(0.05, 0.04, 0.07) * max(smoothstep(thin.x, 0.0, grid.x - 0.02), smoothstep(thin.y, 0.0, grid.y - 0.02));
+    // the dirt road: brown and blotchy, with a worn line in the middle and an edge that wanders into the grass
+    float out3 = abs(p.z - ${DIRT.middle.toFixed(1)}), rough = ${DIRT.half.toFixed(1)} + 0.35 * (spots(p.xz * vec2(1.7, 0.6)) - 0.4) + 0.12 * (spots(p.xz * 7.0) - 0.5);
+    vec3 earth = mix(vec3(0.17, 0.105, 0.06), vec3(0.24, 0.155, 0.09), 0.6 * spots(p.xz * vec2(0.9, 2.2)) + 0.4 * hash(floor(p.xz * 16.0)));
+    earth *= 1.0 - 0.22 * smoothstep(0.55, 0.1, out3);
+    c = mix(earth, c, smoothstep(-0.08, 0.08 + fwidth(p.z), out3 - rough));
   }
   // metre marks along the edge, and the wheel's shadow
   c = mix(c, vec3(0.98, 0.45, 0.2), smoothstep(width, 0.0, abs(fract(p.x / 10.0 + 0.5) - 0.5) * 10.0 - 0.05) * step(3.2, side) * step(side, 3.6));
@@ -114,6 +124,7 @@ export class Scene {
     this.post = { colour: [0.98, 0.45, 0.2], ...this.#load(box(0.06, 0.9, 0.06)) }
     this.dot = { colour: [1, 1, 1], ...this.#load(box(DISPLAY[2] * 0.8, 0.002, DISPLAY[2] * 0.8)) }
     this.bump = { colour: [0.98, 0.45, 0.2], ...this.#load(box(0.5, 0.05, 6.2)) }
+    this.standing = standing().map(part => ({ ...part, ...this.#load(part.shape) }))      // the dirt road's bumps, jumps and signs
     this.lamp = { colour: [1, 0.9, 0.7], ...this.#load(box(0.1, 0.1, 0.1)) }
   }
 
@@ -190,6 +201,9 @@ export class Scene {
       this.#draw(this.dot, multiply(groups.shell, translate(DISPLAY[0] + (7.5 - row) * DISPLAY[2], DISPLAY[1] + 0.002, (column - 7.5) * DISPLAY[2])), 1)
     // the bumps of the bumpy road: one every 20 m
     if (this.bumps) for (let bx = Math.floor((x - 60) / 20) * 20 + 10; bx < x + 140; bx += 20) this.#draw(this.bump, translate(bx, 0, 0), 0.25)
+    // the dirt road's bumps, jumps and signs: the series over and over
+    for (let from = FIRST + Math.floor((x - 60 - FIRST) / PERIOD) * PERIOD; from < x + 140; from += PERIOD)
+      for (const part of this.standing) if (from + part.at > x - 60 && from + part.at < x + 140) this.#draw(part, translate(from + part.at, 0, part.side))
     // posts every 10 m on both sides of the road, each with a small lamp, so that speed can be seen
     // (all the posts, then all the lamps: a shape drawn many times running is handed over once)
     const first = Math.floor((x - 60) / 10) * 10
