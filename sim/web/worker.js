@@ -33,7 +33,8 @@ import { Rig } from '../engine/rig.js'
 import { Charger, CHARGERS } from '../engine/charger.js'
 import { attach } from '../engine/displaychip.js'
 import { Microphone } from '../engine/microphone.js'
-import { soon } from './pace.js'
+import { soon, Beat } from './pace.js'
+import { Chips, recipe, storage } from './chips.js'
 import { Counters } from './counters.js'
 import { Link, address } from '../bluetooth/link.js'
 import { Inbox } from '../bluetooth/inbox.js'
@@ -62,6 +63,7 @@ const CALM = 2                                     // newton metres: a motor tha
 const STEEP = 20 / 180 * Math.PI                   // a wheel that leans less than this to the side can still go back onto its stand; made up
 const SAMPLE = 5                                   // a sample every so many steps: ten a second
 const suspension = suspended(0)                    // KingSong's travel and spring behind an even linkage; the load comes with the rider
+const chips = new Chips({ store: storage(), make: factory, recipe: globalThis.indexedDB ? recipe() : null })       // made chips, kept by this browser
 const SERIAL = 'KSSE61SIMULATED00'                 // the wheel's serial number: plainly made up, in case a phone app passes it on
 // The link to a phone, through the radio that run.sh page starts. Off until the page asks; then the page is told how it stands
 const link = new Link({ open: url => new WebSocket(url), tell: status => postMessage({ radio: status }), inbox, note: (name, by) => counters.note(name, by), about: { serial: SERIAL } })
@@ -175,12 +177,11 @@ function tell() {
 let said = ''                                      // what the page was last told of the ride; forgotten when a notice comes in between
 // Keep the wheel's time in step with the clock on the wall, a fiftieth of a second at a time
 function ride() {
-  const began = performance.now(), from = ridden
+  const now = () => performance.now() / 1000, beat = new Beat(now(), ridden)
   said = ''
   const turn = () => {
-    const due = from + (performance.now() - began) / 1000
     let ran = 0
-    while (ridden < due && ran < 3) {                // if the computer is too slow, the ride runs slow
+    while (beat.wait(now(), ridden) < 0 && ran < 3) {        // if the computer is too slow, the ride runs slow
       step(); ran++; postMessage({ state: state() })
       if (++since < SAMPLE) continue
       since = 0
@@ -203,31 +204,46 @@ function ride() {
     if (board.machine.stopped) return
     // behind the clock: go on at once, after the page's messages; in step with it: sleep until the next 20 ms are due
     if (ran === 3) soon(turn)
-    else setTimeout(turn, Math.max(0, (ridden - from) * 1000 - (performance.now() - began)))
+    else setTimeout(turn, Math.max(0, beat.wait(now(), ridden) * 1000))
   }
   turn()
 }
 
-self.onmessage = ({ data }) => {
+// Start a ride with the controller program in this message: on a chip kept from before, or on one that is made now
+async function begin(data) {
+  parts = data.parts ?? {}
+  if (data.daylight !== undefined) daylight = data.daylight
+  // its first power-on, upright: the program sets up its motion sensor and switches itself off
+  const made = await chips.get(data.firmware, { serial: SERIAL }, () => postMessage({ say: 'Getting the wheel ready. The first time takes about ten seconds…', busy: true }))
+  postMessage({ chip: { kept: made.kept } })
+  link.about.controller = data.name ?? null; store = new Store(data.firmware)
+  who = data.rider ?? RIDERS[0]; aboard = who.mass > 0; lift = picked = false
+  const rider = carrying(who)
+  wheel = new Wheel(rider.wheel); motor = new Motor(S16.motor); battery = new Battery(S16.battery)
+  if (data.level !== undefined) battery.charge = data.level
+  charger.plugged = false
+  Object.assign(suspension, data.suspension, { mass: rider.carried, hits: 0 }); Object.assign(suspension.spring, data.spring); suspension.settle()
+  power(made.flash)
+  if (data.on) { wheel.held = true; board.button(true); run(1.5); board.button(false); run(2.5); wheel.held = false; ridden = 4 }
+  else { asleep = true; mount(false); suspension.settle(); wheel.parked = true; wheel.pitch = -wheel.stand; ridden = 0 }
+}
+
+let waiting = null                                 // messages that came while a ride was being made ready; null when none is
+self.onmessage = async ({ data }) => {
+  if (waiting) { waiting.push(data); return }
+  if (data.firmware) {
+    waiting = []
+    try { await begin(data) } catch (error) { setTimeout(() => { throw error }); return }      // thrown outside the promise, so that the page hears of it
+    const came = waiting; waiting = null
+    take(data); for (const message of came) take(message)
+    ride()
+  } else take(data)
+}
+
+// One message from the page
+function take(data) {
   if (data.sound) { microphone.push(data.sound); return }
   if (data.microphone) microphone.set(data.microphone.mode, data.microphone.sound)
-  if (data.firmware) {
-    parts = data.parts ?? {}
-    if (data.daylight !== undefined) daylight = data.daylight
-    postMessage({ say: 'Getting the wheel ready, about ten seconds…', busy: true })       // its first power-on, upright: the program sets up its motion sensor and switches itself off
-    const made = factory(data.firmware, { serial: SERIAL })
-    link.about.controller = data.name ?? null; store = new Store(data.firmware)
-    who = data.rider ?? RIDERS[0]; aboard = who.mass > 0; lift = picked = false
-    const rider = carrying(who)
-    wheel = new Wheel(rider.wheel); motor = new Motor(S16.motor); battery = new Battery(S16.battery)
-    if (data.level !== undefined) battery.charge = data.level
-    charger.plugged = false
-    Object.assign(suspension, data.suspension, { mass: rider.carried, hits: 0 }); Object.assign(suspension.spring, data.spring); suspension.settle()
-    power(made.flash)
-    if (data.on) { wheel.held = true; board.button(true); run(1.5); board.button(false); run(2.5); wheel.held = false; ridden = 4 }
-    else { asleep = true; mount(false); suspension.settle(); wheel.parked = true; wheel.pitch = -wheel.stand; ridden = 0 }
-    ride()
-  }
   if (data.watch !== undefined) watched = data.watch
   if (data.settings !== undefined) shown = data.settings ? '' : null       // the App settings panel was opened or closed
   if (data.radio) { if (data.radio.key !== undefined) link.connect(address(data.radio.key)); else link.disconnect() }
