@@ -4,7 +4,7 @@
 switched off, it falls over. Make riding, stopping, parking and riding again work from the keyboard.
 
 ## Being done now (2026-12-27 00:00)
-Nothing in hand: built, checked file by file, ridden in Chrome, ready to merge. `verify.py --changed` is left to whoever merges.
+Nothing in hand: built, checked file by file, ridden in Chrome, ready to merge (main merged in at 00:05). No `verify.py` in any form until the owner says so.
 
 ## Done
 - The rider keeps their own balance: `poise` in `sim/engine/wheel.js`, `POISE` in `rider.js`, used by the page's worker only.
@@ -17,4 +17,4 @@ Nothing in hand: built, checked file by file, ridden in Chrome, ready to merge. 
 - 2.37 to 2.53 still swing their pedals at speed under the heavy rider.
 - `sim/bluetooth/live.mjs` still leans the rider from the shell, so it has the old fault.
 - Main's `3e158a8` ("Stand it up" leaves a riding wheel alone) left two tests waiting for ever, `stand` and `worker`: mended here.
-- No full verify, no `--changed`.
+- No `verify.py`. After the last merge the riding test ran with 2.55 only, and the page was not looked at in Chrome.
