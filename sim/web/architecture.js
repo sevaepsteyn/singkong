@@ -5,6 +5,8 @@
 // the engine's chip (chip). `signals` are the counts and levels of counters.js that light it; `also` are shown as numbers
 // without lighting it. test/architecture.test.js checks all of these against the engine and the worker.
 
+import { NUMBERS } from './sound.js'
+
 // The display is drawn in one of two ways, as the ride has it: 'model' for our small model of it, 'real' for KingSong's
 // display program on a second simulated chip. A part or link with `when` belongs to that way only; the rest are in both.
 // The part of the plane the drawing takes, in its own units: left, top, width, height, as an SVG view box. It is the same for both
@@ -44,7 +46,10 @@ export const SIGNALS = {
   pack3Requests: rate('requests a second answered'), pack4Requests: rate('requests a second answered'),
   imuBytes: rate('bytes a second each way'),
   displayBytes: rate('bytes a second each way'), displayMessages: rate('messages a second taken by the display'),
-  otherBytes: rate('bytes a second from the program, each answered with 0'),
+  voiceMessages: { total: n => n ? `${n} message${n > 1 ? 's' : ''} in this ride` : 'No message so far' }, voicePulses: rate('changes a second of the two pins'),
+  voiceNumber: level(v => v ? `Last number: ${v}${NUMBERS[v] ? `, ${NUMBERS[v].when.toLowerCase()}` : ''}` : ''),
+  otherBytes: rate('bytes a second each way'),
+  externalReads: rate('reads a second'), externalPrograms: rate('writes a second'), externalErases: rate('erases a second'),
   phaseSamples: rate('measurements a second of the phase currents'), batterySamples: rate("measurements a second of the battery's current and voltage"),
   chargeSamples: rate("measurements a second of the charger's current"),
   lightSamples: rate('measurements a second of the light sensor'), fixedSamples: rate('measurements a second of the fixed inputs'),
@@ -128,8 +133,8 @@ export const PARTS = [
     source: [W + 'screen.js'], about: "The dots and the light strips as this page draws them, from the controller's last live-status message. The rules were read in KingSong's display program; the digits, the padlock and the colours are our own, and music mode and the moving effects are left out." },
   { id: 'display', choice: 'display', line: 1, when: 'model', kind: 'model', box: [-313, 134, 200, 66], name: ['Display:', 'emulated'], title: 'Emulated display', signals: ['displayMessages'], last: ['display', 'Last message taken', MESSAGES],
     source: [M + 'display.js'], about: "A small emulated display, not its chip: it takes the controller's 21-byte message while pin D2 is low and answers in the next transfer, with the bytes KingSong's display program 1.13 gives in the emulator. It draws nothing and drives no lights. KingSong's display program itself does not run here." },
-  { id: 'memory', kind: 'absent', box: [420, 0, 110, 42], name: ['External flash:', 'not modelled'], title: 'External flash', also: ['otherBytes'],
-    source: [M + 'spi.js'], about: "A separate chip on the display's bus, selected by pin A15, for the ride log: 64 bytes for each time the wheel was on, with times, voltages, highest speed, currents, temperatures and distance, which a phone can ask for. Not modelled: every byte reads 0 and nothing is kept, so there is no log here. Which chip it is, its size, and whether it holds more is not known." },
+  { id: 'memory', kind: 'model', box: [420, 0, 110, 42], name: ['External flash:', 'emulated, 8 MB'], title: 'External flash', signals: ['otherBytes'], also: ['externalPrograms'], memory: 'external', store: 'log',
+    source: [M + 'extflash.js', M + 'ridelog.js', W + 'external.js'], about: "A separate chip where the program keeps two logs: a record for each switch-off, and the state of the wheel at every event. A phone can read them and have them cleared. Which chip a wheel has is not known: this is a common kind that takes the program's commands, with the times of one datasheet. It starts erased with each new ride and keeps its logs while the wheel is switched off and on." },
   { id: 'imu', kind: 'model', box: [610, 0, 150, 42], name: ['Motion sensor:', 'emulated ICM-42688-P'], title: 'Emulated ICM-42688-P, the motion sensor', signals: ['imuBytes'],
     source: [M + 'sensor.js'], about: 'An ICM-42688-P, emulated from its datasheet: it answers while pin A4 is low with its identity, its settings and 14 bytes of readings. The readings come from the wheel model. No noise, offset, delay or filter. Which sensor an S16 Pro has, and how it is mounted, is not known.' },
 
@@ -146,7 +151,7 @@ export const PARTS = [
   { id: 'displaySpi', when: 'real', kind: 'model', dchip: ['spi2'], box: [-156, 90, 90, 28], name: ['SPI 2, a slave'], title: "Emulated STM32F103 SPI bus 2, in the display", signals: ['displayBytes'],
     source: [M + 'spi.js'], about: "SPI bus 2 of the display's chip, as a slave: the controller gives the clock, and a transfer channel hands each byte to the program and fetches the next one to send. Bits on the wire are not modelled, only whole bytes." },
   { id: 'displayPins', when: 'real', kind: 'model', dchip: ['pinsA', 'pinsB'], box: [-362, 324, 130, 28], name: ['Pins: ports A, B'], title: "Emulated STM32F103 pins, in the display", signals: ['screenEdges'], also: ['supply'],
-    source: [M + 'pins.js', M + 'displaychip.js'], about: 'Ports A and B of the display\'s chip. Twelve pins lead to the screen\'s four LED drivers. Pin B1 is taken to switch the supply of the screen and the strips: likely, not known. The voice chip\'s pins A0 and A1 and the Find My pins A7 and A8 lead nowhere.' },
+    source: [M + 'pins.js', M + 'displaychip.js'], about: 'Ports A and B of the display\'s chip. Twelve pins lead to the screen\'s four LED drivers. Pin B1 is taken to switch the supply of the screen and the strips: likely, not known. Pins A0 and A1 lead to the voice chip. From 1.12 on the program also drives A7 and A8, as if for a Find My module. The S16 Pro has none (the owner\'s word), so here they lead nowhere.' },
   { id: 'displayStripTimers', when: 'real', kind: 'model', dchip: ['timer1', 'timer3'], box: [-176, 322, 104, 32], name: ['Timers 1 and 3:', 'the strips'], title: 'Emulated STM32F103 timers 1 and 3, in the display', signals: ['stripRounds'],
     source: [M + 'timer.js'], about: 'Timers 1 and 3 make the pulses for the four light strips: one pulse in each period, its length fetched from memory by a transfer channel. A long pulse is a 1. Each timer turns round 719,000 times a second, which is most of what the display costs the simulator.' },
   { id: 'displaySound', when: 'real', kind: 'model', dchip: ['converter', 'timer2'], box: [-360, 90, 114, 32], name: ['Converter and', 'timer 2: sound'], title: "Emulated STM32F103 converter and timer 2, in the display", signals: ['displaySoundInterrupts'], also: ['micSamples'],
@@ -169,8 +174,8 @@ export const PARTS = [
     source: [M + 'display.js', M + 'displaychip.js'], about: "The small emulated display, here only listening on the wire: it reads the controller's messages so that the page can put them into words, and answers nothing. The answers on the wire are KingSong's display program's." },
   { id: 'microphone', choice: 'microphone', line: 1, when: 'real', kind: 'input', box: [-368, 0, 130, 42], name: ['Microphone:', 'a fixed level'], title: 'The microphone', also: ['micSamples'],
     source: [M + 'displaychip.js', M + 'microphone.js', W + 'microphone.js'], about: "The input on converter input 3 of the display's chip. A fixed level, half of the range, unless you choose otherwise here: then a made-up test tone or sweep, your computer's microphone (\"yours: listening\") or this tab's own sound, such as the Music panel's (\"this tab: listening\"). Nothing is recorded, stored or sent. How loud sound fills the range is made up: the real circuit was not seen." },
-  { id: 'voice', when: 'real', kind: 'absent', box: [-210, 0, 150, 42], name: ['Voice chip, Find My:', 'not modelled'], title: 'The voice chip and the Find My module',
-    source: [M + 'displaychip.js'], about: "The voice chip behind pins A0 and A1 of the display's chip and the Find My module on pins A7 and A8 are not modelled: the program's pulses go nowhere and are not counted. What the voice chip says is not known." },
+  { id: 'voice', kind: 'model', box: [-210, 0, 150, 44], name: ['Voice chip:', 'a stand-in'], readings: [{ of: ['voiceNumber'] }], title: 'The voice chip', signals: ['voiceMessages'], also: ['voiceNumber'], table: 'voice',
+    source: [M + 'voicechip.js', W + 'counters.js', W + 'sound.js'], about: "Which part it is, is not known: no board was looked at. The recorded speech is in none of the three firmwares, so it is likely in this chip or beside it. Our stand-in only reads the number: that all three pulses must agree, to half a millisecond, is made up. With the page's sound on, the browser's own voice says each number it hears and what it is for." },
 
   // ---- on the serial lines ----
   { id: 'phone', kind: 'absent', box: [10, 142, 150, 44], name: ['Bluetooth module:', 'not connected'], title: 'The Bluetooth module and the phone', also: ['serial1Out'],
@@ -230,8 +235,8 @@ export const LINKS = [
     about: 'SPI bus 1: pins A5, A6 and A7, with pin A4 as the select line. The program reads the sensor\'s readings over and over while it runs.' },
   { id: 'displayBus', flow: 'both', when: 'model', from: ['spi3', 'top'], to: ['display', 'right'], via: [[345, 52], [-12, 52], [-12, 167]], pins: { chip: ['PB3', 'PB4', 'PB5', 'PD2'] }, out: ['displayBytes'], back: ['displayBytes'], readings: [{ at: [60, 46, 'start'], of: ['displayBytes'] }], title: 'SPI bus 3, to the display', signals: ['displayBytes'], also: ['displayMessages'], last: ['display', 'Last message taken', MESSAGES],
     about: 'SPI bus 3: pins B3, B4 and B5, with pin D2 as the select line. The program makes a transfer of 21 bytes every 20 ms; one in ten carries a message and the others are zeros.' },
-  { id: 'memoryBus', flow: 'one', from: ['spi3', 'right'], to: ['memory', 'bottom', 3 / 11], via: [[450, 104]], pins: { chip: ['PA15'] }, title: 'SPI bus 3, to the external flash', signals: ['otherBytes'],
-    about: "The display's bus with pin A15 as the select line. The program sends its read commands; nothing is there to answer, so the arrow goes one way, and every byte reads 0. Counted as the bytes on the bus while the display is not selected." },
+  { id: 'memoryBus', flow: 'both', from: ['spi3', 'right'], to: ['memory', 'bottom', 3 / 11], via: [[450, 104]], pins: { chip: ['PA15'] }, out: ['otherBytes'], back: ['otherBytes'], title: 'SPI bus 3, to the external flash', signals: ['otherBytes'], also: ['externalReads'],
+    about: "The display's bus with pin A15 as the select line. In its first second the program searches for the end of both logs. After that the line is quiet until an event is written, some 27 seconds after it happened, or the wheel is switched off." },
   { id: 'told', flow: 'one', when: 'model', from: ['display', 'bottom'], to: ['picture', 'top', 77 / 136], label: [-207, 380, 'what it is told', 'start'], title: 'From the display model to the page', signals: ['displayMessages'],
     about: 'The display model keeps the last live-status message. The worker sends its contents to the page with each state of the ride, and the page draws the screen and the strips from it.' },
   { id: 'displayWire', flow: 'both', when: 'real', from: ['spi3', 'top'], to: ['displaySpi', 'right'], via: [[345, 52], [-12, 52], [-12, 104]], pins: { chip: ['PB3', 'PB4', 'PB5', 'PD2'], displayChip: ['PB12', 'PB13', 'PB14', 'PB15'] }, out: ['displayBytes'], back: ['displayBytes'], readings: [{ at: [60, 46, 'start'], of: ['displayBytes'] }], title: "SPI bus 3, to the display's chip", signals: ['displayBytes'], also: ['displayMessages'], last: ['display', 'Last message heard', MESSAGES],
@@ -248,6 +253,10 @@ export const LINKS = [
     about: 'The 16 rows of 16 dots as the four LED drivers hold them, sent to the page with each state of the ride. With the supply pin low the page is given a dark screen.' },
   { id: 'colours', flow: 'one', when: 'real', from: ['strips', 'bottom', 23 / 150], to: ['drawn', 'top', 114 / 136], label: [-170, 524, 'colours', 'start'], title: "The strips' colours, to the page", signals: ['stripRounds'],
     about: 'Three bytes for each of the 4 times 80 LEDs, as the decoder last took them, sent to the page with each state of the ride. With the supply pin low the page is given dark strips.' },
+  { id: 'voicePins', flow: 'one', when: 'real', from: ['displayPins', 'top', 22 / 130], to: ['voice', 'bottom', 10 / 150], via: [[-340, 128], [-200, 128]], pins: { displayChip: ['PA0', 'PA1'] }, title: 'Pins A0 and A1, to the voice chip', signals: ['voicePulses'], also: ['voiceMessages'],
+    about: "The display firmware sends a message's number as pulses: pin A1 goes high, pin A0 goes high three times for 2 ms times the number, with as long between, and A1 goes low. Number 11 takes 132 ms. Read in 1.13 and run in all 11 versions. Lit when one of the two pins changes." },
+  { id: 'voiceTold', flow: 'one', when: 'model', from: ['display', 'top', 113 / 200], to: ['voice', 'bottom', 10 / 150], title: "The number in the controller's message", signals: ['voiceMessages'],
+    about: "The emulated display has no pins, so there are no pulses: the number is taken from the controller's message as it comes in. With the display firmware it comes over that chip's pins A0 and A1. Lit when a message carries a number." },
   { id: 'sound', flow: 'one', when: 'real', from: ['microphone', 'bottom'], to: ['displaySound', 'top'], pins: { displayChip: ['PA3'] }, title: 'The microphone, converter input 3', signals: ['micSamples'],
     about: "Converter input 3 of the display's chip, pin A3. Lit when the program's converter measures it, which it does all the time, also when the level is fixed. What it reads is the level or the sound chosen at the microphone's box." },
   { id: 'charge', flow: 'one', from: ['charger', 'top'], to: ['battery', 'right'], via: [[1140, 327]], label: [1146, 380, 'charge current', 'start'], readings: [{ at: [1146, 394, 'start'], of: ['chargeAmps'] }], title: "The charger's current, into the battery", signals: ['chargeAmps'], also: ['chargeStopped'],
@@ -426,6 +435,7 @@ const one = (value, unit) => `${value.toFixed(1).replace(/^-0\.0$/, '0.0')} ${un
 const BRIEF = {
   volts: v => one(v, 'V'), amps: v => one(v, 'A'), chargeAmps: v => one(v, 'A'), torque: v => one(v, 'N·m'), kmh: v => one(v, 'km/h'),
   lean: v => `lean ${one(v * DEGREES, '°').replace(' °', '°')}`, tip: v => `side ${one(v * DEGREES, '°').replace(' °', '°')}`, headlight: v => `${Math.round(v * 100)} %`,
+  voiceNumber: v => v ? `last: ${v}` : 'none so far',
   button: high, lifted: high, powered: high, plugged: high, chargeStopped: high,         // the levels of pins C13, A11, A12, B12 and C1
 }
 // The text of one of an item's `readings`, or '' while there is nothing to say yet. Counts are bytes a second
@@ -443,9 +453,10 @@ export function facts(item, activity) {
   for (const name of [...item.signals ?? [], ...item.also ?? []]) {
     const signal = SIGNALS[name]
     if (signal.quiet) continue
+    if (signal.total) { const total = activity.total(name); if (total !== undefined) lines.push(signal.total(total)); continue }
     if (signal.say) { const value = activity.level(name); if (value !== undefined) lines.push(signal.say(value)) }
     else { const rate = activity.rate(name); if (rate !== null) lines.push(`${shown(rate)} ${signal.text}`) }
   }
   if (item.last) { const [key, words, names] = item.last, kind = activity.last[key]; if (kind) lines.push(`${words}: ${kind}${names[kind] ? `, ${names[kind]}` : ''}`) }
-  return lines
+  return lines.filter(Boolean)
 }

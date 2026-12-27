@@ -16,7 +16,9 @@ export const COUNTS = [
   'pack3Requests', 'pack4Requests',                  // whole, sound requests that the pack on that line answered
   'imuBytes',                                        // bytes exchanged on SPI bus 1, the motion sensor's
   'displayBytes', 'displayMessages',                 // bytes on SPI bus 3 while the display is selected, and sound messages it took
-  'otherBytes',                                      // bytes on SPI bus 3 while the display is not selected: nothing answers them
+  'voiceMessages',                                   // voice messages: read off the display's pins by the voice chip (engine/voicechip.js), or, with the emulated display, the controller's messages with a number
+  'otherBytes',                                      // bytes on SPI bus 3 while the display is not selected: for the external flash, but for one at the start
+  'externalReads', 'externalPrograms', 'externalErases',   // commands the external flash did: counted by the chip's model (engine/extflash.js)
   'phaseSamples', 'batterySamples', 'lightSamples', 'fixedSamples',     // measurements by the two converters, by what is behind the input
   'chargeSamples',                                   // converter 1's measurements of input 10, the charger's current
   'spareSamples',                                    // converter 2's measurements of input 0: a list the program starts in every PWM period and does not read (2.55)
@@ -27,13 +29,14 @@ export const COUNTS = [
   'leanChanges', 'beeps',                            // noted by the worker itself: messages from the page that change the lean, and beeps
   // only with KingSong's display program on its own chip (engine/displaychip.js); they stay 0 with our display model
   'displaySteps',                                    // instructions of the display program that its core ran
+  'voicePulses',                                     // changes of the display's pins A0 and A1, which lead to the voice chip
   'displayFlashWrites',                              // half-words the display program wrote, or tried to write, to its own flash
   'screenEdges',                                     // changes of the twelve pins that lead to the screen's LED drivers
   'stripRounds',                                     // times one of the four strips took a whole round of colours
   'micSamples',                                      // measurements of the microphone's input by the display chip's converter
   'displayTransferInterrupts', 'displaySoundInterrupts', 'displayBeatInterrupts',     // handlers of the display program: transfers, timer 2, timer 6
 ]
-export const LEVELS = ['driven', 'torque', 'amps', 'volts', 'kmh', 'lean', 'tip', 'powered', 'button', 'lifted', 'headlight', 'light', 'supply',       // supply: the display program's supply pin, 0 without that program
+export const LEVELS = ['voiceNumber', 'driven', 'torque', 'amps', 'volts', 'kmh', 'lean', 'tip', 'powered', 'button', 'lifted', 'headlight', 'light', 'supply',       // supply: the display program's supply pin, 0 without that program
   'plugged', 'chargeAmps', 'chargeStopped']         // the charger: in the port; its current into the battery; pin C1 high, by which the program stops it
 
 // Converter inputs by what the simulator puts behind them (drive.js, board.js): the three phase currents; the battery's
@@ -58,6 +61,7 @@ const DISPLAY_HANDLERS = { displayTransferInterrupts: [11, 12, 13, 14, 15, 16, 1
 export class Counters {
   totals = Object.fromEntries(COUNTS.map(name => [name, 0]))
   last = {}                      // pack3, pack4: the command of the last request answered; display: the kind of its last message
+  voice = { number: 0, count: 0 }      // the last voice message's number, and how many so far: also what the page says aloud
   #now = null                    // the board being counted, with the models around it
   #read = {}                     // what the board's own counts showed when they were last added to the totals
   #seen = { motion: '', used: null }
@@ -92,7 +96,7 @@ export class Counters {
       display.select = level => {
         const before = display.messages
         select(level); selected = level === 0
-        if (display.messages > before) { totals.displayMessages++; this.last.display = display.last[0].toString(16).toUpperCase().padStart(2, '0') }
+        if (display.messages > before) { totals.displayMessages++; this.last.display = display.last[0].toString(16).toUpperCase().padStart(2, '0'); if (!around.real && display.status?.voice) this.#speak(display.status.voice) }
       }
     }
     parts.spi3.exchange = byte => { if (selected) totals.displayBytes++; else totals.otherBytes++; return bus ? bus(byte) : 0 }
@@ -103,6 +107,9 @@ export class Counters {
     }
     const real = around.real
     if (real) {
+      const { voice } = real, played = voice.played
+      voice.played = number => { this.#speak(number); played?.(number) }
+      for (const pin of ['data', 'enable']) { const pass = voice[pin].bind(voice); voice[pin] = level => { totals.voicePulses++; pass(level) } }
       const flash = real.machine.parts.flash, write = flash.program.bind(flash)
       flash.program = (address, size, value) => { totals.displayFlashWrites++; write(address, size, value) }
       const { screen } = real.machine, pin = screen.pin.bind(screen), microphone = real.machine.microphone
@@ -114,6 +121,9 @@ export class Counters {
     const program = parts.flash.program.bind(parts.flash)
     parts.flash.program = (address, size, value) => { totals.flashWrites++; program(address, size, value) }
   }
+
+  // A voice message came
+  #speak(number) { this.voice = { number, count: ++this.totals.voiceMessages } }
 
   // Something the worker itself saw: add to a count by name
   note(name, by = 1) {
@@ -129,6 +139,8 @@ export class Counters {
     const { machine } = this.#now.board
     this.#grown('steps', machine.core.steps)
     this.#grown('watchdogServed', machine.parts.watchdog.served)
+    const { external } = this.#now.board
+    if (external) for (const [name, value] of [['otherBytes', external.bytes], ['externalReads', external.reads], ['externalPrograms', external.programs], ['externalErases', external.erases]]) this.#grown(name, value)
     for (const name of SAMPLES) this.totals[name] = 0
     for (const k of [0, 1]) for (let n = 0; n < 18; n++) this.totals[INPUTS[k][n]] += this.#measured[k][n]
     for (const [name, numbers] of Object.entries(HANDLERS)) this.#grown(name, numbers.reduce((sum, n) => sum + machine.taken[FIRST + n], 0))
@@ -148,7 +160,7 @@ export class Counters {
     if (this.#seen.used !== null && Math.abs(suspension.used - this.#seen.used) > STILL) this.totals.suspensionMoves++
     this.#seen = { motion, used: suspension.used }
     const powered = board.powered
-    return { time, counts: { ...this.totals }, last: { ...this.last }, levels: {
+    return { time, counts: { ...this.totals }, last: { ...this.last }, levels: { voiceNumber: this.voice.number,
       driven: timer.drives(1) && timer.drives(2) && timer.drives(3) ? 1 : 0, torque: drive.torque, amps: drive.current, volts: drive.volts,
       kmh: wheel.velocity * 3.6, lean: wheel.asked, tip: wheel.tip ?? 0, powered: powered ? 1 : 0, button: parts.pinsC.level(13), lifted: parts.pinsA.level(11),
       headlight: powered ? board.headlight : 0, light: board.analog[15], supply: real && powered && real.machine.supply() ? 1 : 0,

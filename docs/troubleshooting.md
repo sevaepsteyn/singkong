@@ -264,7 +264,7 @@ The app has a choice between beeps and voice messages. Some alarms always beep. 
 | 1 beep a second, standing still | It will soon switch itself off. Move it to keep it on |
 | 1 beep, once | Switched on or off *, or a button or setting accepted |
 
-What the voice says is stored outside these programs, so only the numbers are known. The app can assign other messages to them.
+What the voice says is stored outside these programs, so only the numbers are known. The app can choose another number for some events.
 Numbers 17 to 20 are likely not speech: the app uses them for volume up, volume down, next track and previous track.
 
 | Voice message | When |
@@ -276,7 +276,7 @@ Numbers 17 to 20 are likely not speech: the app uses them for volume up, volume 
 | 11 | Third speed alarm, or low-battery speed limit |
 | 15 | Too much current |
 | 16 | Motor or electronics too hot |
-| 23; 24 | Light switched with the button: likely on; off |
+| 23; 24 | Light switched with the button: on; off (run in the emulator, all versions) |
 | 25 | Moved while locked |
 
 ## Lights

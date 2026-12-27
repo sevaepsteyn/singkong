@@ -67,15 +67,32 @@ test('the three kinds the owner asked for are there, with one more for what is m
 
 test('flash and RAM are two parts of each chip, each with a card of its own; flash lights when it is written, and RAM says why it does not', () => {
   const shown = way => parts(way).filter(p => p.memory).map(p => [p.id, p.memory, p.store, p.name[0]])
-  const own = [['flash', 'controller', 'flash', 'Flash'], ['ram', 'controller', 'ram', 'RAM']]
+  const own = [['flash', 'controller', 'flash', 'Flash'], ['ram', 'controller', 'ram', 'RAM'], ['memory', 'external', 'log', 'External flash:']]
   assert.deepEqual(shown('model'), own)
   assert.deepEqual(shown('real').sort(), [...own, ['displayFlash', 'display', 'flash', 'Flash'], ['displayRam', 'display', 'ram', 'RAM']].sort())
   assert.deepEqual([part('flash').signals, part('displayFlash').signals], [['flashWrites', 'odometerSet'], ['displayFlashWrites']])
   for (const id of ['ram', 'displayRam']) { assert.equal(part(id).signals, undefined); assert.match(part(id).about, /never lights/) }
   assert.ok(!PARTS.some(p => p.name.includes('Memory')))
   // the chip beside them on the display's bus has a name of its own, so that it is not taken for the controller's flash
-  assert.deepEqual([part('memory').name, part('memory').title, part('memory').kind], [['External flash:', 'not modelled'], 'External flash', 'absent'])
+  assert.deepEqual([part('memory').name, part('memory').title, part('memory').kind], [['External flash:', 'emulated, 8 MB'], 'External flash', 'model'])
   for (const item of [...PARTS, ...LINKS]) assert.doesNotMatch(`${item.name} ${item.title} ${item.about}`, /memory chip/i, item.id)
+})
+
+test('the voice chip is a live part in both ways, fed by the pins or by the message; Find My is no part of this wheel', () => {
+  const voice = part('voice'), link = id => LINKS.find(l => l.id === id)
+  assert.deepEqual([voice.kind, voice.when, voice.signals], ['model', undefined, ['voiceMessages']]); assert.match(voice.name.join(' '), /stand-in/)
+  assert.match(voice.about, /not known/); assert.match(voice.about, /none of the three firmwares/); assert.match(voice.about, /made up/)
+  assert.deepEqual([link('voicePins').from[0], link('voicePins').when, link('voicePins').signals], ['displayPins', 'real', ['voicePulses']])
+  assert.deepEqual([link('voiceTold').from[0], link('voiceTold').when, link('voiceTold').signals], ['display', 'model', ['voiceMessages']])
+  // the S16 Pro has none (the owner's word): not in any name, and said once, at the pins that the program still drives
+  const says = [...PARTS, ...LINKS].filter(item => /find my/i.test(`${item.name} ${item.title} ${item.about}`))
+  assert.deepEqual(says.map(item => item.id), ['displayPins']); assert.match(part('displayPins').about, /A7 and A8.*has none.*lead nowhere/)
+  // what the card and the box say
+  const activity = new Activity({ thresholds: thresholds() }), say = (time, count, number) => activity.take({ time, counts: { voiceMessages: count }, levels: { voiceNumber: number }, last: {} }, time)
+  say(0, 0, 0); assert.equal(reading(voice.readings[0], activity), 'none so far'); assert.ok(facts(voice, activity).includes('No message so far'))
+  say(1, 1, 23); assert.equal(reading(voice.readings[0], activity), 'last: 23')
+  assert.deepEqual(facts(voice, activity), ['1 message in this ride', 'Last number: 23, light on'])
+  say(2, 3, 77); assert.deepEqual(facts(voice, activity), ['3 messages in this ride', 'Last number: 77'])
 })
 
 test('honest: each part names files of the simulator that exist', () => {
@@ -188,7 +205,7 @@ test('honest: every pin named on a chip is one that the docs give for that part,
   has('line3', row('| Serial 3 ')); has('line4', row('| Serial 4 ')); assert.deepEqual(link('line1').pins.chip, ['PB6', 'PB7']); assert.match(link('line1').about, /B6 out, B7 in/)
   has('phases', ['PA1', 'PA2', 'PA3']); has('pressed', ['PC13']); has('lifting', ['PA11']); has('holding', ['PA12']); has('beeping', ['PB8']); has('lamp', ['PB9'])
   const corners = shown.split('\n').filter(line => /^\| (Top|Bottom) (left|right) \|/.test(line)).slice(0, 4).join()
-  has('dots', names(corners), 'displayChip'); has('pulses', ['PB0', 'PA9', 'PA10', 'PA11'], 'displayChip'); has('sound', ['PA3'], 'displayChip'); has('displayWire', ['PB12', 'PB13', 'PB14', 'PB15'], 'displayChip')
+  has('dots', names(corners), 'displayChip'); has('pulses', ['PB0', 'PA9', 'PA10', 'PA11'], 'displayChip'); has('sound', ['PA3'], 'displayChip'); has('voicePins', ['PA0', 'PA1'], 'displayChip'); has('displayWire', ['PB12', 'PB13', 'PB14', 'PB15'], 'displayChip')
 })
 
 test('the chips: pins lie on the edges and clear of each other, and the ones without a name between them', () => {
@@ -307,13 +324,13 @@ const onChip = id => Boolean(part(id).chip || part(id).dchip || id === 'plain')
 // Which way each count or level passes, seen from the chip: worked out from what counters.js counts, not from the drawing
 const PASSES = {
   serial1Out: 'out', serial1In: 'in', radioIn: 'in', serial3Out: 'out', serial3In: 'in', serial4Out: 'out', serial4In: 'in',
-  imuBytes: 'both', displayBytes: 'both', otherBytes: 'out', displayMessages: 'out',
+  imuBytes: 'both', displayBytes: 'both', otherBytes: 'both', externalReads: 'both', externalPrograms: 'out', displayMessages: 'out',
   phaseSamples: 'in', batterySamples: 'in', chargeSamples: 'in', lightSamples: 'in', fixedSamples: 'in', micSamples: 'in',
-  hallEdges: 'in', button: 'in', lifted: 'in', plugged: 'in',
+  voicePulses: 'out', hallEdges: 'in', button: 'in', lifted: 'in', plugged: 'in',
   driven: 'out', powered: 'out', beeps: 'out', headlight: 'out', chargeStopped: 'out', screenEdges: 'out', stripRounds: 'out',
 }
 // The links between two models of ours, which no chip is part of: each is checked against the engine or the worker below
-const BETWEEN = { told: 'one', words: 'one', lit: 'one', colours: 'one', charge: 'one', reported: 'one', reported3: 'one', current: 'both', torque: 'both', motion: 'one', leaning: 'one', road: 'one' }
+const BETWEEN = { voiceTold: 'one', told: 'one', words: 'one', lit: 'one', colours: 'one', charge: 'one', reported: 'one', reported3: 'one', current: 'both', torque: 'both', motion: 'one', leaning: 'one', road: 'one' }
 
 test('arrows: every link says whether things pass one way, from its first box to its second, or both ways', () => {
   for (const l of LINKS) assert.ok(['one', 'both'].includes(l.flow), `${l.id}: ${l.flow}`)
@@ -332,12 +349,12 @@ test('arrows, honest: at the chip, a link goes the way its signals are counted; 
   assert.deepEqual(Object.keys(BETWEEN).filter(id => !link(id)), [])
 })
 
-test('arrows, honest: a sensor, a button and a fixed level only send; a converter, the page and a chip that is not there only receive', () => {
+test('arrows, honest: a sensor, a button and a fixed level only send; a converter, the page and the lights only receive', () => {
   for (const l of LINKS) {
     const [from, to] = [part(l.from[0]), part(l.to[0])]
     if ([from, to].some(p => p.chip?.includes('converter1') || p.dchip?.includes('converter'))) assert.ok(l.flow === 'one' && [to.chip, to.dchip].flat().some(n => /^converter/.test(n)), l.id)
     for (const id of ['lean', 'button', 'lift', 'light', 'fixed', 'microphone']) { assert.notEqual(to.id, id, l.id); if (from.id === id) assert.equal(l.flow, 'one', l.id) }
-    for (const id of ['picture', 'drawn', 'memory', 'beeper', 'headlight', 'hold', 'leds', 'suspension']) if ([from.id, to.id].includes(id) && !(id === 'leds' && l.id === 'lit')) assert.ok(to.id === id && l.flow === 'one', `${l.id}, ${id}`)
+    for (const id of ['picture', 'drawn', 'voice', 'beeper', 'headlight', 'hold', 'leds', 'suspension']) if ([from.id, to.id].includes(id) && !(id === 'leds' && l.id === 'lit')) assert.ok(to.id === id && l.flow === 'one', `${l.id}, ${id}`)
   }
 })
 
@@ -365,14 +382,16 @@ test('arrows, honest: pins that the board drives point into the chip, pins that 
   assert.equal(link('port').flow, 'both')
 })
 
-test('arrows, honest: the motion sensor and the display answer on their buses; where the external flash would be, nothing does', () => {
+test('arrows, honest: the motion sensor, the display and the external flash answer on their buses, each only while it is selected', () => {
   const board = new Board(new Uint8Array(64)), { sensor, parts } = board.machine
   sensor.select(0); parts.spi1.exchange(0x80 | 0x75)
   assert.equal(parts.spi1.exchange(0), 0x47); assert.equal(link('sensorBus').flow, 'both')
   const model = show(board, new Display()), send = bytes => { const back = bytes.map(byte => parts.spi3.exchange(byte)); model.select(1); return back }
   const answers = level => { model.select(0); send(message([0x23])); model.select(level); return send(new Array(21).fill(0)) }
   assert.ok(answers(0).some(byte => byte !== 0), 'the display answers while it is selected'); assert.equal(link('displayBus').flow, 'both')
-  assert.ok(answers(1).every(byte => byte === 0), 'nothing answers while it is not'); assert.equal(link('memoryBus').flow, 'one')
+  assert.ok(answers(1).every(byte => byte === 0), 'nothing answers while it is not')
+  board.external.select(0); for (const byte of [0x90, 0, 0, 0]) board.external.exchange(byte)
+  assert.equal(board.external.exchange(0xFF), 0xEF); assert.equal(link('memoryBus').flow, 'both')
   // the listening model is handed the controller's bytes, and what it would answer is dropped
   assert.match(readFileSync(new URL('../../engine/displaychip.js', import.meta.url), 'utf8'), /wire\.watch = out => \{ heard\.exchange\(out\) \}/)
 })

@@ -79,7 +79,7 @@ a clock event and one or three transfers of a compare value. The idle task was n
 - **Where the four strips are on the wheel.** Not known, so the 3D wheel's two strips show the average colour of all four.
 - **The microphone. Done on 26 December 2026** (branch `real-display`): a test tone, a sweep, or the computer's microphone, asked
   for only when chosen: [simulator.md](simulator.md#the-microphone). Not tried with a real microphone.
-- **The voice chip's pins and the Find My pins** are not watched or shown.
+- **The voice chip's pins. Done on 27 December 2026:** a stand-in reads the number off them: [simulator.md](simulator.md#the-voice-chip). The Find My pins lead nowhere: the S16 Pro has no such module (the owner's word, 2026-12-27).
 - **A file chosen by hand.** The page lists the files it finds in `firmware/display/`; there is no chooser for a file from elsewhere.
 - **The model's delay.** `display.js` could answer one transfer later, as the real program does. Left as it is so that no
   recorded number changes without the owner's word.
@@ -102,7 +102,7 @@ own chip, wired to the controller as on the wheel. The rider picks, for each par
 **Out of scope**
 - The display's and the controller's bootloaders: KingSong does not publish them (read: [display/reference.md](display/reference.md#layout)).
 - Firmware updates passing through the simulated wires. The battery's bootloader file exists, so this could come later.
-- Sound: the voice chip and the Find My module are only watched as pins. What the voice chip says is not known.
+- Sound: what the voice chip says is not known, so only the number is read. Find My: the S16 Pro has no such module.
 - Packs with the four chained SPI battery chips, until stage B7. That chip is not identified.
 - Any claim about a real wheel. A real program on a made-up chip model shows what the program does with the inputs we give it.
 
@@ -226,8 +226,8 @@ those calls sent: four replies with every reading zero, and the status with each
 | Four light strips | Read the pulse length of each bit from the timer's compare values: 80 LEDs x 24 bits, long = 1 | 4 x 80 colours. The order green, red, blue is likely |
 | Supply pin PB1 | Watched | Screen and strips dark when off |
 | Microphone | **Built:** a steady level by default; a test tone, a sweep, or the computer's own microphone, which the owner has allowed ([simulator.md](simulator.md#the-microphone)). The program reads it 9,997 times a second, 64 readings at a time | Music mode can be seen |
-| Voice pins PA0/PA1 | Not built. Count the pulses | "Voice message 12" as text |
-| Find My pins PA7/PA8 | Not built. Watched | A note that the button was pressed |
+| Voice pins PA0/PA1 | **Built:** `sim/engine/voicechip.js` reads the number from the pulses | The last number, how many, and the browser's voice |
+| Find My pins PA7/PA8 | Not built: the S16 Pro has no such module (the owner's word, 2026-12-27) | Nothing |
 | Chip identity | Not modelled: nothing in the program asks for it in a run, and a read would stop the run as unknown | |
 
 ### Battery

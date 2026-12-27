@@ -189,6 +189,7 @@ no hashes, so for a new file the manifest records the hash of what was downloade
 | Only the LED decoders and the chip parts for the display | `node --test sim/engine/test/leds.test.js sim/engine/test/display-parts.test.js` |
 | Only the rig of several machines and its wires, with programs written in the test | `node --test sim/engine/test/rig.test.js` |
 | Only KingSong's display program on its own simulated chip: alone, all 11 versions; then on the controller's wire | `node --test sim/engine/test/displaychip.test.js`, `node --test sim/engine/test/realdisplay.test.js` |
+| Only the voice chip's stand-in: made pulses, then the numbers controller 2.55 sends through the display program, and all 11 display versions | `node --test sim/engine/test/voicechip.test.js` |
 | Run the tests of that probe | `.venv/bin/python -m unittest discover -s sim/tests -t .` |
 | Run the tests of the simulator's JavaScript engine and 3D view (needs Node.js 22 or newer). The rides on all 20 versions take a few minutes; the first run after a change to the engine takes longer, because it puts each version through its first power-on again and keeps the result in the computer's temporary folder | `node --test --test-concurrency=3 sim/engine/test/ sim/web/test/` |
 | Only the rides: balancing a rider, the findings, the limits and warnings, turning and falling | `node --test sim/engine/test/ride.test.js sim/engine/test/findings.test.js sim/engine/test/limits.test.js sim/engine/test/turning.test.js` |

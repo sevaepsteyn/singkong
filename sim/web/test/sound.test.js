@@ -2,17 +2,31 @@
 // stand-in here that records what it was asked.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { spoken, Heard, Speaker, outputs } from '../sound.js'
+import { readFileSync } from 'node:fs'
+import { spoken, Heard, Speaker, outputs, NUMBERS } from '../sound.js'
 
 test('heard: only what is new since the last state', () => {
   const h = new Heard()
-  assert.deepEqual(h.take({ beeps: 2, voice: 0 }), { beeps: 2, voice: 0 })
-  assert.deepEqual(h.take({ beeps: 2, voice: 6 }), { beeps: 0, voice: 6 })
-  assert.deepEqual(h.take({ beeps: 5, voice: 6 }), { beeps: 3, voice: 0 })
+  assert.deepEqual(h.take({ beeps: 2 }), { beeps: 2, voice: 0 })
+  assert.deepEqual(h.take({ beeps: 2, voice: { number: 6, count: 1 } }), { beeps: 0, voice: 6 })
+  assert.deepEqual(h.take({ beeps: 5, voice: { number: 6, count: 1 } }), { beeps: 3, voice: 0 })
 })
 
 test('spoken: the number, and what it is for when that is known', () => {
   assert.equal(spoken(6), 'Message 6. Charger connected.'); assert.equal(spoken(99), 'Message 99.')
+})
+
+test('one voice: what is said comes from one count in the state of the ride, whichever display runs, and never from the display\'s words as well', () => {
+  const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8')
+  assert.equal(app.match(/speaker\.say\(/g).length, 1); assert.match(app, /heard\.take\(\{ beeps: state\.beeps, voice: state\.voice \}\)/)
+})
+
+test('the table of numbers: each has words and says how they are known, and those are the ones in the docs', () => {
+  const page = readFileSync(new URL('../../../docs/troubleshooting.md', import.meta.url), 'utf8').split('| Voice message | When |')[1].split('\n\n')[0]
+  const listed = [...page.matchAll(/^\| ([\d; ]+) \|/gm)].flatMap(([, numbers]) => numbers.split(';').map(Number)).sort((a, b) => a - b)
+  assert.deepEqual(Object.keys(NUMBERS).map(Number), listed)
+  for (const [number, { when, known }] of Object.entries(NUMBERS)) { assert.ok(['run', 'part', 'read'].includes(known) && when, number); assert.equal(spoken(number), `Message ${number}. ${when}.`) }
+  assert.deepEqual(Object.keys(NUMBERS).filter(n => NUMBERS[n].known === 'run').map(Number), [1, 6, 8, 23, 24])        // engine/test/: voicechip, charging, limits, headlight
 })
 
 test('outputs: the speakers among the devices, the default first, and a plain name when the browser gives none', () => {

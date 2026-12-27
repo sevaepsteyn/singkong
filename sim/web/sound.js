@@ -2,24 +2,27 @@
 // Both are stand-ins. The real beeper's pitch is not known. The wheel's speech is stored outside KingSong's programs, which
 // send only a message number (docs/troubleshooting.md): here the browser's own voice says the number and what it is for.
 
-const MESSAGES = {
-  1: 'Switched on', 3: 'Beep asked for in the app', 4: 'Switching off', 6: 'Charger connected', 8: 'Charger disconnected',
-  10: 'Hall sensor, battery or charging fault', 11: 'Third speed alarm, or low battery speed limit', 15: 'Too much current',
-  16: 'Motor or electronics too hot', 23: 'Light switched with the button, likely on', 24: 'Light switched with the button, likely off',
-  25: 'Moved while locked',
+// The numbers whose use is known, as in docs/troubleshooting.md. known: 'run' if a run of the controller's program sent it for that,
+// 'part' if a run did for only one of the things named (10: charging faults, 11: the speed alarm), 'read' if it was only read in the code. What the wheel's voice says for any of them is not known
+const run = when => ({ when, known: 'run' }), part = when => ({ when, known: 'part' }), read = when => ({ when, known: 'read' })
+export const NUMBERS = {
+  1: run('Switched on'), 3: read('Beep asked for in the app'), 4: read('Switching off'), 6: run('Charger connected'), 8: run('Charger disconnected'),
+  10: part('Hall sensor, battery or charging fault'), 11: part('Third speed alarm, or low battery speed limit'), 15: read('Too much current'),
+  16: read('Motor or electronics too hot'), 23: run('Light on'), 24: run('Light off'), 25: read('Moved while locked'),
 }
 
 // What is said for a voice message number
-export function spoken(number) { return MESSAGES[number] ? `Message ${number}. ${MESSAGES[number]}.` : `Message ${number}.` }
+export function spoken(number) { return NUMBERS[number] ? `Message ${number}. ${NUMBERS[number].when}.` : `Message ${number}.` }
 
-// Tells what is new in each state of the ride: how many beeps since the last one, and a voice message that has just appeared
+// Tells what is new in each state of the ride: how many beeps since the last one, and the number of a voice message that has come since
 export class Heard {
   #beeps = 0; #voice = 0
 
-  // now: { beeps: the count so far, voice: the message number showing or 0 }. Returns { beeps, voice } of what is new
-  take({ beeps = 0, voice = 0 }) {
-    const fresh = { beeps: Math.max(0, beeps - this.#beeps), voice: voice !== this.#voice ? voice : 0 }
-    this.#beeps = beeps; this.#voice = voice
+  // now: { beeps: the count so far, voice: { number: of the last message, count: so far } }. Returns { beeps, voice: a number or 0 } of what is new.
+  // The count comes from one place: the voice chip on the display's pins while the display firmware runs, else the controller's messages (counters.js)
+  take({ beeps = 0, voice: { number = 0, count = 0 } = {} }) {
+    const fresh = { beeps: Math.max(0, beeps - this.#beeps), voice: count > this.#voice ? number : 0 }
+    this.#beeps = beeps; this.#voice = count
     return fresh
   }
 }

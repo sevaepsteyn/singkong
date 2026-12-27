@@ -27,7 +27,7 @@
 // motor drive and warning bits the program works with now, read there too, or null while it is off. { odometer: metres } sets the
 // odometer in the chip's flash (odometer.js), which no command does; the answer is { wound: { metres, done } }.
 // While the page's Architecture panel is open it also sends, ten times a second of the wheel's time, what passed between the parts.
-// While a Flash or RAM card of that panel is open ({ memory: true }), what lies in the chips' flash and RAM goes there twice a second (memory.js).
+// While a Flash or RAM card of that panel, or the external flash's, is open ({ memory: true }), what lies in them goes there twice a second (memory.js, external.js).
 // If the page asks for the phone link, the wheel's Bluetooth line is joined to a socket on this computer, behind which
 // sim/bluetooth/run.sh page has a real radio: a phone app then talks to this wheel (bluetooth/link.js).
 import { Board, factory } from '../engine/board.js'
@@ -55,6 +55,7 @@ import { Inbox } from '../bluetooth/inbox.js'
 import { Store } from './store.js'
 import { wind } from './odometer.js'
 import { Memories } from './memory.js'
+import { look } from './external.js'
 
 let board, wheel, drive, timer, display, motor, battery, packs
 const charger = new Charger()                      // what is in the charging ports, or was last
@@ -103,15 +104,16 @@ const drives = n => !board.off && timer.drives(n)
 const state = () => ({ x: wheel.place[0], z: wheel.place[1], heading: wheel.heading, roll: wheel.roll, pitch: wheel.pitch, lean: wheel.lean, ahead: wheel.pitch + wheel.lean,
   spin: wheel.position / wheel.radius, kmh: wheel.velocity * 3.6, torque: drive.torque, amps: drive.current, volts: asleep ? battery.volts(0) : drive.volts,
   driven: drives(1) && drives(2) && drives(3), fallen: wheel.fallen, crash: wheel.fallen ? wheel.crash.shown() : null, parked: wheel.parked, aboard, held: wheel.held, time: ridden, cost,
-  powered: board.powered, shown: board.powered ? display.status : null, real: real && board.powered ? real.picture() : null, headlight: board.powered ? board.headlight : 0, beeps,
+  powered: board.powered, shown: board.powered ? display.status : null, real: real && board.powered ? real.picture() : null, headlight: board.powered ? board.headlight : 0, beeps, voice: counters.voice,
   ground: dirt.air ? suspension.bottom : height(...wheel.place, road), air: dirt.air, obstacle: dirt.last, knees: suspension.knees ? suspension.knees.bent - suspension.knees.stance : 0, rise: suspension.rise, used: suspension.used, hits: suspension.hits,
   plugged: charger.plugged, charging: drive.charging, halted: Boolean(board.machine.stopped), dials: store.dials(board), stopped: !board.charging, fault, level: battery.charge,
   batteries: battery.shown.map((b, n) => ({ line: 3 + n, ...b })) })
 
 // Power-on: a board with this flash, the display and a pack on each battery line, the motor between it and the wheel,
-// the light sensor at the page's daylight, and a count of the beeper's beeps
-function power(flash) {
-  asleep = false; woken = ridden; board = new Board(flash); timer = board.machine.parts.timer1
+// the light sensor at the page's daylight, and a count of the beeper's beeps.
+// external: the external flash's contents; as it is given here it goes on with what the last board's had
+function power(flash, external = board?.external?.contents()) {
+  asleep = false; woken = ridden; board = new Board(flash, { external }); timer = board.machine.parts.timer1
   // The display: KingSong's program on its own chip if the page gave a file, started together with the controller; else our
   // model. With the program, `display` is our model all the same, only listening: it reads the controller's messages for the page's words
   if (parts.displayFile) { rig = new Rig(); rig.add(board.machine); real = attach(rig, board, parts.displayFile); display = real.heard; real.machine.sound = seconds => microphone.level(seconds) }
@@ -250,7 +252,7 @@ function odometer(metres) {
 }
 
 // Tell the page what lies in the chips' memory
-function remember() { looks = 0; postMessage({ memory: memories.look(ridden) }) }
+function remember() { looks = 0; postMessage({ memory: [...memories.look(ridden), look(board.external, counters.totals)] }) }
 
 let back = false                                   // the pedals are tilted back at speed, as when the program slows the rider down
 let said = ''                                      // what the page was last told of the ride; forgotten when a notice comes in between
@@ -314,7 +316,7 @@ async function begin(data) {
   if (data.level !== undefined) battery.charge = data.level
   charger.plugged = false
   Object.assign(suspension, data.suspension, { mass: rider.carried, hits: 0 }); Object.assign(suspension.spring, data.spring); suspension.settle()
-  power(made.flash)
+  power(made.flash, [])                              // a new ride starts with an erased external flash
   if (data.on) { wheel.held = true; board.button(true); run(1.5); board.button(false); run(2.5); wheel.held = false; ridden = 4 }
   else { asleep = true; mount(false); suspension.settle(); wheel.parked = true; wheel.pitch = -wheel.stand; ridden = 0 }
 }

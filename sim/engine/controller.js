@@ -98,7 +98,7 @@ export function controller(image, more = {}) {
     transfers2.enabled = n => { if (n === 5) serial4.offer() }
     const spi1 = new Spi({ clock, system, irq: 35, scale: 1 })
     bus.add(0x40013000, 0x400, spi1)
-    // SPI bus 3, on the half-speed bus: the display and a memory chip (see docs/controller/reference.md)
+    // SPI bus 3, on the half-speed bus: the display, and the external flash, which the board adds (extflash.js)
     const spi3 = new Spi({ clock, system, irq: 51, scale: 2 })
     bus.add(0x40003C00, 0x400, spi3)
     const watchdog = new Watchdog({ clock, hz: HZ })
