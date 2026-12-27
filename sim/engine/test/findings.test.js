@@ -5,7 +5,7 @@
 // Run: node --test sim/engine/test/
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { skip, each } from './versions.js'
+import { skip, each, runs } from './versions.js'
 
 const JOBS = new URL('./jobs.js', import.meta.url)
 let rides, benches
@@ -32,7 +32,7 @@ test('the tilt-back grows to more than 10 degrees, and above 30 km/h by no more 
     assert.ok(r.lowest < r.peak - 10, `${r.version}: ${text(r)}`)
     if (r.own) assert.ok(r.fastest > 1.4 && r.fastest < 1.65, `${r.version}: ${r.fastest} degrees a second`)
   }
-  assert.deepEqual((await ride()).filter(r => r.own).map(r => r.version), [254, 255])       // the versions that name the angle
+  assert.deepEqual((await ride()).filter(r => r.own).map(r => r.version), [254, 255].filter(v => runs(v)))       // the versions that name the angle, of those that ran
 })
 
 test('a rider who keeps leaning 6 degrees is carried well past the limit before the tilt-back wins, and is not dropped', { skip }, async () => {

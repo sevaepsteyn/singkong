@@ -4,7 +4,7 @@ Each expected value was first seen in a probe run and is explained in docs/contr
 Run: .venv/bin/python -m unittest discover -s sim/tests -t .
 """
 import multiprocessing, re, unittest
-from sim.probe import Probe, R
+from sim.probe import Probe, R, chosen
 from sim.controller import ANSWERS, BASE, EFFECTS, START
 
 STEPS = 20_000_000                                    # about 0.55 s of the wheel's time: all the set-up is done by then
@@ -33,7 +33,7 @@ def boot(file):
 class TestController(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        with multiprocessing.Pool(6) as pool: cls.boots = pool.map(boot, FILES)
+        with multiprocessing.Pool(6) as pool: cls.boots = pool.map(boot, chosen(FILES))    # the newest, or all 20 with KS_VERSIONS=all
         cls.new = cls.boots[-1]
 
     def test_all_files_are_here(self):

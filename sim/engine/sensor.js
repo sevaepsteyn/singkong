@@ -8,7 +8,13 @@
 //
 // The world sets accel (in g), gyro (degrees a second) and temperature (degrees C), along the chip's own axes. A message is:
 // select low, one byte with the register number (and the top bit set to read), then data bytes, the register number going
-// up by one each time. Not here: noise, filters, the sample rate (a read always gives the present values), the chip's own
+// up by one each time.
+// The readings of one message are all from one moment, the one when the message starts. So it is in the MPU-6000 kind: its
+// register map (RM-MPU-6000A-00, revision 4.0, registers 59 to 72; [68] in docs/sources.md) says that the registers the
+// user reads are copied from an inner set "whenever the serial interface is idle", and that this guarantees that a burst
+// read gives measurements "from the same sampling instant". The ICM-42688-P's datasheet does not say how it does this; it
+// is taken to be the same there.
+// Not here: noise, filters, the sample rate (a message gives the values of the moment it starts), the chip's own
 // interrupts and buffer, its other register banks, and the 1 ms a reset takes.
 
 const KINDS = {
@@ -40,6 +46,7 @@ export class MotionSensor {
   temperature = 25
   #kind; #r = new Uint8Array(128)
   #selected = false; #register = -1; #reading = false
+  #latched = []                  // the 14 data bytes of the message under way
 
   constructor({ kind = 'icm42688' } = {}) {
     this.#kind = KINDS[kind]
@@ -61,8 +68,8 @@ export class MotionSensor {
     return bytes
   }
 
-  // The select line: low starts a message, high ends it
-  select(level) { this.#selected = level === 0; this.#register = -1 }
+  // The select line: low starts a message, high ends it. The readings are kept as they are at the start
+  select(level) { this.#selected = level === 0; this.#register = -1; if (this.#selected) this.#latched = this.#data() }
 
   // One byte each way on the bus
   exchange(byte) {
@@ -70,7 +77,7 @@ export class MotionSensor {
     if (this.#register < 0) { this.#register = byte & 0x7F; this.#reading = (byte & 0x80) !== 0; return 0 }
     const register = this.#register, kind = this.#kind
     this.#register = register + 1 & 0x7F
-    if (this.#reading) return register >= kind.data && register < kind.data + 14 ? this.#data()[register - kind.data] : this.#r[register]
+    if (this.#reading) return register >= kind.data && register < kind.data + 14 ? this.#latched[register - kind.data] : this.#r[register]
     if (kind.reset(register, byte)) this.#reset(); else if (register !== 0x75) this.#r[register] = byte
     return 0
   }

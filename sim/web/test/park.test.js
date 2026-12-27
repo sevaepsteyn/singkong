@@ -51,7 +51,7 @@ test('a ride starts on the stand, switched off, with nobody on it; the power but
   for (const first of ['power', 'space']) await ride(RIDER, async ({ send, until, pass, last, states, says }) => {
     await pass(3)
     assert.ok(states.every(s => s.parked && !s.powered && !s.driven && !s.aboard && !s.fallen && s.shown === null && s.beeps === 0))
-    assert.ok(Math.abs(last().pitch * DEGREES + 45) < 1e-6); assert.match(says.at(-1), /The wheel is off.*Hold P/)
+    assert.ok(Math.abs(last().pitch * DEGREES + 45) < 1e-6); assert.match(says.at(-1), /The wheel is off.*Hold the power button/)
     assert.ok(Math.abs(last().used - 25 * 9.81 / 44.1 / 1000) < 0.001, `the shell alone on the spring: ${last().used}`)
     const press = async () => { send({ button: true }); await pass(2); send({ button: false }); await until(s => s.powered, 2); await pass(2) }
     const raise = async () => { send({ upright: true }); await until(s => s.pitch === 0 && !s.parked, 3) }
@@ -62,3 +62,25 @@ test('a ride starts on the stand, switched off, with nobody on it; the power but
     assert.ok(Math.abs(last().pitch) < 0.02 && Math.abs(last().kmh) < 0.5, `pitch ${last().pitch}, ${last().kmh} km/h`)
   }, false)
 })
+
+// Switched off with the power button: the motor stops when the button is let go, and the power goes some 2.5 s later. Before
+// this was looked after, nobody held the wheel in between, and with the least lean it fell with its rider
+for (const [name, start] of [['exactly upright', async () => {}],
+  ['a little off upright, as after a ride', async ({ send, until }) => { send({ lean: 0.05 }); await until(s => s.kmh > 5); send({ lean: -0.05 }); await until(s => s.kmh < 2); send({ lean: 0 }); await until(s => Math.abs(s.kmh) < 0.1) }]])
+  test(`switched off at a standstill, ${name}: the rider steps off and it goes onto its stand; P and Space start it again`, more, () => ride(RIDER, async at => {
+    const { send, until, pass, last, states, says } = at
+    await start(at)
+    send({ button: true }); await pass(2.5); send({ button: false })
+    await until(s => !s.driven, 3); await until(s => s.parked, 3); await until(s => !s.powered, 5); await pass(1)
+    assert.ok(states.every(s => !s.fallen), 'it never fell')
+    assert.deepEqual([last().aboard, last().parked, last().held, last().kmh], [false, true, false, 0])
+    assert.ok(Math.abs(last().pitch * DEGREES + 45) < 1e-6); assert.match(says.at(-1), /The wheel is off, resting on its stand.*Hold the power button/)
+    send({ button: true }); await pass(2); send({ button: false }); await until(s => s.powered, 2); await pass(2); send({ upright: true })
+    await until(s => s.aboard && s.driven, 8); await pass(2)
+    assert.ok(Math.abs(last().kmh) < 0.5 && !last().fallen)
+  }))
+
+test('the power button held while riding: the program refuses to switch off, and the ride goes on', more, () => ride(RIDER, async ({ send, until, pass, last, states }) => {
+  send({ lean: 0.03 }); await until(s => s.kmh > 6); send({ lean: 0, button: true }); await pass(4); send({ button: false }); await pass(3)
+  assert.ok(states.every(s => s.driven && s.powered && s.aboard && !s.fallen)); assert.ok(last().kmh > 2)
+}))

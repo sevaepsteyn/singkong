@@ -3,10 +3,12 @@
 // Needs the controller files; takes about a minute. Run: node --test sim/web/test/store.test.js
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { files, skip, image, each } from '../../engine/test/versions.js'
+import { files, chosen, skip, image, each } from '../../engine/test/versions.js'
 import { Store, PROGRAMS, crc32 } from '../store.js'
 import { SETTINGS, same } from '../settings.js'
 import { CHANGES, wheel } from './settings-wheel.js'
+import { prepared } from '../../engine/test/made.js'
+import { Board } from '../../engine/board.js'
 
 const NEWER = ['strength', 'assist', 'load']           // from 2.54 on
 
@@ -33,7 +35,11 @@ test('nothing is read before the program has loaded its settings; a factory rese
   assert.equal(w.store.read(blank), null)
 })
 
-test('all 20 versions: memory says what the program answers, before and after every change, and commands are taken with nothing on the line', { skip, timeout: 900_000 }, async () => {
+test('all 20 versions: a made chip that was never switched on again has settings in flash to show', { skip, timeout: chosen.length > 1 ? 900_000 : 60_000 }, () => {
+  for (const f of chosen) { const has = new Store(image(f)).read(new Board(prepared(f).flash)); assert.deepEqual([f, has?.limit, has?.alarm1, has?.headlight], [f, 20, 18, undefined]) }
+})
+
+test('all 20 versions: memory says what the program answers, before and after every change, and commands are taken with nothing on the line', { skip, timeout: chosen.length > 1 ? 900_000 : 60_000 }, async () => {
   for (const r of await each(new URL('./settings-wheel.js', import.meta.url), 'settle')) {
     const has = id => r.version >= '2.54' || !NEWER.includes(id)
     assert.deepEqual(r.taken, r.taken.map(() => true), `${r.version}: a command close to the question for the module's name was lost`)

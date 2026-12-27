@@ -6,7 +6,7 @@ import { Display } from '../../engine/display.js'
 import { setting } from '../settings.js'
 import { skip, wheel } from './settings-wheel.js'
 
-test('the program tells the display the colours, the styles, miles and side lights off', { skip, timeout: 120_000 }, () => {
+test('the program tells the display the colours, the styles, miles and side lights off', { skip, timeout: 30_000 }, () => {
   const display = new Display(), lights = {}; let last = null
   Object.defineProperty(display, 'last', { get: () => last, set: d => { last = d; if (d?.[0] === 9) lights[d[2]] = d.slice(3) } })     // every message, not only the last
   const w = wheel({ display })

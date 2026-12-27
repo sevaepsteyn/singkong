@@ -4,7 +4,7 @@
 // Run: node --test sim/engine/test/
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { skip, each } from './versions.js'
+import { skip, each, without } from './versions.js'
 
 const JOBS = new URL('./jobs.js', import.meta.url)
 const rides = {}
@@ -54,7 +54,7 @@ test('the low-battery beeps start about 1 km/h below the lowered limit, well bef
   }
 })
 
-test('in 2.54 the pedals turn back earlier on the low battery than on a full one', { skip }, async () => {
+test('in 2.54 the pedals turn back earlier on the low battery than on a full one', { skip: skip || without(254) }, async () => {
   const [lowRide, full] = [(await low()).find(r => r.version === 254), (await region()).find(r => r.version === 254)]
   assert.ok(full.peakAt > 33 && lowRide.peakAt < full.peakAt - 3, `turned at ${lowRide.peakAt} km/h low, ${full.peakAt} full`)
 })

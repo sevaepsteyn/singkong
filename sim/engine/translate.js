@@ -461,6 +461,49 @@ function single(at, hw1, hw2) {
   return { text: start + load(at, bytes, size < 2 && !!(hw1 & 0x100), address, v => `r[${t}] = ${v};`) }
 }
 
+// The idle loop of KingSong's controller programs: what the processor does when no task has work, half of all its
+// instructions. Is this the first of these 13 instructions, in just this order?
+//        bl A         A: mrs r0,primask / cpsid i / bx lr
+//        ldr c,[b,#n] / adds c,#1 / str c,[b,#n]
+//        bl B         B: msr primask,r0 / bx lr
+//        bl C         C: bx lr
+//        b the start
+// One time round it adds 1 to a word in RAM and does nothing else that lasts: r0 is the interrupt mask, which is put
+// back; c is the word, and the flags follow from adding 1 to it; the link register is the address after the last call.
+// None of these depends on the round before. So many rounds in a row are one round and a bigger number, as long as nothing
+// comes in between; and between two clock events nothing can, because no instruction here uses a register of the chip.
+// Returns the registers, the offset and what else rounds() needs, or null
+export const ROUND = 13                              // instructions in one time round
+export function idle(flash, start) {
+  const at = address => { const o = address - FLASH; return o >= 0 && o <= FLASH_SIZE - 2 ? flash.getUint16(o, true) : 0 }
+  // Where the call at this address goes, or 0 if it is none
+  const call = pc => {
+    const hw1 = at(pc), hw2 = at(pc + 2)
+    if ((hw1 & 0xF800) !== 0xF000 || (hw2 & 0xD000) !== 0xD000) return 0
+    const s = hw1 >> 10 & 1, j1 = hw2 >> 13 & 1, j2 = hw2 >> 11 & 1
+    return pc + 4 + ((s ? -1 << 24 : 0) | (j1 ^ s ^ 1) << 23 | (j2 ^ s ^ 1) << 22 | (hw1 & 0x3FF) << 12 | (hw2 & 0x7FF) << 1)
+  }
+  const load = at(start + 4), add = at(start + 6), store = at(start + 8), count = load & 7, base = load >> 3 & 7, back = at(start + 18)
+  if ((load & 0xF800) !== 0x6800 || add !== (0x1C40 | count << 3 | count) || store !== (load & 0x7FF | 0x6000)) return null
+  if (count === 0 || base === 0 || count === base || (back & 0xF800) !== 0xE000 || start + 22 + ((back << 21 >> 21) << 1) !== start) return null
+  const off = call(start), on = call(start + 10), hook = call(start + 14)
+  if (!off || !on || !hook) return null
+  if (at(off) !== 0xF3EF || at(off + 2) !== 0x8010 || at(off + 4) !== 0xB672 || at(off + 6) !== 0x4770) return null
+  if (at(on) !== 0xF380 || at(on + 2) !== 0x8810 || at(on + 4) !== 0x4770 || at(hook) !== 0x4770) return null
+  return { count, base, offset: (load >> 6 & 31) * 4, link: u32(start + 18 | 1), used: [start, start + 4, start + 8, start + 12, start + 16, off, off + 4, on, on + 4, hook] }
+}
+
+// The text that takes as many rounds of the idle loop in one go as the limit allows, at the start of the loop's function.
+// The core's masked() says whether anything waits or the clock's next event has changed: then the loop runs as it is
+function rounds(found, start) {
+  const { count, base, offset, link } = found
+  return `if (limit >= ${2 * ROUND} && c.masked !== null && !c.masked()) {
+o = r[${base}] + ${offset - RAM}; if (o >= 0 && o < ${RAM_SIZE - 3} && (o & 3) === 0) {
+k = limit / ${ROUND} | 0; x = (ram.getUint32(o, true) + k - 1) >>> 0; ${add('x', 1, 0, true, `r[${count}]`)}
+ram.setUint32(o, w, true); r[0] = c.primask; r[14] = ${link}; r[15] = ${start}; k *= ${ROUND}; c.steps = s + k; return k; } }
+`
+}
+
 // Translate the instructions from `start` on. flash: the core's flash, a DataView. Returns null if the first one is not
 // known, or { source, fits, used }: the text of the function's body, the limit it needs at least, and the addresses in
 // flash that it was made from (each stands for itself and the three bytes after it). longest: the most instructions to
@@ -468,6 +511,7 @@ function single(at, hw1, hw2) {
 export function translate(flash, start, longest = LONGEST, small = false, fenced = false) {
   const used = [], pieces = [], returns = []
   let pc = start, it = 0, count = 0, body = '', ended = false, since = 0
+  const waits = small || fenced || longest < LONGEST ? null : idle(flash, start)
   // Close the piece of the function that ends here, at the instruction about to be translated
   const cut = () => { pieces.push({ body, pc, k: count }); body = ''; since = 0 }
   while (count < longest && !ended) {
@@ -492,7 +536,10 @@ export function translate(flash, start, longest = LONGEST, small = false, fenced
     body += one.text + '\n'; ended = !!one.ends
     if (one.calls) returns.push(one.calls)
     if (one.returned) returns.pop()
-    if (one.goes !== undefined) pc = one.goes
+    if (one.goes !== undefined) {
+      pc = one.goes
+      if (longest === LONGEST && !small && !fenced && !grouped && idle(flash, pc)) break       // the loop has a function of its own, which is quicker
+    }
   }
   if (count === 0) return null
   if (!ended) body += `r[15] = ${pc}; c.steps = s + ${count};${it ? ` c.it = ${it};` : ''} return ${count};\n`
@@ -503,5 +550,6 @@ export function translate(flash, start, longest = LONGEST, small = false, fenced
     source = `${piece.body}if (limit < ${end}) { r[15] = ${piece.pc}; c.steps = s + ${piece.k}; return ${piece.k}; }\n` + source
     fits = piece.k
   }
-  return { source: `'use strict'; const s = c.steps${fenced ? ', f = c.fence' : ''}; let a = 0, o = 0, x = 0, y = 0, u = 0, w = 0, k = 0;\n${source}${body}`, fits, used }
+  if (waits) used.push(...waits.used)
+  return { source: `'use strict'; const s = c.steps${fenced ? ', f = c.fence' : ''}; let a = 0, o = 0, x = 0, y = 0, u = 0, w = 0, k = 0;\n${waits ? rounds(waits, start) : ''}${source}${body}`, fits, used }
 }

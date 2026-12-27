@@ -36,8 +36,11 @@
   <p><button class="pill small" id="power">Power button</button> <button class="pill small" id="lift">Lift switch</button>
   <button class="pill small" id="stand">Stand it up</button></p>
   <p class="quiet">Lean with <kbd>↑</kbd> <kbd>↓</kbd> or <kbd>W</kbd> <kbd>S</kbd>, steer with <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd>.
-  The lean forward or back stays when the key is let go. <kbd>Space</kbd> stands the rider upright at once, and brings a wheel that rests on its stand upright. The lift switch, held at a
-  standstill, makes the program stop the motor: the rider steps off and the wheel leans back onto its stand. With no rider the same keys push the wheel. Hold <kbd>P</kbd> or the button for the power button, and <kbd>L</kbd> or
+  To the right, across the grass, is a dirt road with bumps and jumps.
+  The lean forward or back stays when the key is let go: forward gains speed, back brakes and then rides backwards. <kbd>Space</kbd> stands the rider upright at once: the
+  wheel then rolls out slowly. <b>Hold <kbd>Space</kbd> to stop:</b> the rider brakes until the wheel stands still. Above the wheel's speed limit (20 km/h
+  when new, plus 4) the program tilts the pedals back to slow you down. <kbd>Space</kbd> also brings a wheel that rests on its stand upright. The lift switch, held at a
+  standstill, makes the program stop the motor: the rider steps off and the wheel leans back onto its stand. Switching off with the power button at a standstill does the same; while riding the program refuses both. With no rider the same keys push the wheel. Hold <kbd>P</kbd> or the button for the power button, and <kbd>L</kbd> or
   its button for the switch under the handle. A short press of the power button changes the headlight.</p>
   <div id="radio"></div>
 </section>
@@ -112,8 +115,11 @@
   <div class="travel-ends quiet"><span>fully out</span><span>on the stop</span></div>
   <p class="quiet">KingSong's figures: 88 mm of travel, a 750 lb spring, and a shock that moves 51 mm (given for the
   S16). The pounds are taken as pounds an inch: likely, not known. Ours and made up: an even linkage, the damping, the
-  sliders and their ranges; which adjusters the real shock has is not known. Not measured on a wheel. The controller's
-  program does not feel it here: it changes the picture, not the ride.</p>
+  sliders and their ranges; which adjusters the real shock has is not known. Not measured on a wheel. On the paved road the
+  controller's program does not feel it: it changes the picture, not the ride. On the dirt road it acts on the ride.</p>
+  <p class="quiet">The last rows are for the dirt road: the last bump or jump, how long and how far the wheel was off the
+  ground, how fast it came down on the ground, how much of the travel that took, and how far the rider's knees bent. A landing that bends the knees right through throws the
+  rider off: "Stand it up" goes on from there. The knees' figures and that rule are made up.</p>
 </section>
 
 <section class="panel" id="remote" style="left:380px; top:132px; width:340px" hidden>
@@ -130,6 +136,9 @@
   <label class="row">Time of day <output id="hour-value"></output><input type="range" id="hour" min="0" max="24" step="any" value="17.5"></label>
   <p class="row"><span class="quiet" id="hour-say"></span> <button class="pill small" id="hour-now" hidden>Follow the clock</button></p>
   <label class="row">Road <select id="road" class="pill small"><option value="smooth">Smooth</option><option value="bumps">A bump every 20 m</option><option value="rough">Rough</option></select></label>
+  <p class="quiet">The road choice is for the paved road. Beside it, 8 m to the right across the grass, runs a dirt road: steer over to it.
+  On it is a bump and then a jump of each size, 10 to 70 cm high, every 20 m; the sign beside each gives the height. At 15 km/h, with the average female and
+  the suspension as it starts, 58 cm is too big: the landing throws the rider off. After one size more the series starts again.</p>
   <p class="quiet">The headlight is the controller's own doing in a live ride: a short press of the power button steps
   through its modes. The light sensor it reads follows the time of day set here: dark at night, bright by day (the two levels are made up).</p>
 </section>
@@ -149,25 +158,33 @@
   <canvas id="chart" width="700" height="420"></canvas>
 </section>
 
-<section class="panel" id="built" style="left:50%; top:84px; width:min(1000px, calc(100vw - 48px)); transform:translateX(-50%)" hidden>
-  <h2>Architecture <button class="close" aria-label="Close">×</button></h2>
-  <svg id="arch" role="img" aria-label="The parts of the simulator and the links between them"></svg>
-  <div id="arch-legend" class="quiet"></div>
+<section class="panel" id="built" style="left:50%; top:84px; transform:translateX(-50%)" hidden>
+  <h2>Architecture <span id="arch-say" class="quiet"></span><span id="arch-zoom"><button aria-label="Nearer" title="Nearer">+</button><button aria-label="Further away" title="Further away">−</button><button title="Show the whole drawing">Whole</button></span><button class="close" aria-label="Close">×</button></h2>
+  <!-- The drawing (drawing.js): it keeps its size whatever is clicked. Over it lie the buttons on the boxes that carry a choice,
+       the moving light, and the card with the words and the choice of the part that was clicked -->
+  <div id="arch-stage">
+  <div id="arch-marks"></div>
+  <svg id="arch" role="group" aria-label="The parts of the simulator and the links between them"></svg>
+  <canvas id="arch-flow" aria-hidden="true"></canvas>
+  <div id="arch-card" hidden>
+  <div id="arch-head"><span><b></b><small class="kind"></small></span><button class="close" aria-label="Close the card">×</button></div>
+  <div id="arch-more">
   <!-- The choices that sit on boxes of the drawing (choices.js): each is shown when a box that carries it is clicked -->
   <div id="arch-choices" hidden>
     <div class="choice" data-choice="controller" hidden>
-      <label class="row" id="local" hidden>Controller program <select id="version" class="pill small"></select></label>
+      <label class="row" id="local" hidden>Controller program <select data-list aria-label="Controller program" id="version" class="pill small"></select></label>
       <span class="quiet" id="own">KingSong's programs are not part of this project: choose a controller file from your own
       copy, as KingSong's update server gives it.</span>
       <label class="pill small file">Choose a controller file<input type="file" id="firmware" accept=".bin"></label>
+      <span class="note" id="firmware-refused" role="alert"></span>
       <button class="pill small" data-changes="controller">Changelog</button>
       <span class="note" id="note-controller"></span>
       <span class="quiet more" id="standing"></span>
     </div>
     <div class="choice" data-choice="display" hidden>
-      <label class="row">Display <select id="screen-kind" class="pill small"><option value="model">Emulated display 1.13</option><option value="real" disabled>KingSong's program</option></select></label>
-      <label class="row" id="screen-row">reports as <select id="screen" class="pill small"></select></label>
-      <label class="row" id="screen-file-row" hidden>file <select id="screen-file" class="pill small"></select></label>
+      <label class="row">Display <select data-list aria-label="Display" id="screen-kind" class="pill small"><option value="model">Emulated display 1.13</option><option value="real" disabled>KingSong's program</option></select></label>
+      <label class="row" id="screen-row">reports as <select data-list aria-label="The display reports as" id="screen" class="pill small"></select></label>
+      <label class="row" id="screen-file-row" hidden>file <select data-list aria-label="KingSong's display program" id="screen-file" class="pill small"></select></label>
       <button class="pill small" data-changes="display">Changelog</button>
       <span class="note" id="note-display"></span>
       <span class="quiet more">The emulated display answers as display program 1.13 does; the version chosen is only what it reports to the
@@ -175,8 +192,8 @@
       twice the computer's time.</span>
     </div>
     <div class="choice" data-choice="pack" hidden>
-      <label class="row">Both battery packs <select id="pack-kind" class="pill small"><option value="model">Emulated pack 2.19</option><option value="real" disabled>KingSong's program (not built yet)</option></select></label>
-      <label class="row">report as <select id="pack" class="pill small"></select></label>
+      <label class="row">Both battery packs <select data-list aria-label="Both battery packs" id="pack-kind" class="pill small"><option value="model">Emulated pack 2.19</option><option value="real" disabled>KingSong's program (not built yet)</option></select></label>
+      <label class="row">report as <select data-list aria-label="Both packs report as" id="pack" class="pill small"></select></label>
       <button class="pill small" data-changes="bms">Changelog</button>
       <span class="note" id="note-pack"></span>
       <span class="quiet more">The emulated packs answer as battery program 2.19 does; the version chosen is only what both packs report to
@@ -214,7 +231,11 @@
     </div>
     <button class="pill small" id="ride">Start a new ride</button>
   </div>
-  <div id="arch-words"></div>
+  <div id="arch-words"><p class="facts"></p><p class="about"></p></div>
+  </div>
+  </div>
+  </div>
+  <div id="arch-legend" class="quiet"></div>
 </section>
 
 <section class="panel" id="changes" style="left:50%; top:96px; width:min(880px, 94vw); transform:translateX(-50%)" hidden>
@@ -249,8 +270,27 @@
   <p class="quiet">Drag to look around, scroll to move closer. Details: <code>docs/simulator.md</code>.</p>
 </section>
 
-<div id="banner" hidden></div>
-<div id="slow" hidden></div>
+<section class="panel" id="music" style="left:18px; bottom:76px; width:400px" hidden>
+  <h2>Music <button class="close" aria-label="Close">×</button></h2>
+  <div id="music-track"><span><a href="https://soundcloud.com/tycho/transformation-burning-man" target="_blank" rel="noopener">Transformation - Tycho Burning Man Sunrise 2026</a><small>Tycho, on SoundCloud</small></span></div>
+  <div id="music-player"></div>
+  <p id="music-needs-say"></p>
+  <ul id="music-needs"></ul>
+  <p><button class="pill small" id="music-mic">Use the microphone instead</button> <button class="pill small" id="music-stop" hidden>Stop listening</button></p>
+  <details class="quiet"><summary>What you allow, and where the sound goes</summary>
+  <p>"Share this tab's sound" makes the browser ask what to share: choose this tab and leave "Also share tab audio" on
+  (Chrome or Edge). A page cannot read the sound of SoundCloud's player otherwise. The sound goes only to the simulated display's
+  microphone input: nothing is recorded, stored or sent. The beeps of this page are heard too.</p>
+  <p>The music comes from SoundCloud's own player, a frame that this browser loads from soundcloud.com once this panel is open.
+  Nothing of SoundCloud's runs in this page itself.
+  Its <a href="https://soundcloud.com/terms-of-use" target="_blank" rel="noopener">terms</a> forbid "capture" of its content. Whether that
+  covers sound that is only listened to and not kept is not clear.</p></details>
+</section>
+
+<!-- Notices, in a strip at the bottom that no panel opens over -->
+<div id="notes"><div id="slow" hidden></div><div id="banner" hidden></div></div>
+<button id="music-near" data-panel="music" aria-label="Music" title="Music"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
+<div id="near"><button class="pill small" id="power-near" title="The power button: works while held (P)">Power</button> <button class="pill small" id="lift-near" title="The switch under the handle: works while held (L)">Lift switch</button> <button class="pill small" id="stand-near" title="Stand the wheel up (Space)">Stand it up</button></div>
 <button id="sound" aria-label="Sound" aria-pressed="false" title="Sound: off"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
   <path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/>
   <path class="waves" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>

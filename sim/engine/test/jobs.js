@@ -1,41 +1,19 @@
 // The long runs that tests give to worker threads through test/versions.js: each takes a controller file and returns plain data.
+// The charger's runs are in charging-jobs.js and the made chip in made.js, so that tests which need only those read less.
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join, dirname } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { names, value, image, version } from './versions.js'
-import { Board, factory } from '../board.js'
+import { prepared } from './made.js'
+import { Board } from '../board.js'
 import { Motor, Battery, S16 } from '../motor.js'
 import { Drive, FreeWheel, Roller } from '../drive.js'
 import { Wheel, RIDDEN } from '../wheel.js'
 import { Pack, connect } from '../pack.js'
 import { Display, connect as show } from '../display.js'
-import { Charger } from '../charger.js'
 import { translate } from '../translate.js'
 import { build } from '../core.js'
 
-// The flash of a wheel that has been through the factory step, and what happened in it. It takes 12 s of the wheel's time,
-// so it is kept in the computer's temporary folder, under a name made from the controller file and every engine file the board is
-// built on: a change to either makes it again
-const ENGINE = dirname(dirname(fileURLToPath(import.meta.url)))
-let engineHash
-// The engine files that this one is built on: itself and, in turn, every file it imports
-function needed(file, found = []) {
-  if (found.includes(file)) return found
-  found.push(file)
-  for (const [, other] of readFileSync(join(ENGINE, file), 'utf8').matchAll(/from '\.\/([\w.-]+\.js)'/g)) needed(other, found)
-  return found
-}
-export function prepared(file, serial = '') {
-  engineHash ??= needed('board.js').sort().reduce((h, f) => h.update(readFileSync(join(ENGINE, f))), createHash('sha256')).digest('hex')
-  const bytes = image(file), key = createHash('sha256').update(engineHash).update(serial).update(bytes).digest('hex').slice(0, 24)
-  const folder = join(tmpdir(), 'kingsong-sim'), path = join(folder, `${key}.bin`), facts = join(folder, `${key}.json`)
-  if (existsSync(path) && existsSync(facts)) return { flash: new Uint8Array(readFileSync(path)), ...JSON.parse(readFileSync(facts)) }
-  const made = factory(bytes, serial ? { serial } : {})
-  mkdirSync(folder, { recursive: true }); writeFileSync(path, made.flash); writeFileSync(facts, JSON.stringify({ held: made.held, off: made.off }))
-  return made
-}
+// The flash of a wheel that has been through the factory step: see made.js
+export { prepared }
 
 // A new chip's first life, then a second power-on, upright and standing still
 export function ready(file) {
@@ -79,7 +57,10 @@ export function lifted(file) {
   board.sensor.gyro = [0, 0, 0]
   board.run(0.05); const speeding = now()
   board.run(1.6)
-  return { version: version(file), still, rolled, speeding, top: now() }
+  // near its highest speed the motor's current jumps for a moment, by 10 A or more in one to two of every hundred moments
+  // (2.38, 2.55): of nine moments, the one with the voltage in the middle
+  const tops = Array.from({ length: 9 }, () => { board.run(0.0013); return now() }).sort((a, b) => a.volts - b.volts)
+  return { version: version(file), still, rolled, speeding, top: tops[4] }
 }
 
 // A rider on the wheel, forwards and backwards only. Held upright while it is switched on, let go, then the rider leans
@@ -289,52 +270,6 @@ export function equipped(file) {
            shown: display.status, messages: display.messages, asked: packs.map(pack => pack.asked.get(0x42) ?? 0) }
 }
 
-// The phone's message that sets the charge limit in percent: command 8A, sub-command 9 (2.55, read at 08010a28)
-const chargeLimit = percent => [0xAA, 0x55, 9, 0, percent, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x8A, 0x14, 0x5A, 0x5A]
-
-// A wheel with a charger, a display and two packs that report the battery model's state, as the page has them.
-// how: on (switched on with the button first, standing with a rider; else the charger alone wakes the board),
-// level (the battery's charge at the start, 0 to 1), amps and volts (the charger's), full (volts of a full cell, to make a
-// battery that stands too high), plug and unplug (seconds from the start; plug 0 means before power-on), seconds,
-// faults (names of pack.js that pack 1 reports), limit (the charge limit in percent, sent as the phone does at 1 s).
-// Returns when things happened, in seconds from the start, and how it stood at the end. tells: each change of the
-// charging flag in what the display is told, as [time, flag]. blocked: each change of pin C1, as [time, level]
-export function charged(file, how = {}) {
-  const { on = false, level = 0.5, amps = 5, volts = 84, full = 4.2, plug = 0, unplug = null, seconds = 8, faults = [], limit = null } = how
-  const board = new Board(prepared(file).flash), wheel = new Wheel(RIDDEN), battery = new Battery({ ...S16.battery, full })
-  battery.charge = level
-  const charger = new Charger({ volts, amps }), drive = new Drive(board, { motor: new Motor(S16.motor), battery, load: wheel, charger })
-  const packs = [3, 4].map(line => connect(board, line, new Pack())), display = show(board, new Display())
-  for (const name of faults) packs[0].faults.add(name)
-  const { pinsC, pinsA, timer1 } = board.machine.parts
-  const seen = { tells: [], held: null, released: null, error: null, errors: [], blocked: [], flowed: 0, most: 0, beeps: 0, voices: [] }
-  pinsC.watch(1, value => seen.blocked.push([Math.round(board.time * 100) / 100, value]))
-  pinsA.watch(12, value => { if (value === 1) seen.held ??= board.time; else if (seen.held !== null) seen.released ??= board.time })
-  board.machine.parts.pinsB.watch(8, value => { if (value === 1) seen.beeps++ })
-  wheel.held = true
-  if (plug === 0) charger.plugged = true
-  let sent = false
-  for (let step = 0; step < Math.round(seconds / 0.02); step++) {
-    const time = step * 0.02
-    if (on) { board.button(time < 1.5); if (time >= 4) wheel.held = false }
-    if (plug > 0 && time >= plug) charger.plugged = true
-    if (unplug !== null && time >= unplug) charger.plugged = false
-    if (limit !== null && !sent && time >= 1 + (on ? 4 : 2)) { board.phone(chargeLimit(limit)); sent = true }
-    board.run(0.02)
-    for (const pack of packs) pack.reads(drive.volts, (drive.current - drive.charging) / 2, battery.charge)
-    const status = display.status
-    if (status && status.charging !== (seen.tells.at(-1)?.[1] ?? false)) seen.tells.push([Math.round(board.time * 100) / 100, status.charging])
-    if (status?.error) { seen.error ??= board.time; if (!seen.errors.includes(status.error)) seen.errors.push(status.error) }
-    if (status?.voice && seen.voices.at(-1) !== status.voice) seen.voices.push(status.voice)
-    if (drive.charging > 0) { seen.flowed += 0.02; seen.most = Math.max(seen.most, drive.charging) }
-  }
-  const round = v => v === null ? null : Math.round(v * 100) / 100
-  return { version: version(file), tells: seen.tells, held: round(seen.held), released: round(seen.released), error: round(seen.error), errors: seen.errors,
-    blocked: seen.blocked, flowed: round(seen.flowed), most: seen.most, beeps: seen.beeps, voices: seen.voices, amps: drive.charging, charge: battery.charge, volts: drive.volts,
-    powered: board.powered, drives: timer1.drives(1) && timer1.drives(2) && timer1.drives(3), fallen: wheel.fallen, shown: display.status, stopped: board.machine.stopped,
-    asked: packs.map(pack => Object.fromEntries([...pack.asked].map(([command, count]) => [command.toString(16).toUpperCase(), count]))) }
-}
-
 // The phone's message that sets the three speed alarms and the speed limit [km/h]: command 85, with the speed password
 const speeds = (alarm1, alarm2, alarm3, limit, password = '123456') =>
   [0xAA, 0x55, alarm1, 0, alarm2, 0, alarm3, 0, limit, 0, ...[...password].map(c => c.charCodeAt(0)), 0x85, 0x14, 0x5A, 0x5A]
@@ -466,4 +401,33 @@ export function lit(file) {
   }
   board.daylight(0.05); board.run(3)
   return { version: version(file), seen, dark: board.headlight, powered: board.powered }
+}
+
+// Switched on, balancing, and then switched off with the button, twice from the same flash. Once as it is: what runs after the
+// power has gone. And once with a chip that keeps its power, to see what the program would still have done
+export function switchedOff(file) {
+  const flash = prepared(file).flash
+  const life = keeps => {
+    const board = new Board(flash), { machine } = board, { timer1 } = machine.parts, wheel = new Wheel(RIDDEN)
+    const drive = new Drive(board, { motor: new Motor(S16.motor), battery: new Battery(S16.battery), load: wheel }), cut = machine.cut.bind(machine)
+    let gone = null                                  // what there was at the moment the power went
+    machine.cut = () => { gone ??= { time: board.time, flash: board.flash(), driven: timer1.drives(1), busy: machine.parts.flash.get(0x0C) & 1 }; if (!keeps) cut() }
+    wheel.held = true; board.button(true); board.run(1.5); board.button(false); board.run(2.5)
+    const on = { powered: board.powered, driven: timer1.drives(1), off: board.off }
+    board.button(true); board.run(3); const pressed = { powered: board.powered, off: board.off }; board.button(false)
+    while (!gone && board.time < 20) board.run(0.01)
+    return { board, machine, wheel, drive, on, pressed, gone }
+  }
+  const a = life(false), core = a.machine.core, before = { pc: core.r[15], taken: a.machine.taken.join(), time: a.board.time, ram: core.state().ram }
+  a.wheel.held = false; a.wheel.velocity = 1; a.board.run(2)                      // nobody holds the wheel now: it falls over by itself
+  const same = (x, y) => Buffer.from(x).equals(Buffer.from(y))
+  const after = { still: core.r[15] === before.pc && a.machine.taken.join() === before.taken && same(core.state().ram, before.ram),
+    passed: a.board.time - before.time, fallen: a.wheel.fallen, flash: same(a.board.flash(), a.gone.flash), off: a.board.off }
+  // again from its flash
+  const next = new Board(a.board.flash()); next.button(true); next.run(1.5); next.button(false); next.run(1)
+  // the chip that keeps its power: does it hold the power again, drive, or write to flash in the next 3 s?
+  const b = life(true); let held = 0, drove = 0
+  for (let i = 0; i < 300; i++) { b.board.run(0.01); if (b.board.powered) held++; if (b.machine.parts.timer1.drives(1)) drove++ }
+  return { version: version(file), on: a.on, pressed: a.pressed, gone: { time: a.gone.time, driven: a.gone.driven, busy: a.gone.busy }, after, next: { powered: next.powered, off: next.off, stopped: next.machine.stopped },
+    kept: { time: b.gone.time, held, drove, flash: same(b.board.flash(), b.gone.flash) } }
 }

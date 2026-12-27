@@ -8,7 +8,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { skip, each, files, version } from './versions.js'
 
-const JOBS = new URL('./jobs.js', import.meta.url)
+const JOBS = new URL('./charging-jobs.js', import.meta.url)
 const within = (value, low, high, what) => assert.ok(value !== null && value >= low && value <= high, `${what}: ${value} is not between ${low} and ${high}`)
 const some = files.filter(f => [237, 249, 252, 255].includes(version(f)))      // a version of each kind, for the cases that change nothing
 // When pin C1 last went high, and whether it is high at the end: the program holds it high to stop the charger's current

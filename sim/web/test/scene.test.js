@@ -7,6 +7,8 @@ import { Scene } from '../scene.js'
 import { text } from '../screen.js'
 import { wheelParts } from '../wheel.js'
 import { riderParts } from '../rider.js'
+import { mound, sign, standing } from '../dirtroad.js'
+import { SERIES, DIRT, profile } from '../../engine/track.js'
 
 // A WebGL that does nothing but count its calls, and list for each drawElements the buffers and the colour in use
 function standIn() {
@@ -38,7 +40,7 @@ const STATE = { x: 3, z: 0.2, heading: 0.1, roll: 0.02, pitch: 0.03, lean: 0.05,
 test('every shape is drawn with its own corners, directions and triangles, in its own colour, two pictures running', () => {
   const { glass, view } = scene()
   view.shown = text('25'); view.bumps = true; view.lights = { left: [1, 0.6, 0], right: [0, 0, 0] }
-  const items = [...view.parts, view.post, view.dot, view.bump, view.lamp], by = new Map(items.map(item => [item.indices, item]))
+  const items = [...view.parts, view.post, view.dot, view.bump, view.lamp, ...view.standing], by = new Map(items.map(item => [item.indices, item]))
   for (let picture = 0; picture < 2; picture++) {
     glass.clear(); view.draw({ ...STATE, x: 3 + picture })
     assert.ok(glass.draws.length > view.parts.length + 80)
@@ -61,7 +63,9 @@ test('a shape drawn many times running hands its numbers over once: the posts, t
   const { glass, view } = scene()
   view.shown = text('888')
   glass.clear(); view.draw(STATE)
-  const shapes = view.parts.length + 3                                             // the parts, and a post, a lamp and a dot
+  // what stands on the dirt road within 60 m behind and 140 m ahead: the first series starts at 50 m, the one before it 280 m earlier
+  const near = [50, -230].flatMap(from => view.standing.filter(part => from + part.at > STATE.x - 60 && from + part.at < STATE.x + 140)).length
+  const shapes = view.parts.length + 3 + near                                      // the parts, and a post, a lamp and a dot
   assert.ok(glass.draws.length > shapes + 100, `${glass.draws.length} drawn`)
   assert.equal(glass.counts.vertexAttribPointer, 1 + 2 * shapes)                   // 1: the sheet for the sky and the ground
   assert.equal(glass.counts.bindBuffer, 1 + 3 * shapes)
@@ -79,4 +83,30 @@ test('a scene draws the parts it was last given: the wheel alone has no rider, a
   view.headlight = 1; glass.clear(); view.draw(STATE)
   const lamps = view.parts.filter(part => part.name.endsWith('headlight')), lit = glass.draws.filter(draw => lamps.some(lamp => lamp.indices === draw.indices))
   assert.equal(lamps.length, 4); assert.deepEqual(lit.map(draw => draw.glow), [1, 1, 1, 1])
+})
+
+// A triangle's way out by its winding, dotted with the direction its corners give
+const facing = (s, k) => {
+  const at = c => [0, 1, 2].map(d => s.positions[s.indices[k + c] * 3 + d]), [a, b, c] = [at(0), at(1), at(2)], u = b.map((v, d) => v - a[d]), w = c.map((v, d) => v - a[d])
+  const out = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]
+  return out.reduce((sum, v, d) => sum + v * s.normals[s.indices[k] * 3 + d], 0)
+}
+
+test('the dirt road: each bump and jump is drawn in the shape that is ridden, face up, with a sign of its height before it', () => {
+  for (const o of SERIES) {
+    const s = mound(o); let top = 0
+    for (let k = 0; k < s.positions.length; k += 3) {
+      const [x, y, z] = s.positions.slice(k, k + 3); top = Math.max(top, y)
+      if (Math.abs(z) <= DIRT.half - DIRT.shoulder && x > 0.01 && x < o.long - 0.01) assert.ok(Math.abs(y - 0.004 - profile(50 + o.at + x)) < 1e-5)
+      if (Math.abs(z) > DIRT.half - 1e-6) assert.ok(y < 0.005)
+    }
+    assert.ok(Math.abs(top - o.size) < 0.006, `${top}`)
+    for (let k = 0; k < s.indices.length; k += 3) assert.ok(facing(s, k) >= -1e-9)
+  }
+  // the figures are tiles of 24 corners each, and in front of the board, on the side the rider comes from
+  const [board, ink] = sign({ kind: 'jump', size: 0.26 })
+  assert.equal(board.shape.indices.length, 2 * 36); assert.ok(ink.shape.positions.length / 72 > 30 && ink.shape.positions.length / 72 < 60)
+  for (let k = 0; k < ink.shape.positions.length; k += 3) assert.ok(ink.shape.positions[k] < -0.015)
+  const parts = standing(); assert.equal(parts.length, 3 * SERIES.length)
+  assert.ok(parts.every(p => p.side === DIRT.middle || p.side > DIRT.middle + DIRT.half))
 })

@@ -2,11 +2,14 @@
 when an earlier pass may be used again, how many checks run at once, and the lock that keeps two heavy runs apart.
 
 Usage: .venv/bin/python tools/verify_tests.py
-Each test builds a small made-up project in a temporary folder, so the expected values do not come from this project.
+Most tests build a small made-up project in a temporary folder, so the expected values do not come from this project.
+The tests in RealLists read this project's own files: they check that each check's list holds the files its scripts name.
 """
-import json, os, pathlib, subprocess, sys, tempfile, threading, time, unittest
+import contextlib, io, json, os, pathlib, re, subprocess, sys, tempfile, threading, time, unittest
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import verify as V
 import verify_lib as L
 
 
@@ -62,6 +65,45 @@ class JavaScriptNeeds(Case):
     def test_a_missing_file_is_left_out(self):
         tree(self.root, {'e/a.js': "import './gone.js'\n"})
         self.assertEqual(L.js_needs(self.root, ['e/a.js']), {'e/a.js'})
+
+    def test_a_script_named_without_a_folder_is_the_one_next_to_it(self):
+        tree(self.root, {'e/a.js': "spawn(join(HERE, 'fake.mjs')); read('elsewhere.js')\n", 'e/fake.mjs': '', 'elsewhere.js': ''})
+        self.assertEqual(L.js_needs(self.root, ['e/a.js']), {'e/a.js', 'e/fake.mjs'})
+
+
+class NamedFiles(Case):
+    # What the scripts lead to, with docs/ and fw/ as in this project: fw/ counts by folder, an/ by the files' own names
+    def inputs(self, *scripts): return L.Named(self.root, ['fw'], {'an': 3}, {'build'}).inputs(scripts)
+
+    def setUp(self):
+        super().setUp()
+        tree(self.root, {'docs/a.md': '', 'docs/p/log.md': '', 'docs/q/log.md': '', 'fw/x/1.bin': '', 'fw/y/2.bin': '', 'e/data.json': '', 'e/build/made.txt': '',
+                         'an/x/1/ram.bin': '', 'an/x/1/code.c': '', 'an/y/1/ram.bin': ''})
+
+    def test_python_paths_whole_or_built_with_a_slash(self):
+        tree(self.root, {'e/a.py': "A = R / 'docs/a.md'\nB = R / 'fw' / part\nC = open(HERE / 'data.json')\n"})
+        self.assertEqual(self.inputs('e/a.py'), {'docs/a.md', 'fw/', 'e/data.json'})
+        tree(self.root, {'e/a.py': "A = R / 'docs' / 'a.md'\nB = f'fw/x/{name}.bin'\n"})
+        self.assertEqual(self.inputs('e/a.py'), {'docs/a.md', 'fw/x/'})
+
+    def test_javascript_paths_from_the_scripts_own_folder_with_parts_filled_in_later(self):
+        tree(self.root, {'e/a.js': "read(new URL(`../docs/${part}/log.md`, import.meta.url)); read(`../fw/x/${n}`); read('./data.json')\n"})
+        self.assertEqual(self.inputs('e/a.js'), {'docs/*/log.md', 'fw/x/', 'e/data.json'})
+        tree(self.root, {'e/a.js': "const read = name => readFileSync(new URL(`../${name}`, import.meta.url))\nread('docs/a.md')\n"})
+        self.assertEqual(self.inputs('e/a.js'), {'docs/a.md'})
+
+    def test_only_the_files_an_analysis_script_names(self):
+        tree(self.root, {'e/a.py': "d = R / 'an' / part / version; (d / 'ram.bin').read_bytes()\n", 'e/b.py': "d = R / 'an/x'\n"})
+        self.assertEqual(self.inputs('e/a.py'), {'an/*/*/ram.bin'})
+        self.assertEqual(self.inputs('e/b.py'), {'an/x/'})             # no name given: all of them
+
+    def test_comments_sentences_and_files_made_on_this_computer_do_not_count(self):
+        tree(self.root, {'e/a.py': "\"\"\"See docs/a.md.\"\"\"\n# 'docs/a.md'\nsay('read docs/a.md first')\n", 'e/a.js': "// 'docs/a.md'\nread('./build/made.txt')\n"})
+        self.assertEqual(self.inputs('e/a.py', 'e/a.js'), set())
+
+    def test_a_star_stands_for_part_of_one_name(self):
+        self.assertEqual(L.expand(self.root, ['docs/*/log.md']), ['docs/p/log.md', 'docs/q/log.md'])
+        self.assertTrue(L.covers(['docs/*/log.md'], 'docs/new/log.md')); self.assertFalse(L.covers(['docs/*/log.md'], 'docs/new/more/log.md'))
 
 
 class Inputs(Case):
@@ -282,6 +324,215 @@ class Changed(Case):
     def test_no_such_branch_gives_none(self):
         tree(self.root, {'a.txt': '1'}); self.git('init', '-q', '-b', 'trunk'); self.git('add', '.'); self.git('commit', '-qm', 'first')
         self.assertIsNone(L.changed(self.root, 'main'))
+
+
+# Whole runs of verify.py's main() on a made-up project with made-up checks
+class Runs(Case):
+    def setUp(self):
+        super().setUp(); self.ran = []
+        tree(self.root, {'a.txt': '1', 'b.txt': '1'})
+        self.git('init', '-q', '-b', 'main'); self.commit('first')
+        self.list = [self.check('A', 'a.txt'), self.check('B', 'b.txt')]
+        env = {k: v for k, v in os.environ.items() if not k.startswith(('KS_VERIFY', 'KS_VERSIONS'))}
+        for p in (mock.patch.object(V, 'R', self.root), mock.patch.object(V, 'checks', lambda jobs, versions='all': self.list), mock.patch.dict(os.environ, env, clear=True)):
+            p.start(); self.addCleanup(p.stop)
+
+    # Run git in the made-up project
+    def git(self, *args):
+        return subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', *args],
+                              cwd=self.root, check=True, capture_output=True, text=True).stdout.strip()
+
+    # Commit everything
+    def commit(self, text): self.git('add', '-A'); self.git('commit', '-qm', text)
+
+    # A made-up check that reads one file, notes that it ran, and does `also` while it runs
+    def check(self, name, file, also=lambda: None, starts=2):
+        def run(): self.ran.append(name); also(); return []
+        return V.Check(name, run, [file], starts)
+
+    # One run with these words on the command line: (exit code, what it printed). self.ran then holds the checks that ran
+    def verify(self, *words):
+        self.ran.clear(); out = io.StringIO()
+        with mock.patch.object(sys, 'argv', ['verify.py', *words]), contextlib.redirect_stdout(out): code = V.main()
+        return code, out.getvalue()
+
+    # Start `count` runs of every check while another run holds the lock, call `meanwhile`, let them go on and wait for them
+    def waiting(self, count, meanwhile=lambda: None):
+        self.ran.clear(); held = L.Lock(self.root / '.git/verify.lock', 'another run'); self.assertTrue(held.take(wait=False))
+        out = io.StringIO(); runs = [threading.Thread(target=V.main) for _ in range(count)]
+        with mock.patch.object(sys, 'argv', ['verify.py']), contextlib.redirect_stdout(out):
+            for r in runs: r.start()
+            until = time.time() + 20
+            while out.getvalue().count('Waiting') < count and time.time() < until: time.sleep(0.02)
+            meanwhile(); held.release()
+            for r in runs: r.join(20)
+
+    def test_changed_on_main_sees_what_was_committed_since_the_last_checked_commit(self):
+        self.assertEqual(self.verify()[0], 0)                          # every check passes at the first commit
+        tree(self.root, {'a.txt': '2'}); self.commit('a fix on main')
+        self.verify('--changed'); self.assertEqual(self.ran, ['A'])
+        tree(self.root, {'b.txt': '2'}); self.commit('another')         # the run above moved the mark: A is not called for again
+        self.verify('--changed', '--no-cache'); self.assertEqual(self.ran, ['B'])
+
+    def test_changed_on_main_counts_what_is_not_committed_and_does_not_mark_it(self):
+        self.verify(); tree(self.root, {'a.txt': '2'})
+        self.verify('--changed', '--no-cache'); self.assertEqual(self.ran, ['A'])
+        self.commit('now committed'); self.verify('--changed', '--no-cache'); self.assertEqual(self.ran, ['A'])
+
+    def test_changed_on_main_with_no_checked_commit_runs_everything(self):
+        self.verify('--changed'); self.assertEqual(sorted(self.ran), ['A', 'B'])
+
+    def test_a_listing_that_only_people_read_calls_for_no_check_and_another_file_on_no_list_for_all(self):
+        self.verify(); tree(self.root, {'analysis/bms/2.19/listing.asm': '1', '.gitignore': 'x'}); self.commit('listings')
+        self.verify('--changed', '--no-cache'); self.assertEqual(self.ran, [])
+        tree(self.root, {'other.txt': '1'}); self.commit('who knows what reads this')
+        self.verify('--changed', '--no-cache'); self.assertEqual(sorted(self.ran), ['A', 'B'])
+
+    def test_a_failed_run_does_not_mark_the_commit(self):
+        self.verify(); good = self.list[0]
+        bad = self.check('A', 'a.txt'); bad.run = lambda: self.ran.append('A') or ['wrong']; self.list[0] = bad
+        tree(self.root, {'a.txt': '2'}); self.commit('a fault on main')
+        self.assertEqual(self.verify('--changed')[0], 1); self.list[0] = good
+        self.verify('--changed'); self.assertEqual(self.ran, ['A'])
+
+    def test_a_branch_checked_from_a_checked_commit_counts_on_main_after_the_merge(self):
+        self.verify(); self.git('checkout', '-qb', 'work'); tree(self.root, {'a.txt': '2'}); self.commit('mine')
+        self.verify('--changed'); self.assertEqual(self.ran, ['A'])
+        self.git('checkout', '-q', 'main'); self.git('merge', '-q', '--no-ff', '-m', 'merge', 'work')
+        self.verify('--changed', '--no-cache'); self.assertEqual(self.ran, [])
+
+    def test_a_branch_checked_from_an_unchecked_commit_does_not_hide_that_commit(self):
+        self.verify(); tree(self.root, {'b.txt': '2'}); self.commit('on main, not checked')
+        self.git('checkout', '-qb', 'work'); tree(self.root, {'a.txt': '2'}); self.commit('mine')
+        self.verify('--changed'); self.assertEqual(self.ran, ['A'])
+        self.git('checkout', '-q', 'main'); self.git('merge', '-q', '--no-ff', '-m', 'merge', 'work')
+        self.verify('--changed'); self.assertEqual(self.ran, ['B'])
+
+    def test_a_pass_is_remembered_for_the_files_as_they_are_when_the_check_starts(self):
+        self.waiting(1, lambda: tree(self.root, {'a.txt': '2'}))       # A runs with '2'
+        self.assertEqual(sorted(self.ran), ['A', 'B'])
+        self.verify(); self.assertEqual(self.ran, [])
+        tree(self.root, {'a.txt': '1'}); self.verify(); self.assertEqual(self.ran, ['A'])
+
+    def test_a_pass_is_not_remembered_if_a_file_changes_while_the_check_runs(self):
+        self.list[0] = self.check('A', 'a.txt', lambda: tree(self.root, {'a.txt': '2'}))
+        self.assertIn('changed while', self.verify()[1]); self.list[0] = self.check('A', 'a.txt')
+        self.verify(); self.assertEqual(self.ran, ['A'])
+        tree(self.root, {'a.txt': '1'}); self.verify(); self.assertEqual(self.ran, ['A'])
+
+    def test_a_file_changed_and_put_back_while_the_check_runs_counts_as_changed(self):
+        def there_and_back(): tree(self.root, {'a.txt': '2'}); time.sleep(0.01); tree(self.root, {'a.txt': '1'})
+        self.list[0] = self.check('A', 'a.txt', there_and_back); self.verify()
+        self.verify(); self.assertEqual(self.ran, ['A'])
+
+    def test_a_run_that_waited_skips_what_passed_meanwhile(self):
+        self.waiting(2); self.assertEqual(sorted(self.ran), ['A', 'B'])
+
+    # The made-up checks, as verify.py makes them for a run with these versions
+    def narrowed(self):
+        made = lambda jobs, versions='all': [self.check(n, f).narrow(versions) for n, f in (('A', 'a.txt'), ('B', 'b.txt'))]
+        p = mock.patch.object(V, 'checks', made); p.start(); self.addCleanup(p.stop)
+
+    def test_a_pass_with_the_newest_version_does_not_count_when_every_version_is_asked_for(self):
+        self.narrowed()
+        self.assertIn('newest version', self.verify()[1]); self.assertEqual(sorted(self.ran), ['A', 'B'])
+        self.verify(); self.assertEqual(self.ran, [])
+        self.assertIn('Every version', self.verify('--full')[1]); self.assertEqual(sorted(self.ran), ['A', 'B'])
+        self.verify('--all-versions', 'A'); self.assertEqual(self.ran, [])
+
+    def test_a_pass_with_every_version_counts_when_only_the_newest_is_asked_for(self):
+        self.narrowed()
+        self.verify('--full'); self.assertEqual(sorted(self.ran), ['A', 'B'])
+        os.environ.pop('KS_VERSIONS'); self.verify(); self.assertEqual(self.ran, [])
+
+    def test_the_tests_are_told_to_run_every_version_only_with_a_flag(self):
+        self.narrowed()
+        self.verify(); self.assertNotIn('KS_VERSIONS', os.environ)
+        self.verify('--all-versions', 'A'); self.assertEqual(os.environ.get('KS_VERSIONS'), 'all')
+
+
+# The time limit that verify.py gives a test file
+class Limits(unittest.TestCase):
+    def test_a_program_that_ends_in_time_gives_its_exit_code_and_what_it_printed(self):
+        r = V.limited(['sh', '-c', 'echo done; exit 3'], 20)
+        self.assertEqual((r.returncode, r.stdout), (3, 'done\n'))
+
+    def test_a_program_that_hangs_is_stopped_at_the_limit_with_what_it_started(self):
+        started = time.time(); r = V.limited(['sh', '-c', 'sleep 60 & echo $!; sleep 60'], 0.5)
+        self.assertIsNone(r); self.assertLess(time.time() - started, 10)
+
+
+# The checks that verify.py makes for a made-up project
+class Lists(Case):
+    def setUp(self):
+        super().setUp()
+        for p in (mock.patch.object(V, 'R', self.root), mock.patch.object(V.shutil, 'which', lambda name: None)): p.start(); self.addCleanup(p.stop)
+        tree(self.root, {'tools/bms_model.py': "\"\"\"See decompiled.c.\"\"\"\nram = R / 'analysis/bms' / version / 'ram.bin'   # not listing.asm\nfw = R / 'firmware/bms/x.bin'\n",
+                         'analysis/bms/2.19/ram.bin': '1', 'analysis/bms/2.19/decompiled.c': '1', 'analysis/bms/2.19/listing.asm': '1',
+                         'firmware/bms/x.bin': '1', 'firmware/display/y.bin': '1', 'requirements.txt': ''})
+
+    # The key of one check, with everything read afresh
+    def key(self, name='Battery model'):
+        c = next(c for c in V.checks(1) if c.name == name); return L.Hashes(self.root).key(c.name, c.keyed, c.about)
+
+    def test_a_file_that_the_check_does_not_read_leaves_its_key_alone(self):
+        before = self.key()
+        for f in ('analysis/bms/2.19/decompiled.c', 'analysis/bms/2.19/listing.asm', 'analysis/bms/2.20/ghidra.log', 'firmware/display/y.bin'):
+            tree(self.root, {f: '2'}); self.assertEqual(before, self.key(), f)
+
+    def test_a_file_that_the_check_reads_changes_its_key(self):
+        for f in ('analysis/bms/2.19/ram.bin', 'analysis/bms/2.20/ram.bin', 'firmware/bms/x.bin'):
+            before = self.key(); tree(self.root, {f: '2'}); self.assertNotEqual(before, self.key(), f)
+
+    def test_a_listing_counts_for_a_check_whose_script_reads_it(self):
+        tree(self.root, {'tools/bms_model.py': "t = open(R / 'analysis/bms/2.19' / 'decompiled.c')\n"})
+        before = self.key(); tree(self.root, {'analysis/bms/2.19/decompiled.c': '2'}); self.assertNotEqual(before, self.key())
+
+
+# This project's own lists
+class RealLists(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls): cls.checks = {c.name: c for c in V.checks(1)}
+
+    # The files of this project that a script names between quotes, found in a plainer way than verify_lib.py's: any quoted
+    # text on a line that is not a comment, taken from the top of the project and from the script's own folder
+    def quoted(self, name):
+        found = set()
+        for line in (V.R / name).read_text().split('\n'):
+            if line.strip().startswith(('//', '#', '*')): continue
+            for text in re.findall(r"""['"`]([\w.][\w./+-]*\.\w+)['"`]""", line):
+                for base in (V.R, (V.R / name).parent):
+                    p = pathlib.Path(os.path.normpath(base / text))
+                    if p.is_file() and p.is_relative_to(V.R): found.add(p.relative_to(V.R).as_posix())
+        return found
+
+    def test_every_file_a_test_names_is_on_its_checks_list(self):
+        missing, seen = [], 0
+        for c in self.checks.values():
+            if c.quick or c.name == 'Choosing the checks': continue        # that one reads the scripts' text, not what they read
+            for test in [n for n in c.needs if re.search(r'\.test\.js$|(^|/)test_\w+\.py$', n)]:
+                for f in self.quoted(test): seen += 1; missing += [] if L.covers(c.needs, f) else [f'{c.name}: {test} reads {f}']
+        self.assertEqual(missing, []); self.assertGreater(seen, 50)
+
+    def test_the_pages_that_tests_read_call_for_those_tests(self):
+        for name, page in (('Simulator engine: 3D view, notes', 'docs/controller/release-notes-en.json'), ('Simulator engine: 3D view, markdown', 'docs/bms/changelog.md'),
+                           ('Probe: battery_probe', 'docs/bms/reference.md')):
+            if name in self.checks: self.assertTrue(L.covers(self.checks[name].needs, page), f'{name}: {page}')
+
+    def test_the_page_and_its_style_sheet_call_for_the_tests_that_read_them_and_not_for_every_test_of_the_3d_view(self):
+        if not (V.R / 'sim/web/style.css').exists() or 'Simulator engine: 3D view, panels' not in self.checks: self.skipTest('needs the 3D view and Node.js')
+        reads = lambda f: {n for n, c in self.checks.items() if not c.quick and L.covers(c.needs, f)}
+        self.assertEqual(reads('sim/web/style.css'), {'Simulator engine: 3D view, panels'})
+        page = reads('sim/web/index.html')
+        self.assertIn('Simulator engine: 3D view, choices', page); self.assertNotIn('Simulator engine: 3D view, store', page); self.assertLess(len(page), 12)
+        # and a page file that no test names is still on a list, so that a change to it does not call for every check
+        for f in L.expand(V.R, ['sim/web/']):
+            if '/test/' not in f: self.assertTrue(any(L.covers(c.needs, f) for c in self.checks.values()), f)
+
+    def test_no_check_lists_a_file_that_only_people_read(self):
+        for c in self.checks.values():
+            for f in ('analysis/controller/2.55/decompiled.c', 'analysis/controller/2.55/listing.asm', 'analysis/controller/2.55/ghidra.log'):
+                self.assertFalse(L.covers(c.needs, f), f'{c.name}: {f}')
 
 
 if __name__ == '__main__':

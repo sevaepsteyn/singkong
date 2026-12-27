@@ -21,7 +21,8 @@ emulator and in the simulator, public datasheets and one repair video. "Likely" 
   the headlight and the readings. The wheel is our own drawing made to look like the S16 Pro, and the rider can be
   chosen. An Architecture panel shows which parts are KingSong's program, which are our models and which are made-up
   inputs, and lights the links in use. With KingSong's display program chosen there, its music mode can be given a test
-  tone or this computer's microphone, which is asked for only when you choose it. An App settings panel changes the
+  tone or this computer's microphone, which is asked for only when you choose it. A Music panel plays one track in SoundCloud's own
+  player, and in Chrome its sound can be shared with that display. An App settings panel changes the
   wheel's settings with the commands of KingSong's app. See [Try the simulator](#try-the-simulator).
 - **KingSong's app:** its error texts, its Bluetooth messages and what it sends to KingSong: [app.md](docs/app.md).
 - **Updates and rebuilding:** how updates reach each part and what is checked ([updates.md](docs/updates.md)), and source
@@ -35,7 +36,12 @@ emulator and in the simulator, public datasheets and one repair video. "Likely" 
    `python3 tools/check_serial.py SERIAL` tells you. See [controller/reference.md](docs/controller/reference.md#region-limit).
 3. **Do not turn tilt-back off on 2.54 or 2.55.** It also removes most of the low-battery slowdown. See
    [controller/changelog.md](docs/controller/changelog.md#254-tilt-back-off).
-4. **Do not install battery firmware meant for another pack.** The battery accepts it without checking. See the list below.
+4. **On 2.51 to 2.54, do not count on tilt-back to warn you of a low battery.** Below 60 V while riding, the program asks for
+   a forced tilt-back only once, 4 s later; above 3 km/h at that moment the request is lost until the wheel is restarted
+   (run in the emulator on single functions, not on a ride; nothing was tested on a wheel). A serious fault forces a tilt-back
+   at any speed in 2.37 to 2.50, only below 3 km/h in 2.51 to 2.54, and only below 20 km/h in 2.55. See
+   [controller/changelog.md](docs/controller/changelog.md) and [controller/reference.md](docs/controller/reference.md).
+5. **Do not install battery firmware meant for another pack.** The battery accepts it without checking. See the list below.
 
 ### Builds to avoid on a normal wheel
 | Build | Reason |
@@ -54,11 +60,14 @@ This list covers problems found so far. Other builds have not been shown to be s
 
 ## Other findings
 **Controller**
-- Above 20 km/h, faults such as overheating or a serious battery fault do not force a tilt-back. The rider still gets the other warnings.
+- **Do not count on the pedals to warn you of a fault: it depends on the version.** Overheated electronics, a serious battery fault or a nearly
+  empty battery force a tilt-back at any speed in 2.37 to 2.50, only below 3 km/h in 2.51 to 2.54, and only below 20 km/h in 2.55. The
+  rider still gets the other warnings. See [controller/reference.md](docs/controller/reference.md#forced-tilt-back-by-version).
 - Below 70 V the speed limit falls with battery voltage, reaching 25 km/h at 60 V.
 - KingSong's release notes are mostly accurate but leave out changes that affect riding, such as later tilt-back in 2.46 and 2.54.
 
-- Low battery voltage, too much discharge current or a battery chip cut-off gives a tilt-back below 20 km/h. A hot battery only gives a warning.
+- Of the faults a battery reports, low voltage, too much discharge current and a battery chip cut-off force that tilt-back, at the speeds
+  above. A hot battery only gives a warning.
 - Charging, as the controller's program does it (read and run in the simulator, not tested on a wheel): it stops the charge current above
   12 A, above 86 V, at your charge limit and when a battery reports that it is too hot to charge. For a battery's "too cold", "too much
   charge current" and "pack voltage high" it only shows error 26 and the current flows on (run in four versions); there the battery's

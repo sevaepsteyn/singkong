@@ -104,10 +104,12 @@ export function controller(image, more = {}) {
     const watchdog = new Watchdog({ clock, hz: HZ })
     bus.add(0x40003000, 0x400, watchdog)
     watchdog.expired = () => machine.stop('watchdog')
-    // Flash: the core hands its writes to flash addresses to the controller
+    // Flash: the core hands its writes to flash addresses to the controller. Such a write is not a register: the clock is
+    // first brought to the instruction that makes it, so that the time the write takes is counted from there and not from
+    // whatever clock event came last
     const flash = new Flash({ clock, memory: machine.core, hz: HZ })
     bus.add(0x40022000, 0x400, flash)
-    machine.core.flashGuard = (address, size, value) => flash.program(address, size, value)
+    machine.core.flashGuard = (address, size, value) => { bus.before(); return flash.program(address, size, value) }
     // Timer 3 follows the Hall sensors on pins C6, C7 and C8: any change on one of them is a change on its trigger input
     const timer3 = new Timer({ clock, system, update: 29, plain: true })
     bus.add(0x40000400, 0x400, timer3)

@@ -8,6 +8,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { pick } from './versions.js'
 import { controller } from '../controller.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..'), FIRMWARE = join(ROOT, 'firmware/controller')
@@ -43,7 +44,8 @@ function boot(file, kind, more = {}) {
 }
 
 let boots
-const all = () => boots ??= files.map(file => boot(file, 'icm42688'))
+// the files that run: the newest, unless the KS_VERSIONS setting says otherwise (pick() in versions.js)
+const all = () => boots ??= pick(files).map(file => boot(file, 'icm42688'))
 
 test('every version finds the sensor and keeps running: the watchdog is served and the tasks get 2,000 beats a second', { skip }, () => {
   for (const b of all()) {

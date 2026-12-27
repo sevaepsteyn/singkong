@@ -8,8 +8,8 @@
 // of preload + stiffness x used.
 //
 // Both stops are hard and do not bounce. SPRUNG's numbers are not KingSong's; the ones KingSong publishes are in
-// linkage.js. The controller's program knows nothing of the suspension, and in this simulator the suspension does not
-// change what the motion sensor shows or how the wheel rides: it is for the picture and for trying settings.
+// linkage.js. On the paved road the suspension does not change what the motion sensor shows or how the wheel rides: it is
+// for the picture and for trying settings. On the dirt road it does (dirt.js), where the wheel can also leave the ground (`fly`).
 
 export class Suspension {
   used = 0                       // metres pushed in
@@ -17,6 +17,10 @@ export class Suspension {
   #speed = 0                     // the weight's speed upward [m/s]
   #height = 0                    // the road under the wheel at the last step [m]
   #rate = 0; #down = false
+  knees = null                   // the rider's knees (knees.js), while the rider is a weight of their own on the shell; null: one stiff weight
+  climb = 0                      // the wheel's own speed upward in the last step [m/s]
+  felt = 9.81                    // gravity and the weight's own acceleration upward together, in the last step [m/s^2]: 0 in free fall
+  struck = 0                     // how fast it was still going in when it last reached the bottom stop [m/s]
 
   // mass [kg] carried; travel [m]; stiffness [N/m]; preload [N]: the spring's push when fully out;
   // compression, rebound [N s/m]: the damper's force for each m/s while going in, and while coming out;
@@ -41,21 +45,61 @@ export class Suspension {
   get height() { return this.#height + this.rise }
 
   // Put it at rest where the spring carries the weight
-  settle() { this.used = this.sag; this.#speed = 0; this.#rate = 0; this.#down = false }
+  settle() { this.used = this.sag; this.#speed = 0; this.#rate = 0; this.#down = false; this.climb = 0; this.felt = this.gravity }
+
+  // The rider stands on their knees from now on, or on stiff legs again (null), going up and down as fast as the shell does now
+  stand(knees) { this.knees = knees; if (knees) knees.speed = this.#speed }
+
+  // What the suspension pushed up with in the last step [N]: the weight on it, and how that was sped up
+  get load() { return this.knees ? (this.mass - this.knees.mass) * this.felt + this.knees.mass * this.knees.felt : this.mass * this.felt }
+
+  // The wheel's lowest point above flat ground [m]
+  get bottom() { return this.#height }
+
+  // The spring's and the damper's push on the weight [N] now, with the wheel going up this fast [m/s]
+  pushes(climb) {
+    const rate = climb - this.#speed
+    return (this.spring ? this.spring.force(this.used) : this.preload + this.stiffness * this.used) + (rate > 0 ? this.compression : this.rebound) * rate
+  }
+
+  // Whether the weight takes the wheel up with it: fully out, and going up faster than the wheel on its ground does [m/s]
+  leaves(climb) { return this.used <= 0 && this.#speed > climb }
+
+  // The wheel is at this height and goes up this fast from now on, whatever it did before: as it leaves the ground, and as it lands
+  set(height, climb) { this.#height = height; this.climb = climb }
+
+  // Move on by dt seconds [one small step] with the wheel, of this mass [kg], off the ground: both fall, and the spring and the
+  // damper push them apart. At either end of the travel they go on together, with the movement (mass x speed) they had between them
+  fly(dt, wheelMass) {
+    const before = this.#speed, force = this.pushes(this.climb), { gravity, knees } = this, mass = knees ? this.mass - knees.mass : this.mass
+    const rider = knees ? knees.push(before) : 0
+    this.#speed += ((force - rider) / mass - gravity) * dt; this.climb -= (force / wheelMass + gravity) * dt
+    this.used += (this.climb - this.#speed) * dt; this.#height += this.climb * dt
+    const out = this.used <= 0, stopped = this.used >= this.travel
+    if (out || stopped) {
+      if (stopped && !this.#down) { this.hits++; this.struck = this.climb - this.#speed }
+      this.used = out ? 0 : this.travel
+      if (out ? this.climb < this.#speed : this.climb > this.#speed) this.#speed = this.climb = (mass * this.#speed + wheelMass * this.climb) / (mass + wheelMass)
+    }
+    if (knees) this.#speed = knees.step(dt, rider, this.#speed, mass)
+    this.#down = stopped; this.#rate = this.climb - this.#speed; this.felt = (this.#speed - before) / dt + gravity
+  }
 
   // Move on by dt seconds, with the road under the wheel now at this height [m]. Steps of a millisecond at most
   step(dt, height = 0) {
-    const steps = Math.max(1, Math.ceil(dt / 0.001 - 1e-9)), h = dt / steps, climb = (height - this.#height) / dt, spring = this.spring
+    const steps = Math.max(1, Math.ceil(dt / 0.001 - 1e-9)), h = dt / steps, climb = (height - this.#height) / dt, spring = this.spring, before = this.#speed, { knees } = this, mass = knees ? this.mass - knees.mass : this.mass
     for (let k = 0; k < steps; k++) {
       const rate = climb - this.#speed
       const force = (spring ? spring.force(this.used) : this.preload + this.stiffness * this.used) + (rate > 0 ? this.compression : this.rebound) * rate
-      this.#speed += (force / this.mass - this.gravity) * h
+      const rider = knees ? knees.push(this.#speed) : 0
+      this.#speed += ((force - rider) / mass - this.gravity) * h
       this.used += (climb - this.#speed) * h
-      if (this.used >= this.travel) { this.used = this.travel; this.#speed = Math.max(this.#speed, climb); if (!this.#down) this.hits++; this.#down = true }
+      if (this.used >= this.travel) { if (!this.#down) this.struck = climb - this.#speed; this.used = this.travel; this.#speed = Math.max(this.#speed, climb); if (!this.#down) this.hits++; this.#down = true }
       else { this.#down = false; if (this.used <= 0) { this.used = 0; this.#speed = Math.min(this.#speed, climb) } }
+      if (knees) this.#speed = knees.step(h, rider, this.#speed, mass)
       this.#rate = climb - this.#speed
     }
-    this.#height = height
+    this.#height = height; this.climb = climb; this.felt = (this.#speed - before) / dt + this.gravity
   }
 }
 

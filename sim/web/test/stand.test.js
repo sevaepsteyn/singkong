@@ -29,7 +29,7 @@ async function stoodUp(fall, rider) {
 
 const RIDER = { mass: 80, height: 1.75 }, NOBODY = { mass: 0, height: 0 }
 for (const [name, fall, rider] of [['sideways', { tip: 1.5 }, RIDER], ['forwards, from a lean too far for the motor', { lean: 0.7 }, RIDER], ['sideways with no rider', { tip: 1.5 }, NOBODY]]) {
-  test(`a wheel that fell ${name} and is stood up stands still and balances`, { skip: !file && 'needs a controller file', timeout: 180_000 }, async () => {
+  test(`a wheel that fell ${name} and is stood up stands still and balances`, { skip: !file && 'needs a controller file', timeout: 60_000 }, async () => {
     const after = await stoodUp(fall, rider), last = after.at(-1)
     assert.ok(after.every(state => !state.fallen), 'it fell again')
     assert.equal(last.powered, true); assert.equal(last.driven, true); assert.equal(last.held, false)
@@ -41,20 +41,21 @@ for (const [name, fall, rider] of [['sideways', { tip: 1.5 }, RIDER], ['forwards
   })
 }
 
-test('"Stand it up" pressed while the wheel is up: the page is told afterwards that it rides, so that the notice goes', { skip: !file && 'needs a controller file', timeout: 180_000 }, async () => {
-  const worker = new Worker(new URL('./host.js', import.meta.url)), says = []
+test('"Stand it up" pressed while the wheel rides: nothing happens, no notice and no restart', { skip: !file && 'needs a controller file', timeout: 60_000 }, async () => {
+  const worker = new Worker(new URL('./host.js', import.meta.url)), says = [], states = []
   try {
     await new Promise((done, fail) => {
-      let asked = 0, ridden = 0
+      let asked = false
       worker.on('error', fail)
       worker.on('message', data => {
         if (data.say) says.push(data.say)
-        if (!asked && /^Riding/.test(data.say)) { asked = says.length; worker.postMessage({ stand: true }) }
-        // a second of riding after the notice is time enough for the page to be told
-        if (asked && says.length > asked && data.state && ++ridden >= 50) done()
+        if (!asked && /^Riding/.test(data.say)) { asked = true; worker.postMessage({ stand: true }) }
+        // a second and a half of riding: time enough for a restart to show
+        if (asked && data.state && states.push(data.state) >= 75) done()
       })
       worker.postMessage({ on: true, firmware: new Uint8Array(image(file)), rider: RIDER })
     })
-    assert.match(says.at(-1), /^Riding/)
+    assert.match(says.at(-1), /^Riding/); assert.ok(!says.some(say => /Standing it up/.test(say)))
+    assert.ok(states.every(s => s.powered && s.driven && !s.held && !s.fallen))
   } finally { await worker.terminate() }
 })

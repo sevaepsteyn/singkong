@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { Inbox } from '../inbox.js'
 import { Bridge } from '../bridge.js'
 import { Board } from '../../engine/board.js'
-import { prepared } from '../../engine/test/jobs.js'
+import { prepared } from '../../engine/test/made.js'
 import { files } from '../../engine/test/versions.js'
 
 const file = files.find(f => f.includes('_v255')), skip = !file && 'needs the decrypted controller file of 2.55'

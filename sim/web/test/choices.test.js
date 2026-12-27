@@ -4,7 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { carriers, label, plug, played, told, fit, CHOICES } from '../choices.js'
+import { carriers, label, plug, played, charged, told, fit, CHOICES } from '../choices.js'
 import { PARTS } from '../architecture.js'
 import { CHARGERS } from '../../engine/charger.js'
 
@@ -85,6 +85,16 @@ test('the sound works at once: the beeper\'s box says whether its beeps are play
   const box = PARTS.find(p => p.id === 'beeper')
   for (const on of [true, false]) assert.equal(fit(played(on).short, box.box[2]), played(on).short)
   assert.equal(box.name[box.line], played(false).short)
+})
+
+test('the battery model\'s level works at once and is shown on its button; the words fit the box', () => {
+  assert.deepEqual(told('battery', { running: charged(0.6), picked: charged(0.6) }), { text: 'level 60 %', note: '' })
+  const box = PARTS.find(p => p.id === 'battery')
+  assert.equal(fit(charged(1).short, box.box[2]), 'level 100 %'); assert.equal(box.name[1], 'made-up model', 'that it is made up stays on the box')
+})
+
+test('the lists of programs and models are written out as buttons in the card, from selects that have a name', () => {
+  for (const id of ['version', 'screen-kind', 'screen', 'screen-file', 'pack-kind', 'pack']) assert.match(page, new RegExp(`<select data-list aria-label="[^"]+" id="${id}"`), id)
 })
 
 test('fit: a text too long for its box is cut, with a mark that it was', () => {

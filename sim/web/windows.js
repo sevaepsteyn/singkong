@@ -50,7 +50,7 @@ export function popouts({ say = () => {} } = {}) {
     const hand = event => {
       if (event.target.closest?.('input, select, textarea')) return
       if (event.type === 'keydown') held.add(event.key); else held.delete(event.key)
-      const copy = new KeyboardEvent(event.type, { key: event.key, code: event.code, repeat: event.repeat, cancelable: true })
+      const copy = new KeyboardEvent(event.type, { key: event.key, code: event.code, repeat: event.repeat, metaKey: event.metaKey, ctrlKey: event.ctrlKey, altKey: event.altKey, cancelable: true })
       if (!window.dispatchEvent(copy)) event.preventDefault()
     }
     child.addEventListener('keydown', hand); child.addEventListener('keyup', hand)
@@ -75,6 +75,10 @@ export function popouts({ say = () => {} } = {}) {
   for (const panel of document.querySelectorAll('.panel[id]')) {
     const heading = panel.querySelector('h2'), close = heading?.querySelector('.close')
     if (!heading) continue
+    // all but the heading goes into a body of its own, which alone scrolls: the buttons in the heading are always in sight
+    const body = document.createElement('div')
+    body.className = 'body'; heading.after(body)
+    while (body.nextSibling) body.append(body.nextSibling)
     const button = document.createElement('button')
     button.className = 'pop'; buttons.set(panel.id, button); mark(panel.id, false)
     heading.insertBefore(button, close ?? null)

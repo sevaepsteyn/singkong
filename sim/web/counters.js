@@ -96,8 +96,8 @@ export class Counters {
     parts.spi3.exchange = byte => { if (selected) totals.displayBytes++; else totals.otherBytes++; return bus ? bus(byte) : 0 }
     // the busiest of them, about 320,000 measurements a second in 2.55: counted by input in an array, and sorted when sampled
     for (const [k, converter] of [parts.converter1, parts.converter2].entries()) {
-      const input = converter.input, measured = this.#measured[k]
-      converter.input = n => { measured[n]++; return input(n) }
+      const measured = this.#measured[k]
+      converter.counted = n => { measured[n]++ }
     }
     const real = around.real
     if (real) {
@@ -146,7 +146,7 @@ export class Counters {
     const powered = board.powered
     return { time, counts: { ...this.totals }, last: { ...this.last }, levels: {
       driven: timer.drives(1) && timer.drives(2) && timer.drives(3) ? 1 : 0, torque: drive.torque, amps: drive.current, volts: drive.volts,
-      kmh: wheel.velocity * 3.6, lean: wheel.lean, powered: powered ? 1 : 0, button: parts.pinsC.level(13), lifted: parts.pinsA.level(11),
+      kmh: wheel.velocity * 3.6, lean: wheel.asked, powered: powered ? 1 : 0, button: parts.pinsC.level(13), lifted: parts.pinsA.level(11),
       headlight: powered ? board.headlight : 0, light: board.analog[15], supply: real && powered && real.machine.supply() ? 1 : 0,
       plugged: charger?.plugged ? 1 : 0, chargeAmps: drive.charging ?? 0, chargeStopped: board.charging ? 0 : 1 } }
   }

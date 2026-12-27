@@ -13,7 +13,7 @@ import { COUNTS, LEVELS } from '../counters.js'
 
 const file = files.findLast(f => f.includes('_v255')) ?? files.at(-1)
 
-test('a ride in the worker: samples come only when asked for, and show what the program really does', { skip: !file && 'needs a controller file', timeout: 400_000 }, async t => {
+test('a ride in the worker: samples come only when asked for, and show what the program really does', { skip: !file && 'needs a controller file', timeout: 90_000 }, async t => {
   const worker = new Worker(new URL('./host.js', import.meta.url)), got = { states: 0, quiet: 0, samples: [], made: null }
   t.after(() => worker.terminate())                  // also when it runs out of time: a worker left alone would ride on for ever
   // Wait until the messages so far satisfy a condition
@@ -66,8 +66,9 @@ test('a ride in the worker: samples come only when asked for, and show what the 
 
     // the charger: refused while the wheel balances; parked, with the battery model set to half, 5 A go in, and the packs report the level
     assert.equal(now.levels.plugged, 0); assert.equal(now.levels.chargeAmps, 0); assert.ok(now.counts.chargeSamples > 0)
-    // first the switch is let go, and the wheel is stood still and upright with a restart
-    worker.postMessage({ lifted: false, lean: 0, stand: true })
+    // first the switch is let go, and the rider brings the wheel to a standstill
+    worker.postMessage({ lifted: false, lean: 0, stopping: true })
+    await Promise.race([failed, until(() => Math.abs(got.last.kmh) < 0.1)]); worker.postMessage({ stopping: false })
     await Promise.race([failed, until(() => got.samples.at(-1).levels.driven === 1 && got.samples.at(-1).levels.lifted === 0)])
     const sofar = got.samples.length
     // (the level the display is told followed the packs 9 to 25 s later in two runs of 2.55, so the wait is long)
@@ -104,7 +105,7 @@ test('a ride in the worker: samples come only when asked for, and show what the 
   } finally { await worker.terminate() }
 })
 
-test('a ride with KingSong\'s display program: its chip\'s counts come, the wire and the messages are counted as before', { skip: (!file || !displays.length) && 'needs a controller file and a display file', timeout: 300_000 }, async t => {
+test('a ride with KingSong\'s display program: its chip\'s counts come, the wire and the messages are counted as before', { skip: (!file || !displays.length) && 'needs a controller file and a display file', timeout: 90_000 }, async t => {
   const worker = new Worker(new URL('./host.js', import.meta.url)), got = { states: [], samples: [], made: null }
   t.after(() => worker.terminate())                  // also when it runs out of time: a worker left alone would ride on for ever
   let check = null

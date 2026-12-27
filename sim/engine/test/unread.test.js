@@ -7,7 +7,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { files, skip } from './versions.js'
-import { prepared } from './jobs.js'
+import { prepared } from './made.js'
 import { Board } from '../board.js'
 import { Motor, Battery, S16 } from '../motor.js'
 import { Drive } from '../drive.js'
@@ -29,6 +29,7 @@ function ride(wanted) {
   wheel.held = true; board.button(true); board.run(1.5); board.button(false); board.run(2.5); wheel.held = false
   wheel.lean = 3 * Math.PI / 180; board.run(0.5)
   const { converter2 } = board.machine.parts, clock = board.machine.clock, log = []
+  converter2.quick = false                                    // an event for each measurement, so that they can be counted: see converter.js, "Speed"
   const input = converter2.input, set = converter2.set.bind(converter2), get = converter2.get.bind(converter2), external = converter2.external.bind(converter2)
   converter2.input = n => { log.push(['measured', clock.now, n]); return input(n) }
   converter2.set = (offset, value, mask) => { const before = get(CR2); set(offset, value, mask); if (offset === CR2) log.push([get(CR2) === before ? 'same' : 'changed', clock.now]) }
