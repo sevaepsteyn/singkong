@@ -25,7 +25,7 @@ Ghidra and Java are only needed to decompile. If `.tools/` is missing, it needs 
 | Task | Command |
 |---|---|
 | After a change: the checks that the changed files call for | `.venv/bin/python tools/verify.py --changed` |
-| Before a branch is merged into main: every check | `.venv/bin/python tools/verify.py` |
+| On main after a batch of merges, and before a push: every check (loosened on 2026-12-26; before that, also before each merge) | `.venv/bin/python tools/verify.py` |
 | Some checks by name: any whose name contains a word | `.venv/bin/python tools/verify.py limits "display model"` |
 | List the checks, and which would run now | `.venv/bin/python tools/verify.py --list` |
 | The tests of how `verify.py` chooses | `.venv/bin/python tools/verify_tests.py` |
