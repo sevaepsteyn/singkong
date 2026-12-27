@@ -22,6 +22,7 @@ import { suspended, POUND_INCH } from '../engine/linkage.js'
 import { ridden, RIDERS } from '../engine/rider.js'
 import { feet, metres, pounds, kilograms, number, refused, heavy, named, same, keep, found } from './custom.js'
 import { gauge } from './gauge.js'
+import { limitNow, driveNow, warningsNow, lowered, overloaded, explained } from './dials.js'
 import { obstacleRows } from './obstacle.js'
 import { crouch } from './crouch.js'
 import { Drawing } from './drawing.js'
@@ -97,6 +98,9 @@ const READINGS = [
   ['Battery level', s => `${((s.level ?? 1) * 100).toFixed(1)} %`],
   ['Battery voltage', s => `${s.volts.toFixed(1)} V`],
   ['Motor', s => s.fallen ? 'fallen' : s.parked ? 'off, on its stand' : s.driven ? 'driving' : 'off', s => s.fallen || !s.driven],
+  ['Speed limit', s => limitNow(live && s.dials, s.driven), s => s.driven && lowered(live && s.dials)],
+  ['Motor drive', s => driveNow(live && s.dials), s => overloaded(live && s.dials)],
+  ['Warnings', s => warningsNow(live && s.dials), s => live && s.dials?.warnings.length],
 ]
 // A list of names and values in a panel: rows of [name, text(state), warn(state)]. Returns the function that fills it in
 function readout(id, rows) {
@@ -104,7 +108,13 @@ function readout(id, rows) {
   const fresh = rows.map(() => differs())            // a cell is written only when its text changes
   return () => rows.forEach(([, text, warn], k) => { const words = text(state); if (fresh[k](words)) cells[k].textContent = words; cells[k].classList.toggle('warn', Boolean(warn?.(state))) })
 }
-const showReadings = readout('reading-list', READINGS)
+const showRows = readout('reading-list', READINGS), freshNotes = differs()
+// The rows, and under them in full words what lowers the limit and what the beeps mean, when there is something
+function showReadings() {
+  showRows()
+  const notes = explained(live ? state.dials : null, state.driven).join('\n')
+  if (freshNotes(notes)) $('reading-say').textContent = notes
+}
 
 // ---- how fast it runs ----------------------------------------------------------------------------------------------------
 

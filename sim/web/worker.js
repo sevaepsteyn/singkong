@@ -21,7 +21,8 @@
 // The suspension's settings come as { suspension: its damping } and { spring: the rate and preload of the spring behind the linkage }.
 // Commands of KingSong's app (settings.js) go to the program on its serial line 1, whole and one after another, through the one
 // queue that the phone link uses too (bluetooth/inbox.js). While the page's Wheel settings panel is open, what the wheel holds
-// is read from the chip's memory (store.js) and sent as `settings`, with its counters, when it has changed. { odometer: metres } sets the
+// is read from the chip's memory (store.js) and sent as `settings`, with its counters, when it has changed. Every state has `dials`: the speed limit,
+// motor drive and warning bits the program works with now, read there too, or null while it is off. { odometer: metres } sets the
 // odometer in the chip's flash (odometer.js), which no command does; the answer is { wound: { metres, done } }.
 // While the page's Architecture panel is open it also sends, ten times a second of the wheel's time, what passed between the parts.
 // If the page asks for the phone link, the wheel's Bluetooth line is joined to a socket on this computer, behind which
@@ -84,13 +85,16 @@ const dirt = new Dirt(suspension, track)           // the dirt road beside the p
 // The link to a phone, through the radio that run.sh page starts. Off until the page asks; then the page is told how it stands
 const link = new Link({ open: url => new WebSocket(url), tell: status => postMessage({ radio: status }), inbox, note: (name, by) => counters.note(name, by), about: { serial: SERIAL } })
 
+// Does the program drive this motor output now? Not without power: a chip that lost it keeps its timer's last settings (machine.cut)
+const drives = n => !board.off && timer.drives(n)
+
 // The state the 3D view draws
 const state = () => ({ x: wheel.place[0], z: wheel.place[1], heading: wheel.heading, roll: wheel.roll, pitch: wheel.pitch, lean: wheel.lean, ahead: wheel.pitch + wheel.lean,
   spin: wheel.position / wheel.radius, kmh: wheel.velocity * 3.6, torque: drive.torque, amps: drive.current, volts: asleep ? battery.volts(0) : drive.volts,
-  driven: timer.drives(1) && timer.drives(2) && timer.drives(3), fallen: wheel.fallen, parked: wheel.parked, aboard, held: wheel.held, time: ridden, cost,
+  driven: drives(1) && drives(2) && drives(3), fallen: wheel.fallen, parked: wheel.parked, aboard, held: wheel.held, time: ridden, cost,
   powered: board.powered, shown: board.powered ? display.status : null, real: real && board.powered ? real.picture() : null, headlight: board.powered ? board.headlight : 0, beeps,
   ground: dirt.air ? suspension.bottom : height(...wheel.place, road), air: dirt.air, obstacle: dirt.last, knees: suspension.knees ? suspension.knees.bent - suspension.knees.stance : 0, rise: suspension.rise, used: suspension.used, hits: suspension.hits,
-  plugged: charger.plugged, charging: drive.charging, halted: Boolean(board.machine.stopped), stopped: !board.charging, fault, level: battery.charge })
+  plugged: charger.plugged, charging: drive.charging, halted: Boolean(board.machine.stopped), dials: store.dials(board), stopped: !board.charging, fault, level: battery.charge })
 
 // Power-on: a board with this flash, the display and a pack on each battery line, the motor between it and the wheel,
 // the light sensor at the page's daylight, and a count of the beeper's beeps
@@ -132,7 +136,7 @@ function supply(id) {
 
 // Who holds the wheel, after each step: the motor, a hand, or nobody, and then it goes onto its stand
 function handle() {
-  const driven = timer.drives(1), still = Math.abs(wheel.velocity) < 0.3
+  const driven = drives(1), still = Math.abs(wheel.velocity) < 0.3
   if (wheel.fallen) { wheel.loose = false; return }
   if (driven) {                                      // the program has the wheel: the hand lets go, once it is upright, and the rider is back
     // brought up by hand, the wheel first aims for the tilt it started at and goes to level at 5 degrees a second
@@ -179,10 +183,10 @@ function swap(rider, number) {
   const done = Math.abs(wheel.velocity) < CHANGING
   if (done) {
     who = rider
-    const alone = !aboard && timer.drives(1) && !wheel.held && !wheel.parked && !wheel.loose && !wheel.fallen       // balanced by the program with nobody on it
+    const alone = !aboard && drives(1) && !wheel.held && !wheel.parked && !wheel.loose && !wheel.fallen       // balanced by the program with nobody on it
     if (wheel.fallen) aboard = aboard && who.mass > 0
     else if (aboard && who.mass) { const load = carrying(who); wheel.carry(load.wheel); suspension.mass = load.carried }        // one for the other: the lean stays as the keys have it
-    else if (aboard) { mount(false); if (!timer.drives(1)) wheel.held = false }               // off, and with no motor the wheel goes onto its stand
+    else if (aboard) { mount(false); if (!drives(1)) wheel.held = false }               // off, and with no motor the wheel goes onto its stand
     else if (alone && who.mass) mount(true)
   }
   postMessage({ swapped: { rider, done, number } })
@@ -225,7 +229,7 @@ function tell() {
 // Set the odometer: write it into the chip's flash and, if the program is running, start it again at once, as it would write its own copy
 // back. Not while the wheel rolls, falls or is held by a hand, and not with the lift switch held or a charger in; switched off, always
 function odometer(metres) {
-  const { powered } = board, balances = timer.drives(1) && !wheel.held && !wheel.fallen && !lift && Math.abs(wheel.velocity) < WALK
+  const { powered } = board, balances = drives(1) && !wheel.held && !wheel.fallen && !lift && Math.abs(wheel.velocity) < WALK
   const done = store.known && (!powered || !charger.plugged && (wheel.parked || balances)) && wind(board, metres)
   if (done && powered && wheel.parked) { power(board.flash()); board.button(true); run(1.5); board.button(false); run(2.5) } else if (done && powered) stand()
   postMessage({ wound: { metres, done } })
@@ -253,9 +257,9 @@ function ride() {
       if (shown !== null) tell()                    // also before the first power-on: what the made chip has in flash
       if (watched) postMessage({ activity: counters.sample(ridden) })
     }
-    const refused = lift && timer.drives(1) && Math.abs(wheel.velocity) > 0.3        // the switch is held and the program rides on
+    const refused = lift && drives(1) && Math.abs(wheel.velocity) > 0.3        // the switch is held and the program rides on
     // from 4 degrees back above 15 km/h, until they are within 2 degrees again: made up, only for the page's words
-    back = aboard && timer.drives(1) && !wheel.fallen && wheel.velocity * 3.6 > (back ? 10 : 15) && wheel.pitch < (back ? -2 : -4) / 180 * Math.PI
+    back = aboard && drives(1) && !wheel.fallen && wheel.velocity * 3.6 > (back ? 10 : 15) && wheel.pitch < (back ? -2 : -4) / 180 * Math.PI
     const say = board.machine.stopped ? `The chip stopped: ${board.machine.stopped}`
       : wheel.parked && charger.plugged ? 'The charger is in, and the motor is off. Take the charger out before you stand the wheel up.'
       : wheel.parked && !board.powered ? 'The wheel is off, resting on its stand. Hold the power button for two seconds to switch it on.'
@@ -268,7 +272,7 @@ function ride() {
       : wheel.fallen ? 'The wheel is down. "Reset" starts again.'
       : !board.powered ? 'The wheel is off. Hold the power button for two seconds to switch it on.'
       : back ? 'The program tilts the pedals back to slow you down. A new wheel does this from 24 km/h; Wheel settings can raise its speed limit.'
-      : timer.drives(1) ? 'Riding. Lean with the arrow keys, brake to a stop with the space bar.' : wheel.held || aboard ? 'Switched on, the motor is off.' : 'The motor is off, and the wheel goes onto its stand.'
+      : drives(1) ? 'Riding. Lean with the arrow keys, brake to a stop with the space bar.' : wheel.held || aboard ? 'Switched on, the motor is off.' : 'The motor is off, and the wheel goes onto its stand.'
     if (say !== said) { said = say; postMessage({ say, hint: !wheel.fallen && (wheel.parked || !board.powered || refused || back || (wheel.held && picked)) }) }       // hint: what to do next, shown even with every panel closed
     if (board.machine.stopped) { ended = true; return }
     // behind the clock: go on at once, after the page's messages; in step with it: sleep until the next 20 ms are due
@@ -333,7 +337,7 @@ function take(data) {
   }
   if (data.charger !== undefined) supply(data.charger)
   if (data.level !== undefined && !data.firmware) battery.charge = data.level     // the battery's level set by hand: nothing a wheel can do
-  if (data.park && !parking && timer.drives(1) && !wheel.held && !wheel.fallen && Math.abs(wheel.velocity) < WALK) { parking = ridden; picked = false; lift = true; board.lifted(true) }
+  if (data.park && !parking && drives(1) && !wheel.held && !wheel.fallen && Math.abs(wheel.velocity) < WALK) { parking = ridden; picked = false; lift = true; board.lifted(true) }
   if (data.stand) { if (board.machine.stopped && !charger.plugged) stand(); else if (wheel.parked || wheel.loose || (picked && wheel.held)) upright(); else if (wheel.fallen) stand() }       // riding as it should: nothing to stand up, and no restart
   if (!asleep) for (const bytes of data.commands ?? []) { inbox.put(bytes); counters.note('settingsSent', bytes.length) }
   if (data.odometer !== undefined) odometer(data.odometer)
