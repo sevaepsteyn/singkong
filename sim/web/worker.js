@@ -126,7 +126,7 @@ function ride() {
       if (watched && ++since >= SAMPLE) { since = 0; postMessage({ activity: counters.sample(ridden) }) }
     }
     const say = board.machine.stopped ? `The chip stopped: ${board.machine.stopped}`
-      : wheel.fallen ? 'The rider is down. "Stand it up" starts again.'
+      : wheel.fallen ? 'The wheel is down. "Stand it up" starts again.'
       : !board.powered ? 'Switched off. Hold the power button for two seconds to switch on.'
       : charger.plugged && !timer.drives(1) ? 'The charger is in. The motor is off.'
       : timer.drives(1) ? 'Riding. Lean with the arrow keys.' : 'Switched on, the motor is off.'

@@ -32,8 +32,8 @@ All six steps are done and committed. Nothing is pushed or merged.
 | F | Documents | Done: `docs/simulator.md` ("Wheel and rider", "Recordings and the 3D view", "Future", "Not known"), `docs/sources.md` [54] to [56], README, `docs/tools.md` |
 
 ## Being done now
-**2026-12-26 20:55 Handed over** at the coordinator's word (the agents move to another model). Nothing is running. The
-work in hand is the next section; everything in it that is committed is sound, and what is not built is listed.
+**2026-12-26 20:57** Main (`62d2d43`) is merged in; the page is wired for the fall picture and the four riders. Now: a look in Chrome,
+then the documents, then main again if it moved, then one full verify.
 
 ## In hand: the fall picture and two more riders (2026-12-26)
 The owner's words: **"on a fall show the wheel on the side and no rider, also enable no rider and average male rider"**.
@@ -63,26 +63,16 @@ The coordinator's reading:
 the weight put 2° ahead and 3° behind creeps at 0.2 and -0.5 km/h, never tilted more than 0.3°, no fault. The average
 man rides on all 20 (2.9 to 3.4 km/h after 3 s on a 2° lean).
 
-**Not done, in order:**
-1. **Merge main into this branch, once main's full verify has passed** (the coordinator's condition: see main's
-   `PROGRESS.md`, "Last full verify", and `git log main -1`; at 20:53 main was `62d2d43` and its verify was still
-   running). Keep this `PROGRESS.md`. Main already has this branch up to `9f77f6b`; the coordinator changed things in
-   that merge: `REST` is 0.063 on main (88 mm of travel less 25.2 mm of sag, from the `suspension` branch's linkage),
-   `model.test.js`, the sag figures in `docs/simulator.md`, and the model file are main's. Expect conflicts in
-   `sim/web/model.js` and `sim/web/test/model.test.js` (this branch added `lying` and tests there): take main's `REST`
-   and keep `lying`. The sag test in `rider.test.js` may need main's spring.
-2. **The page** (`sim/web/app.js`, after the merge; read `mount()`, `frame()` and the "Stand it up" button there):
-   - draw with `lying(state, wheelModel)` in both views (`scene.draw`, `alone.draw`), and when `state.fallen` turns
-     true call `scene.show(wheelModel)` (no figure); when it turns false again (stand up, new ride) `mount(rider)`;
-   - `mount()` with "No rider": `riderParts` already gives nothing; check `showRider`, `sayRider`, the travel bar and
-     saving the glTF file with no rider; the worker takes `{ mass: 0, height: 0 }` through `carrying()` as it is;
-   - what the keys do with no rider is open: the lean is the rider's. Simplest: leave them, as a push on the wheel.
-   - test first what can be tested without a browser; look at the rest in Chrome (serve with `--bind 127.0.0.1`).
-3. **Documents:** `docs/simulator.md`, "Wheel and rider": the two riders in the table (with the sag from main's
-   spring), no rider on the 20 versions (run by hand, in the simulator), the fall picture under "Recordings and the 3D
-   view"; `docs/sources.md` [55]: its entry says the men's tables "were used for a rider that has since been taken
-   out": they are in use again.
-4. One full `.venv/bin/python tools/verify.py`, then report to the coordinator.
+**Done since the handover:**
+1. Main merged in (`5a13895`). Only `PROGRESS.md` conflicted. Main's suspension figures and model file stand; the file
+   rebuilt from the drawing is the same, byte for byte.
+2. The page: `aboard(state, rider)` in `sim/web/rider.js` says whose figure is drawn (nobody after a fall or with no
+   rider); `dress()` in `app.js` changes the figure only when that changes; both views draw `lying(state, wheelModel)`.
+   Tests: `model.test.js`, and `stand.test.js` has a third case, a fall and a stand-up with no rider, and checks what
+   the suspension carries.
+
+**Next:** 3. look in Chrome; 4. `docs/simulator.md` and `docs/sources.md` [55]; 5. merge main again if it moved; 6. one full
+`verify.py`; 7. report.
 
 **Scratch files, outside the repository, may be gone:** `/private/tmp/claude-501/s/201266315565/scratchpad/rides/`:
 `norider.mjs` (the 20-version run above: `node norider.mjs <worktree path>`), and the files of the 33 kg work below.

@@ -7,7 +7,7 @@ import { apply, chain, translate, turnX, turnY, turnZ, multiply, identity, lookA
 import { pose, lying, RADIUS, PEDAL, SHOCK, REST, DISPLAY } from '../model.js'
 import { BODY } from '../../engine/rider.js'
 import { wheelParts } from '../wheel.js'
-import { riderParts, crown } from '../rider.js'
+import { riderParts, crown, aboard } from '../rider.js'
 import { RIDERS, ridden } from '../../engine/rider.js'
 import { suspended } from '../../engine/linkage.js'
 import { gltf, read } from '../gltf.js'
@@ -116,6 +116,12 @@ test('no rider is no figure: the list of parts is empty', () => {
   assert.deepEqual(riderParts(RIDERS[3]), []); assert.deepEqual(riderParts({ mass: 0, height: 0 }), [])
 })
 
+test('whose figure is drawn: the rider while the wheel is up, nobody after a fall, the rider again when it is stood up; with no rider, nobody', () => {
+  const [man, , , none] = RIDERS, up = { fallen: false }, down = { fallen: true }
+  assert.deepEqual([up, down, up].map(state => aboard(state, man)), [man, null, man])
+  assert.deepEqual([up, down, up].map(state => aboard(state, none)), [null, null, null])
+})
+
 test('a fallen wheel is drawn lying on its side on the road: flat, not tilted forward, nothing under the road, something on it', () => {
   const ride = { x: 3, z: 1, heading: 0.4, roll: 0.1, pitch: 0.7, lean: 0.2, spin: 2, ground: 0.02, rise: 0.05, fallen: false }
   const list = wheelParts()
@@ -127,7 +133,6 @@ test('a fallen wheel is drawn lying on its side on the road: flat, not tilted fo
     // every corner of every part of the wheel, where the pose puts it: its height above the road
     const groups = pose(down); let lowest = 1e9
     for (const p of list) { const at = multiply(groups[p.group], p.place); for (let i = 0; i < p.shape.positions.length; i += 3) lowest = Math.min(lowest, apply(at, [...p.shape.positions.slice(i, i + 3)])[1] - 0.02) }
-    { }
     assert.ok(lowest > -0.002 && lowest < 0.02, `the lowest point is ${lowest} m above the road`)
   }
 })

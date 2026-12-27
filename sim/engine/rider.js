@@ -10,8 +10,11 @@
 //
 // The rider's own figures are simple and made up: the centre of the weight 0.56 of the height above the soles, the weight
 // spread as if a quarter of the height from that centre (inertia = mass x (height / 4)^2), and a front that grows with
-// height and girth. Only the two riders' weights and heights, the wheel's radius and its weight come from somewhere: see
+// height and girth. Only the riders' weights and heights, the wheel's radius and its weight come from somewhere: see
 // RIDERS and BODY. One figure is drawn for every rider, so a woman's and a man's differ in size only.
+//
+// With no rider only the shell tilts. The sideways balance of wheel.js stays as it is, though it stands for what a rider
+// does: a real wheel with nobody on it would fall over sideways.
 //
 // RIDDEN (wheel.js) and SPRUNG (suspension.js) are not made here: the test rides on the 20 controller versions keep
 // their own rider of 80 kg on a 30 kg wheel. Putting the first rider here in their place was tried and held back: see

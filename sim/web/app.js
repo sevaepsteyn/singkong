@@ -2,7 +2,8 @@
 // Recorded rides are switched off here for now (docs/simulator.md, "Future"); sim/record.mjs still makes them.
 import { Scene } from './scene.js'
 import { gltf, read } from './gltf.js'
-import { riderParts } from './rider.js'
+import { riderParts, aboard } from './rider.js'
+import { lying } from './model.js'
 import { available, bytes, parts, displayFiles, displayBytes } from './firmware.js'
 import { sides, drawStrips } from './real.js'
 import { dots, lights } from './screen.js'
@@ -34,6 +35,7 @@ const wheelModel = read(await (await fetch(new URL('./models/s16-pro.gltf', impo
 const alone = Object.assign(new Scene($('wheel-view')), { aim: 0.32, distance: 1.7, around: 2.3, above: 0.3 })
 alone.show(wheelModel)
 let rider = RIDERS[0]                              // the rider on the wheel now
+let figure                                         // whose figure the main view has: a rider, null for nobody, undefined before the first picture
 const DEGREES = 180 / Math.PI
 
 let live = null                  // the worker that runs a controller program, and its latest state
@@ -189,21 +191,26 @@ function showTravel() {
 
 RIDERS.forEach((r, k) => { const option = document.createElement('option'); option.value = k; option.textContent = r.name; $('rider').append(option) })
 const chosen = () => RIDERS[$('rider').value]
-// Put a rider on the wheel: the figure in the picture and the load on the page's copy of the suspension
+// Put a rider on the wheel: the load on the page's copy of the suspension. The figure follows with the next picture (dress)
 function mount(who) {
   rider = who; sprung.mass = ridden(rider).carried
-  scene.show([...wheelModel, ...riderParts(rider)])
   if (!live) state = { ...STANDING, rise: sprung.travel - sprung.sag }
 }
+// Give the main view the wheel and the figure that belongs on it now: none after a fall or with no rider. Only on a change
+function dress() {
+  const who = aboard(state, rider)
+  if (who === figure) return
+  figure = who; scene.show([...wheelModel, ...(who ? riderParts(who) : [])])
+}
 const showRider = readout('rider-list', [
-  ['Weight', () => `${chosen().mass.toFixed(1)} kg`], ['Height', () => `${(chosen().height * 100).toFixed(1)} cm`],
+  ['Weight', () => chosen().mass ? `${chosen().mass.toFixed(1)} kg` : 'none'], ['Height', () => chosen().mass ? `${(chosen().height * 100).toFixed(1)} cm` : 'none'],
   ['With the wheel\'s shell', () => `${ridden(chosen()).wheel.bodyMass.toFixed(1)} kg`],
   ['Its centre above the axle', () => `${(ridden(chosen()).wheel.height * 100).toFixed(1)} cm`],
   ['Inertia about that centre', () => `${ridden(chosen()).wheel.bodyInertia.toFixed(1)} kg·m²`],
   ['Drag', () => `${ridden(chosen()).wheel.drag.toFixed(3)} kg/m`],
 ])
 // The rider is changed between rides: with no ride running at once, otherwise when the next one starts
-const sayRider = () => { $('rider-say').textContent = chosen() === rider ? 'This rider is on the wheel.' : `On the wheel now: ${rider.name}. The change is made when a new ride starts.` }
+const sayRider = () => { $('rider-say').textContent = chosen() === rider ? (rider.mass ? 'This rider is on the wheel.' : 'Nobody is on the wheel.') : `On the wheel now: ${rider.name}. The change is made when a new ride starts.` }
 $('rider').addEventListener('change', () => { if (!live) mount(chosen()); showRider(); sayRider() })
 $('rider-ride').addEventListener('click', () => { if (last) startLive(last.name, last.firmware); else { mount(chosen()); sayRider() } })
 mount(rider); showRider(); sayRider()
@@ -459,9 +466,11 @@ function frame(now) {
   if (!$('springs').hidden) { showSprings(); showTravel() }
   if (!$('shown').hidden) showDisplay(shown, rows, strips, real)
   showBuilt(now); showRemote()
-  scene.draw(state)
+  // a fallen wheel is drawn lying on its side, with nobody on it
+  const picture = lying(state, wheelModel)
+  dress(); scene.draw(picture)
   // the wheel alone: the same ride and the same lights, drawn again without the rider
-  if (!$('alone').hidden) { Object.assign(alone, { time: scene.time, hour: scene.hour, bumps: scene.bumps, shown: rows, lights: strips, braking: scene.braking, headlight: scene.headlight }); alone.draw(state) }
+  if (!$('alone').hidden) { Object.assign(alone, { time: scene.time, hour: scene.hour, bumps: scene.bumps, shown: rows, lights: strips, braking: scene.braking, headlight: scene.headlight }); alone.draw(picture) }
   requestAnimationFrame(frame)
 }
 

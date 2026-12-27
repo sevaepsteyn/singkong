@@ -14,6 +14,10 @@ const GIRTH = 80 / 1.75                              // the weight for each metr
 // How high the top of the bare head is above the pedals for this rider [m]: the rider's height
 export const crown = rider => (SHOULDER + 0.2 + HEAD) * rider.height / TALL
 
+// Whose figure is drawn in this state: the rider on the wheel, or null for nobody. After a fall the rider is off the wheel,
+// until it is stood up again; a rider with no mass is no rider
+export const aboard = (state, rider) => state.fallen || !rider.mass ? null : rider
+
 // The rider's parts, all in the group 'rider', whose origin is the middle of the pedal line. rider: { height [m], mass [kg] }.
 // A rider with no mass is no rider: no parts
 export function riderParts(rider = RIDERS[0]) {
