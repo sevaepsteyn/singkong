@@ -10,7 +10,7 @@ import { files, skip, image, ROOT } from '../../engine/test/versions.js'
 import { prepared } from '../../engine/test/made.js'
 import { Board } from '../../engine/board.js'
 import { Memories, regions, layout, holds, depth, BASES, RAM, START, PAGE } from '../memory.js'
-import { history, full, ago } from '../memoryview.js'
+import { FlashView, RamView, history, full, ago } from '../memoryview.js'
 import { PROGRAMS, Store } from '../store.js'
 import { wind } from '../odometer.js'
 
@@ -96,4 +96,34 @@ test('the worker sends it only while a card is open, and marks an odometer that 
   assert.match(history(told.at(-1)[0], 0x0803E000, 0x1000), /^Changed, last .*, by this page$/)
   worker.postMessage({ memory: false }); let from = state.time; await wait(() => state.time > from + 0.5); const count = told.length
   from = state.time; await wait(() => state.time > from + 2); assert.equal(told.length, count, 'closed: nothing more is sent')
+})
+
+// As much of a browser's page as the cards' contents use
+class Element {
+  constructor(page) { const set = new Set(); Object.assign(this, { ownerDocument: page, children: [], style: {}, own: '', className: '', classList: { toggle: (name, on) => on ? set.add(name) : set.delete(name), contains: name => set.has(name) } }) }
+  append(child) { this.children.push(child) }
+  replaceChildren(...children) { this.children = children; this.own = '' }
+  setAttribute() {}
+  addEventListener() {}
+  get firstChild() { return this.children[0] }
+  get lastChild() { return this.children.at(-1) }
+  set textContent(text) { this.own = text; this.children = [] }
+  get textContent() { return [this.own, ...this.children.map(c => c.textContent)].filter(Boolean).join(' ') }
+  all(kind) { return [...this.className.split(' ').includes(kind) ? [this] : [], ...this.children.flatMap(c => c.all(kind))] }
+}
+const sheet = { createElement: () => new Element(sheet) }
+
+test('two cards: flash has the pages, the writes and what is kept elsewhere; RAM has its squares, the stack and the live values', { skip }, () => {
+  const board = new Board(prepared(newest).flash), memories = new Memories(image(newest)); let time = 0
+  memories.attach({ controller: board.machine }, () => time)
+  const flash = new FlashView(sheet), ram = new RamView(sheet), show = () => { const [data] = memories.look(time); flash.show(data, 'The browser keeps 1 made chip.'); ram.show(data, ''); return data }
+  show(); assert.match(ram.element.textContent, /not been switched on in this ride/); assert.equal(ram.element.all('c1').length, 0)
+  board.hall(1, 0, 1); board.button(true); board.run(1.5); board.button(false); board.run(1); time = 2.5; const data = show()
+  assert.equal(flash.element.all('pages')[0].children.length, 128); assert.equal(flash.element.all('parts')[0].children.length, 12)
+  for (const words of [/Bootloader/, /Odometer/, /Not written in this ride/, /1 erase, last/, /The browser keeps 1 made chip/, /External flash/, /Battery packs/]) assert.match(flash.element.textContent, words)
+  assert.doesNotMatch(flash.element.textContent, /stack|Trip/)
+  assert.equal(ram.element.all('cells')[0].children.length, Math.ceil(0x8E18 / 0x100) + 1)      // a square for every 256 bytes up to 20008E18, and the key under them
+  for (const words of [/35\.5 KB/, /20008E18/, /Odometer/, /Trip/, /Switched on for/]) assert.match(ram.element.textContent, words)
+  assert.doesNotMatch(ram.element.textContent, /Bootloader|made chip|not been switched on|is off/); assert.match(data.ram.cells, /[12]/)
+  board.machine.cut(); show(); assert.match(ram.element.textContent, /The chip is off/)
 })

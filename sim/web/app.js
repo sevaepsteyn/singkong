@@ -368,7 +368,7 @@ function showCharger() {
 // The Architecture panel: the drawing, and what the worker counted between the parts. The worker sends its counts only
 // while the panel is open, and the drawing is lit only then
 const drawing = new Drawing($), activity = new Activity({ thresholds: thresholds() })
-let remembering = false                            // whether it has been asked for what lies in the chips' memory: only while a memory card is open
+let remembering = false                            // whether it has been asked for what lies in the chips' memory: only while a Flash or RAM card is open
 let watching = false                               // whether the worker of this ride has been asked for its counts
 // The phone link: off until its switch is on. While the helper is there, the drawing shows the phone as a live link
 const radio = new Radio($('radio'), { send: message => { live?.worker.postMessage(message); return Boolean(live) }, changed: on => drawing.link(on) })
@@ -379,7 +379,7 @@ function showBuilt(now) {
   const wanted = Boolean(live) && drawing.remembers
   if (wanted !== remembering) { remembering = wanted; live?.worker.postMessage({ memory: wanted }); if (wanted) sayKept() }
 }
-// Say in the memory card what chip this ride has and what this browser keeps (chips.js)
+// Say in the controller's Flash card what chip this ride has and what this browser keeps (chips.js)
 async function sayKept() {
   const keys = await storage()?.keys().catch(() => null), n = keys?.length
   const ride = live?.kept === undefined ? '' : live.kept ? "This ride's chip was kept by this browser from an earlier one. " : "This ride's chip was newly made. "

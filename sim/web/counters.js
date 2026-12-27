@@ -26,6 +26,7 @@ export const COUNTS = [
   'leanChanges', 'beeps',                            // noted by the worker itself: messages from the page that change the lean, and beeps
   // only with KingSong's display program on its own chip (engine/displaychip.js); they stay 0 with our display model
   'displaySteps',                                    // instructions of the display program that its core ran
+  'displayFlashWrites',                              // half-words the display program wrote, or tried to write, to its own flash
   'screenEdges',                                     // changes of the twelve pins that lead to the screen's LED drivers
   'stripRounds',                                     // times one of the four strips took a whole round of colours
   'micSamples',                                      // measurements of the microphone's input by the display chip's converter
@@ -101,6 +102,8 @@ export class Counters {
     }
     const real = around.real
     if (real) {
+      const flash = real.machine.parts.flash, write = flash.program.bind(flash)
+      flash.program = (address, size, value) => { totals.displayFlashWrites++; write(address, size, value) }
       const { screen } = real.machine, pin = screen.pin.bind(screen), converter = real.machine.parts.converter, input = converter.input, microphone = real.machine.microphone
       screen.pin = (port, number, level) => { totals.screenEdges++; pin(port, number, level) }
       converter.input = n => { if (n === microphone) totals.micSamples++; return input(n) }

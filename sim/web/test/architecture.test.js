@@ -61,6 +61,19 @@ test('the three kinds the owner asked for are there, with one more for what is m
   assert.ok(!link('line1').signals.includes('serial1In'), 'what the panel sends does not light the line to the module')
 })
 
+test('flash and RAM are two parts of each chip, each with a card of its own; flash lights when it is written, and RAM says why it does not', () => {
+  const shown = way => parts(way).filter(p => p.memory).map(p => [p.id, p.memory, p.store, p.name[0]])
+  const own = [['flash', 'controller', 'flash', 'Flash'], ['ram', 'controller', 'ram', 'RAM']]
+  assert.deepEqual(shown('model'), own)
+  assert.deepEqual(shown('real').sort(), [...own, ['displayFlash', 'display', 'flash', 'Flash'], ['displayRam', 'display', 'ram', 'RAM']].sort())
+  assert.deepEqual([part('flash').signals, part('displayFlash').signals], [['flashWrites'], ['displayFlashWrites']])
+  for (const id of ['ram', 'displayRam']) { assert.equal(part(id).signals, undefined); assert.match(part(id).about, /never lights/) }
+  assert.ok(!PARTS.some(p => p.name.includes('Memory')))
+  // the chip beside them on the display's bus has a name of its own, so that it is not taken for the controller's flash
+  assert.deepEqual([part('memory').name, part('memory').title, part('memory').kind], [['External flash:', 'not modelled'], 'External flash', 'absent'])
+  for (const item of [...PARTS, ...LINKS]) assert.doesNotMatch(`${item.name} ${item.title} ${item.about}`, /memory chip/i, item.id)
+})
+
 test('honest: each part names files of the simulator that exist', () => {
   for (const p of PARTS) {
     assert.ok(p.source?.length, `${p.id} names no file`)
@@ -99,8 +112,8 @@ test('the drawing: boxes are inside the view and do not overlap, except the part
     for (const p of parts(way)) {
       const [x, y, wide, high] = p.box
       assert.ok(x >= VIEW[0] && y >= VIEW[1] && x + wide <= VIEW[0] + VIEW[2] && y + high <= VIEW[1] + VIEW[3], `${p.id}, ${way}`)
-      if (p.chip && p !== frame || ['program', 'core', 'plain'].includes(p.id)) assert.ok(inside([x, y], frame.box) && inside([x + wide, y + high], frame.box), `${p.id} is not inside the chip`)
-      if (p.dchip || ['displayProgram', 'displayCore'].includes(p.id)) assert.ok(inside([x, y], second.box) && inside([x + wide, y + high], second.box), `${p.id} is not inside the display's chip`)
+      if (p.chip && p !== frame || ['program', 'core', 'ram', 'plain'].includes(p.id)) assert.ok(inside([x, y], frame.box) && inside([x + wide, y + high], frame.box), `${p.id} is not inside the chip`)
+      if (p.dchip || ['displayProgram', 'displayCore', 'displayRam'].includes(p.id)) assert.ok(inside([x, y], second.box) && inside([x + wide, y + high], second.box), `${p.id} is not inside the display's chip`)
       else if (p !== second) assert.ok(apart(p.box, second.box), `${p.id} lies on the display's chip`)
     }
     for (const a of parts(way)) for (const b of parts(way)) if (a.id < b.id && !a.frame && !b.frame) assert.ok(apart(a.box, b.box), `${a.id} and ${b.id} overlap, ${way}`)
@@ -327,7 +340,7 @@ test('arrows, honest: pins that the board drives point into the chip, pins that 
   assert.equal(link('port').flow, 'both')
 })
 
-test('arrows, honest: the motion sensor and the display answer on their buses; where the memory chip would be, nothing does', () => {
+test('arrows, honest: the motion sensor and the display answer on their buses; where the external flash would be, nothing does', () => {
   const board = new Board(new Uint8Array(64)), { sensor, parts } = board.machine
   sensor.select(0); parts.spi1.exchange(0x80 | 0x75)
   assert.equal(parts.spi1.exchange(0), 0x47); assert.equal(link('sensorBus').flow, 'both')
