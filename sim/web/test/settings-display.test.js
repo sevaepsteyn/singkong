@@ -1,4 +1,4 @@
-// What KingSong's controller program (2.55) passes on to the display after the App settings panel's commands.
+// What KingSong's controller program (2.55) passes on to the display after the Wheel settings panel's commands.
 // Needs the controller files; takes about 15 s. Run: node --test sim/web/test/settings-display.test.js
 import test from 'node:test'
 import assert from 'node:assert/strict'
