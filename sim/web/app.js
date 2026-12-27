@@ -23,6 +23,8 @@ import { tag, preferred, WORDS } from './status.js'
 import { changelog } from './changes.js'
 import { CHOICES, carriers, label, plug, played, told as says, fit } from './choices.js'
 import { popouts } from './windows.js'
+import { CHARGERS } from '../engine/charger.js'
+import { refusal, doing, kindOf, rows as chargingRows } from './charging.js'
 import { MicrophoneControl } from './microphone.js'
 import { Radio } from './radio.js'
 import { plain } from './image.js'
@@ -67,8 +69,9 @@ for (const button of document.querySelectorAll('[data-panel]')) {
 // ---- looking around ----------------------------------------------------------------------------------------------------
 
 // Drag a view to turn its camera, and scroll to move it nearer, between two distances [m]
-function look(view, scene, nearest, farthest) {
+function look(view, scene, nearest, farthest, turned = () => {}) {
   view.addEventListener('pointerdown', down => {
+    turned()
     view.setPointerCapture(down.pointerId)
     let x = down.clientX, y = down.clientY
     const move = e => { scene.around -= (e.clientX - x) * 0.006; scene.above = Math.max(0.02, Math.min(1.4, scene.above + (e.clientY - y) * 0.005)); x = e.clientX; y = e.clientY }
@@ -77,7 +80,12 @@ function look(view, scene, nearest, farthest) {
   })
   view.addEventListener('wheel', e => { e.preventDefault(); scene.distance = Math.max(nearest, Math.min(farthest, scene.distance * Math.exp(e.deltaY * 0.001))) }, { passive: false })
 }
-look($('view'), scene, 1.6, 30); look($('wheel-view'), alone, 0.8, 6)
+// The Wheel panel's views: straight on from four sides, and "3D", the slanted view it opens with and any view turned by hand.
+// Angles are around the wheel from straight behind, and above the level [rad]
+const LOOKS = { front: [Math.PI, 0.02], top: [0, 1.5], rear: [0, 0.02], side: [Math.PI / 2, 0.02], free: [2.3, 0.3] }
+const looking = name => { for (const button of document.querySelectorAll('[data-look]')) button.classList.toggle('on', button.dataset.look === name) }
+for (const button of document.querySelectorAll('[data-look]')) button.addEventListener('click', () => { [alone.around, alone.above] = LOOKS[button.dataset.look]; looking(button.dataset.look) })
+look($('view'), scene, 1.6, 30); look($('wheel-view'), alone, 0.8, 6, () => looking('free'))
 
 // ---- readings and charts -----------------------------------------------------------------------------------------------
 
@@ -88,7 +96,6 @@ const READINGS = [
   ['Lean to the side', s => `${(s.roll * DEGREES).toFixed(1)}°`],
   ['Motor torque', s => `${s.torque.toFixed(0)} N·m`],
   ['Battery current', s => `${(s.amps - (s.charging ?? 0)).toFixed(1)} A`],
-  ['Charger', s => !s.plugged ? 'out' : `in, ${(s.charging ?? 0).toFixed(1)} A`],
   ['Battery level', s => `${((s.level ?? 1) * 100).toFixed(1)} %`],
   ['Battery voltage', s => `${s.volts.toFixed(1)} V`],
   ['Motor', s => s.fallen ? 'fallen' : s.parked ? 'off, on its stand' : s.driven ? 'driving' : 'off', s => s.fallen || !s.driven],
@@ -260,6 +267,34 @@ function drawChart() {
   c.strokeStyle = '#fff9f0'; c.lineWidth = 2; c.beginPath(); const at = 10 + (now - start) / series.duration * (wide - 20); c.moveTo(at, 0); c.lineTo(at, canvas.height); c.stroke()
 }
 
+// ---- the charger -----------------------------------------------------------------------------------------------------------
+
+// The Charger panel (charging.js) and the Charger box of the Architecture drawing: a list and a button each, for one
+// charger. Whether it is plugged in is what the worker says of the ride, so the two cannot disagree
+const PLUGS = [['plug-kind', 'plug'], ['charger-kind', 'charger']]
+const charger = () => kindOf($('plug-kind').value)
+for (const [list, button] of PLUGS) {
+  for (const kind of CHARGERS) { const option = document.createElement('option'); option.value = kind.id; option.textContent = kind.name; $(list).append(option) }
+  $(list).addEventListener('change', () => { for (const [other] of PLUGS) $(other).value = $(list).value })
+  $(button).addEventListener('click', () => { if (live?.ready) live.worker.postMessage({ charger: state.plugged ? null : charger().id }) })
+}
+const showCharging = readout('charging-list', chargingRows(charger))
+const freshPlug = differs(), freshSource = differs(), freshDoing = differs()
+// Bring both places up to date with the ride. The list waits while a charger is in: another one goes in only after it is out
+function showCharger() {
+  const plugged = Boolean(state.plugged), why = refusal(state, Boolean(live?.ready))
+  if (freshPlug(`${plugged} ${why} ${live?.ready}`)) {
+    for (const [list, button] of PLUGS) { $(list).disabled = plugged; $(button).disabled = why !== ''; $(button).textContent = plugged ? 'Take it out' : 'Plug it in'; $(button).classList.toggle('on', plugged) }
+    $('plug-say').textContent = why || (plugged ? 'Take it out before you stand the wheel up or choose another.' : '')
+    showChoices()
+  }
+  const { name, source } = charger()
+  if (freshSource(name)) $('plug-source').textContent = source ? `The figures: ${source}.` : 'Made up, to show what the program does with a charger above its limit of 12 A.'
+  const { text, warn } = doing(state)
+  if (freshDoing(text)) { $('plug-doing').textContent = `The controller's program: ${text}.`; $('plug-doing').classList.toggle('warn', warn) }
+  if (!$('charging').hidden) showCharging()
+}
+
 // ---- how it is put together ------------------------------------------------------------------------------------------------
 
 // The Architecture panel: the drawing, and what the worker counted between the parts. The worker sends its counts only
@@ -328,7 +363,7 @@ function picks() {
     display: label('display', real ? { kind: 'real', file: $('screen-file').selectedOptions[0]?.dataset.label } : { kind: 'model', version: picked.get($('screen').value)?.version }),
     pack: label('pack', { kind: 'model', version: picked.get($('pack').value)?.version }),
     microphone: { short: microphone.state.box, long: microphone.state.box },
-    charger: plug($('charger').classList.contains('on')),
+    charger: plug(Boolean(state.plugged), charger()),
     sound: played($('sound').classList.contains('on')),
   }
 }
@@ -343,7 +378,7 @@ function showChoices() {
     // the microphone, the charger's plug and the page's sound work at once: the ride has what is picked
     const { text, note } = says(choice, { running: ['microphone', 'charger', 'sound'].includes(choice) ? now[choice] : running[choice] ?? null, picked: now[choice] ?? null })
     if (text !== null) for (const part of carriers(choice)) drawing.name(part.id, part.line, fit(text, part.box[2]))
-    $(`note-${choice}`).textContent = note
+    $(`note-${choice}`).textContent = choice === 'charger' ? refusal(state, Boolean(live?.ready)) : note
   }
 }
 // A program or a model chosen on the drawing takes effect at once: a new ride starts with it, as if its button were pressed
@@ -362,7 +397,6 @@ function startLive(name, firmware) {
   // the Architecture panel draws the display as this ride has it: our model, or KingSong's program on its own chip,
   // and its boxes show what this ride was started with
   const parts = chosenParts()
-  $('charger').classList.remove('on')                             // a new ride starts with the charger out
   running = { ...picks(), controller: label('controller', { name }) }
   drawing.show(parts.displayFile ? 'real' : 'model'); showChoices()
   for (const id of ['power', 'lift']) $(id).classList.remove('held')
@@ -437,9 +471,12 @@ function hold(id, message) {
   return set
 }
 const press = hold('power', 'button'), lift = hold('lift', 'lifted')
-// The charger is plugged in and out with one button. The battery's level is ours to set: at the start of a ride, and during it
-$('charger').addEventListener('click', () => { if (live?.ready) { const plugged = !$('charger').classList.contains('on'); $('charger').classList.toggle('on', plugged); live.worker.postMessage({ charger: plugged }); showChoices() } })
-$('level').addEventListener('input', () => { $('level-say').textContent = `${$('level').value} %`; live?.worker.postMessage({ level: $('level').value / 100 }) })
+// The battery's level is ours to set, at the start of a ride and during it: in the Charger panel and at the Battery box, the two alike
+for (const id of ['level', 'fill']) $(id).addEventListener('input', () => {
+  const percent = $(id).value
+  $('level').value = $('fill').value = percent; $('level-say').textContent = $('fill-say').textContent = `${percent} %`
+  live?.worker.postMessage({ level: percent / 100 })
+})
 $('stand').addEventListener('click', () => { if (live?.ready) { live.lean = 0; live.tip = 0; live.worker.postMessage({ stand: true }) } })
 
 // Sound: off until the speaker in the bottom left corner is pressed, as browsers ask. Beeps for the beeper's pin, the browser's voice for the messages
@@ -523,7 +560,7 @@ function frame(now) {
   if (!$('speed').hidden) showSpeed()
   if (!$('springs').hidden) { showSprings(); showTravel() }
   if (!$('shown').hidden) showDisplay(shown, rows, strips, real)
-  showBuilt(now); showRemote()
+  showBuilt(now); showRemote(); showCharger()
   // a fallen wheel is drawn lying on its side, with nobody on it
   const picture = lying(state, wheelModel)
   dress(); scene.draw(picture)

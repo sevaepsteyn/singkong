@@ -204,7 +204,7 @@ export const PARTS = [
   { id: 'fixed', kind: 'input', box: [700, 500, 120, 44], name: ['Other inputs:', 'fixed levels'], title: 'Converter inputs with nothing behind them', also: ['fixedSamples'],
     source: [M + 'controller.js', M + 'drive.js'], about: "Fixed inputs. The driver's temperature (input 8), the motor's (13), the chip's (16) and input 11, which is pin C1 that the program also drives as an output, stay at half of the range; the chip's reference (17) at 1.2 V. Nothing heats up in the simulator, so no ride here shows what the program does when hot." },
   { id: 'charger', choice: 'charger', line: 1, kind: 'input', box: [832, 500, 110, 44], name: ['Charger:', 'not plugged in'], title: 'The charger', signals: ['plugged'], also: ['chargeAmps'],
-    source: [M + 'charger.js', M + 'drive.js', W + 'worker.js'], about: "Your input: the Charger button that shows when this box is clicked. A made-up charger: up to 5 A, less as the battery nears 84 V, and nothing taken back. KingSong's charger was not looked at. Plugged into a wheel that is off, it starts the chip: that the charger powers the board is likely, not known." },
+    source: [M + 'charger.js', M + 'drive.js', W + 'worker.js'], about: "Your input: the Charger panel, or the same controls when this box is clicked. Up to the chosen charger's current, less as the battery nears 84 V: how it falls is made up. It goes in only on the stand: the page's rule, not the program's. Plugged into a wheel that is off, it starts the chip: that the charger powers the board is likely, not known." },
 ]
 
 // A link runs from a side of one box to a side of another: [part, side, how far along that side from 0 to 1]. `via` are

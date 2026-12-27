@@ -14,7 +14,7 @@ export const CHOICES = {
   display: { controls: ['screen-kind', 'screen', 'screen-file'] },
   pack: { controls: ['pack-kind', 'pack'] },
   microphone: { controls: ['microphone'] },         // one element, filled by microphone.js; it takes effect at once, not at the next ride
-  charger: { controls: ['charger'] },             // works at once, in the ride that is running
+  charger: { controls: ['charger-kind', 'charger'] },   // works at once, in the ride that is running; the Charger panel has the same two
   battery: { controls: ['level'] },               // the same
   sound: { controls: ['sound-on', 'speaker'] },   // the same: the page's sound, and the speaker its beeps go to
 }
@@ -32,8 +32,8 @@ export function label(choice, pick) {
   return pick.version ? { short: `emulated, as ${version(pick.version)}`, long: `emulated, reporting as ${version(pick.version)}` } : { short: 'emulated', long: 'emulated' }
 }
 
-// The charger's plug in words, for its box
-export const plug = plugged => ({ short: plugged ? 'plugged in' : 'not plugged in', long: plugged ? 'plugged in' : 'not plugged in' })
+// The charger's plug in words, for its box. kind: the one of engine/charger.js's CHARGERS that is in
+export const plug = (plugged, kind) => { const words = plugged ? `${kind.short}: in` : 'not plugged in'; return { short: words, long: words } }
 
 // The page's sound in words, for the beeper's box: its beeps are played here, or only counted
 export const played = on => ({ short: on ? 'played here' : 'counted', long: on ? 'played here' : 'counted' })

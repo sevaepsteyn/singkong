@@ -595,16 +595,28 @@ What the program does is in [controller/reference.md](controller/reference.md#ch
 
 | File | What it is |
 |---|---|
-| `charger.js` | `Charger`: plugged in or not; a voltage it charges to (84 V) and a current it can give (5 A). It gives its full current until the battery's terminals come near its voltage, then (its voltage − the terminals' voltage) / the battery's resistance. It takes nothing back |
+| `charger.js` | `CHARGERS`, the ones to choose from, and `Charger`: plugged in or not; a voltage it charges to and a current it can give. It gives its full current until the battery's terminals come near its voltage, then (its voltage − the terminals' voltage) / the battery's resistance. It takes nothing back. Two chargers act as one that gives the sum. `timeLeft()`: seconds until the battery model is at 99.9 % |
 | `board.js` | `charger(plugged)` sets pin B12, which the program reads to know of a charger. `charging` is true while the program holds pin C1 low |
 | `drive.js` | Given a charger, it adds the charger's current to the battery model in every PWM period, as long as `board.charging` is true, and shows the current on converter input 10 |
 | `pack.js` | `reads(volts, amps, charge)`: the stand-in pack reports these, spread evenly over its cells, in place of its fixed readings |
+
+**The chargers**
+
+| In the page | Figures | Where they come from |
+|---|---|---|
+| Stock charger | 84 V, 5 A | KingSong's page for the S16 Pro gives a 5 A charger, two charging ports and 4 to 5 hours [1]; KingSong Europe gives 84 V, 5 A and two GX12-4 ports [2]; two shops the same [3] [4] |
+| Two stock chargers | 84 V, 2 × 5 A = 10 A | KingSong: up to 10 A with two chargers [1] |
+| Fast charger, 10 A | 84 V, 10 A | A FreeMotion charger in a shop [5]. **No fast charger sold for the S16 Pro was found.** This one is not listed as fitting it, and has a GX16 plug where the wheel has GX12. That it could be used is made up |
+| Too strong, 15 A | 84 V, 15 A | Made up, to show the program's limit of 12 A at work |
+
+From empty the stock charger takes 4.2 hours in the model, inside KingSong's 4 to 5. Whether one port of the wheel can carry 10 A is not known.
 
 **From KingSong's program** (read in 2.55, then run on all 20 versions): pin B12 tells it of a charger, pin C1 is how it
 stops the current, and input 10 is where it measures the current, 17 units for each step of 4,096.
 
 **Made up:**
-- The charger: 84 V, 5 A, and how its current falls off near full. No charger was measured, and KingSong's is not described here.
+- How a charger's current falls off near full, and so the last part of the time to full. No charger was measured.
+- The 15 A charger, and that a 10 A charger could be plugged into one port: see the table below.
 - That pin C1 switches the charging path, so that a high pin stops the current at once and wholly. What the pin switches on the board was not seen.
 - The rest level of the current sensor: half of the converter's range. The program accepts a rest level between 1,082 and 3,246 steps.
 - That a charger gives the board its supply, so that plugging one into a wheel that is off starts the program. This is likely and not shown: the program then holds its own power, which fits.
@@ -622,11 +634,27 @@ speed, place and lean to the last figure (`node sim/bench.mjs 255 20`).
 - `test/charging.test.js`, with KingSong's program, all 20 versions: what is listed in the controller's reference with "run".
 - `test/pack.test.js`: a pack given readings reports them.
 
-**In the page** the charger and the battery model's level sit on their boxes of the
-[Architecture drawing](#the-architecture-panel): click the Charger box for its plug, the Battery box for the level. Both
-work at once, in the ride that is running. The level slider sets the battery model by hand, so that there is something
-to charge; nothing on a wheel can do that. The readings show the battery's current net of the charger, the charger's
-current and the level. A new ride starts with the charger out.
+**In the page** the **Charger** panel has the choice of charger, a button to plug it in or take it out, and what matters while
+charging: the current, the battery's level and voltage, the time to full, the motor, and what KingSong's program does. The Charger box
+of the [Architecture drawing](#the-architecture-panel) has the same choice and button. Whether a charger is in is taken from the ride
+itself in both places, so they cannot disagree. The level can be set by hand in the panel or at the Battery box, so that
+there is something to charge; nothing on a wheel can do that.
+
+- **A charger goes in only while the wheel is parked on its stand,** switched on or off, and with one in, the wheel cannot be
+  stood up. Otherwise the button is off and the panel says why. **This is the page's rule, not the program's:** KingSong's program goes
+  on balancing when a charger is plugged in ([reference](controller/reference.md#charging)).
+- To choose another charger, take the first one out. A new ride starts with none in.
+- After error 23 the panel keeps the number for as long as the current stays stopped; the program takes it off the display for about a
+  second in every ten (run in 2.55 with 15 A, for 40 s).
+- The code: `sim/web/charging.js` (the words), `worker.js` `supply()` (the rule), `app.js`. Tests: `sim/web/test/charging.test.js`
+  (the words, and 2.55 with each charger: plugged in on the stand, taken out, then ridden) and `engine/test/charger.test.js`.
+- Seen in Chrome on 2026-12-26 with 2.55, starting at 50 %: 5.0 A with one stock charger, 10.0 A with two and with the
+  fast one, the level rising; 15 A stopped with error 23; Space refused with the cable in; then out, switched on, and ridden to over 30 km/h, where the
+  button was off. The same state on the drawing. The panel in a window of its own was not seen: the browser blocked the window.
+
+**Source:** [1] [KingSong S16 Pro](https://www.kingsong.com/products/kingsong-s16-pro), KingSong. [2] [KingSong S16 Pro](https://kingsongeurope.com/product/kingsong-s16-pro/), KingSong Europe.
+[3] [KingSong S16 / S16 Pro](https://www.neverwheelup.com/product/kingsong-s16-s16-pro/), NeverWheelUp. [4] [KingSong S16 Pro](https://oneride.eu/en/electric-unicycles/761-kingsong-s16-pro-electric-unicycle.html), OneRide.
+[5] [FreeMotion 84V/10A](https://zoomride.com/product/freemotion-84v-10a-fast-charger-3-pins-gx16/), ZoomRide. In [sources.md](sources.md) these are [54] and [64] to [67].
 
 ## Wheel and rider
 Steps 6 and 9 of the plan, in `wheel.js`.
@@ -918,6 +946,8 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
     The format is written from memory of the standard, and **no file of ours was opened in another program.**
 - **The look** follows a page the project's owner liked, [40] in [sources.md](sources.md#related-projects): a dusk sky,
   glass buttons and floating panels. Only its style sheet was looked at; no code or pictures were copied.
+- **The camera** starts a quarter of the way round from straight behind the wheel (0.45 rad; it was 0.9 until 2026-12-26, the owner's choice).
+  The Wheel panel has buttons for the front, top, rear and side views, and "3D" for the slanted view it opens with; a view turned by hand counts as 3D.
 - **The page opens with every panel closed** (the owner's choice, 2026-12-26): only the row of buttons, the sound button and the
   message at the top show. Controls, Readings and Display used to be open. The keys are listed in the Controls panel.
 - **How it is checked:** `sim/web/test/` checks the matrices, the shapes (every face looks outward; volumes against sums
