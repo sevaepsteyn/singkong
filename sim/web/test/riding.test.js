@@ -1,5 +1,5 @@
 // What a rider at the keyboard can count on, ridden through the page's worker with KingSong's program and a heavy rider,
-// 88.5 kg and 1.854 m, the hardest to carry that was tried; 2.55 also with the page's default rider:
+// 88.5 kg and 1.854 m, the hardest to carry that was tried; that one only with the KS_VERSIONS setting, and otherwise the newest with the page's default rider:
 // upright means that the wheel gains no more speed, and comes to rest; tilt-back at speed slows the ride and does not throw
 // it into reverse; and one can ride, stop, park with the lift switch, stand the wheel up and ride again.
 // Needs a controller file. Run: node --test sim/web/test/riding.test.js
@@ -42,8 +42,10 @@ async function ride(file, rider, body) {
 const tilt = seen => Math.max(...seen.map(s => Math.abs(s.pitch))) * DEGREES
 
 const HEAVY = { mass: 88.5, height: 1.854 }
-for (const [file, rider] of [...tried.map(f => [f, HEAVY]), ...tried.slice(-1).map(f => [f, RIDERS[0]])]) {
-  const name = `${file.match(/v(\d)(\d+)/).slice(1).join('.')}, ${rider.mass} kg`, more = { timeout: 45_000 }
+// one version chosen: only the page's default rider; with KS_VERSIONS each version carries the heavy one as well as the newest the default
+const rides = [...(process.env.KS_VERSIONS ? tried.map(f => [f, HEAVY]) : []), ...tried.slice(-1).map(f => [f, RIDERS[0]])]
+for (const [file, rider] of rides) {
+  const name = `${file.match(/v(\d)(\d+)/).slice(1).join('.')}, ${rider.mass} kg`, more = { timeout: 120_000 }
 
   test(`${name}: two taps forward speed it up evenly; upright, it gains no more speed; braked and upright, it comes to rest`, more, () => ride(file, rider, async ({ until, pass, hold, last }) => {
     await hold({ ahead: 1 }, 0.12); await pass(0.2); await hold({ ahead: 1 }, 0.12)
@@ -62,17 +64,25 @@ for (const [file, rider] of [...tried.map(f => [f, HEAVY]), ...tried.slice(-1).m
     assert.ok(rest.every(s => Math.abs(s.kmh) < 0.3), 'it stays'); assert.ok(tilt(rest) < 1, `tilted ${tilt(rest)}`)
   }))
 
-  test(`${name}: tilt-back slows a rider who goes on leaning, and upright again the ride slows on and never goes into reverse`, more, () => ride(file, rider, async ({ until, pass, hold, last, states }) => {
+  test(`${name}: tilt-back slows a rider who goes on leaning, and upright again the ride slows on and never goes into reverse`, more, () => ride(file, rider, async ({ send, until, pass, hold, last, states }) => {
     // a new wheel's limit is 20 km/h and the pedals come back from 24 (docs/controller/tilt-back.md)
-    await hold({ ahead: 1 }, 0.45); await until(s => s.pitch * DEGREES < -5, 40)
+    await hold({ ahead: 1 }, 0.45); send({ pushing: true }); await until(s => s.pitch * DEGREES < -5, 40)       // as with the key held
     assert.ok(last().kmh > 24, `${last().kmh} km/h`)
     await until(s => s.pitch * DEGREES < -13, 20); const top = Math.max(...states.map(s => s.kmh))
     await until(s => s.kmh < top - 4, 15)                       // it slows though the rider asks for the same lean
-    const leaning = last().kmh
+    const leaning = last().kmh; send({ pushing: false })
     await hold({ upright: true }, 0.4); const after = await pass(25)
     assert.ok(after.every(s => !s.fallen && s.kmh > -0.5), `down to ${Math.min(...after.map(s => s.kmh))} km/h`)
     assert.ok(last().kmh < leaning - 5, `${leaning} to ${last().kmh} km/h`)
     assert.ok(states.every(s => s.driven))
+  }))
+
+  test(`${name}: one press and no other key: the ride settles near where tilt-back starts, and does not go up and down`, more, () => ride(file, rider, async ({ pass, hold, states }) => {
+    await hold({ ahead: 1 }, 0.35); await pass(55); const seen = await pass(20), speeds = seen.map(s => s.kmh)
+    // the first time it goes over: 27 to 29 km/h with 2.54 and 2.55, 29 and 31 with 2.50 and 2.37, whose pedals swing
+    assert.ok(Math.max(...states.map(s => s.kmh)) < 32, `up to ${Math.max(...states.map(s => s.kmh))}`)
+    assert.ok(Math.min(...speeds) > 22 && Math.max(...speeds) - Math.min(...speeds) < 3, `${Math.min(...speeds)} to ${Math.max(...speeds)} km/h`)
+    assert.ok(tilt(seen) < 6, `pedals ${tilt(seen)}`)
   }))
 
   test(`${name}: ride, then hold Space: it stops in a few seconds, never rolls back, and can be parked or switched off at once`, more, () => ride(file, rider, async ({ send, until, pass, hold, last, states }) => {

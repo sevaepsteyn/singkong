@@ -54,8 +54,8 @@ dd.warn { color: var(--accent); }
 
 /* The notices: a strip at the bottom, clear of the header and of every panel's heading; panels end above it */
 #notes, #near, #sound { z-index: 1000; }           /* over any panel that was dragged there */
-#notes { position: fixed; left: 370px; right: 16px; bottom: 10px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; pointer-events: none; }
-@media (max-width: 1000px) { #notes { left: 16px; bottom: 62px; } }      /* above the wheel's own buttons, if there is no room beside them */
+#notes { position: fixed; left: 370px; right: 290px; bottom: 10px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; pointer-events: none; }
+@media (max-width: 1000px) { #notes { left: 16px; right: 16px; bottom: 62px; } }      /* above the wheel's own buttons, if there is no room beside them */
 #banner { background: #ff7a3de0; color: #15132f; border-radius: 50px; padding: 8px 18px; font-weight: 600; }
 #banner[hidden] { display: none; }
 @media (max-width: 760px) { .mark small { display: none; } }

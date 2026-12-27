@@ -171,17 +171,29 @@ test('a new ride gets the sound that is chosen; a ride with the small emulated d
 test('the music light switch asks for the setting, again in a new ride if it is off; a change is told to the page', async () => {
   const c = control(); let told = 0
   c.made.changed = () => told++
-  c.made.ride(true); c.sent.length = 0
+  c.made.ride(true); c.made.wheel(5, true); c.made.wheel(6, true); c.sent.length = 0
   c.made.music.checked = false; c.made.music.fire('change')
   assert.deepEqual([c.sent, c.lights], [[], [false]])
-  c.made.ride(true); assert.deepEqual(c.lights, [false, false])          // a new ride's wheel has it on, so it is told again
-  c.made.music.checked = true; c.made.music.fire('change'); c.made.ride(true)
+  c.made.ride(true); c.made.wheel(5, true); c.made.wheel(6, true); assert.deepEqual(c.lights, [false, false])          // a new ride's wheel has it on, so it is told again
+  c.made.music.checked = true; c.made.music.fire('change'); c.made.ride(true); c.made.wheel(5, true); c.made.wheel(6, true)
   assert.deepEqual(c.lights, [false, false, true])                       // on is as the wheel comes: a new ride is told nothing
   // the Music panel's button asks the same way, and the tick follows
   c.made.music.checked = false; c.made.lightUp(true)
   assert.equal(c.made.music.checked, true); assert.equal(c.lights.at(-1), true)
   await c.made.choose('tone')
   assert.ok(told >= 2)
+})
+
+test('the music light set while the wheel is off is asked for half a second after it is switched on, once, and the last choice counts', () => {
+  const c = control(), set = on => { c.made.music.checked = on; c.made.music.fire('change') }
+  c.made.ride(true); c.made.wheel(1, false); set(false)
+  assert.deepEqual(c.lights, [], 'a wheel that is off takes no command')
+  c.made.wheel(2, false); c.made.wheel(3, true); c.made.wheel(3.4, true); assert.deepEqual(c.lights, [])
+  c.made.wheel(3.6, true); c.made.wheel(5, true); assert.deepEqual(c.lights, [false])
+  c.made.wheel(6, false); set(true); set(false); set(true); c.made.wheel(7, true); c.made.wheel(8, true)
+  assert.deepEqual(c.lights, [false, true])
+  c.made.wheel(9, false); c.made.wheel(10, true); c.made.wheel(11, true); assert.deepEqual(c.lights, [false, true], 'the wheel keeps it in its flash')
+  set(false); c.made.ride(true); c.made.wheel(0, false); c.made.wheel(1, true); c.made.wheel(2, true); assert.deepEqual(c.lights, [false, true, false, false])
 })
 
 test('the page: the control has its place in the Architecture panel, the worker takes its two messages, and the switch goes the App settings panel\'s way', () => {

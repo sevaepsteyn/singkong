@@ -40,6 +40,7 @@ import { Radio } from './radio.js'
 import { plain } from './image.js'
 import { Remote, sentence } from './remote.js'
 import { controls } from './remotepanel.js'
+import { Newest, answered } from './newest.js'
 
 // An element of the page by its id. A panel can be in a window of its own (windows.js): its elements are found there
 const $ = popouts({ say: text => bar.notice(text) })
@@ -236,12 +237,15 @@ const showRider = readout('rider-list', [
 // and answers (swapped). If it is not, the list and the custom rider's fields go back to the rider who is on the wheel
 const sayRider = () => { $('rider-say').textContent = !same(chosen(), rider) ? 'Changing the rider…' : !rider.mass ? 'Nobody is on the wheel.'
   : !aboard(state, rider) ? 'This rider steps on when the wheel is stood up.' : 'This rider is on the wheel.' }
+const riders = new Newest()
 const changeRider = () => {
-  if (live) live.worker.postMessage({ swap: chosen() }); else { mount(chosen()); if (rider.custom) keep(store, rider) }
+  if (live) live.worker.postMessage({ swap: chosen(), number: riders.next() }); else { mount(chosen()); if (rider.custom) keep(store, rider) }
   showRider(); sayRider()
 }
-function swapped({ rider: who, done }) {
-  if (done) {
+function swapped({ rider: who, done, number }) {
+  const means = answered({ done, number }, riders)
+  if (means === 'old') return                        // another rider was chosen since: that answer is still to come
+  if (means === 'on') {
     if (Boolean(rider.mass) !== Boolean(who.mass)) live.lean = live.tip = 0       // somebody stepped on or off: the keys start from upright
     mount(who); if (who.custom) keep(store, who)
     sayRider(); return
@@ -399,11 +403,15 @@ function chosenParts() {
 }
 let realDisplay = null                             // the bytes of the display program to run, or null for our model
 
-// The choice between our model of the display and KingSong's program: fetch the chosen file, and show the matching list
+// The choice between our model of the display and KingSong's program: fetch the chosen file, and show the matching list.
+// Gives false if another choice was made meanwhile: then this one's file is dropped
+const displays = new Newest()
 async function chooseDisplay() {
-  const real = $('screen-kind').value === 'real'
+  const number = displays.next(), real = $('screen-kind').value === 'real'
   $('screen-row').hidden = real; $('screen-file-row').hidden = !real
-  realDisplay = real && $('screen-file').value ? await displayBytes($('screen-file').value) : null
+  const file = real && $('screen-file').value ? await displayBytes($('screen-file').value) : null
+  if (!displays.is(number)) return false
+  realDisplay = file; return true
 }
 const picked = new Map()
 
@@ -435,9 +443,9 @@ function showChoices() {
   }
 }
 // A program or a model chosen on the drawing takes effect at once: a new ride starts with it, as if its button were pressed
-const again = () => { showChoices(); if (live) $('ride').click() }
+const again = () => { showChoices(); if (live || starting) $('ride').click() }
 for (const id of ['version', 'screen', 'pack', 'pack-kind']) $(id).addEventListener('change', again)
-for (const id of ['screen-kind', 'screen-file']) $(id).addEventListener('change', async () => { await chooseDisplay(); again() })
+for (const id of ['screen-kind', 'screen-file']) $(id).addEventListener('change', async () => { if (await chooseDisplay()) again() })
 let last = null                                    // the controller program of the last ride started: { name, firmware }
 
 // Start a live ride with a controller program and the chosen rider: the program's name for the title, and its bytes
@@ -482,6 +490,7 @@ $('firmware').addEventListener('change', async e => {
   const file = e.target.files[0]; if (!file) return
   try {
     const firmware = await plain(new Uint8Array(await file.arrayBuffer())), name = programs.keep(file.name, firmware)
+    rides.next(); starting = false                   // a program still on its way is dropped
     ownOption(name); refuse(null); startLive(name, firmware)
   } catch (error) { refuse(`${file.name} was not taken. ${error.message}`) }
   e.target.value = ''                                // so that the same file can be chosen again
@@ -500,13 +509,16 @@ function noProgram() {
   const say = "No controller program was found here. Choose a controller file at the controller program's box in the Architecture panel."
   $('live-state').textContent = say; banner(say); $('built').hidden = false; document.querySelector('[data-panel=built]').classList.add('on'); drawing.choose('program')
 }
+const rides = new Newest()                         // the rides asked for: a program that is fetched starts one only if none was asked for since
+let starting = false                               // the newest one's program is on its way
 $('ride').addEventListener('click', async () => {
-  const option = $('version').selectedOptions[0]
+  const option = $('version').selectedOptions[0], number = rides.next(); starting = true
   try {
     const program = await programs.get(option && { value: option.value, label: option.dataset.label })
-    if ($('version').selectedOptions[0] !== option) return      // another was chosen while this one was fetched
+    if (!rides.is(number)) return                    // another was chosen while this one was fetched
+    starting = false
     if (program) { refuse(null); startLive(program.name, program.firmware) } else noProgram()
-  } catch (error) { refuse(`The controller program could not be read: ${error.message}`) }
+  } catch (error) { if (rides.is(number)) { starting = false; refuse(`The controller program could not be read: ${error.message}`) } }
 })
 
 // The Changelog panel, opened from a box's choice at the version that box has now, or from its own button
@@ -663,10 +675,11 @@ function steer(seconds) {
   // nothing leans the rider while the wheel is still being made ready or stood up, and a rider who is off the wheel does not lean
   const off = live.busy || state.parked || (state.aboard === false && rider.mass)
   Object.assign(live, off ? { lean: 0, tip: 0 } : leaned(tapped(live, presses), { ahead, side, upright: held(' ') }, seconds)); presses = 0
+  const pushing = !off && ahead > 0                   // held forward: the rider leans on against pedals that tilt back; a lean only kept gives way
   const stopping = !off && held(' ')                  // Space held: the rider brings the wheel to a standstill
-  if (told.worker === live.worker && told.lean === live.lean && told.tip === live.tip && told.stopping === stopping) return
-  told = { worker: live.worker, lean: live.lean, tip: live.tip, stopping }
-  live.worker.postMessage({ lean: live.lean / DEGREES, tip: live.tip / DEGREES, stopping })
+  if (told.worker === live.worker && told.lean === live.lean && told.tip === live.tip && told.stopping === stopping && told.pushing === pushing) return
+  told = { worker: live.worker, lean: live.lean, tip: live.tip, stopping, pushing }
+  live.worker.postMessage({ lean: live.lean / DEGREES, tip: live.tip / DEGREES, stopping, pushing })
 }
 
 // ---- every picture -------------------------------------------------------------------------------------------------------
@@ -688,7 +701,7 @@ function frame(now) {
   if (!$('speed').hidden) showSpeed()
   if (!$('springs').hidden) { showSprings(); showTravel() }
   if (!$('shown').hidden) showDisplay(shown, rows, strips, real)
-  showBuilt(now); showRemote(); showCharger(); showMusic()
+  showBuilt(now); showRemote(); showCharger(); showMusic(); microphone.wheel(state.time ?? 0, Boolean(live?.ready && state.powered))
   // a fallen wheel is drawn lying on its side, with nobody on it
   const picture = lying(state, wheelModel)
   dress(); if (figure) crouch(scene.parts, figure, state.knees ?? 0); scene.draw(picture)
