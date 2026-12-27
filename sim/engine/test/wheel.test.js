@@ -146,6 +146,14 @@ test('pedals that tilt back further than the ankles bend take the weight back wi
   assert.ok(Math.abs(wheel.lean - 12 / 180 * Math.PI) < 1e-3, `${wheel.lean}`)      // 15 back and 12 of ankle: the weight 3 degrees behind
 })
 
+test('a forward lean that is only kept gives way to pedals tilted back at speed; one that is pushed, or a slow ride, does not', () => {
+  const weight = (pedals, velocity, pushing) => { const wheel = new Wheel(SHAPE); Object.assign(wheel, { poise: POISE, asked: 0.07, pushing })
+    for (let i = 0; i < 2 / DT; i++) { Object.assign(wheel, { pitch: pedals, rate: 0, velocity }); wheel.step(DT, 0) } return pedals + wheel.lean }
+  const near = (value, expected) => assert.ok(Math.abs(value - expected) < 1e-3, `${value}, expected ${expected}`)
+  near(weight(-POISE.heed / 2, 7, false), 0.035); near(weight(-POISE.heed, 7, false), 0); near(weight(0.03, 7, false), 0.07)
+  near(weight(-POISE.heed, 7, true), 0.07); near(weight(-POISE.heed, 2, false), 0.07)
+})
+
 test('asked to stop, the rider leans back against the roll at any speed, no further than `brake`, and not once it stands', () => {
   const settled = velocity => { const wheel = new Wheel(SHAPE); wheel.poise = POISE; wheel.stopping = true
     for (let i = 0; i < 2 / DT; i++) { Object.assign(wheel, { pitch: 0, rate: 0, velocity }); wheel.step(DT, 0) } return wheel.lean }
