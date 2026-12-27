@@ -117,6 +117,41 @@ JavaScript simulator with controller 2.55, `sim/engine/test/realdisplay.test.js`
 
 The font is at `0x0800ABE6`: 23 signs of 8 bytes, one byte per row, bit 0 on the left. "KS" is at `0x0800ACB2` and "16" at `0x0800ACD2`.
 
+## Microphone and music mode
+Version 1.13 with controller 2.55. "Read" is from the decompiled code; "run" is in the JavaScript simulator, both programs from
+power-on on their own chips, with a made-up sound on the display chip's converter input
+(`sim/engine/microphone.js`, `sim/engine/test/microphone.test.js`). Nothing was tried on a display, and the microphone and its
+circuit were not seen.
+
+| What | Value | How known |
+|---|---|---|
+| Input | Converter 1, input 3 (pin PA3), measured round and round, each reading copied by transfer channel 1 to one word at `0x2000010E`, left-aligned | Run: see [Chip wiring](#chip-wiring) |
+| Readings kept | One in every timer 2 interrupt, 9,997 a second: the handler `0x080065DC` shifts the word right by 4 (0 to 4,095) and puts it into the top half of a 32-bit word, 64 of them to a block; two blocks at `0x200025C8` take turns, and a flag at `0x20000118` says one is full | Read |
+| Bias | None is taken off. The readings go into the transform as they are, so the steady part lands in band 0, which is kept apart at `0x20000120` and not drawn | Read |
+| Transform | 64 points (`0x08004320`), so 32 bands of 156 Hz up to 5 kHz; the size of each by `0x08008DB8` into `0x20002448` | Read |
+| Bands shown | 16, from band 1 on (the start band is the byte at `0x20000141`, at most 15; it held 1): 156 Hz to 2,500 Hz | Read; the 1 was seen in the run |
+| Gain | Each band is multiplied by 1,000 and divided by a gain at `0x20000124`, which moves by a twentieth at a time between 40 and 1,200: down when 13 or more bands stand below 400, up when 5 or more stand above 900. Each band is smoothed, and its top falls back slowly | Read (`0x08008120`) |
+| "Is there sound" | The number of bands above 10, smoothed, at `0x20000128`: above 100 (more than one band on average) music mode starts, below 50 it ends | Read (main task `0x08004BD4`) |
+| A slow average of the level | `0x08009934`, into `0x20000160`. What uses it was not traced | Read |
+
+**How music mode is switched on.** Two things are needed (read, and run):
+1. Bit 1 of byte 13 of the controller's live-status message. **Controller 2.55 sends it set as it comes from our factory step:** nothing
+   was told to it. The phone's command `7D` with a first byte of 0 clears it and with 1 sets it (the controller keeps the value at
+   `0x20003260`, handler `0x08010350`); `80` reads it back. Run: after `7D 00` byte 13 went from 2 to 0, and a tone no longer changed anything.
+2. Sound. Run, with silence taken as half of the converter's range (made up):
+
+| Sound on the input | What the display did within 2 s |
+|---|---|
+| Silence | The battery picture; reply byte 9 is 0 |
+| A 1 kHz tone, 0.6 % of the range each way or less | The same |
+| A 1 kHz tone, 1 % of the range or more | Music mode: bars on the screen, the strips change colours, reply byte 9 is `C8`; the flag at `0x20001A3E` is 1 |
+| Tones of 300, 500, 1,000, 1,500, 2,000 and 2,500 Hz, 20 % of the range | The tallest bars stand at columns 0-1, 2, 5-6, 8-9, 11-12 and 15, counted from the left: the band of 156 Hz that holds the pitch, less one |
+| Tones of 3,000 and 4,000 Hz | No clear bar: they lie above the 16 bands shown |
+| Silence again | Back to the battery picture within 3 s |
+
+So a sound must reach about 1 % of the converter's range to start music mode in this run. What that is in loudness depends on the
+microphone and its amplifier, which are not known.
+
 ## Chip wiring
 What the program asks of its chip. Run in the boot probe (`python -m sim.probe --part display`, [simulator.md](../simulator.md#boot-probe)):
 each of the 11 display files was started from power-on and given one message of each kind, 2.25 s in all. The chip is taken to be an
@@ -207,7 +242,7 @@ and each display program on its own simulated chip (`sim/engine/test/realdisplay
 | 11 | Not used | |
 | 12, low 3 bits, inverted | Brightness (likely) | |
 | 13, bit 0 | RGB lights off | Skips all effects |
-| 13, bit 1 | Music spectrum on | |
+| 13, bit 1 | Music spectrum on | Set by controller 2.55 as it comes; the phone's command `7D` changes it: [Microphone and music mode](#microphone-and-music-mode) |
 | 13, bit 4 | Miles instead of kilometres | |
 
 ### `02` numbers and update progress
@@ -266,7 +301,7 @@ The checksum is trivial to recompute. A flash dump from one wheel may therefore 
 1.13 can be rebuilt from source to the same bytes: see [rebuilding.md](../rebuilding.md). The header at `0x08004300` must stay at its address.
 
 ## Not covered
-Individual light effects in detail, the audio spectrum maths, PA0-PA2 wiring, and the bootloader.
+Individual light effects in detail, the arithmetic inside the transform, PA0-PA2 wiring, and the bootloader.
 
 ## Not known
 - The LED driver chip's marking, and the type of the strips' LEDs: see [above](#screen-and-light-outputs).
@@ -276,6 +311,9 @@ Individual light effects in detail, the audio spectrum maths, PA0-PA2 wiring, an
   simulator only guesses (two cycles each).
 - The strips' real lengths, and where on the wheel each strip is. Style 2 of the start-up effect uses 29, 17, 29 and 65 LEDs: see [above](#screen-and-light-outputs).
 - Whether the chip is started together with the controller's, and whether pin PB1 really switches the supply of the screen and the strips.
+- The microphone and its amplifier: the level of silence on pin PA3, how loud a sound fills the range, and whether a filter
+  keeps pitches above 5 kHz out. The simulator takes silence as half of the range and has no such filter.
+- What uses the slow average of the sound level at `0x20000160`, and what the strips do in music mode, effect by effect.
 
 ## Source
 Our own reading and runs. Chip documents, numbered here; the same in [sources.md](../sources.md#chip-documents) as [57], [58], [59], [31]:

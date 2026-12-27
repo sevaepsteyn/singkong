@@ -109,7 +109,7 @@ The controller adds 0.5 V to the voltage in `A9` and caps the result at 84.5 V. 
 | `66` | Factory settings | Yes |
 | `69`, `6A`; `73` | Voice language; voice and light on or off | Yes |
 | `70` | Start a controller update | Yes, only when stopped |
-| `7D`, `80`; `96`, `97` | Music light on or off; its pattern | On or off: yes. The pattern is stored and has no effect |
+| `7D`, `80`; `96`, `97` | Music light on or off; its pattern | On or off: yes. `7D` run in the simulator: it sets and clears the music bit of the display's message ([display/reference.md](display/reference.md#microphone-and-music-mode)). The pattern is stored and has no effect |
 | `7E`, `81` | Lift switch on or off, read | Yes |
 | `82` to `84`; `92` to `94` | Set and read the ride mode settings | Set: only when slow. Read: yes |
 | `85`, `98`; `87` | Speed alarms and tilt-back; ride mode | Set: only below about 3 km/h. Read: yes |

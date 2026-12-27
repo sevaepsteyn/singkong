@@ -5,6 +5,9 @@
 // (engine/rig.js, engine/displaychip.js), in place of our small model of the display. The rider's weight and
 // height come with the controller file, and the battery's level; a charger can be plugged in and out (engine/charger.js),
 // and the two packs report the battery model's state. The rider's weight and height: the wheel and the suspension's load are made for that rider when a ride starts.
+// With KingSong's display program, the page may also choose the sound on the display chip's microphone input: a test tone, a sweep, or
+// samples from the computer's microphone, which the page sends as they come (engine/microphone.js). They are kept for a
+// quarter of a second at most, and go nowhere but to the simulated chip.
 // The suspension's settings come as { suspension: its damping } and { spring: the rate and preload of the spring behind the linkage }.
 // Commands of KingSong's app (settings.js) go to the program on its serial line 1, whole and one after another, through the one
 // queue that the phone link uses too (bluetooth/inbox.js). While the page's App settings panel is open, what the wheel holds
@@ -24,6 +27,7 @@ import { suspended } from '../engine/linkage.js'
 import { Rig } from '../engine/rig.js'
 import { Charger } from '../engine/charger.js'
 import { attach } from '../engine/displaychip.js'
+import { Microphone } from '../engine/microphone.js'
 import { soon } from './pace.js'
 import { Counters } from './counters.js'
 import { Link, address } from '../bluetooth/link.js'
@@ -39,6 +43,7 @@ let parts = {}                                     // what the battery and the d
 let road = ROADS.smooth
 let daylight = 0.5                                 // the light sensor's level, from the page's time of day
 let beeps = 0                                      // how many times the beeper's pin went high
+const microphone = new Microphone()                // the sound on the real display's microphone input: off unless the page says
 const counters = new Counters()                    // what passes between the parts, for the Architecture panel
 let watched = false, since = 0                     // whether that panel is open, and steps since the last look for this panel and for App settings
 const inbox = new Inbox()                          // the one way into serial line 1, for the App settings panel and the phone link
@@ -63,7 +68,7 @@ function power(flash) {
   board = new Board(flash); timer = board.machine.parts.timer1
   // The display: KingSong's program on its own chip if the page gave a file, started together with the controller; else our
   // model. With the program, `display` is our model all the same, only listening: it reads the controller's messages for the page's words
-  if (parts.displayFile) { rig = new Rig(); rig.add(board.machine); real = attach(rig, board, parts.displayFile); display = real.heard }
+  if (parts.displayFile) { rig = new Rig(); rig.add(board.machine); real = attach(rig, board, parts.displayFile); display = real.heard; real.machine.sound = seconds => microphone.level(seconds) }
   else { rig = real = null; display = show(board, new Display(parts.display ? { version: parts.display } : {})) }
   packs = {}
   for (const line of [3, 4]) packs[line] = plug(board, line, new Pack(parts.pack ? { name: parts.pack } : {}))
@@ -143,6 +148,8 @@ function ride() {
 }
 
 self.onmessage = ({ data }) => {
+  if (data.sound) { microphone.push(data.sound); return }
+  if (data.microphone) microphone.set(data.microphone.mode, data.microphone.sound)
   if (data.firmware) {
     parts = data.parts ?? {}
     if (data.daylight !== undefined) daylight = data.daylight

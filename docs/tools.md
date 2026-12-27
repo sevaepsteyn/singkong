@@ -144,8 +144,8 @@ no hashes, so for a new file the manifest records the hash of what was downloade
 | Set aside for now, to come back (see [simulator.md](simulator.md#future)): record rides. Three rides of 2.55 are kept in `sim/web/rides/`; the page does not play them | `node sim/record.mjs 255` |
 | Write the wheel's model file from its drawing, after changing `sim/web/wheel.js` | `node sim/web/models/build.mjs` |
 | Measure how fast the simulator runs a ride: the wheel's seconds for each second of the computer's, in Node. Add `cpu` to count processor time | `node sim/bench.mjs 255 20` |
-| The same with KingSong's display program 1.13 on a second chip (`wall` counts clock time, `cpu` processor time) | `node sim/bench.mjs 255 20 wall 113` |
-| The same in a browser, in a worker as the 3D view runs it. Add `&display=113` for the display's own program | Serve the top folder as for the 3D view, then open `http://localhost:8000/sim/web/bench.html?version=255&seconds=20` |
+| The same with KingSong's display program 1.13 on a second chip (`wall` counts clock time, `cpu` processor time). A fifth word, `slow`, runs the strip timers one period at a time, to compare | `node sim/bench.mjs 255 20 wall 113` |
+| The same in a browser, in a worker as the 3D view runs it. Add `&display=113` for the display's own program, and `&slow=1` to it for the strip timers one period at a time | Serve the top folder as for the 3D view, then open `http://localhost:8000/sim/web/bench.html?version=255&seconds=20` |
 | Only the check of the simulator's translated code against its one-instruction-at-a-time core, all 20 versions | `node --test sim/engine/test/translate.test.js` |
 | What the controller puts on its Bluetooth line, with and without a module and a phone: see [bluetooth-feasibility.md](bluetooth-feasibility.md). About four minutes; not part of `verify.py` | `node sim/bluetooth_line.mjs` |
 | The Bluetooth radio's commands, each in one line; the tests of its program (no radio). See [bluetooth-feasibility.md](bluetooth-feasibility.md) | `sim/bluetooth/run.sh help`; `sim/bluetooth/run.sh test` |

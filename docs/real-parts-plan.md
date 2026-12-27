@@ -57,6 +57,8 @@ them at first. Tests were added until each is caught, except seven:
 | With display 1.13 on its own chip (`node sim/bench.mjs 255 20 wall 113`) | 17.5 to 18.0 s | 1.11 to 1.14 | 3.896520 km/h, 35.966947 m |
 | In headless Chrome 159, in a worker: controller alone | 5.22 s | 3.83 | 3.902616 km/h |
 | The same with display 1.13, measured before the bus was made quicker (Node then: 22.2 s) | 19.40 s | 1.03 | |
+| Later, with the strip timers working ahead, on a busier computer: Node, one event a period against working ahead | 30.67 against 18.68 s | 0.65 against 1.07 | 3.896520 km/h, 35.966947 m both ways |
+| The same in Chrome with a window, in a worker | 25.88 against 11.65 s | 0.77 against 1.72 | 3.889499 km/h, 35.960330 m both ways |
 
 The whole page in headless Chrome, with its 3D picture drawn in software, ran at 0.87 of real time and showed its slow-motion
 notice. So real time is only just kept, and on a slower computer it is not. The ride with the real display ends a little
@@ -67,11 +69,12 @@ the program's instructions. Most of the rest is the two strip timers: each turns
 a clock event and one or three transfers of a compare value. The idle task was not skipped: it is not where the time goes.
 
 ### What the page still needs
-- **Speed.** The next step would be to stop counting every round of the strip timers: work them out only when the program reads
-  a register or a round of the strip ends. Likely exact for everything the program can see. Not built.
+- **Speed. Done on 26 December 2026** (branch `real-display`): the strip timers work ahead of the clock, and a ride with the
+  real display is about twice as fast, with every result the same: [simulator.md](simulator.md#the-strip-timers-work-ahead).
+  What is left is the program's own instructions, nearly half of them its idle loop, which has no "wait for interrupt" to skip.
 - **Where the four strips are on the wheel.** Not known, so the 3D wheel's two strips show the average colour of all four.
-- **The microphone.** It is a steady level, so music mode shows nothing. The owner has allowed the computer's microphone; the
-  page does not ask for it yet.
+- **The microphone. Done on 26 December 2026** (branch `real-display`): a test tone, a sweep, or the computer's microphone, asked
+  for only when chosen: [simulator.md](simulator.md#the-microphone). Not tried with a real microphone.
 - **The voice chip's pins and the Find My pins** are not watched or shown.
 - **A file chosen by hand.** The page lists the files it finds in `firmware/display/`; there is no chooser for a file from elsewhere.
 - **The model's delay.** `display.js` could answer one transfer later, as the real program does. Left as it is so that no
@@ -220,7 +223,7 @@ those calls sent: four replies with every reading zero, and the status with each
 | Four LED driver chips | A port of `class Chip` in `tools/boot_display.py`: three wires, lowest bit first, 16 bytes of memory, on/off and brightness | 16 rows of 16 dots, and the brightness |
 | Four light strips | Read the pulse length of each bit from the timer's compare values: 80 LEDs x 24 bits, long = 1 | 4 x 80 colours. The order green, red, blue is likely |
 | Supply pin PB1 | Watched | Screen and strips dark when off |
-| Microphone | **Built only as a steady level.** Planned: a level set by a test or by the page: quiet by default, a made-up beat, or the computer's own microphone, which the owner has allowed. The program reads it 9,997 times a second, 64 readings at a time | Music mode can be seen |
+| Microphone | **Built:** a steady level by default; a test tone, a sweep, or the computer's own microphone, which the owner has allowed ([simulator.md](simulator.md#the-microphone)). The program reads it 9,997 times a second, 64 readings at a time | Music mode can be seen |
 | Voice pins PA0/PA1 | Not built. Count the pulses | "Voice message 12" as text |
 | Find My pins PA7/PA8 | Not built. Watched | A note that the button was pressed |
 | Chip identity | Not modelled: nothing in the program asks for it in a run, and a read would stop the run as unknown | |

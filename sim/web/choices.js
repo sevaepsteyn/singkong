@@ -13,6 +13,7 @@ export const CHOICES = {
   controller: { controls: ['version', 'firmware'] },
   display: { controls: ['screen-kind', 'screen', 'screen-file'] },
   pack: { controls: ['pack-kind', 'pack'] },
+  microphone: { controls: ['microphone'] },         // one element, filled by microphone.js; it takes effect at once, not at the next ride
   charger: { controls: ['charger'] },             // works at once, in the ride that is running
   battery: { controls: ['level'] },               // the same
   sound: { controls: ['sound-on', 'speaker'] },   // the same: the page's sound, and the speaker its beeps go to

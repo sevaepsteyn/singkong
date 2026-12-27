@@ -22,6 +22,7 @@ import { tag, preferred, WORDS } from './status.js'
 import { changelog } from './changes.js'
 import { CHOICES, carriers, label, plug, played, told as says, fit } from './choices.js'
 import { popouts } from './windows.js'
+import { MicrophoneControl } from './microphone.js'
 import { Radio } from './radio.js'
 import { plain } from './image.js'
 import { Remote, sentence } from './remote.js'
@@ -325,17 +326,21 @@ function picks() {
     controller: label('controller', { name: $('version').selectedOptions[0]?.dataset.label }),
     display: label('display', real ? { kind: 'real', file: $('screen-file').selectedOptions[0]?.dataset.label } : { kind: 'model', version: picked.get($('screen').value)?.version }),
     pack: label('pack', { kind: 'model', version: picked.get($('pack').value)?.version }),
+    microphone: { short: microphone.state.box, long: microphone.state.box },
     charger: plug($('charger').classList.contains('on')),
     sound: played($('sound').classList.contains('on')),
   }
 }
+// The microphone of KingSong's display program: its own control, in its own element (microphone.js). Its switch for the music
+// light is the App settings panel's "Music spectrum", sent the same way
+const microphone = new MicrophoneControl($('microphone'), { send: message => live?.worker.postMessage(message), light: on => remote.set('music', on ? 1 : 0, state.time ?? 0) })
 let running = {}                                   // the same for the ride that is running: what it was started with
 // Write each choice on the boxes that carry it, and say under the drawing when a choice waits for the next ride
 function showChoices() {
   const now = picks()
   for (const choice of Object.keys(CHOICES)) {
-    // the charger's plug and the sound work at once: the ride has what is picked
-    const { text, note } = says(choice, { running: choice === 'charger' || choice === 'sound' ? now[choice] : running[choice] ?? null, picked: now[choice] ?? null })
+    // the microphone, the charger's plug and the page's sound work at once: the ride has what is picked
+    const { text, note } = says(choice, { running: ['microphone', 'charger', 'sound'].includes(choice) ? now[choice] : running[choice] ?? null, picked: now[choice] ?? null })
     if (text !== null) for (const part of carriers(choice)) drawing.name(part.id, part.line, fit(text, part.box[2]))
     $(`note-${choice}`).textContent = note
   }
@@ -379,7 +384,9 @@ function startLive(name, firmware) {
   }
   worker.onerror = error => { $('live-state').textContent = `It stopped: ${error.message}`; banner(null) }
   worker.postMessage({ firmware, name, level: $('level').value / 100, rider: { mass: rider.mass, height: rider.height }, parts, ...settings(), road: $('road').value, daylight: daylight() })
+  microphone.ride(Boolean(parts.displayFile))         // the new worker is told the sound that is chosen
 }
+microphone.changed = () => showChoices()
 // A controller file of your own: as KingSong publishes it or already readable (image.js). One that is neither is said so
 $('firmware').addEventListener('change', async e => {
   const file = e.target.files[0]; if (!file) return
