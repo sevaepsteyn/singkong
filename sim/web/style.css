@@ -34,12 +34,10 @@ nav .pill.on { background: #fff9f0; }
 
 /* A panel is a heading, always in sight with its two buttons, and a body, which alone scrolls. Where it lies, and how tall it
    may be, is worked out in panels.js */
-.panel { position: fixed; display: flex; flex-direction: column; max-width: calc(100vw - 16px); background: #15132fa8; border: 1px solid var(--line); border-radius: 22px; padding: 16px 18px;
+.panel { position: fixed; display: flex; flex-direction: column; max-width: calc(100vw - 16px); background: #15132ffa; border: 1px solid var(--line); border-radius: 22px; padding: 16px 18px;
   box-shadow: 0 18px 50px #0a0b1e80; max-height: calc(100vh - 190px); overflow: hidden; }
-.panel[hidden], #glass[hidden] { display: none; }
-/* The one blur of the page: a sheet under all the panels, cut to their shapes (glass.js). A panel over another is nearly solid */
-#glass { position: fixed; inset: 0; pointer-events: none; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
-.panel.over { background: #15132ffa; }
+.panel[hidden] { display: none; }
+/* No blur anywhere on the page: it cost the graphics card more than everything else drawn. The panels are solid instead */
 .panel > .body { flex: 0 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; margin: 0 -10px; padding: 0 10px; }
 .panel h2 { flex: none; margin: 0 0 8px; font-size: 15px; display: flex; justify-content: space-between; align-items: center; cursor: move; user-select: none; }
 .panel p { margin: 8px 0; }

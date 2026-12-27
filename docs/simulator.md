@@ -1637,7 +1637,8 @@ the page as it was, in pictures a second (three tries of 2.2 s each, with the wh
 - **The script:** 1.1 to 1.5 ms a picture with eight panels, about a third of it the charts.
 
 **What was changed:**
-- One sheet lies under all the panels, cut to their shapes, and has the page's only blur (`sim/web/glass.js`). It is cut again only when a panel
+- **Later the owner chose no blur at all:** the panels are solid and nothing on the page is blurred. The sheet described next, `glass.js` and its test are gone.
+- (As first mended) One sheet lay under all the panels, cut to their shapes, and had the page's only blur (`sim/web/glass.js`). It was cut again only when a panel
   opens, closes, moves or changes size. With no panel open there is no blur.
 - The buttons and the speaker have no blur. They are a little darker instead.
 - The sheet cannot blur one panel behind another. A panel that lies over another is nearly solid while it does, so that its words can be read.

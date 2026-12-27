@@ -30,7 +30,6 @@ import { changelog } from './changes.js'
 import { CHOICES, carriers, label, plug, played, charged, told as says, fit } from './choices.js'
 import { popouts } from './windows.js'
 import { panels } from './panels.js'
-import { glaze } from './glass.js'
 import { CHARGERS } from '../engine/charger.js'
 import { refusal, doing, kindOf, rows as chargingRows } from './charging.js'
 import { MicrophoneControl } from './microphone.js'
@@ -60,7 +59,6 @@ let state = { ...RESTING }
 // The panels: open and close from the buttons, drag by the heading, and stay in the window (panels.js)
 panels($)
 
-glaze()                                            // one sheet of blurred glass under all of them
 
 // ---- looking around ----------------------------------------------------------------------------------------------------
 
