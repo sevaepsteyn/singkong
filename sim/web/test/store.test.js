@@ -7,6 +7,8 @@ import { files, skip, image, each } from '../../engine/test/versions.js'
 import { Store, PROGRAMS, crc32 } from '../store.js'
 import { SETTINGS, same } from '../settings.js'
 import { CHANGES, wheel } from './settings-wheel.js'
+import { prepared } from '../../engine/test/jobs.js'
+import { Board } from '../../engine/board.js'
 
 const NEWER = ['strength', 'assist', 'load']           // from 2.54 on
 
@@ -31,6 +33,10 @@ test('nothing is read before the program has loaded its settings; a factory rese
   assert.deepEqual([fresh.lock, fresh.password, w.has.lock, w.has.password], [0, false, 1, true])
   const core = w.board.machine.core, blank = { powered: true, machine: { core: { read16: a => a < 0x20000000 ? core.read16(a) : 0, read32: () => 0, read8: () => 0 } } }
   assert.equal(w.store.read(blank), null)
+})
+
+test('all 20 versions: a made chip that was never switched on again has settings in flash to show', { skip, timeout: 900_000 }, () => {
+  for (const f of files) { const has = new Store(image(f)).read(new Board(prepared(f).flash)); assert.deepEqual([f, has?.limit, has?.alarm1, has?.headlight], [f, 20, 18, undefined]) }
 })
 
 test('all 20 versions: memory says what the program answers, before and after every change, and commands are taken with nothing on the line', { skip, timeout: 900_000 }, async () => {

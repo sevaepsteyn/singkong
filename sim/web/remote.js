@@ -49,7 +49,7 @@ export function sentence({ riding, state, version, known }) {
   if (version === undefined) return 'Reading the settings…'
   const off = 'The wheel is switched off. Hold the power button for two seconds to switch it on.'
   if (version === null) return `${state.powered ? '' : off + ' '}Where this controller program keeps its settings is not known here, so they cannot be shown or changed. The buttons work.`
-  if (!state.powered) return `${off} These are the settings it kept.`
+  if (!state.powered) return `${off} These are the settings saved in its flash memory; they can be changed only while it is on.`
   return 'Read from the memory of the simulated chip.' + (known.lock ? ' The wheel is locked.' : '')
     + (known.password ? ' It has a connection password: until a phone has logged in, the program takes no changes.' : '')
 }

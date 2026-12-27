@@ -46,7 +46,7 @@ test('the panel says where its numbers come from, and when they are not known', 
   assert.match(sentence({ riding: true, state: {}, known: {} }), /starting/)
   assert.match(sentence({ riding: true, state: on, version: undefined, known: {} }), /^Reading/, 'nothing is claimed before the first look')
   assert.match(sentence({ riding: true, state: on, version: '2.55', known: {} }), /memory of the simulated chip\.$/)
-  assert.match(sentence({ riding: true, state: off, version: '2.55', known: {} }), /switched off.*it kept/)
+  assert.match(sentence({ riding: true, state: off, version: '2.55', known: {} }), /switched off.*saved in its flash.*only while it is on/)
   assert.match(sentence({ riding: true, state: on, version: null, known: {} }), /not known.*buttons work/)
   assert.match(sentence({ riding: true, state: on, version: '2.55', known: { lock: 1, password: true } }), /locked.*password.*logged in/)
 })

@@ -13,7 +13,7 @@ tested on a wheel. "Likely" marks inference.
 |---|---|
 | 2.42 | Motor switching frequency raised by a third, likely from 12 to 16 kHz |
 | 2.46 | Described only as "top speed display optimised", but speed tilt-back can start later: at up to 59 km/h instead of 54 |
-| 2.51 | A serious fault only forces a tilt-back below 3 km/h. Earlier versions did it at any speed. Seen on [simulated rides](reference.md#what-simulated-rides-showed) with the battery at 58 V |
+| 2.51 | A serious fault only forces a tilt-back below 3 km/h, up to 2.54. Earlier versions did it at any speed. Run in the emulator for all 20 versions, and seen on [simulated rides](reference.md#what-simulated-rides-showed) with the battery at 58 V. **With a nearly empty battery it may not come at all:** see [the table by version](reference.md#forced-tilt-back-by-version) |
 | 2.54 | **Turning tilt-back off also removes most of the low-battery slowdown.** See [below](#254-tilt-back-off) |
 | 2.54 | Speed tilt-back can start at up to 79 km/h, or 80 when "off" |
 | 2.54 | One of the two high-current beeps no longer sounds below 20 km/h |
@@ -128,7 +128,8 @@ so it comes late too. Motor-load tilt-back still works.
 
 **Not in the notes:**
 - Fault tilt-back starts below 20 km/h instead of 3, at 20° and 15° instead of 25° and 18°.
-- The low-voltage reaction can repeat. In all earlier versions it could happen only once until the wheel was restarted.
+- The low-voltage reaction can repeat. In all earlier versions it could happen only once until the wheel was restarted. In 2.51 to 2.54
+  that one time is lost if the wheel is above 3 km/h at that moment (both run in the emulator, `tools/fault_tiltback.py`).
 - Idle power-off time, field-weakening build-up and recovery from current limiting were adjusted.
 
 ## Riders' complaints about 2.50

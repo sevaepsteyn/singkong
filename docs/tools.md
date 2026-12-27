@@ -123,9 +123,10 @@ no hashes, so for a new file the manifest records the hash of what was downloade
 |---|---|
 | Decrypt all files | `python3 tools/decrypt_controller.py` |
 | Decompile one version | `tools/ghidra/run.sh KS-S16Pt_v255 analysis/controller/2.55` |
-| Does 2.55 limit my wheel? | `python3 tools/check_serial.py SERIAL` |
+| Does 2.55 limit my wheel? Ends with 0: not limited; 1: limited; 2: the serial number cannot be checked (too short, or with characters other than plain letters and digits); 3: started without one serial number | `python3 tools/check_serial.py SERIAL` |
 | Battery commands a phone can send; reaction to battery faults | `.venv/bin/python tools/battery_link.py` |
 | Run the tilt-back code of all 20 versions | `.venv/bin/python tools/emulate_tiltback.py` |
+| At what speed a serious fault forces a tilt-back, all 20 versions | `.venv/bin/python tools/fault_tiltback.py` |
 | Run the readable Python model and check it | `.venv/bin/python tools/controller_model.py` |
 | Start a version from power-on and list the hardware registers it uses | `.venv/bin/python -m sim.probe 2.55 20000000` |
 | Start a display version the same way, with one made-up message of each kind | `.venv/bin/python -m sim.probe --part display 1.13` |
