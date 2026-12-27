@@ -382,6 +382,12 @@ class Runs(Case):
     def test_changed_on_main_with_no_checked_commit_runs_everything(self):
         self.verify('--changed'); self.assertEqual(sorted(self.ran), ['A', 'B'])
 
+    def test_a_listing_that_only_people_read_calls_for_no_check_and_another_file_on_no_list_for_all(self):
+        self.verify(); tree(self.root, {'analysis/bms/2.19/listing.asm': '1', '.gitignore': 'x'}); self.commit('listings')
+        self.verify('--changed', '--no-cache'); self.assertEqual(self.ran, [])
+        tree(self.root, {'other.txt': '1'}); self.commit('who knows what reads this')
+        self.verify('--changed', '--no-cache'); self.assertEqual(sorted(self.ran), ['A', 'B'])
+
     def test_a_failed_run_does_not_mark_the_commit(self):
         self.verify(); good = self.list[0]
         bad = self.check('A', 'a.txt'); bad.run = lambda: self.ran.append('A') or ['wrong']; self.list[0] = bad
@@ -510,8 +516,18 @@ class RealLists(unittest.TestCase):
 
     def test_the_pages_that_tests_read_call_for_those_tests(self):
         for name, page in (('Simulator engine: 3D view, notes', 'docs/controller/release-notes-en.json'), ('Simulator engine: 3D view, markdown', 'docs/bms/changelog.md'),
-                           ('Controller from power-on', 'docs/bms/reference.md')):
+                           ('Probe: battery_probe', 'docs/bms/reference.md')):
             if name in self.checks: self.assertTrue(L.covers(self.checks[name].needs, page), f'{name}: {page}')
+
+    def test_the_page_and_its_style_sheet_call_for_the_tests_that_read_them_and_not_for_every_test_of_the_3d_view(self):
+        if not (V.R / 'sim/web/style.css').exists() or 'Simulator engine: 3D view, panels' not in self.checks: self.skipTest('needs the 3D view and Node.js')
+        reads = lambda f: {n for n, c in self.checks.items() if not c.quick and L.covers(c.needs, f)}
+        self.assertEqual(reads('sim/web/style.css'), {'Simulator engine: 3D view, panels'})
+        page = reads('sim/web/index.html')
+        self.assertIn('Simulator engine: 3D view, choices', page); self.assertNotIn('Simulator engine: 3D view, store', page); self.assertLess(len(page), 12)
+        # and a page file that no test names is still on a list, so that a change to it does not call for every check
+        for f in L.expand(V.R, ['sim/web/']):
+            if '/test/' not in f: self.assertTrue(any(L.covers(c.needs, f) for c in self.checks.values()), f)
 
     def test_no_check_lists_a_file_that_only_people_read(self):
         for c in self.checks.values():

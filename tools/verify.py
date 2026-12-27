@@ -131,9 +131,10 @@ def run(script, *args):
     return [] if r.returncode == 0 else (r.stdout + r.stderr).strip().split('\n')[-6:]
 
 
-def boot_probe():
-    """The probe's own tests pass, and all 20 controller programs start in it as docs/controller/reference.md says."""
-    r = subprocess.run([sys.executable, '-m', 'unittest', 'discover', '-s', 'sim/tests', '-t', '.'], capture_output=True, text=True, cwd=R)
+# One file of the probe's own tests (sim/tests/): KingSong's programs start in it as the reference pages say
+def boot_probe(module):
+    r = limited([sys.executable, '-m', 'unittest', module], LIMIT, cwd=R)
+    if r is None: return [f'still running after {LIMIT} s: stopped. A test that hangs, or a very busy computer']
     return [] if r.returncode == 0 else r.stderr.strip().split('\n')[-12:]
 
 
@@ -224,6 +225,10 @@ COMMON = [*OWN, 'requirements.txt']
 # in firmware/ as they run, so a folder of it counts as a whole. analysis/<part>/<version>/ also holds files that only
 # people read, such as decompiled.c, so there the files count whose own names the scripts give. See Named in verify_lib.py
 DATA, SORTS = ['firmware'], {'analysis': 3}
+# What no check reads, so that a change to it calls for the quick checks only: the listings in analysis/ that are for people
+# (a file there that a check does read is on that check's list, which is looked at first), the scripts that make them, and
+# git's own list. Any other file that is on no list still calls for every check, as nobody can say what it affects
+UNREAD = ['.gitignore', 'analysis/', 'tools/ghidra/', 'tools/blutter-dispatch.patch']
 # Folders in sim/bluetooth/ for what is made on each computer: git ignores them and no check reads them
 MADE = {'build', 'log', 'state'}
 
@@ -279,9 +284,14 @@ def every_check(jobs, wide=True):
         tool('Tilt-back', 'emulate_tiltback.py', starts=many(6)), tool('Tilt-back after a fault', 'fault_tiltback.py', starts=many(6)),
         tool('Serial number check', 'check_serial.py', '--test'),
         tool('Phone, controller and battery', 'battery_link.py', starts=6), tool('Starting values of RAM', 'ram_values.py'),
-        made('Controller from power-on', boot_probe, [p for p in scripts if p.startswith('sim/')], starts=many(6),
-             more=[p.relative_to(R).as_posix() for p in (R / 'sim/engine/test').glob('*.json')]),
     ]
+    # one check for each file of the probe's tests, so that they run side by side and a change calls for those that read it.
+    # Those that start many versions at once count as 6; the recorded replies in sim/engine/test/ are theirs to check
+    replies = [p.relative_to(R).as_posix() for p in (R / 'sim/engine/test').glob('*.json')]
+    for p in sorted((R / 'sim/tests').glob('test_*.py')):
+        file = p.relative_to(R).as_posix(); module = file[:-3].replace('/', '.')
+        all_.append(Check(f'Probe: {p.stem[5:]}', lambda module=module: boot_probe(module), [*reads([file, 'sim/tests/__init__.py']), *COMMON, *replies],
+                          many(6) if 'multiprocessing' in p.read_text() else 1, about=f'{py} {module}', code=[boot_probe]))
     # This needs a copy of KingSong's app, which is not needed for anything else
     if (R / APP / 'SoftTuner_1.4.173.apk').exists():
         all_.append(tool('Commands in the newer app', 'app_commands.py', more=[f'{APP}/SoftTuner_1.4.173.apk', f'{APP}/manifest.csv']))
@@ -297,8 +307,8 @@ def every_check(jobs, wide=True):
 
 # One check for each test file of the simulator's JavaScript engine (sim/engine/test/), of its 3D view (sim/web/test/) and of
 # the Bluetooth bridge (sim/bluetooth/test/).
-# Each reads the JavaScript files it imports, the other files in its part of sim/, and the firmware, analysis files and pages
-# that those name. Those that start Python read the simulator's Python scripts too, and what those name. Those that run every controller version get `jobs` threads,
+# Each reads the JavaScript files it imports, the other files of sim/engine/ (and of sim/bluetooth/ for its tests), and the
+# firmware, analysis files, pages and page files (index.html, style.css, models) that those scripts name. Those that start Python read the simulator's Python scripts too, and what those name. Those that run every controller version get `jobs` threads,
 # and count as 2 when only a few versions run (`many`)
 def engine_checks(jobs, py, scripts, data, many=lambda starts: starts):
     node = subprocess.run(['node', '--version'], capture_output=True, text=True).stdout.strip()
@@ -310,10 +320,12 @@ def engine_checks(jobs, py, scripts, data, many=lambda starts: starts):
         for p in sorted((R / folder).glob('*.test.js')):
             file, text = p.relative_to(R).as_posix(), p.read_text()
             scripts_used = L.js_needs(R, [file]); loaded |= scripts_used
-            needs = [*scripts_used, *data.inputs(scripts_used), *other('sim/engine'), *COMMON]
-            if prefix: needs += other('sim/bluetooth' if 'bluetooth' in folder else 'sim/web')
+            # of sim/engine/ only package.json counts for all: the recorded replies in test/ are read by the tests that name them
+            needs = [*scripts_used, *data.inputs(scripts_used), 'sim/engine/package.json', *COMMON]
+            # the page and its style sheet are read by a few tests only, which name them: an edit to them calls for those
+            if 'bluetooth' in folder: needs += other('sim/bluetooth')
             if any('.venv' in (R / s).read_text() for s in scripts_used): needs += probe
-            starts = many(jobs) if re.search(r"import \{[^}]*\beach\b[^}]*\} from '[./a-z]*/versions\.js'", text) else 6 if 'sim.trace' in text else 1
+            starts = many(jobs) if re.search(r"import \{[^}]*\beach\b[^}]*\} from '[./a-z]*/versions\.js'", text) else many(6) if 'sim.trace' in text else 1
             found.append(Check(f'Simulator engine: {prefix}{p.name.removesuffix(".test.js")}', lambda file=file: engine(file, jobs), needs, starts, about=f'{py} node {node} {file}', code=[engine]))
     # the files that no test loads, such as the page's own script, get the one check that can be made without a browser
     rest = sorted(q.relative_to(R).as_posix() for q in (R / 'sim').glob('**/*') if q.suffix in ('.js', '.mjs') and q.relative_to(R).as_posix() not in loaded)
@@ -321,7 +333,9 @@ def engine_checks(jobs, py, scripts, data, many=lambda starts: starts):
     if shutil.which('swiftc') and (R / 'sim/bluetooth/run.sh').exists():
         swift = subprocess.run(['swiftc', '--version'], capture_output=True, text=True).stdout.strip().split('\n')[0]
         found.append(Check('Bluetooth helper', bluetooth_helper, [*other('sim/bluetooth'), *COMMON], 1, about=swift, code=[bluetooth_helper]))
-    return [Check('JavaScript that no test loads', lambda: javascript_reads(rest), [*rest, *COMMON], quick=True), *found]
+    # the files of the page that no test names, such as a picture, are listed here so that a change to one does not call for every check
+    loose = [f for folder in ('sim/web', 'sim/engine') for f in other(folder) if not any(L.covers(c.needs, f) for c in found)]
+    return [Check('JavaScript that no test loads', lambda: javascript_reads(rest), [*rest, *loose, *COMMON], quick=True), *found]
 
 
 # Run one check, time it, and turn a crash into a failure. Also gives the key of the files it ran with, read just before it
@@ -377,6 +391,7 @@ def choose(all_, args, base=None):
     paths, since = L.changed(R, base=base), args.since if L.left(R, args.since) == base else f'{base[:7]}, the last commit that passed'
     if paths is None: return all_, f'Git cannot tell what changed since {since}: all {len(all_)} checks'
     names, unknown = L.select({c.name: c.needs for c in all_}, paths)
+    unknown = [p for p in unknown if not L.covers(UNREAD, p)]
     if unknown:
         return all_, f'No check knows what {unknown[0]}{f" and {len(unknown) - 1} more" if len(unknown) > 1 else ""} affects: all {len(all_)} checks'
     chosen = [c for c in all_ if c.quick or c.name in names]

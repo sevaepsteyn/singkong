@@ -6,13 +6,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Worker } from 'node:worker_threads'
-import { files, image } from '../../engine/test/versions.js'
+import { files, image, pick } from '../../engine/test/versions.js'
 import { RIDERS } from '../../engine/rider.js'
 import { leaned } from '../keys.js'
 
 const DEGREES = 180 / Math.PI, STILL = { ahead: 0, side: 0, upright: false }
 // The newest, the one before it, and two of those that swung their pedals under the stiff rider
-const tried = ['_v237', '_v250', '_v254', '_v255'].map(v => files.find(f => f.includes(v))).filter(Boolean)
+// Of these the newest only, unless the KS_VERSIONS setting says otherwise (pick() in versions.js)
+const tried = pick(['_v237', '_v250', '_v254', '_v255'].map(v => files.find(f => f.includes(v))).filter(Boolean))
 
 // A ride for `body` to steer with the page's own keys: hold({ ahead: 1 }, seconds), then the lean stays, as on the page;
 // each returns the states of that time. send(message) for the buttons, until(what holds) to wait
@@ -42,7 +43,7 @@ const tilt = seen => Math.max(...seen.map(s => Math.abs(s.pitch))) * DEGREES
 
 const HEAVY = { mass: 88.5, height: 1.854 }
 for (const [file, rider] of [...tried.map(f => [f, HEAVY]), ...tried.slice(-1).map(f => [f, RIDERS[0]])]) {
-  const name = `${file.match(/v(\d)(\d+)/).slice(1).join('.')}, ${rider.mass} kg`, more = { timeout: 400_000 }
+  const name = `${file.match(/v(\d)(\d+)/).slice(1).join('.')}, ${rider.mass} kg`, more = { timeout: 45_000 }
 
   test(`${name}: two taps forward speed it up evenly; upright, it gains no more speed; braked and upright, it comes to rest`, more, () => ride(file, rider, async ({ until, pass, hold, last }) => {
     await hold({ ahead: 1 }, 0.12); await pass(0.2); await hold({ ahead: 1 }, 0.12)
