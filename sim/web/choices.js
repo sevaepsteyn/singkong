@@ -39,7 +39,7 @@ export function told(choice, { running, picked }) {
   if (running && picked && picked.long !== running.long) return { text: running.short, note: `Chosen: ${picked.long}. It applies from the next new ride.` }
   if (running) return { text: running.short, note: '' }
   if (picked) return { text: picked.short, note: 'It applies when a ride starts.' }
-  if (choice === 'controller') return { text: 'no file yet: click here', note: 'No controller program was found here. Choose a decrypted controller file from your own copy.' }
+  if (choice === 'controller') return { text: 'no file yet: click here', note: 'No controller program was found here. Choose a controller file from your own copy.' }
   return { text: null, note: '' }
 }
 
