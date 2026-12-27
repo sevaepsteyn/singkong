@@ -14,11 +14,11 @@ import { COUNTS, LEVELS } from '../counters.js'
 const file = files.findLast(f => f.includes('_v255')) ?? files.at(-1)
 
 test('a ride in the worker: samples come only when asked for, and show what the program really does', { skip: !file && 'needs a controller file', timeout: 120_000 }, async () => {
-  const worker = new Worker(new URL('./host.js', import.meta.url)), got = { states: 0, samples: [], made: null }
+  const worker = new Worker(new URL('./host.js', import.meta.url)), got = { states: 0, quiet: 0, samples: [], made: null }
   // Wait until the messages so far satisfy a condition
   let check = null
   const until = met => new Promise(done => { check = () => { if (met()) { check = null; done() } }; check() })
-  worker.on('message', data => { if (data.state) { got.states++; got.last = data.state } if (data.activity) got.samples.push(data.activity); if (data.made) got.made = data.made; check?.() })
+  worker.on('message', data => { if (data.state) { got.states++; got.quiet++; got.last = data.state } if (data.activity) { got.samples.push(data.activity); got.quiet = 0 } if (data.made) got.made = data.made; check?.() })
   const failed = new Promise((_, fail) => worker.on('error', fail))
   try {
     worker.postMessage({ firmware: new Uint8Array(image(file)), rider: { mass: 80, height: 1.75 } })
@@ -51,8 +51,10 @@ test('a ride in the worker: samples come only when asked for, and show what the 
     assert.equal(rate('hallEdges'), 0); assert.equal(last.counts.leanChanges, 0)
 
     // lean forward and lift the switch: the wheel rolls, the Hall pins change, the pin is high
-    const before = got.samples.length
+    // (on a busy computer the worker hears of it some turns later: the 1.5 s are counted from when it has)
     worker.postMessage({ lean: 0.05 }); worker.postMessage({ lifted: true })
+    await Promise.race([failed, until(() => got.samples.at(-1).levels.lifted === 1)])
+    const before = got.samples.length
     await Promise.race([failed, until(() => got.samples.length >= before + 15)])
     const now = got.samples.at(-1)
     assert.ok(now.counts.hallEdges > last.counts.hallEdges, 'no Hall change while rolling')
@@ -74,10 +76,16 @@ test('a ride in the worker: samples come only when asked for, and show what the 
     assert.equal(got.last.shown.charging, true); assert.deepEqual(got.last.shown.battery, [50, 50])
     assert.deepEqual([charging.levels.driven, got.last.fallen], [1, false])   // it goes on balancing
 
+    // The panel is closed. The worker hears of it between two of its turns, and on a busy computer that can be several
+    // turns later, so a sample or two may still come: wait for six states in a row with no sample among them (while
+    // watched there is one in every five), and from then on none may come
     worker.postMessage({ watch: false })
-    await Promise.race([failed, until(() => got.states > 0)]); const count = got.samples.length, states = got.states
+    const asked = got.states
+    await Promise.race([failed, until(() => got.quiet >= 6 || got.states >= asked + 250)])
+    assert.ok(got.quiet >= 6, 'samples went on after the panel was closed')
+    const count = got.samples.length, states = got.states
     await Promise.race([failed, until(() => got.states >= states + 15)])
-    assert.ok(got.samples.length <= count + 1, 'samples went on after the panel was closed')
+    assert.equal(got.samples.length, count, 'a sample came after the panel was closed')
   } finally { await worker.terminate() }
 })
 
