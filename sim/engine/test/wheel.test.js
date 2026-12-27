@@ -131,7 +131,7 @@ test('a rider who steps off and on changes the weight that tilts, and nothing of
 // ---- a rider who keeps their own balance (POISE): made-up behaviour, so these fix what it is meant to do ----
 
 test('with their own balance, the rider\'s weight goes where it was asked for, whatever the pedals do', () => {
-  const wheel = new Wheel(SHAPE); wheel.poise = POISE
+  const wheel = new Wheel(SHAPE); wheel.poise = POISE; wheel.pushing = true
   // the pedals held 5 degrees forward, then 10 back, by a torque that leaves the shell no push: only the lean is looked at
   for (const [pedals, asked] of [[5, 0], [-10, 0], [-5, 4]]) {
     wheel.asked = asked / 180 * Math.PI
