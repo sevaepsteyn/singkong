@@ -7,8 +7,8 @@
 // Three blocks stay plain registers that only keep what is written: the backup registers, the power control and the
 // pin remap. No register has a made-up answer.
 // The speed: the program sets the clocks for 64 MHz from the chip's own oscillator, and the machine is built for that.
-// Not here: the voice chip behind pins PA0 and PA1 and the Find My pins PA7 and PA8 are only pins to watch; the SPI wire to
-// the controller is joined by whoever builds the rig (rig.js).
+// Not here: the voice chip behind pins PA0 and PA1 and the Find My pins PA7 and PA8 are only pins to watch. connect()
+// joins the SPI wire to a controller board in a rig (rig.js).
 
 import { Machine } from './machine.js'
 import { Registers } from './bus.js'
@@ -20,6 +20,7 @@ import { Spi } from './spi.js'
 import { Flash } from './flash.js'
 import { Clocks } from './clocks.js'
 import { Screen, StripDecoder } from './leds.js'
+import { SpiWire } from './rig.js'
 
 export const BASE = 0x8004000                        // where the display program sits in the chip
 export const HZ = 64_000_000                         // processor cycles a second, as the program sets the clocks
@@ -86,3 +87,11 @@ export function display(image) {
   machine.load(BASE, image); machine.reset(BASE)
   return machine
 }
+
+// Put a real display on a controller board's SPI bus 3 in a rig: the controller's select output D2 to the display's
+// select input PB12. Both machines must be in the rig already, the controller's first. Returns the wire
+export function connect(rig, board, machine) {
+  const { spi3, pinsD } = board.machine.parts, { spi2, pinsB } = machine.parts
+  return new SpiWire(rig, { machine: board.machine, spi: spi3, pins: pinsD, pin: 2 }, { machine, spi: spi2, pins: pinsB, pin: 12 })
+}
+

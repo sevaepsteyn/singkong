@@ -3,8 +3,12 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { ROOT } from './versions.js'
-import { display, HZ, PLAIN } from '../displaychip.js'
-import { message } from '../display.js'
+import { display, connect, HZ, PLAIN } from '../displaychip.js'
+import { Display, message } from '../display.js'
+import { Board } from '../board.js'
+import { Rig } from '../rig.js'
+import { prepared } from './jobs.js'
+import { names, value, version as controllerVersion, files as controllers } from './versions.js'
 
 export const FIRMWARE = join(ROOT, 'firmware/display')
 // The display files, oldest first: 1.04 to 1.13, with the "db" copy of 1.08
@@ -101,3 +105,82 @@ export function told(file, seconds = 16) {
   return { passes, replies: [...new Set(replies)], sent: replies.length, differ, first, power, stopped: machine.stopped,
     frames: machine.strips.map(s => s.frames), extra: machine.strips.map(s => s.extra), underruns: machine.parts.spi2.underruns }
 }
+
+// D4: a controller file and a display file from power-on, each on its own machine, joined by the SPI wire in a rig, for
+// `seconds`. Our display model listens on the same wire and makes its own answers, for comparison. The button is held for
+// the first 1.5 s. Returns the pictures at each 10 ms, what went over the wire, and where the two answers differed
+export function wired(file, { shows = files.at(-1), seconds = 6, passes = true } = {}) {
+  const named = names(file), board = new Board(prepared(file).flash), machine = display(image(shows)), core = board.machine.core
+  const rig = new Rig()
+  rig.add(board.machine); rig.add(machine)
+  const wire = connect(rig, board, machine), model = new Display({ version: [Math.floor(version(shows) / 100), version(shows) % 100] })
+  // Every transfer: the bytes out, the bytes the real display sent back, and the bytes the model would have sent
+  const transfers = []
+  let now = null
+  wire.select = level => {
+    model.select(level)
+    if (level === 0) now = { at: rig.seconds, out: [], back: [], model: [] }
+    else if (now) { transfers.push(now); now = null }
+  }
+  wire.watch = (out, back) => { const expected = model.exchange(out); if (now) { now.out.push(out); now.back.push(back); now.model.push(expected) } }
+  const taken = [], power = []
+  let first = null
+  board.hall(1, 0, 1); board.button(true)
+  for (let pass = 1; pass <= seconds * 100; pass++) {
+    if (pass === 151) board.button(false)
+    rig.run(0.01)
+    const rows = machine.screen.rows(), on = machine.supply()
+    if (on !== (power.at(-1)?.[1] ?? false)) power.push([Math.round(rig.seconds * 100) / 100, on])
+    if (first === null && on && rows.some(r => r)) first = Math.round(rig.seconds * 100) / 100
+    if (passes) taken.push({ rows, strips: machine.strips.map(s => hex(s.shown)) })
+  }
+  // The controller clocks 21 bytes every 20 ms; a few of those transfers carry a message. For each message the model has
+  // its answer ready for the very next transfer. `lags` counts, for each kind of message, how many transfers later the
+  // real display sent those bytes: "1:2" is a live-status message answered two transfers later
+  const whole = transfers.filter(t => t.out.length === 21), lags = {}
+  const sound = whole.map((t, k) => k).filter(k => whole[k].out[0] === 0xA5 && whole[k].out[1] === 0x55)
+  const first15 = bytes => hex(bytes.slice(0, 15))
+  let answered = 0
+  for (const k of sound) {
+    if (k + 4 >= whole.length || !whole[k + 1].model.some(b => b)) continue           // too near the end, or a kind the model does not answer
+    answered++
+    const lag = [1, 2, 3, 4].find(n => first15(whole[k + n].back) === first15(whole[k + 1].model)) ?? 'never'
+    const name = `${whole[k].out[2]}:${lag}`                  // the kind of message, and how late its answer was
+    lags[name] = (lags[name] ?? 0) + 1
+  }
+  // What the real display sends in the transfers that carry no answer, after the first second
+  const idle = [...new Set(whole.filter(t => t.at > 1 && !(t.back[1] === 0xA5 && t.back[2] === 0x55)).map(t => hex(t.back)))]
+  // Where the controller keeps the answer to a live-status message: the 10 bytes and their sum
+  const answer = [1, 0, 0, 0, 0, 0, 0, 7, 0, 0, 8, 0]
+  let found = null
+  for (let a = 0x20000000; a < 0x20010000 && found === null; a++) if (answer.every((b, k) => core.read8(a + k) === b)) found = a
+  const gaps = whole.slice(1).map((t, k) => Math.round((t.at - whole[k].at) * 1000))
+  return {
+    controller: controllerVersion(file), display: version(shows), stopped: [board.machine.stopped, machine.stopped],
+    motionstep: value(board.machine, named, 'motionstep'), warnings: value(board.machine, named, 'allwarnbit') >>> 0, powered: board.powered,
+    passes: taken, rows: machine.screen.rows(), strips: machine.strips.map(s => hex(s.shown)), frames: machine.strips.map(s => s.frames), extra: machine.strips.map(s => s.extra),
+    power, first, bytes: wire.bytes, unheard: wire.unheard, skewed: wire.skewed, underruns: machine.parts.spi2.underruns,
+    transfers: whole.length, empty: transfers.length - whole.length, gaps: [Math.min(...gaps), Math.max(...gaps)],
+    sound: sound.length, kinds: [...new Set(sound.map(k => whole[k].out[2]))].sort((a, b) => a - b), messages: sound.map(k => [whole[k].at, hex(whole[k].out)]),
+    answered, lags, idle, status: model.status, found,
+    // Every different answer the real display sent: a zero, A5 55, ten bytes and their sum
+    answers: [...new Set(whole.filter(t => t.at > 1 && t.back[1] === 0xA5 && t.back[2] === 0x55).map(t => first15(t.back)))].sort(),
+  }
+}
+
+// The same display file told the messages that went over the wire in a wired() run, each at its time, with send(): all 21
+// bytes at one moment and nothing in between. Returns the picture and the supply at the end, and the strips at `at` seconds
+export function retold(shows, { messages, seconds, at }) {
+  const machine = display(image(shows))
+  let next = 0, strips = null
+  for (let pass = 1; pass <= seconds * 1000; pass++) {
+    machine.run(HZ / 2000)                                    // 1 ms: two cycles an instruction
+    while (next < messages.length && messages[next][0] <= machine.seconds) send(machine, messages[next++][1].match(/../g).slice(2, 17).map(b => parseInt(b, 16)))
+    if (pass === Math.round(at * 1000)) strips = machine.strips.map(s => hex(s.shown))
+  }
+  return { rows: machine.screen.rows(), supply: machine.supply(), sent: next, lit: machine.screen.drivers.map(d => d.on), strips }
+}
+
+// wired() for a display file, on the newest controller file
+export function wiredTo(shows, more = {}) { return wired(controllers.at(-1), { ...more, shows }) }
+

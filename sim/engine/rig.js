@@ -80,12 +80,17 @@ export class Rig {
 // An SPI bus between two machines. from: { machine, spi, pins, pin } is the master, with its select output if it has one.
 // to: { machine, spi, pins, pin } is the slave, with its select input if it has one. A byte goes each way when the
 // master's byte ends; the slave is brought up to that time first. A byte nobody hears comes back as 0: the real line is
-// not driven then, and what the master reads there is not known.
+// not driven then, and what the master reads there is not known. Bits are not modelled: if the two ends are set to
+// different clock edges, bit orders or word lengths, the byte still passes whole, and is counted in `skewed`.
+const FORMAT = 0x883                                 // control register 1: clock phase and rest level, bit order, word length
+
 export class SpiWire {
   bytes = 0                      // bytes the master clocked
   unheard = 0                    // of those, bytes the slave did not hear: switched off, or not selected
+  skewed = 0                     // bytes passed while the two ends' settings differed: on a real wire they would be garbled
   selects = []                   // the last levels of the select line, up to 16
   watch = null                   // called with (byte out, byte back) for every byte
+  select = null                  // called with the level when the select line changes
 
   constructor(rig, from, to) {
     if (rig.order(from.machine) < 0 || rig.order(from.machine) >= rig.order(to.machine)) throw new Error('the master must be added to the rig before the slave')
@@ -94,6 +99,7 @@ export class SpiWire {
       const heard = to.spi.clocked(out), back = heard ?? 0
       this.bytes++
       if (heard === null) this.unheard++
+      else if ((from.spi.get(0) ^ to.spi.get(0)) & FORMAT) this.skewed++
       this.watch?.(out, back)
       return back
     }
@@ -104,6 +110,7 @@ export class SpiWire {
       from.pins.watch(from.pin, level => {
         rig.until(to.machine, rig.time(from.machine))
         select(level)
+        this.select?.(level)
         this.selects.push(level); if (this.selects.length > 16) this.selects.shift()
       })
     }
