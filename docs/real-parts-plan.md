@@ -1,10 +1,11 @@
 # Plan: run KingSong's battery and display programs in the simulator
 
-**This is a plan, and work on it has begun: see [Where the work stands](#where-the-work-stands).** The owner has answered the
-[questions](#6-risks-questions-sizes). Today the [simulator](simulator.md) runs only the controller's program. The battery
-and the display are small models of our own: `sim/engine/pack.js`, made to answer as battery program 2.19 does, and
-`sim/engine/display.js`, made to answer as display program 1.13 does. The page's Firmware panel has a choice for each, "Our model"
-or "KingSong's program", and the second is switched off ("not built yet"). This page says how to build it.
+**The display half of this plan is built; the battery half is not started: see [Where the work stands](#where-the-work-stands).**
+The owner has answered the [questions](#6-risks-questions-sizes). The [simulator](simulator.md) runs the controller's program,
+and can now run KingSong's display program beside it on a second simulated chip: in the page's Firmware panel, Display can be
+set to "KingSong's program". The battery is still a small model of our own, `sim/engine/pack.js`, made to answer as battery
+program 2.19 does; its "KingSong's program" choice is switched off ("not built yet"). Our display model, `sim/engine/display.js`,
+stays the default. This page says how the rest would be built, and what the display stages found.
 
 How each thing below is known is marked: **read** (in our docs or code), **run** (in the Unicorn emulator, by a script in this
 repository), **counted** (in the firmware file, on 26 December 2026, by pattern, so data can be miscounted as code), **from memory**
@@ -16,11 +17,61 @@ repository), **counted** (in the firmware file, on 26 December 2026, by pattern,
 | Stage | State |
 |---|---|
 | D1 | **Done.** `python -m sim.probe --part display` runs all 11 display files (`sim/display.py`); the wiring table is in [display/reference.md](display/reference.md#chip-wiring). `python -m sim.display_boot` writes `sim/engine/test/display-boot.json`. Tests: `sim/tests/test_display_probe.py`, `test_display_boot.py` |
-| D3 | **First half done:** `sim/engine/leds.js` (LED driver, screen wiring, strip decoder) with `test/leds.test.js`, against the datasheets and the recording. The second half, the program itself driving them on the JavaScript machine, needs D2 |
-| Chip parts for D2 | **Done ahead:** SPI as a slave, compare values fed by transfers and the burst address (`spi.js`, `timer.js`), tested alone and joined in `test/display-parts.test.js`. Timer 6 and timer 2 needed nothing new |
+| S0 | **Done.** A machine has its own speed (`new Machine({ cycles, hz, sleeps })`); with `sleeps`, "wait for interrupt" skips to the next event. `machine.test.js`. The controller's ride did not change by a digit, nor its speed: see below |
+| S1 | **Done.** `sim/engine/rig.js`: `Rig`, `SpiWire`, `SerialWire`; `rig.test.js` with programs written in the test |
+| D2 | **Done.** `sim/engine/displaychip.js`; `displaychip.test.js` on all 11 files; the core repeats 50 million instructions of 1.13 as Unicorn ran them (`lockstep.test.js`) |
+| D3 | **Done.** `sim/engine/leds.js` (LED driver, screen wiring, strip decoder) with `leds.test.js`; the program itself drives them on the JavaScript machine and shows the recorded pictures and colours |
+| D4 | **Done.** `realdisplay.test.js`: controller 2.55 and display 1.13 from power-on in a rig; all 20 controllers with 1.13, and all 11 displays with 2.55, for a shorter time |
+| D5 | **Done,** with gaps listed [below](#what-the-page-still-needs). The page's Display choice "KingSong's program", the file list, the dots and the four strips; `sim/web/real.js`, `sim/web/test/real.test.js`; looked at in headless Chrome |
 | B0, reading only | **Done:** the chip documents were opened and the "Not known" list below corrected. The battery chip is likely a BAT32G157, not a BAT32G139 |
-| S0, S1, D2, D4, D5 | **Waiting** for the main branch to carry `sim-performance`, which changes the same engine files (`core.js`, `machine.js`, `system.js`, `clock.js`) |
-| B0 (the probe run) to B7 | Not started |
+| B0 (the probe run) to B7 | Not started. They wait for the owner's word |
+
+**Broken on purpose.** After the stages the new code was changed in one place at a time, and the tests run: 19 places in the
+machine's sleeping and its helpers (`machine.js`, `system.js`, `core.js`, `translate.js`), 26 in `rig.js`, 23 in
+`displaychip.js`, and 12 in the page's helpers (`real.js`, `programs()` in `firmware.js`). The tests missed 8, 6, 10 and 3 of
+them at first. Tests were added until each is caught, except seven:
+- Four changed nothing at all. Three of those were checks that did nothing, and they were removed from the code.
+- A block of plain registers at the chip's identity address was never read by any program in any run. It was removed, so a
+  read there would now stop the run as unknown.
+- Two cannot show in a run of KingSong's programs: giving the display's chip a crystal (the program switches none on), and
+  feeding a strip from a timer output that is switched off (the program never runs a strip timer that way).
+
+**What it found** (run in the JavaScript simulator; details and addresses in [display/reference.md](display/reference.md#messages-data-byte-0-is-the-type)):
+- The real display answers a message in the **second** transfer after it, 40 ms later. Our model answers in the next one.
+  The controller does not mind: all 20 versions stand ready with no warning with either.
+- Between replies the display sends zeros, with the last reply's check sum left in two bytes.
+- Displays 1.04 and 1.05 light the screen with no controller on the wire; 1.06 and later stay dark until a message comes.
+- With controller 2.55's own messages the strips light only their first 29, 17, 29 and 65 LEDs while "KS 16" stands. The
+  made-up story of `tools/boot_display.py` lights all 80. Which message makes the difference was not looked for.
+
+**Speed** (Node 26.15, on a computer other agents were using; more in [simulator.md](simulator.md#the-display-on-its-own-chip)):
+| | 20 s of ride took | Times real time | The ride ends at |
+|---|---|---|---|
+| Controller 2.55 alone, before S0 (`node sim/bench.mjs 255 20`), three runs side by side with the next line | 6.27, 5.91, 5.51 s | 3.2 to 3.6 | 3.909044 km/h, 35.984297 m |
+| The same after S0, and after all the display stages | 6.30, 5.57, 5.59 s | 3.2 to 3.6 | the same, digit for digit |
+| With display 1.13 on its own chip (`node sim/bench.mjs 255 20 wall 113`) | 17.5 to 18.0 s | 1.11 to 1.14 | 3.896520 km/h, 35.966947 m |
+| In headless Chrome 159, in a worker: controller alone | 5.22 s | 3.83 | 3.902616 km/h |
+| The same with display 1.13, measured before the bus was made quicker (Node then: 22.2 s) | 19.40 s | 1.03 | |
+
+The whole page in headless Chrome, with its 3D picture drawn in software, ran at 0.87 of real time and showed its slow-motion
+notice. So real time is only just kept, and on a slower computer it is not. The ride with the real display ends a little
+differently because the display's replies come one transfer later, not because the controller runs differently.
+
+**Where the display's time goes.** The display's chip alone costs about 0.55 s for each simulated second. About a quarter is
+the program's instructions. Most of the rest is the two strip timers: each turns round 719,000 times a second, and every round is
+a clock event and one or three transfers of a compare value. The idle task was not skipped: it is not where the time goes.
+
+### What the page still needs
+- **Speed.** The next step would be to stop counting every round of the strip timers: work them out only when the program reads
+  a register or a round of the strip ends. Likely exact for everything the program can see. Not built.
+- **Where the four strips are on the wheel.** Not known, so the 3D wheel's two strips show the average colour of all four.
+- **The microphone.** It is a steady level, so music mode shows nothing. The owner has allowed the computer's microphone; the
+  page does not ask for it yet.
+- **The voice chip's pins and the Find My pins** are not watched or shown.
+- **A file chosen by hand.** The page lists the files it finds in `firmware/display/`; there is no chooser for a file from elsewhere.
+- **The model's delay.** `display.js` could answer one transfer later, as the real program does. Left as it is so that no
+  recorded number changes without the owner's word.
+- Looked at only in headless Chrome, not in a window by a person.
 
 ## 1. Goal
 The page can run, next to the controller's program, the real display program and the real battery program, each on a model of its
@@ -110,8 +161,7 @@ those calls sent: four replies with every reading zero, and the status with each
   TM1640 [57] that this plan first named. [display/reference.md](display/reference.md#screen-and-light-outputs)
 - The light strips' LED type. The scheme and colour order are the WS2812B's [59], but three of the program's four times are at or
   outside that datasheet's limits, and its pause is a hair under the 280 µs asked for. The decoder's pause is therefore our own setting.
-- Whether the display's idle task can be skipped safely (it has no "wait for interrupt": counted).
-- When the real display puts its answer on the bus. Stage D4 should answer this.
+- Whether the display's idle task can be skipped safely (it has no "wait for interrupt": counted). Not tried: the idle task is not where the simulator's time goes.
 - Whether the display's chip-ID check (`0x08009714`) matters when no bootloader runs. Nothing in the program calls it (read).
 - Whether older battery versions use chip parts the newest do not. For the display this is answered: all 11 use the same parts (run).
 - What a slave SPI sends when the program has given it nothing: the manual [31] does not say. `spi.js` sends 0 and counts it.
@@ -133,25 +183,31 @@ those calls sent: four replies with every reading zero, and the status with each
 - `core.js`: flash and RAM sizes are fixed (`0x08000000` + 512 KB, `0x20000000` + 128 KB). Both programs fit. The battery's second
   flash area at `0x08500000` is outside; it can be a part on the bus.
 - `system.js` for the battery: an M0+ has four levels of urgency and no base-priority mask. A switch, with tests.
-- `machine.js`: "wait for interrupt" does nothing today. For the battery, which sleeps, it should move the clock to the next event.
-  `CYCLES_PER_STEP` and the 72 MHz in `controller.js` become settings of each machine.
+- `machine.js`: **done.** "Wait for interrupt" moves the clock to the next event when the machine is built with `sleeps`; the
+  battery, which sleeps, will use it. Cycles for an instruction and cycles a second are settings of each machine. Code that
+  holds a "wait for interrupt" is not translated, so the check costs the controller nothing: no controller or display file has one (counted).
 
 **New**
-- `sim/engine/rig.js`, **a scheduler for two to four machines.** Each machine keeps its own `Clock` in its own cycles. The rig keeps
-  one time in a unit that every chip's cycle divides (72 and 64 MHz give 576 MHz; the battery's speed is not known yet). Rules:
-  1. The rig runs the machine that is furthest behind, up to the time of the next thing that can cross a wire.
-  2. When a machine touches a wire in the middle of an instruction (an SPI byte, a pin), the rig first brings the other end up to
-     that same time. So the answer is the one the other chip had ready then.
-  3. A byte on a serial line arrives one byte time later (about 1 ms at 9,600 baud), as an event on the receiver's clock.
-  4. The same programs and inputs always give the same run, whatever the slice size. That is the first test.
-- **Wires.** `SerialWire`: two `Serial` parts joined, each direction with its own speed check (a byte sent at the wrong speed
-  arrives as noise, which `serial.js` does not model yet). `SpiWire`: the controller's `spi3` as master, the display's SPI2 as
-  slave, with PD2 as select; a byte goes each way while the master clocks it.
-- `sim/engine/displaychip.js`: `display(image)`, the display program on a machine, as `controller.js` does for the controller.
-- `sim/engine/leds.js`: the LED driver chip and the strip decoder (section 4).
+- `sim/engine/rig.js`, **a scheduler for two to four machines. Built,** a little differently from the first plan. Each machine
+  keeps its own `Clock` in its own cycles. The rig keeps one time in a unit that every chip's cycle divides (72 and 64 MHz give
+  576 MHz; the battery's speed is not known yet). As built:
+  1. Time is cut into beats of 0.1 ms that always fall at the same moments. In each beat the rig runs every machine up to the
+     beat's end, in the order they were added.
+  2. When the master of an SPI wire ends a byte or moves its select pin, the rig first brings the slave up to that same time.
+     So the answer is the one the other chip had ready then. The master must be added before the slave; a wire that leads
+     back to the machine that is running is an error.
+  3. A byte on a serial line is handed over at the next beat and arrives one byte time later: 0.2 to 0.3 ms at 115,200 baud.
+     So a serial line is late by up to one beat. An SPI wire is exact.
+  4. The same programs and inputs always give the same run, whatever the slice size. That was the first test.
+- **Wires. Built.** `SerialWire`: two `Serial` parts joined; a byte sent at a speed more than 3 % from the listener's does not
+  arrive and is counted (on a real line it would arrive as noise, which `serial.js` does not model; the 3 % is our own
+  limit). `SpiWire`: the controller's `spi3` as master, the display's SPI2 as slave, with PD2 as select; a byte goes each way
+  when the master's byte ends. Bytes passed while the two ends' settings differ are counted, and none are.
+- `sim/engine/displaychip.js`: **built.** `display(image)`, the display program on a machine, as `controller.js` does for the controller; `attach(rig, board, image)` joins it to a board.
+- `sim/engine/leds.js`: **built.** The LED driver chip and the strip decoder (section 4).
 - For the battery: a new set of chip parts, one file each, written from the chip's manual once it is opened; `batterychip.js`
   to join them; `dvc1124.js`; `cells.js` (section 4).
-- `sim/probe.py` and `sim/trace.py` take the part as an argument, so that the display and battery programs can be started in
+- `sim/probe.py` and `sim/trace.py` take the part as an argument (**done for the display**), so that the display and battery programs can be started in
   Unicorn with every register logged. That is how the controller's wiring was found.
 
 ## 4. The world outside each program
@@ -161,10 +217,10 @@ those calls sent: four replies with every reading zero, and the status with each
 | Four LED driver chips | A port of `class Chip` in `tools/boot_display.py`: three wires, lowest bit first, 16 bytes of memory, on/off and brightness | 16 rows of 16 dots, and the brightness |
 | Four light strips | Read the pulse length of each bit from the timer's compare values: 80 LEDs x 24 bits, long = 1 | 4 x 80 colours. The order green, red, blue is likely |
 | Supply pin PB1 | Watched | Screen and strips dark when off |
-| Microphone | A level set by a test or by the page: quiet by default, a made-up beat, or the computer's own microphone, which the owner has allowed. The program reads it 9,997 times a second, 64 readings at a time | Music mode can be seen |
-| Voice pins PA0/PA1 | Count the pulses | "Voice message 12" as text |
-| Find My pins PA7/PA8 | Watched | A note that the button was pressed |
-| Chip identity | A made-up number | |
+| Microphone | **Built only as a steady level.** Planned: a level set by a test or by the page: quiet by default, a made-up beat, or the computer's own microphone, which the owner has allowed. The program reads it 9,997 times a second, 64 readings at a time | Music mode can be seen |
+| Voice pins PA0/PA1 | Not built. Count the pulses | "Voice message 12" as text |
+| Find My pins PA7/PA8 | Not built. Watched | A note that the button was pressed |
+| Chip identity | Not modelled: nothing in the program asks for it in a run, and a read would stop the run as unknown | |
 
 ### Battery
 | Device | Model | Notes |
@@ -218,22 +274,20 @@ strip colours on the page early. The battery needs a chip manual nobody has open
 | B7 | More versions: first the eight with DVC1124 code, then a model of the SPI chips as the firmware uses them (needed for the other 12, and to see 3.16 to 3.18 replace a temperature) | All versions start and answer; the limits of [bms/versions.md](bms/versions.md) seen by raising a value past each | Our own tables | Large |
 
 ### Page, worker and speed
-- **The choice.** The two disabled options (`pack-kind`, `screen-kind` in `sim/web/index.html`) are switched on by D5 and B6.
-  They are in the main branch's page; this branch was cut before them.
+- **The choice.** `screen-kind` in `sim/web/index.html` is switched on (D5); `pack-kind` waits for B6.
   With "Our model" the version picker keeps its present meaning: only the name reported. With "KingSong's program" it lists files.
 - **Files.** Battery and display files need no decrypting. `sim/web/firmware.js` already reads `firmware/bms/manifest.csv` and
   `firmware/display/manifest.csv`; it gains a check for which files the server really has, as `available()` does for the
-  controller, and the page gains a file chooser for each. The rule stays: serve only to your own computer.
-- **Worker.** `sim/web/worker.js` builds a `Board` today. It would build a rig holding the board and the chosen real parts, and
-  call `rig.run(0.02)`. The models keep their present path, so nothing changes for a rider who does not ask for more.
+  controller, and the page gains a file chooser for each. Done for the display's list (`displayFiles()`); the chooser for a file from elsewhere is not built. The rule stays: serve only to your own computer.
+- **Worker.** `sim/web/worker.js` builds a `Board`, and, when a display file is chosen, a rig holding the board and the display's
+  chip, which it runs in the same steps. The models keep their present path, so nothing changes for a rider who does not ask for more.
 - **Speed.** The controller alone needs 36 million instructions a second and a ride in Node manages about twice that; in one Chrome
   window it ran at 0.2 to 0.4 of real time ([simulator.md](simulator.md#not-known)), and the owner has seen about 0.7 on a newer laptop. A display at 64 MHz that never sleeps would nearly double the work. So:
-  1. Measure first, in D2: instructions a second the display really needs.
+  1. Measure first, in D2: instructions a second the display really needs. **Measured:** see [Where the work stands](#where-the-work-stands). The chip's timers cost more than its instructions.
   2. Skip idle time. The battery program waits for interrupts, which S0 makes free. The display's idle task spins; skipping it
      needs proof that nothing is lost: the same pin record with and without the skip.
   3. If that is not enough, the real parts run in slow motion and the page says so, as it does today.
-  4. Branch `sim-performance` is working on the engine's speed. S0 touches the same files (`core.js`, `machine.js`), so S0
-     should start from that branch once it is merged, not beside it.
+  4. Branch `sim-performance` made the engine faster and is merged. S0 was built on top of it; the controller's ride is as fast as before.
   A second worker for the display is possible but loses the exact step-for-step link unless the two wait for each other.
 
 ## 6. Risks, questions, sizes

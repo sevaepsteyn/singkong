@@ -113,7 +113,7 @@ Checked by `sim/tests/test_display_probe.py`.
 | Tick (SysTick) | Every 640,000 cycles: 10 ms. Starts tasks | Reload 639,999 |
 | Timer 6 | Interrupt 54 every 32,002 cycles: 0.5 ms. Its handler (`0x080065F4` in 1.13) wakes tasks every 5th, 20th and 200th time (read in the code) | Divider 1, top 16,000 |
 | Timer 2 | Interrupt 28 every 6,402 cycles: 9,997 a second. Its handler (`0x080065DC`) keeps 64 readings of the microphone at a time (read in the code) | Divider 1, top 3,200 |
-| Converter 1 | The microphone, on input 3 (PA3), copied to memory by transfer channel 1, round and round | |
+| Converter 1 | The microphone, on input 3 (PA3), copied to memory by transfer channel 1, round and round. On the JavaScript machine (1.04 and 1.13, `sim/engine/test/displaychip.test.js`): a reading every 1,512 cycles, 42,328 a second, aligned left (a full level reads `FFF0`), each written over the last in one word of memory | |
 | Timer 3 | Strip 1 on PB0 (channel 3). 89 counts a bit. Each match of channel 1 (compare value 0) asks transfer channel 6 for the next compare value | Top 88; requests `0x200` |
 | Timer 1 | Strips 2 to 4 on PA9-PA11 (channels 2-4). The same, on transfer channel 2, three values at a time through the burst address | Top 88; requests `0x200`; burst `0x020E` |
 | Transfer channel 2 | 6,363 bytes from memory to timer 1, round and round, interrupt 12 after each round | Control `0x1B3` |
@@ -129,6 +129,11 @@ Checked by `sim/tests/test_display_probe.py`.
 Also written once, at the start: the backup registers, the power control, and the pin remap (`0x02000000`: the debug pins PA15, PB3 and
 PB4 are freed for the screen).
 
+- With nothing on the wire at all, 1.06 and later keep the screen dark; 1.04 and 1.05 light it 0.4 s after power-on with a
+  battery picture (run on the JavaScript machine, 5 s, `sim/engine/test/displaychip.test.js`). With controller 2.55 talking,
+  1.06 and later light the first dot at 1.89 s.
+- On the JavaScript machine the same settings were found again, with every part of the chip modelled and no made-up answer
+  left ([simulator.md](../simulator.md#the-display-on-its-own-chip)).
 - No watchdog and no serial line is used in this story (run, all 11).
 - Every version answers the version query with its own number, 1.04 to 1.13 (run, all 11). The earlier pattern search had not found it in 1.04, 1.05 and 1.09.
 - `tools/boot_display.py` gives the program no timer 2 interrupt, so the microphone readings are never taken there.
@@ -148,6 +153,18 @@ PB4 are freed for the screen).
 | `D1`, `D2` | Likely production screen test, new in 1.11 | `D2`, rest as above |
 
 Reply byte 7 is normally a leftover `07`; the code never fills it in.
+
+**When the reply goes out.** Run in the JavaScript simulator, with controller 2.55's own program as the master on the wire
+and each display program on its own simulated chip (`sim/engine/test/realdisplay.test.js`). Nothing was tried on a display.
+- The controller clocks 21 bytes every 20 ms. One transfer in ten carries a message; the others carry zeros.
+- **The reply goes out in the second transfer after the message, 40 ms later,** not in the next one. So in all 11 display versions
+  for the live-status message, and in 1.06 to 1.13 for the light-settings message; and so with each of the 20 controller versions and display 1.13.
+- In the transfers between, the display sends zeros, except bytes 13 and 14: the sum of its last reply stays there
+  (`08 00` after a live-status reply, `10 00` after a light-settings reply). Its first transfers after power-on carry the
+  pattern `A5 01 02 … 09`, then `06 07 08 09` in bytes 6 to 9.
+- **1.04 and 1.05 answer the light-settings message `09` with the default pattern** `00 01 02 … 09`, as they answer `02`.
+  From 1.06 on the reply starts with `09`. Controller 2.55 stands ready with no warning either way.
+- Controller 2.55 keeps the reply at `0x20007769`, the address its code reads ([controller/reference.md](../controller/reference.md#board-wiring)).
 
 ### `01` live status
 | Byte | Meaning | Basis |
@@ -237,8 +254,13 @@ Individual light effects in detail, the audio spectrum maths, PA0-PA2 wiring, an
 ## Not known
 - The LED driver chip's marking, and the type of the strips' LEDs: see [above](#screen-and-light-outputs).
 - Whether the chip is an STM32F103 or a compatible one.
-- When the reply goes onto the bus on a real display. The settings say: byte for byte with the controller's clock, from the memory at
-  `0x200000F8` (1.13), which the handler fills after each message. Not run with a real controller's clock yet.
+- Why the reply waits for the second transfer. The run shows that it does; the code that fills the memory at `0x200000F8`
+  (1.13) was not read for it. On a real display the moment also depends on how long its instructions take, which the
+  simulator only guesses (two cycles each).
+- Why, told controller 2.55's own messages, the strips light only their first 29, 17, 29 and 65 LEDs in the start colour
+  while "KS 16" is shown. Told the made-up messages of `tools/boot_display.py`, which have no light-settings message, all 80
+  light. The difference is in the messages, not in the wire: the same display told the same messages without the wire shows the same.
+- Whether the chip is started together with the controller's, and whether pin PB1 really switches the supply of the screen and the strips.
 
 ## Source
 Our own reading and runs. Chip documents, numbered here; the same in [sources.md](../sources.md#chip-documents) as [57], [58], [59], [31]:

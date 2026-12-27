@@ -119,7 +119,8 @@ a part takes a range of addresses on the bus, sets events on the clock, and asks
 |---|---|
 | `system.js` | The interrupt controller and the tick timer. It decides which interrupt comes next by ARM's rules: asked for, switched on, not masked, and more urgent than every handler now running |
 | `bus.js` | Passes each address to the part that owns it. Also the Cortex-M3's bit-band addresses, and plain registers for parts not yet modelled |
-| `machine.js` | Runs the processor up to the next clock event, or until something changes which interrupt is due |
+| `machine.js` | Runs the processor up to the next clock event, or until something changes which interrupt is due. A machine has its own speed: cycles for each instruction, and cycles a second (72 MHz unless told). Made with `sleeps`, it stops at "wait for interrupt" until an interrupt is asked for, and skips the time to the next clock event in one go; the controller's and the display's programs have no such instruction (counted), so this is for the battery's |
+| `rig.js` | Several machines side by side, each with its own clock, and the wires between them: see [The display on its own chip](#the-display-on-its-own-chip) |
 | `controller.js` | KingSong's program on the machine. Asked for `plain`, it models no part of the chip and uses the same six made-up answers as the probe |
 
 **What it does that the probe does not:** all interrupts, with priorities. A more urgent interrupt breaks into a handler; a less
@@ -273,7 +274,7 @@ Not every sentence of those chapters was compared, and the chip is only likely t
   working as a pair, copying from memory to memory, the pins' lock.
 
 **Parts for the display's chip.** Three things the controller's program does not use were added for
-[the display's program](real-parts-plan.md), which is not run on the JavaScript machine yet: SPI as a slave, a timer's compare match
+[the display's program](#the-display-on-its-own-chip): SPI as a slave, a timer's compare match
 asking for a transfer, and the timer's burst address. Each has tests with hand-worked values from the manual [31], and
 `test/display-parts.test.js` joins them with the settings the display program writes: 21 bytes each way on the link, and
 three strips' colours from memory to compare values and back through the strip decoder. `leds.js` is what hangs on the display's
@@ -364,6 +365,55 @@ The two devices were broken on purpose in 22 places. Their own tests caught 19; 
 - The display finds a message only at the start of a transfer; the real one finds it at any bit. It does not answer the update,
   test and "find my" messages. Music mode is a switch.
 - The faults were tried at a standstill, not at speed, where the reference says tilt-back waits.
+
+## The display on its own chip
+KingSong's display program can run too, on a second simulated chip next to the controller's, joined by their wire. Our small
+`Display` model stays the default. Stages S0 to D5 of [the plan](real-parts-plan.md). Nothing was tried on a display.
+
+| File | What it is |
+|---|---|
+| `displaychip.js` | `display(image)`: the display program on a machine of 64 MHz, with the chip's parts at an STM32F103's addresses: clock control, flash, two ports, timers 1, 2, 3 and 6, a converter, a transfer controller, SPI 2 as a slave. On its pins: the screen's four LED driver chips and the four strips (`leds.js`), the supply pin, the microphone as a level. `connect()` joins it to a board's SPI bus 3; `attach()` does that and gives a page the picture |
+| `rig.js` | `Rig`: runs its machines in turn, in beats of 0.1 ms that always fall at the same moments, so a run does not depend on how it is cut into slices. Time is counted in a unit that every machine's cycle divides: 1/576,000,000 s for 72 and 64 MHz. `SpiWire`: when the master's byte ends, or its select pin changes, the slave is first brought up to that very time, then the byte passes: exact to the instruction. `SerialWire`: a byte one end has sent is handed to the other at the next beat, so up to 0.1 ms late; bytes sent at another speed than the receiver's are dropped and counted |
+
+**What is made up or left out**
+- Both chips start at the same moment. Whether the wheel does that is not known.
+- An instruction takes two cycles on the display's chip too.
+- With the supply pin off, the page shows the screen and the strips dark. That the pin switches their supply is likely, not known.
+- The microphone is a steady level, so music mode never sees sound. The voice chip's pins and the Find My pins go nowhere.
+- Bits on the wire are not modelled. If the two ends were set to different clock edges the bytes would still pass; the wire counts that, and it is 0.
+- Three blocks of the display's chip are plain registers that only keep what is written: backup registers, power control, pin remap. No register has a made-up answer.
+- The serial wire is not used by anything yet. It is for the battery's program.
+
+**How it is checked**
+- `test/machine.test.js`: a machine with three cycles an instruction; a sleeping machine starts every interrupt at the same cycle as one that spins, and gives the same run cut into pieces; a masked interrupt ends the sleep without its handler; a request below the priority floor does not end it; a reset wakes the machine; it sleeps in translated code too. The counts are worked out by hand.
+- `test/rig.test.js`, with programs written in the test (`test/thumb.js`, a few instructions): an SPI master and slave swap counted bytes, the first byte at a cycle worked out by hand; the same run for slices of one time unit, odd sizes and 20 ms; the same bytes at the same cycles as the simplest scheduler, one instruction at a time; a select pin; two machines passing a count over a serial line; wrong speeds; a stopped machine.
+- `test/lockstep.test.js`: the core repeats the first 50 million instructions of display 1.13 as Unicorn ran them, with 20,203 interrupts and 69 messages put into memory (`python -m sim.trace display 1.13 …`). 49,557 states agree.
+- `test/displaychip.test.js`, all 11 display files, 5 s each with a silent wire: the chip is set up as [the probe found](display/reference.md#chip-wiring), register by register; the supply comes on between 0.10 and 0.15 s; in 2.5 s the tick comes 250 times, timer 6 5,000 times, timer 2 24,992 times, and each strip timer finishes 848 rounds, each to within one; nothing is refused.
+- The same file: 1.13 told the made-up story of `tools/boot_display.py` for 16 s. At the six recorded moments the LED drivers show the recorded picture, in the very same 10 ms pass; the strips show the recorded colours within 0.1 s; the supply goes on and off and the first dot lights within 0.02 s of the recording. The pins' picture equals the program's own copy in over 99 of 100 passes (the others end in the middle of a redraw). A message with a wrong sum changes nothing.
+- `test/realdisplay.test.js`: controller 2.55 and display 1.13 from power-on, nothing scripted. The controller stands ready with no warning, as with our model. The display shows the recorded "KS" and "KS 16" pictures, then a battery picture that stands still. Its replies are byte for byte our model's, [one transfer later](display/reference.md#messages-data-byte-0-is-the-type), and reach the controller's memory at `20007769`. The same display told the same messages without the wire ends on the same picture and strips. Then all 20 controllers with 1.13, and all 11 displays with 2.55. A board with a display attached gives the same run for slices of 20 ms, 3.7 ms and one piece: registers, memory and clocks of both chips.
+- Broken on purpose, one place at a time, until every break was caught: the counts are in [the plan](real-parts-plan.md#where-the-work-stands).
+
+**What it showed** is in [display/reference.md](display/reference.md#messages-data-byte-0-is-the-type): when the reply goes out, what 1.04 and 1.05 answer, and when the screen lights.
+
+**The page.** In the Firmware panel, Display can be set to "KingSong's program" with a file from `firmware/display/`, if this
+copy holds them; it applies from the next new ride. The worker then builds a rig. The Display panel draws the dots the LED
+drivers were sent and the four strips LED by LED; the wheel's two strips in the 3D view show the average colour of all four,
+because where each strip sits is not known. The words under the picture still come from the controller's message. `sim/web/real.js`, `sim/web/test/real.test.js`.
+
+**Speed, measured** on the same laptop as below, load average 3 to 5, with `node sim/bench.mjs 255 20 wall 113` and
+`bench.html?version=255&seconds=20&display=113`:
+
+| Where | Controller alone | With display 1.13 on a second chip |
+|---|---|---|
+| Node 26.15 | 5.5 to 6.8 s for the 20 s: 2.9 to 3.6 x real time | 17.5 to 18.0 s: 1.1 x real time |
+| Chrome 159 without a window, in a worker | 5.2 s: 3.8 x real time | 19.4 s: 1.03 x real time (before the bus was made quicker) |
+| The page itself in Chrome 159 without a window, 3D view drawn in software | not measured | 0.87 x real time: the page showed its slow-motion notice |
+
+The display's chip costs more than the controller's although it runs fewer instructions (32 against 36 million a second):
+its two strip timers turn round 719,000 times a second each, and each turn is a clock event and one or three transfers.
+About a quarter of the time goes into the program's instructions. The controller's ride alone is as fast as before, and ends
+in the same place to the last digit. With the real display the ride ends a little elsewhere (3.896520 against 3.909044 km/h):
+the display's replies come at other moments than the model's.
 
 ## Motor and battery
 Step 5 of the plan.
@@ -708,10 +758,12 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 - What the program does after a long silence from the battery packs or the display, and what it does with the packs' measurements:
   only the fault flags were tried.
 - How a real pack numbers itself in its answers. The controller asks for pack 1 on both lines and takes only answers numbered 1.
-- When the real display puts its answer on the bus. Ours sends it in the next transfer.
+- Why the real display program puts its reply on the bus in the second transfer after a message. Our `Display` model still
+  sends it in the next one; the controller takes both.
+- How fast a ride with the real display runs in a browser window. Headless Chrome managed real time, only just.
 
 ## Source
-Our own code and runs. The chip parts follow ST's manual RM0008: [31] in [sources.md](sources.md#chip-documents). The LED decoders follow the TM1629A and WS2812B datasheets: [58] and [59] there. The motion sensor follows its datasheet [39]. The idea of running whole firmware against a simulated wheel, a log for registers that are not modelled, and the
+Our own code and runs. The chip parts follow ST's manual RM0008: [31] in [sources.md](sources.md#chip-documents). The LED decoders follow the TM1629A and WS2812B datasheets: [58] and [59] there. Sleeping at "wait for interrupt" follows ARM's ARMv7-M manual, from memory of it. The motion sensor follows its datasheet [39]. The idea of running whole firmware against a simulated wheel, a log for registers that are not modelled, and the
 choice of 2 cycles an instruction follow EUC Studio: [30] in [sources.md](sources.md#related-projects). Its documents were read; no code was copied.
 The second opinion on the interrupt rules is rp2040js: [33] in [sources.md](sources.md#tools). It was run, and what it did is saved; no code was copied.
 The other emulators are [34] to [38] in [sources.md](sources.md#related-projects).
