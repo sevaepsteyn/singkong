@@ -76,7 +76,6 @@
   <label class="row">Preload, of spring <output id="preload-value"></output><input type="range" id="preload" min="0" max="15" step="0.5" value="0"></label>
   <label class="row">Compression damping <output id="compression-value"></output><input type="range" id="compression" min="0" max="4000" step="100" value="1100"></label>
   <label class="row">Rebound damping <output id="rebound-value"></output><input type="range" id="rebound" min="0" max="6000" step="100" value="2200"></label>
-  <label class="row">Road <select id="road" class="pill small"><option value="smooth">Smooth</option><option value="bumps">A bump every 20 m</option><option value="rough">Rough</option></select></label>
   <dl id="spring-list"></dl>
   <div class="travel" id="travel" role="img" aria-label="How far the suspension is pushed in"><span id="travel-used"></span><i id="travel-rest"></i></div>
   <div class="travel-ends quiet"><span>fully out</span><span>on the stop</span></div>
@@ -89,6 +88,7 @@
 <section class="panel" id="world" style="right:300px; top:520px; width:300px" hidden>
   <h2>Scene <button class="close" aria-label="Close">×</button></h2>
   <label class="row">Time of day <output id="hour-value"></output><input type="range" id="hour" min="0" max="24" step="0.25" value="17.5"></label>
+  <label class="row">Road <select id="road" class="pill small"><option value="smooth">Smooth</option><option value="bumps">A bump every 20 m</option><option value="rough">Rough</option></select></label>
   <p class="quiet">The headlight is the controller's own doing in a live ride: a short press of the power button steps
   through its modes. The light sensor it reads follows the time of day, with made-up levels.</p>
 </section>

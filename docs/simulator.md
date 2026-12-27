@@ -554,7 +554,14 @@ the ride do not feel it, and the road's bumps do not slow the wheel.
   pushing the wheel through its travel puts the same energy into the spring whatever the leverage curve, the period of
   the bounce on the linkage (0.314 s), and a spring changed while riding. `web/test/worker.test.js` sends the page's
   settings to a running ride and checks where it comes to rest. The linkage code was broken on purpose in six places;
-  each was caught.
+  each was caught, and so was a worker that drops the spring's settings.
+- **Looked at in Chrome** on 2026-12-26, before the Road choice moved to the Scene panel: the panel's sliders and
+  readouts (550 lb/in with 4 mm of preload showed 32.4 N/mm and 27 mm of sag, as worked by hand), and a ride over the
+  bumps at 20 to 47 km/h, where the wheel went 15 to 35 mm in and the bar and the picture followed. With the stiffest
+  spring and most preload it stood fully out, and the drawing held together at 88 mm. At 47 km/h it hit the stop once.
+- **The ride is not slowed.** `node sim/bench.mjs 255 20 cpu` ends as before, `3.909044 km/h, 35.984297 m, pitch -0.013232633`,
+  in 12.2 ms of processor time for 20 ms of ride (15.1 ms before the change, on a busier computer). The benchmark's own
+  suspension is `SPRUNG`, so this shows only that the changed `step` costs nothing that can be seen.
 
 ## Recordings and the 3D view
 Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
@@ -611,8 +618,8 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
 - **Suspension:** the **Suspension** panel has the spring in pounds an inch, its preload in millimetres of spring, and
   the damping going in and coming out; it shows the spring as the wheel feels it, the sag in mm and percent, how far the
   wheel and the shock are pushed in, and how often it hit the stop. A bar shows where it is between fully out and the
-  stop, with a mark where it rests (`gauge.js`). It starts on KingSong's figures: see [Suspension](#suspension). It moves
-  the picture only. In the picture the shell, the pedals and the rider ride up and down on it, and the spring at the back
+  stop, with a mark where it rests (`gauge.js`). It starts on KingSong's figures: see [Suspension](#suspension). The road, smooth, bumpy
+  or rough, is chosen in the Scene panel. It moves the picture only. In the picture the shell, the pedals and the rider ride up and down on it, and the spring at the back
   gets longer and shorter by the wheel's whole movement: the drawing has no linkage yet, so the drawn spring moves more
   than the model's shock does.
 - **Time of day:** a slider for the sky and the light (`sky.js`): sunrise at 6, noon overhead, sunset at 18.
