@@ -6,26 +6,31 @@
 //   mass      = shell + rider
 //   height    = (shell x its centre's height + rider x the rider's centre's height) / mass          (above the axle)
 //   inertia   = each one's own inertia, plus each one's mass x (its distance from the shared centre)^2
-//   drag      = the drag of the 80 kg rider of wheel.js, x sqrt(weight x height / (80 kg x 1.75 m))
+//   drag      = the drag of an 80 kg rider of 1.75 m, x sqrt(weight x height / (80 kg x 1.75 m))
 //
 // The rider's own figures are simple and made up: the centre of the weight 0.56 of the height above the soles, the weight
 // spread as if a quarter of the height from that centre (inertia = mass x (height / 4)^2), and a front that grows with
-// height and girth. The wheel's are made up too, and are the ones wheel.js already uses: 30 kg, of which 8 kg turn.
-// Only the two riders' weights and heights come from somewhere: see RIDERS. One figure is drawn for every rider, so a
-// woman's and a man's differ in size only.
+// height and girth. Only the two riders' weights and heights, the wheel's radius and its weight come from somewhere: see
+// RIDERS and BODY. One figure is drawn for every rider, so a woman's and a man's differ in size only.
 //
-// RIDDEN (wheel.js) and SPRUNG (suspension.js) are not made here and do not change: every test ride on the 20 controller
-// versions uses them. These riders are for the page.
+// RIDDEN (wheel.js) and SPRUNG (suspension.js) are not made here: the test rides on the 20 controller versions keep
+// their own rider of 80 kg on a 30 kg wheel. Putting the first rider here in their place was tried and held back: see
+// "Wheel and rider" in docs/simulator.md. These riders are for the page. This file takes nothing from wheel.js.
 
-import { RIDDEN } from './wheel.js'
+import { S16 } from './motor.js'
 
-// The wheel's side of it. shell [kg]: what tilts and rides on the suspension without a rider; shellHeight [m]: its centre
-// above the axle; shellInertia [kg m^2] about that centre; pedal [m]: the pedals' top above the axle. All made up
-export const BODY = { ...RIDDEN, shell: 22, shellHeight: 0.1, shellInertia: 0.6, pedal: -0.05 }
+// The wheel's side of it. Only the radius is from KingSong's program (motor.js). The weight, 33 kg, is a review's figure
+// for the S16 (73 lb), used here for the S16 Pro; KingSong's page gives none. How it is split is made up: wheelMass [kg]
+// is what turns (motor, rim, tyre) and wheelInertia [kg m^2] its inertia; shell [kg] is the rest, which tilts and rides
+// on the suspension without a rider; shellHeight [m]: its centre above the axle; shellInertia [kg m^2] about that centre;
+// pedal [m]: the pedals' top above the axle; drag: a standing rider's of 80 kg and 1.75 m; rolling: a soft tyre's
+// resistance; ground: the pedal touches the road at about 45 degrees. All of those are made up
+export const BODY = { radius: S16.radius, wheelMass: 8, wheelInertia: 0.2, drag: 0.4, rolling: 0.01, ground: Math.PI / 4,
+                      shell: 25, shellHeight: 0.1, shellInertia: 0.6, pedal: -0.05 }
 
 const CENTRE = 0.56                                  // the centre of a standing rider's weight, as a part of the height above the soles
 const SPREAD = 0.25                                  // the rider's weight sits as if this part of the height from that centre
-const REFERENCE = { mass: 80, height: 1.75 }         // the rider whose drag is RIDDEN's
+const REFERENCE = { mass: 80, height: 1.75 }         // the rider whose drag is BODY's
 
 // The riders the page offers, the first by default: mass [kg], height [m].
 // The first: 6 ft 1 in = 73 in x 0.0254 = 1.854 m; 195 lb x 0.4536 = 88.5 kg.

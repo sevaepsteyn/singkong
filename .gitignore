@@ -29,3 +29,6 @@ ghidra.log
 
 # The Bluetooth helper, built on each computer: sim/bluetooth/run.sh
 /sim/bluetooth/build/
+# The audit log of what phones wrote, and the kept flash of the simulated wheel (KingSong's program is in it)
+/sim/bluetooth/log/
+/sim/bluetooth/state/

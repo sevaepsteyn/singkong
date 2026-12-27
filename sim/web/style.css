@@ -66,6 +66,14 @@ select.pill option { color: #15132f; }
 #speed-list, #spring-list { margin-top: 10px; }
 .row.sub { margin: -4px 0 8px; padding-left: 14px; font-size: 12px; }
 #rider-list { margin-top: 6px; }
+#remote-list details { border-top: 1px solid var(--line); padding: 6px 0; }
+#remote-list summary { cursor: pointer; padding: 2px 0; }
+#remote-list .word { margin: -4px 0 8px; font-size: 12px; }
+#remote-list .word:empty { display: none; }
+#remote-list .refused { color: var(--accent); }
+#remote-list :disabled { opacity: 0.45; cursor: default; }
+.colours { display: flex; gap: 6px; }
+.colours input { width: 34px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; cursor: pointer; }
 #wheel-view { width: 100%; height: 300px; display: block; border-radius: 14px; cursor: grab; touch-action: none; }
 .travel { position: relative; height: 12px; margin: 12px 0 2px; border-radius: 8px; background: #0b0b12; border: 1px solid #ffffff20; overflow: hidden; }
 .travel span { position: absolute; left: 0; top: 0; bottom: 0; background: #8ad7ff; }
@@ -87,7 +95,7 @@ body.popped #dots { width: min(60vw, calc(100vh - 220px)); height: auto; aspect-
 
 /* The Architecture panel: boxes and lines. A part's kind is told by its colour and by its outline: KingSong's own is
    filled and thick, our models are thin, inputs are rounded like pills, and what is missing is dashed */
-#built { --kingsong: #ff7a3d; --model: #8ad7ff; --input: #c9a8ff; --absent: #fff9f08c; --lit: #fff0b8; max-height: calc(100vh - 100px); }
+#built { --kingsong: #ff7a3d; --model: #8ad7ff; --input: #c9a8ff; --absent: #fff9f08c; --outside: #8ff0a4; --lit: #fff0b8; max-height: calc(100vh - 100px); }
 #arch { display: block; width: 100%; height: auto; max-height: calc(100vh - 300px); user-select: none; }
 #arch text { font-size: 11.5px; fill: var(--ink); pointer-events: none; }
 #arch text.second { fill: var(--quiet); }
@@ -99,6 +107,7 @@ body.popped #dots { width: min(60vw, calc(100vh - 220px)); height: auto; aspect-
 #arch .part.model .box { stroke: var(--model); } #arch .part.model .glow { fill: #8ad7ff59; }
 #arch .part.input .box { stroke: var(--input); } #arch .part.input .glow { fill: #c9a8ff59; }
 #arch .part.absent .box { stroke: var(--absent); stroke-dasharray: 5 4; fill: none; } #arch .part.absent .glow { fill: #fff9f033; }
+#arch .part.outside .box { stroke: var(--outside); stroke-width: 2; stroke-dasharray: 10 3; } #arch .part.outside .glow { fill: #8ff0a459; }
 #arch .part.frame { cursor: default; } #arch .part.frame .box { fill: #8ad7ff0f; stroke: #8ad7ff73; }
 #arch .wire { fill: none; stroke: #ffffff4d; stroke-width: 1.5; }
 #arch .link .glow { fill: none; stroke: var(--lit); stroke-width: 3.5; stroke-linecap: round; }
@@ -111,7 +120,21 @@ body.popped #dots { width: min(60vw, calc(100vh - 220px)); height: auto; aspect-
 .key.kingsong::before { border: 3px solid var(--kingsong); background: #ff7a3d47; }
 .key.input::before { border-color: var(--input); border-radius: 8px; }
 .key.absent::before { border: 1.3px dashed var(--absent); }
+.key.outside::before { border: 2px dashed var(--outside); border-radius: 8px; }
 .key.lit::before { height: 0; border: 0; border-top: 3.5px solid var(--lit); border-radius: 0; vertical-align: 3px; }
+#changes-body { max-height: calc(100vh - 230px); overflow: auto; font-size: 13px; line-height: 1.45; }
+body.popped #changes-body { max-height: calc(100vh - 110px); }
+#changes h3.theirs, #changes h3.ours { margin: 14px 0 4px; padding: 4px 8px; border-left: 4px solid var(--accent); font-size: 14px; }
+#changes h3.ours { border-left-color: #6aa9ff; }
+#changes-theirs .note-of { margin: 6px 0; padding: 6px 8px; border-left: 4px solid var(--accent); white-space: pre-wrap; }
+#changes-theirs .note-of.chosen { background: rgba(255, 255, 255, .08); }
+#changes-theirs .note-of b { display: block; white-space: normal; }
+#changes-ours { border-left: 4px solid #6aa9ff; padding-left: 8px; }
+#changes-ours h3, #changes-ours h4, #changes-ours h5 { margin: 12px 0 4px; }
+#changes-ours table { border-collapse: collapse; margin: 6px 0; }
+#changes-ours th, #changes-ours td { border: 1px solid rgba(255, 255, 255, .18); padding: 3px 6px; text-align: left; vertical-align: top; }
+#changes-ours a { color: inherit; }
+#changes-ours .chosen { outline: 2px solid var(--accent); }
 #arch .mark { font-size: 15px; fill: var(--ink); }
 #built:has(#arch-choices:not([hidden])) #arch { max-height: calc(100vh - 400px); }
 body.popped #built:has(#arch-choices:not([hidden])) #arch { max-height: calc(100vh - 335px); }
@@ -128,4 +151,11 @@ body.popped #built:has(#arch-choices:not([hidden])) #arch { max-height: calc(100
 #arch-words p { margin: 3px 0; color: var(--quiet); }
 #arch-words .facts { color: var(--ink); font-variant-numeric: tabular-nums; }
 #arch-words .kind { margin-left: 10px; font-size: 12px; color: var(--model); }
-#arch-words .kind.kingsong { color: var(--kingsong); } #arch-words .kind.input { color: var(--input); } #arch-words .kind.absent { color: var(--absent); }
+#arch-words .kind.kingsong { color: var(--kingsong); } #arch-words .kind.input { color: var(--input); } #arch-words .kind.absent { color: var(--absent); } #arch-words .kind.outside { color: var(--outside); }
+
+/* The phone link, in the Controls panel: a switch, the key that run.sh page printed, and how the link stands */
+#radio { margin-top: 10px; padding-top: 8px; border-top: 1px solid #ffffff26; font-size: 13px; }
+#radio label { display: flex; gap: 8px; align-items: center; color: var(--ink); }
+#radio input[type=text] { flex: 1; min-width: 0; font: 12px ui-monospace, monospace; padding: 3px 8px; border-radius: 10px; border: 1px solid #ffffff40; background: #15132f8c; color: var(--ink); }
+#radio p { margin: 6px 0 0; color: var(--quiet); }
+#radio p.live { color: var(--ink); }

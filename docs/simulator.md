@@ -335,7 +335,7 @@ Step 4 of the plan: what sits outside the chip. Done so far:
   to end. The battery packs and the display are [separate devices](#battery-packs-and-display) that a test connects when it
   wants them. The program rides without all three: two seconds after a press its warning word is 0 in every version. What it
   does after a longer silence from the packs was not run.
-- The serial number is made up: `KSSE6100000000001`. The phone is only a way to put bytes on the Bluetooth line.
+- The serial number is made up: `KSSE6100000000001` in the engine's tests, and `KSSE61SIMULATED00` in the page and wherever a real phone can connect, so that it cannot be a real wheel's. The phone is only a way to put bytes on the Bluetooth line.
 
 **Reaching "ready"** (`test/ready.test.js`, all 20 versions). A new chip calibrates its sensor at the first power-on and
 switches itself off. With a serial number and that calibration in flash, a press of the button brings every version to
@@ -520,7 +520,7 @@ pace. When the rider stops balancing, everything falls over as one piece about t
 **The motion sensor** shows what a sensor at the axle would: the tilt, the push of speeding up, the turning rates, and in
 a banked turn no pull to the side.
 
-**Made up:** the test rides' rider (80 kg on a wheel of about 30 kg, the weight 0.75 m above the axle), the drag, the rolling
+**Made up:** the test rides' rider (80 kg on a wheel of about 30 kg, the weight 0.75 m above the axle, 12 kg m²), the drag, the rolling
 resistance, how fast the rider changes lean, and the speed below which leaning stops turning the wheel. The rider does
 not react to anything: no bent knees, no stepping off, no correcting when the pedals move. Turning does not change the
 forwards-and-backwards equations. The tyre never slips and the road is flat.
@@ -531,39 +531,67 @@ shell and gives the values `Wheel` takes, and the mass the suspension carries:
 - the mass that tilts = shell + rider;
 - its centre above the axle = (shell × its centre's height + rider × the rider's centre's height) / the mass;
 - its inertia = each one's own, plus each one's mass × (its distance from the shared centre)²;
-- the drag = the test rider's 0.4 × √(weight × height / (80 kg × 1.75 m)).
+- the drag = 0.4, taken for a rider of 80 kg and 1.75 m, × √(weight × height / (80 kg × 1.75 m)).
 
 **All of the scaling is made up and simple.** The rider's centre is taken to be 0.56 of the height above the soles. The
-rider's own inertia is mass × (height / 4)². The shell is 22 kg with its centre 0.1 m above the axle and 0.6 kg m² of its
-own; 8 kg more turn, as in the test rides. The pedals' top is 0.05 m below the axle with the rider at rest: judged from
-KingSong's picture of the wheel from the front [54], not measured. KingSong does not give the S16 Pro's weight on the
-page we read; a review gives 73 lb (33 kg) for the S16 [56]. Our 30 kg is kept so that only the rider differs from the
-test rides.
+rider's own inertia is mass × (height / 4)². The pedals' top is 0.05 m below the axle with the rider at rest: judged from
+KingSong's picture of the wheel from the front [54], not measured. A dealer gives a pedal height of 230 mm [91]; ours are 50 mm
+below the axle, 179 mm above the road. Whether the 230 mm is with a rider on is not said.
 
-| Rider | Weight | Height | Mass that tilts | Centre above the axle | Inertia about it | Drag |
-|---|---|---|---|---|---|---|
-| The test rides' rider (`RIDDEN`): not changed | 80 kg | not given | 102 kg | 0.750 m | 12 kg m² | 0.400 |
-| Man, 6 ft 1 in, 195 lb: the page's default | 88.5 kg | 1.854 m | 110.5 kg | 0.811 m | 33.5 kg m² | 0.433 |
-| Average woman, 20–29 | 74.9 kg | 1.626 m | 96.9 kg | 0.688 m | 22.8 kg m² | 0.373 |
+**The wheel weighs 33 kg** under the page's riders (the owner's figure, 2026-12-26). It is a review's weight for the
+S16, 73 lb [56], used here for the S16 Pro. KingSong's page gave 31.8 kg for the S16 Pro when read again on 2026-12-26 [54]; the owner's 33 kg is kept. **How the 33 kg are split
+is made up:** 8 kg turn (motor, rim, tyre) and 25 kg are the shell, with its centre 0.1 m above the axle and 0.6 kg m² of
+its own.
+
+| Rider | Weight | Height | Mass that tilts | Centre above the axle | Inertia about it | Drag | Sag |
+|---|---|---|---|---|---|---|---|
+| Man, 6 ft 1 in, 195 lb: the page's default | 88.5 kg | 1.854 m | 113.5 kg | 0.793 m | 35.0 kg m² | 0.433 | 25.2 mm |
+| Average woman, 20–29 | 74.9 kg | 1.626 m | 99.9 kg | 0.670 m | 23.8 kg m² | 0.373 | 22.2 mm |
+| The test rides' rider (`RIDDEN`, `SPRUNG`): 80 kg on a 30 kg wheel, set by hand | 80 kg | not given | 102 kg | 0.750 m | 12 kg m² | 0.400 | 22.7 mm |
 
 - **The default rider** is 73 in × 2.54 = 185.4 cm and 195 lb × 0.4536 = 88.5 kg: the owner's figures.
 - **The average woman** is the mean weight and height of women aged 20 to 29 in the United States, measured from 2015 to
-  2018: 74.9 kg and 162.6 cm, tables 3 and 9 of [55]. **Which country's average is meant was our choice;** the owner said
-  "average 20-29 female" and no country. One figure is drawn for both riders, so hers is the same shape, smaller.
-- **How the default differs from the test rides.** The page's ride is no longer the tests' ride. The default rider is
-  8.5 kg heavier than `RIDDEN`'s, the weight's centre is 6 cm higher, and the inertia is 2.8 times `RIDDEN`'s 12 kg m².
-  Most of that last is not the rider: an 80 kg rider of 1.75 m gives 102 kg and 0.751 m, as `RIDDEN`, but 27.8 kg m²,
-  because `RIDDEN`'s 12 was a single made-up figure and here the shell and the rider are far apart. Which is nearer a real
-  rider is not known.
-- **What 2.55 does with them** (`test/rider.test.js`, the test rides' own run): let go, both stand upright. Leaning 2°
-  forward for 3 s, the man reaches 3.6 km/h and the woman 3.2 km/h; leaning 3° back for 3 s brings both to a stop; the
-  wheel never tilts more than 1.2°. The same run with `RIDDEN` is what `test/ride.test.js` checks on all 20 versions.
-- **The test rides are not changed.** `RIDDEN` and `SPRUNG` are as they were, and every ride on the 20 versions uses them.
+  2018: 74.9 kg and 162.6 cm, tables 3 and 9 of [55]. The owner said "average 20-29 female" and no country; the United
+  States was our choice, and **the owner has since said to keep it** (2026-12-26). One figure is drawn for both riders,
+  so hers is the same shape, smaller.
+- **What 2.55 does with them at low speed** (`test/rider.test.js`): let go, both stand upright. Leaning 2° forward for
+  3 s, the man reaches 3.5 km/h and the woman 3.2 km/h; leaning 3° back for 3 s brings both to a stop; the wheel never
+  tilts more than 1.2°.
+
+**The test rides still have their own rider, and why.** The owner asked for the test rides to carry the default rider.
+It was tried on 2026-12-26 (`RIDDEN` and `SPRUNG` worked out by `ridden()` from the man above) and **held back, because
+the rides changed in kind, not only in their numbers.** Run in the simulator, all 20 versions, the rides of
+`test/findings.test.js` and `test/limits.test.js`:
+
+- **No version dropped the rider, and none raised a fault.** Standing, riding off and slowing down were as before.
+- **2.54 and 2.55 rode smoothly, as before.** Their figures moved by up to 2 km/h: the top speed on a 6° lean rose by
+  1 to 2 km/h, and the first beep with the voice off came at 19.1 km/h, where it had been 18.1.
+- **2.37 to 2.53 swung their pedals at speed.** Four versions were followed half second by half second on the ride with
+  a 6° lean. In 2.40 the pedals swung over 2° to 5° within each half second from 18 km/h on; with the test rides' rider
+  they were steady to 22 km/h and then swung over about 1.5°. In 2.50 and 2.53 they swung over about 3° from 23 km/h.
+  In 2.55 they did not swing. The other versions were not followed; by their end results they group as 2.37 to 2.41, 2.42 to 2.53, and 2.54 with 2.55.
+- **What that did to the findings' rides:** "the pedals begin to come back" was at 18 to 25 km/h (it was 23 to 25, and
+  the finding is 24); 2.37 to 2.41 reached 40 km/h on a 6° lean before the tilt-back won (it was 35) and ended the ride
+  at 33 km/h (28); with a 30 km/h setting and the voice on, 15 of the 20 versions beeped, first at 28 to 33 km/h, where none
+  had beeped; the first beep of 2.37 to 2.41 with the voice off came at 18.2 km/h (it was 19.2).
+- **Which value does it:** the inertia alone, as far as 2.40 shows. With the test rides' 102 kg and 0.75 m and only the inertia raised from 12
+  to 35 kg m², 2.40 swung the same way; with the default rider's weight, height and drag and the inertia left at 12, it
+  did not. The woman's 23.8 kg m² made 2.40 swing as well.
+- **What it means is not known.** The rider here is one stiff piece with the shell, so the pedals have to turn all of
+  the rider with them. A real rider's ankles give, and the pedals turn far less than that. So a stiff rider of 35 kg m²
+  may be further from a real one than the old made-up 12, and the swinging may be the model's and not the wheel's.
+  Nothing here says a real wheel does this. The findings in
+  [docs/controller/reference.md](controller/reference.md#what-simulated-rides-showed) were made with the test rides'
+  rider and stand as written.
+- **So the page's ride is not the tests' ride.** The page's riders have 2.9 and 2.0 times the test rider's inertia, and
+  on the versions up to 2.53 the page's rides swing at speed as described. The suspension in the page carries the chosen
+  rider; in the tests it carries 102 kg.
 
 **How it is checked**
-- `test/rider.test.js`: the figures in the table against sums worked by hand; that `RIDDEN` and `SPRUNG` are unchanged; and
-  2.55 carrying each of the two riders: upright when let go, forward on a 2° lean, slower on a 3° lean back, never tilted
-  more than 6°. **Only 2.55 was tried with these riders,** not the other 19 versions.
+- `test/rider.test.js`: the figures in the table against sums worked by hand; the wheel's 33 kg; that `RIDDEN` and
+  `SPRUNG` are unchanged; and 2.55 carrying each of the two riders: upright when let go, forward on a 2° lean, slower on
+  a 3° lean back, never tilted more than 6°. **No test rides the other 19 versions with these riders.** The trial above
+  was run once by hand and is not a test.
 - `test/wheel.test.js` and `test/sideways.test.js`, against results worked out by hand: a small tilt grows as
   cosh(t × √(m g l M / (M J − (m l)²))); energy is kept while falling; at the right angle for a torque the wheel holds the
   angle and gains speed at torque / (radius × M); drag and rolling resistance; a full circle of radius speed² / (g tan(lean))
@@ -578,6 +606,48 @@ test rides.
 
 What these runs showed about the programs is in [controller/reference.md](controller/reference.md#what-simulated-rides-showed).
 
+## Suspension
+`engine/suspension.js` is one weight (the shell, the pedals and the rider) on a spring and a damper, above a wheel that
+follows the road exactly, with hard stops. `engine/linkage.js` puts the shock behind a linkage, with the figures KingSong
+publishes. The plan for more, and what the sources say, is in [suspension-plan.md](suspension-plan.md).
+**Nothing here was measured on a wheel, and it moves the picture only:** the controller's program, the motion sensor and
+the ride do not feel it, and the road's bumps do not slow the wheel.
+
+| | Value | From |
+|---|---|---|
+| Travel at the wheel | 88 mm | KingSong [54], [90] |
+| Travel of the shock | 51 mm | KingSong's page for the S16, not the Pro [90]: likely the same |
+| Spring | 750 lb, taken as 750 lbf/in = 131.3 N/mm | KingSong [54], [90]; the unit is ours: likely, not known |
+| Leverage: the shock's movement for each mm at the wheel | 51 / 88 = 0.580, the same all the way | Worked out; that it is even is **made up** |
+| Spring as the wheel feels it | 131.3 × 0.580² = 44.1 N/mm | Worked out |
+| Preload | 0 mm of spring | **Made up**; whether the shock has a collar is not known |
+| Damping at the wheel | 1100 N·s/m going in, 2200 coming out | **Made up**: a quarter and a half of the 4416 N·s/m at which the default rider would just not bounce |
+| What rides on the spring | The rider and a 22 kg shell | The shell is **made up** |
+
+- **How the linkage works** (`Linkage`). With the wheel pushed in by `used`, the shock is pushed in by `shock(used)`, and
+  `ratio(used)` is how fast the one moves with the other. The spring's push at the wheel is its force × the ratio, because
+  the work at the wheel is the work at the shock. KingSong gives only the two ends, so the ratio is taken to change in a
+  straight line about its average, by a `progression` that is 0 by default: above 0 the suspension gets stiffer as it
+  goes in. The page has no slider for it.
+- **Sag.** The default rider (113.5 kg with the 25 kg shell) sinks 1113 N / 44.1 N/mm = 25.2 mm, 29 % of the travel; the
+  second rider (99.9 kg) 22.2 mm, 25 %. With the other reading of "750 lb", as the force with the shock pushed right in,
+  the default rider would sink 51 mm.
+- **The test rides are not changed.** They and the benchmark keep `SPRUNG` (80 mm, 25 N/mm, 400 N of preload: all made
+  up), and the suspension does not act on the ride in either.
+- **Checked:** `test/suspension.test.js` (the sag, the period of the bounce, the stops) and `test/linkage.test.js` against
+  results worked by hand: the pound an inch, the stiffness at the wheel, the preload, the sag of both riders, that
+  pushing the wheel through its travel puts the same energy into the spring whatever the leverage curve, the period of
+  the bounce on the linkage (0.314 s), and a spring changed while riding. `web/test/worker.test.js` sends the page's
+  settings to a running ride and checks where it comes to rest. The linkage code was broken on purpose in six places;
+  each was caught, and so was a worker that drops the spring's settings.
+- **Looked at in Chrome** on 2026-12-26, before the Road choice moved to the Scene panel: the panel's sliders and
+  readouts (550 lb/in with 4 mm of preload showed 32.4 N/mm and 27 mm of sag, as worked by hand), and a ride over the
+  bumps at 20 to 47 km/h, where the wheel went 15 to 35 mm in and the bar and the picture followed. With the stiffest
+  spring and most preload it stood fully out, and the drawing held together at 88 mm. At 47 km/h it hit the stop once.
+- **The ride is not slowed.** `node sim/bench.mjs 255 20 cpu` ends as before, `3.909044 km/h, 35.984297 m, pitch -0.013232633`,
+  in 12.2 ms of processor time for 20 ms of ride (15.1 ms before the change, on a busier computer). The benchmark's own
+  suspension is `SPRUNG`, so this shows only that the changed `step` costs nothing that can be seen.
+
 ## Recordings and the 3D view
 Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
 
@@ -590,7 +660,7 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   battery, a battery pack on each line, the display, the wheel, a rider and the suspension. KingSong's programs are not in
   this repository. Served from the top folder of a copy that has fetched and decrypted them, the page lists the versions it
   finds in `firmware/controller/` (from `manifest-decrypted.csv`) at the controller program's box in the **Architecture**
-  panel and rides the newest. Otherwise it says that no controller program was found, opens that panel at that box and
+  panel and rides the newest on KingSong's main list (2.54; see [Which version the page starts with](#which-version-the-page-starts-with)). Otherwise it says that no controller program was found, opens that panel at that box and
   asks there for a decrypted controller file. The program stays in the
   browser. **Serve it only to your own computer** (`--bind 127.0.0.1`): the server gives out the whole folder, KingSong's
   files included.
@@ -630,15 +700,13 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
 - **Sound:** off until the Sound button is pressed. A beep for each time the beeper's pin goes high, and the browser's own
   voice for a voice message. Both are stand-ins: the beeper's pitch is not known, and the wheel's speech is not in
   KingSong's programs, so the voice says the message's number and what it is for.
-- **Suspension:** `engine/suspension.js` is one spring and one damper between the wheel and everything on it, with hard
-  stops: stiffness, preload, and separate damping going in and coming out, each with a slider, and a smooth, bumpy or rough
-  road. `test/suspension.test.js` checks it against hand-worked results (the sag, the period of the bounce, the stops).
-  **All its values are made up.** KingSong's page gives 88 mm of travel and a 750 lb spring [54]; ours has 80 mm and
-  25 N/mm, as before, and what "750 lb" measures is not said there. It carries the chosen rider and the shell. It moves the
-  picture only: the controller's program, the motion sensor and the ride do not feel it, and the road's bumps do not slow
-  the wheel. In the picture the shell, the pedals and the rider ride up and down on it, and the spring at the back gets
-  longer and shorter. A bar in the panel shows how far it is pushed in between fully out and the stop, with a mark where
-  it rests (`gauge.js`).
+- **Suspension:** the **Suspension** panel has the spring in pounds an inch, its preload in millimetres of spring, and
+  the damping going in and coming out; it shows the spring as the wheel feels it, the sag in mm and percent, how far the
+  wheel and the shock are pushed in, and how often it hit the stop. A bar shows where it is between fully out and the
+  stop, with a mark where it rests (`gauge.js`). It starts on KingSong's figures: see [Suspension](#suspension). The road, smooth, bumpy
+  or rough, is chosen in the Scene panel. It moves the picture only. In the picture the shell, the pedals and the rider ride up and down on it, and the spring at the back
+  gets longer and shorter by the wheel's whole movement: the drawing has no linkage yet, so the drawn spring moves more
+  than the model's shock does.
 - **Time of day:** a slider for the sky and the light (`sky.js`): sunrise at 6, noon overhead, sunset at 18.
 - **Performance:** the panel shows how fast the ride runs against the clock, pictures a second and the computer's work
   for each 20 ms of the ride. Below 0.9 of real time the page says "slow motion" at the bottom. A slow ride shows the same
@@ -672,6 +740,9 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
     first three changes the look.
 - **Architecture:** a drawing of what the simulator is made of, lit where something passes: see
   [The Architecture panel](#the-architecture-panel).
+- **Phone link** (in the Controls panel, off unless switched on): joins the wheel's Bluetooth line to a real radio on this
+  computer, so that a phone app talks to the wheel in the page. It needs `sim/bluetooth/run.sh page` running: see
+  [bluetooth-feasibility.md](bluetooth-feasibility.md#12-the-wheel-in-the-3d-page-behind-the-radio). With it off, the page opens no socket.
 - **The models.** The wheel and the rider are two lists of parts (`wheel.js`, `rider.js`); the view, the pose and the
   saved file take either or both. Each part moves with one of five groups: the tyre's turning, the fork that stays on the
   axle, the shell that rides on the suspension, the spring stretched between those two, and the rider.
@@ -752,9 +823,10 @@ file by hand in the browser (the chooser needs a person).
 | Kind | Looks like | Which |
 |---|---|---|
 | KingSong's own program, run as it is | Orange, filled, thick outline | The controller program, with its version. The only one, unless KingSong's display program is chosen: then that one too |
-| Our model of a part | Blue, thin outline | The processor core; the chip's parts (serial lines 1, 3 and 4, SPI buses 1 and 3, timers 1, 3 and 5, the two converters, the two transfer controllers, the pins, flash, the watchdog, the clocks); the motion sensor; the display; the two battery packs; the motor; the battery; the wheel and rider; the suspension; the screen and light strips as the page draws them; the power hold, the beeper and the headlight as the page follows them |
+| Our model of a part | Blue, thin outline | The processor core; the Bluetooth module on serial line 1 (nothing is connected there until the [App settings panel](#the-app-settings-panel) is opened); the chip's parts (serial lines 1, 3 and 4, SPI buses 1 and 3, timers 1, 3 and 5, the two converters, the two transfer controllers, the pins, flash, the watchdog, the clocks); the motion sensor; the display; the two battery packs; the motor; the battery; the wheel and rider; the suspension; the screen and light strips as the page draws them; the power hold, the beeper and the headlight as the page follows them |
 | An input: yours, made up or fixed | Violet, rounded like a pill | The rider's lean (the keys), the power button, the lift switch, the charger (yours to plug in; made up), the light sensor (two made-up levels), and the converter inputs with nothing behind them (the temperatures and two of unknown use at half of the range, the reference at 1.2 V) |
-| Not modelled, or not connected | Grey, dashed | The phone or Bluetooth module on serial line 1 (**not connected in the page**: what the program sends goes nowhere), the memory chip on the display's bus (every byte reads 0), and timers 4 and 8 with the other plain registers |
+| Real, outside the simulator | Green, long dashes, rounded | The phone app and this computer's own Bluetooth radio, only while the **Phone link** in the Controls panel is on ([bluetooth-feasibility.md](bluetooth-feasibility.md#12-the-wheel-in-the-3d-page-behind-the-radio)) |
+| Not modelled, or not connected | Grey, dashed | The memory chip on the display's bus (every byte reads 0), and timers 4 and 8 with the other plain registers |
 
 **The lines** are named for what they are: serial lines 1, 3 and 4; SPI bus 1 with its select pin A4, SPI bus 3 with D2
 for the display and A15 for the memory chip; PWM to the motor; the Hall signals back; the phase currents, the battery's
@@ -862,7 +934,91 @@ from the page in the console.
   screen only. Nothing was tested on a wheel.
 
 **Found on the way** (2.55 and 2.37, run in the simulator): converter 2 measures input 0 sixteen times in every PWM
-period and the program does not read the result: see [Board wiring](controller/reference.md#board-wiring).
+period and the program does not read the result. KingSong's code was read for it since: the program does start that
+list, by a write that changes nothing, and the model follows the chip's manual. See
+[Board wiring](controller/reference.md#board-wiring).
+
+### Which version the page starts with
+The page used to start with the newest controller file, 2.55. It now starts with **the newest file on KingSong's main
+list, `KS-S16P`: 2.54** with all 20 files. If no file is on the main list, it starts with the newest of all.
+
+- **Nothing of KingSong's calls 2.55 a test version.** The saved answer of KingSong's server
+  (`firmware/controller/release-notes.json`) gives all 21 entries the same `status` 1 and `useRange` 1. What sets 2.53
+  and 2.55 apart is only their list's name, `KS-S16Pt`. That the `t` means "test" is this project's guess
+  ([versions.md](controller/versions.md#what-the-list-names-may-mean)); so is taking `KS-S16P` for the riders' main list.
+  One list has KingSong's word for it: the note of `KS-S16PB` 2.48 says "test".
+- **So each version in the selector says how its standing is known** (`sim/web/status.js`, `test/status.test.js`):
+  "stable (main list)" for `KS-S16P`, "test (guessed)" for `KS-S16Pt`, "test (KingSong's note)" for `KS-S16PB`,
+  "unknown (side list)" for `KS-S16Pdb` and `KS-S16Pdig`. The words under the selector say that KingSong calls no
+  version stable. A file chosen by hand has no standing.
+- **The display's files** follow the same rule: `KS-S16DIS` is the main list, `KS-S16DISdb` a side list; the page
+  starts with 1.13, as before. The battery's list is not tagged: its names are too many to sort by name alone.
+- The tests and benches that name 2.55 still use 2.55.
+
+Seen in Chrome (2026-12-26): the page started with "Live · 2.54 (KS-S16P)", with 2.55 first in the selector as "test (guessed)".
+
+### The Changelog panel
+The **Changelog** button, and a button of that name at each box's choice in the Architecture panel, opens a panel with
+two parts that are never mixed, for the controller, the display or the battery:
+
+- **KingSong's own notes** (orange bar): word for word as KingSong published them, mostly in Chinese for the controller,
+  with the list's name and the day of each note. The controller's come from `firmware/controller/release-notes.json`
+  (the note's own time on the server, as a day in UTC; it can differ from the upload day in the file's address), the
+  display's and the battery's from the `intro` and `created` columns of their `manifest.csv`. These files were already
+  part of the project; nothing more of KingSong's was copied.
+- **What this project found** (blue bar): the page `docs/<part>/changelog.md`, as it is, with its own words on how each
+  thing is known. Our translations of KingSong's notes are in its tables, so they are ours too.
+
+Opened from a box, the panel shows the version that box has: only that version's notes of KingSong's, and its rows
+marked in our tables. "All versions" shows every note. The page reads the files from the local server when the panel
+opens, as it reads the firmware lists. A small reader (`sim/web/markdown.js`) turns the pages' Markdown into HTML:
+headings, paragraphs, lists, tables, bold, slanted, code and links, with every character escaped first and links
+only to pages. `sim/web/notes.js` reads KingSong's notes; `sim/web/changes.js` is the panel. Tests:
+`test/markdown.test.js` (which also reads the three changelog pages whole), `test/notes.test.js`.
+**Without the local files** the panel says in plain words that they are not here.
+
+Seen in Chrome (2026-12-26): the three parts from their boxes at 2.54, 1.13 and 2.19; a link to a heading moved within
+the panel; "All versions"; the panel in a window of its own; and, served without the files, the plain note. Not
+tried: the links to other pages, which open the Markdown file itself in a new tab.
+
+### The App settings panel
+The settings that KingSong's app offers, for the wheel in the ride: pedal angle, ride mode, speed alarms and tilt-back, lights and
+their colours, voice, units, idle time, the lift switch, the level calibration and the factory settings. Each control sends the
+app's own Bluetooth command to KingSong's program on its serial line 1. The panel shows what the program answers and never assumes
+that a change was taken: after each change it asks again, and if the new value has not come within 1.5 s of the wheel's time it says
+so and puts the control back.
+
+- **Many settings are taken only at a standstill,** as on the program's own terms: see
+  [Settings from the app](controller/reference.md#settings-from-the-app). Tilt the pedals with an upright rider and the wheel rolls
+  away: after that, it takes no more of these until it is stopped.
+- **The settings are kept** in the simulated wheel's flash when it is switched off and on during a ride, except the headlight's mode and flashing. A new ride starts with a new wheel.
+- **The level calibration** restarts the controller's chip. The page restarts it when the program asks, and a hand holds the wheel.
+  Then hold the power button: the program calibrates and switches off after about 9 s. Hold it once more to ride. With KingSong's
+  display program running, the display is restarted too: a simplification.
+- **Nothing is on the Bluetooth line until the panel is first opened** in a ride, so other rides are as before.
+- **Left out on purpose:** the lock, passwords, the serial number, the ageing test and updates.
+- **Not in app 1.3.9:** pedal strength, acceleration assist, load tilt-back, headlight brightness, the two light styles and miles. Controller 2.55
+  takes the commands; the newer app sends the same command numbers, but its screens were not matched to them one by one.
+- **Other controller versions:** the tests use 2.55. An older one may not answer everything; what it does not answer stays greyed out.
+
+**Code:** `sim/web/settings.js` (the bytes of each command and answer), `remote.js` (what is known, what to ask, whether a change was
+taken), `remotepanel.js` (the controls), `phone.js` (the phone's end of the line, over `sim/bluetooth/bridge.js`; `leave()` and
+`back()` let a real phone have the line instead).
+
+**How it is checked** (`sim/web/test/`): `settings.test.js` compares the bytes with ones taken by hand from the app's code. `phone.test.js` gives all
+26 settings to 2.55, reads them back, looks in the program's own memory, and does it again after a power cycle.
+`phone-display.test.js` checks what the program then tells the display. `worker-phone.test.js` takes the level calibration the whole way
+in the page's worker. `remote.test.js` covers the panel's state.
+
+**Found on the way:** in Node, a ride that was behind the clock kept messages to the worker waiting, once for 58 s of the wheel's time, so
+the worker's tests failed on a busy computer. The worker's "go on at once" (`soon` in `pace.js`) now uses Node's own call there.
+In Chrome, messages came through at a tenth of real time as it was.
+
+Seen in Chrome (2026-12-26, with 2.55, the computer very busy, so the ride ran at about a tenth of real time): the panel filled in; the third
+alarm, a colour, the headlight, the pedal angle and the side angle were changed and shown back; the headlight lit and the pedals tilted;
+the pedal angle was refused at 4 km/h, and the panel said so. **Not checked:** the panel in a window of its own, the calibration button
+pressed in the page (its steps are tested in the worker), Firefox, Safari and a phone. The light strips drawn for our own display model do
+not use the chosen colours; KingSong's display program does get them, but the strips were not looked at with it.
 
 ### Panels in windows of their own
 Every panel's heading has a small ↗ button beside the ×: it opens the panel in a browser window of its own, sized to
@@ -992,7 +1148,13 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 - The motor's and the current sensors' real values. Until they are measured, a simulated ride can show what the program does with
   made-up inputs, not what a wheel does.
 - What a rider's and the wheel's real figures are: where the weight's centre is, the inertia, the drag, the shell's weight
-  and where it sits. All are made up, and the page's riders give 1.9 and 2.8 times the inertia of the test rides' rider.
+  and where it sits. All are made up but the wheel's 33 kg, and the page's riders give 2.0 and 2.9 times the inertia of
+  the test rides' rider.
+- The suspension's real parts: who makes the shock, whether it has a preload collar or damping knobs, how the linkage's
+  leverage changes through the travel, the damping, and what "750 lb" measures. See the [plan](suspension-plan.md).
+- Why KingSong gives 230 mm for the pedals' height when our drawing, judged from its pictures, has them 179 mm above the road.
+- Whether the swinging of the pedals at speed with a rider of 24 or 35 kg m² (2.37 to 2.53, see
+  [Wheel and rider](#wheel-and-rider)) is something a wheel does, or comes from the rider being one stiff piece.
 - Why KingSong's page calls the screen 32 × 32 [54] when the display program keeps 16 x 16 dots. The page may count
   something else, or the program may drive more than we read.
 - Whether the wheel's drawing has the real wheel's sizes. They were judged by eye from pictures.
@@ -1013,3 +1175,4 @@ The second opinion on the interrupt rules is rp2040js: [33] in [sources.md](sour
 The other emulators are [34] to [38] in [sources.md](sources.md#related-projects).
 The wheel's look and KingSong's figures for it are from KingSong's product page [54]; the average woman's weight and height from the CDC's
 tables [55]; the S16's weight from a review [56]: all in [sources.md](sources.md#the-wheels-look-and-the-riders).
+The suspension's figures are from KingSong's pages for the S16 Pro [54] and the S16 [90], and a dealer's [91]: [sources.md](sources.md#the-suspension).
