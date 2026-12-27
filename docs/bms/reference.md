@@ -18,7 +18,7 @@ run in an emulator. "Likely" marks inference.
 | `0x08500BF1` | Update flag read by the bootloader |
 
 ARM Thumb code, Cortex-M0+ class (likely). The peripheral addresses resemble CMSemicon CMS32/BAT32
-parts; the BAT32G139 fits, exact chip unconfirmed. RTOS: FreeRTOS.
+parts; the BAT32G157 fits best, the chip was not seen: see [chips.md](chips.md#microcontroller). RTOS: FreeRTOS.
 This build supports only the SPI type of battery chip: see [bms/chips.md](chips.md).
 
 ## Tasks
@@ -110,7 +110,76 @@ How an update gets here from the phone is in [updates.md](../updates.md#battery-
 - The table at `0x08012036` (4 bytes for each entry) is read by `0x0800D91C` without a check of the entry number.
 - `0x08004300` holds a number (`0x145519B5`) that nothing was found to use.
 
+## Chip wiring
+What battery program 2.19 sets up and uses on its chip, **run from power-on in the boot probe**
+(`.venv/bin/python -m sim.probe --part battery`, [simulator.md](../simulator.md#the-battery-in-the-probe)), 2.5 s of its time, with
+the bootloader's bytes below it as in a pack. `sim/tests/test_battery_probe.py` compares the table of pins with the run.
+
+**How far this can be trusted.** No manual for the chip was found. The names are from the maker's register list for the
+BAT32G157, and how a register is used is from the maker's driver code, which KingSong's program repeats nearly word for word
+([sources](../sources.md) [60]). The probe's answers are made up from those two. Nothing was measured on a board, and the
+chip itself was not seen. The devices on the pins were all silent in this run.
+
+| Part (the list's name) | What the program does with it | How known |
+|---|---|---|
+| Clock | Works out 48 MHz: option byte `0x080000C2` (`F0`, in the bootloader's file) with the divider register `0x40021C20` (0). Sets the tick to 48,000 cycles: 1 ms | Read, `0x08004C68`; run |
+| Interrupts (`INT`) | A flag byte and a mask byte for each source at `0x40006000` and `0x40006100`. Left unmasked: serial 0 and 1, sent and received (sources 7, 8, 10, 11). The converter's flag (22) is polled, not served | Run; driver code |
+| Serial unit 0 (`SCI0`, `0x40041000`) | **9,600 baud** (9,615 by the driver's formula). Sends on PB00, receives on PH02. Takes only frames with the byte `A5` before `~` and pack number 2, and answers with `AA` before `~` | Read, `0x080095DC`, `0x080094E4`; run |
+| Serial unit 1 (`SCI1`, `0x40041200`) | **115,200 baud** (115,385). Sends on PC03, receives on PC04. Takes plain `~` frames; answers as pack 1. A frame for pack 2 is passed on to unit 0 with `A5` before it | Read, `0x08009600`, `0x08009554`, `0x08004B50`; run |
+| Transfer controller (`DMA`, `0x40005000`) | Sends every reply: a block of 16 bytes in RAM (table at `0x20000000`) names the bytes and the unit's send register; the program asks for the first transfer itself | Read, `0x08004D54`, `0x08004E68`; run |
+| Converter (`ADC`, `0x40045000`) | Measures inputs 0, 1, 2 and 26, and input 129 (an inside source, by its number; which was not looked up). Each conversion is started and waited for | Run; read, `0x08003710` |
+| Timer unit 1 (`TM81`, `0x40042180`) | Channel 0 as an interval timer: 60,000 counts of the clock / 32,768, about 41 s. Its source (27) stays masked in this run | Run; driver code |
+| Flash (`FMC`, `0x40020000`) | Writes its settings to the data flash byte by byte at the first start, as the driver's `ProgramPage` does | Run; read, `0x080118B4` |
+| Watchdog (`0x40021001`) | Served with `AC` from the idle task | Run |
+| Battery chip (DVC1124) | **No bus part of the chip is used.** The program moves two pins itself: clock PD05, data PD06 (table at `0x20000684`: port 3 pin 5, port 3 pin 6). Address `40` to write, `41` to read | Read, `0x08003BF0`; run |
+
+**Pins.** The program numbers the ports 0 to 3; the register list calls them A to D (read: its pin functions at `0x08007F98`,
+`0x08007FAC` and `0x08008194` index the list's `PCLR`, `PREAD` and `PSET` registers by that number). So the firmware's "P3.4" is PD04.
+"Set or cleared" and "read" are what the program did in the run; a pin read only through a chip part, such as a serial input, shows "No".
+
+| Pin | Set up as | Set or cleared | Read one at a time | Use |
+|---|---|---|---|---|
+| `PA03` | in | No | Yes | Not traced. The bootloader waits on this pin ([bootloader.md](bootloader.md)) |
+| `PA04` | out | Yes | No | Not traced |
+| `PB00` | out | Yes | No | Serial unit 0, send (pin function 5) |
+| `PB04` | out | Yes | No | Not traced |
+| `PB05` | open-drain out | Yes | No | Not traced |
+| `PC03` | out | Yes | No | Serial unit 1, send (pin function 5) |
+| `PC04` | in | No | No | Serial unit 1, receive (input choice 2 at `0x400409A4`) |
+| `PC05` | in | No | Yes | Not traced |
+| `PC06` | out | Yes | No | Not traced |
+| `PC07` | in | No | Yes | Not traced |
+| `PC08` | out | Yes | No | Not traced |
+| `PC09` | out | Yes | No | Not traced |
+| `PC10` | in | No | Yes | Not traced |
+| `PD03` | in+pull-up | No | No | Not known ([changelog.md](changelog.md#pin-p33)) |
+| `PD04` | in+pull-up | No | Yes | Read once at start: low means a DVC1124 pack ([chips.md](chips.md)) |
+| `PD05` | open-drain out | Yes | No | Battery chip, clock |
+| `PD06` | open-drain out | Yes | Yes | Battery chip, data |
+| `PD07` | open-drain out | Yes | No | A second bus moved by hand, likely its clock. Which device was not traced |
+| `PD08` | open-drain out | Yes | Yes | The same bus, likely its data |
+| `PD09` | out | Yes | No | Not traced |
+| `PD10` | open-drain out | Yes | Yes | A third bus moved by hand, likely its data. Which device was not traced |
+| `PD11` | open-drain out | Yes | No | The same bus, likely its clock |
+| `PH02` | in+pull-up | No | No | Serial unit 0, receive (input choice 4 at `0x40040984`) |
+
+Pins PA00 to PA02 are left as analog inputs (the reset state) and are the converter's inputs 0 to 2 by their numbers (likely).
+
+**What the run showed besides**
+- **The whole program starts and answers.** With only the answers listed in [simulator.md](../simulator.md#the-battery-in-the-probe) it starts its tasks, and
+  answers the controller's four requests (`42`, `44`, `C1`, `C2`) sent to serial unit 1. `C1` is byte for byte what the single-function runs
+  recorded. `C2` carries the 17 letters `KSC02AV0222D08***` when no serial number is saved (the earlier recording had zeros there, because
+  memory was not set up by the program in that run).
+- With every device silent, the status reply (`44`) after 5 s has **one flag more than a healthy pack**: bit 3 of the hex digit at
+  place 87 of the frame. It is none of the 17 flags listed in [controller/reference.md](../controller/reference.md#battery-faults). Likely "the battery chip does not answer"; not traced.
+- **1.91** starts the same way: 48 MHz, a 1 ms tick, the same two serial units at the same speeds. It leaves unmasked: an outside pin's
+  source (3), serial 0 and 1 received (8, 11), a timer of unit 0 (18) and source 36. It writes text to unit 1 (`goto0x9875`, three times,
+  then `Rease+write`), then moves PC00, PC01 and PB06 by hand with waits between (likely its SPI battery chips). It answered no request within 3 s; why was not traced.
+- **The bootloader alone** (no program above it) sets unit 1 to 115,200, sends ` ff ff Ver=1c` there (1c is 28, its version) and stays in its loop.
+
 ## Open questions
 - Exact microcontroller and SPI battery chip (candidates in [bms/chips.md](chips.md)).
 - Full decode of commands `90`-`E7`. Which ones a phone can send is in [controller/reference.md](../controller/reference.md#commands-passed-on-to-the-battery).
-- Real time per tick, needed to turn sample counts into delays.
+- What is on pins PA03, PA04, PB04, PB05, PC05 to PC10 and PD07 to PD11 of 2.19 ([Chip wiring](#chip-wiring)), and which converter input measures what.
+- What serial unit 0 (9,600 baud, frames with `A5` or `AA` before them, pack number 2) is joined to on a wheel.
+- The one status flag a pack with silent devices sets beyond the 17 named ones.

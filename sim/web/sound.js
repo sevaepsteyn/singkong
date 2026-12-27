@@ -24,9 +24,28 @@ export class Heard {
   }
 }
 
-// Plays them. Browsers allow sound only after a click, so this is made when the Sound button is pressed
+// The speakers the beeps can go to, from the browser's list of devices: [{ id, name }], with the computer's usual one
+// first under the id ''. A browser gives the speakers' names only after it has been allowed to use a microphone
+export function outputs(devices) {
+  const found = [{ id: '', name: "This computer's usual speaker" }]
+  for (const device of devices) {
+    if (device.kind !== 'audiooutput' || !device.deviceId || device.deviceId === 'default') continue
+    found.push({ id: device.deviceId, name: device.label || `Speaker ${found.length}` })
+  }
+  return found
+}
+
+// Plays them. Browsers allow sound only after a click, so this is made when sound is switched on. to: the id of the
+// speaker for the beeps, '' for the computer's usual one
 export class Speaker {
-  constructor() { this.audio = new AudioContext() }
+  constructor(to = '') { this.audio = new AudioContext(); this.routed = to ? this.route(to) : Promise.resolve(true) }
+
+  // Send the beeps to another speaker. Gives false if this browser cannot, or the speaker is gone. The voice cannot be
+  // sent anywhere: the browser's own voice always uses the computer's usual speaker
+  async route(id) {
+    if (!this.audio.setSinkId) return id === ''
+    try { await this.audio.setSinkId(id); return true } catch { return false }
+  }
 
   // n short beeps, one after the other
   beep(n = 1) {

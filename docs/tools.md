@@ -25,7 +25,7 @@ Ghidra and Java are only needed to decompile. If `.tools/` is missing, it needs 
 | Task | Command |
 |---|---|
 | After a change: the checks that the changed files call for | `.venv/bin/python tools/verify.py --changed` |
-| Before a branch is merged into main: every check | `.venv/bin/python tools/verify.py` |
+| Every check: only when the owner asks, for now (loosened on 2026-12-26; before that, before each merge and on main after it) | `.venv/bin/python tools/verify.py` |
 | Some checks by name: any whose name contains a word | `.venv/bin/python tools/verify.py limits "display model"` |
 | List the checks, and which would run now | `.venv/bin/python tools/verify.py --list` |
 | The tests of how `verify.py` chooses | `.venv/bin/python tools/verify_tests.py` |
@@ -49,10 +49,12 @@ after the merge if the files are the same. Give `--no-cache` to run everything a
 
 **One heavy run at a time.** A full run, and any run with a check that starts several processes, first takes a lock that all
 worktrees on the computer share (`verify.lock`, also in git's own folder). If another run holds it, the new one says whose it is
-and waits. The system frees the lock when the run ends, however it ends. A run with only quick or single-process checks does not wait.
+and waits. The system frees the lock when the run ends, however it ends. A run with only quick or single-process checks does not wait. Nor does a run
+whose heavy checks all passed before with the same files. A run in the main folder goes ahead of the worktrees' runs that wait,
+since merges wait for it. Before a full run, do not run `--changed` as well: the full run covers it, and each takes a turn.
 Start the long engine tests through `verify.py`, for example `verify.py limits`, so that they take their turn.
 
-**Processors.** A run keeps at most half the processors busy, unless `--jobs` or the `KS_VERIFY_JOBS` setting says otherwise.
+**Processors.** A run keeps at most four fifths of the processors busy (8 of 10 here), unless `--jobs` or the `KS_VERIFY_JOBS` setting says otherwise.
 The test files that run all 20 controller versions get that many worker threads (the `KS_JOBS` setting, read in `sim/engine/test/versions.js`).
 
 **What a run with `--changed` can miss.** It trusts each check's list. The lists are made from the scripts' own imports, with the
@@ -94,8 +96,8 @@ so one run could have more than 30 threads busy on 10 processors, and three runs
 
 | Run | Time |
 |---|---|
-| Every check, nothing remembered, 5 of 10 processors (the default) | 19.6 minutes |
-| Every check, nothing remembered, `--jobs 8` | 13.1 minutes |
+| Every check, nothing remembered, 5 of 10 processors (the default when this was measured) | 19.6 minutes |
+| Every check, nothing remembered, `--jobs 8` (the default now) | 13.1 minutes |
 | Every check again, nothing changed | 1 to 3 seconds |
 | `--changed` after a change to pages only | 1 to 2 seconds |
 | One engine test of all 20 versions, such as `verify.py turning` | 1.5 to 2.4 minutes |
@@ -126,19 +128,38 @@ no hashes, so for a new file the manifest records the hash of what was downloade
 | Run the tilt-back code of all 20 versions | `.venv/bin/python tools/emulate_tiltback.py` |
 | Run the readable Python model and check it | `.venv/bin/python tools/controller_model.py` |
 | Start a version from power-on and list the hardware registers it uses | `.venv/bin/python -m sim.probe 2.55 20000000` |
+| Start a display version the same way, with one made-up message of each kind | `.venv/bin/python -m sim.probe --part display 1.13` |
+| Record display 1.13 from power-on for the simulator's LED decoders (`--check` only compares) | `.venv/bin/python -m sim.display_boot` |
+| Only the display in the probe, all 11 versions, and that recording | `.venv/bin/python -m unittest sim.tests.test_display_probe sim.tests.test_display_boot` |
+| Only the LED decoders and the chip parts for the display | `node --test sim/engine/test/leds.test.js sim/engine/test/display-parts.test.js` |
+| Only the rig of several machines and its wires, with programs written in the test | `node --test sim/engine/test/rig.test.js` |
+| Only KingSong's display program on its own simulated chip: alone, all 11 versions; then on the controller's wire | `node --test sim/engine/test/displaychip.test.js`, `node --test sim/engine/test/realdisplay.test.js` |
 | Run the tests of that probe | `.venv/bin/python -m unittest discover -s sim/tests -t .` |
 | Run the tests of the simulator's JavaScript engine and 3D view (needs Node.js 22 or newer). The rides on all 20 versions take a few minutes; the first run after a change to the engine takes longer, because it puts each version through its first power-on again and keeps the result in the computer's temporary folder | `node --test --test-concurrency=3 sim/engine/test/ sim/web/test/` |
 | Only the rides: balancing a rider, the findings, the limits and warnings, turning and falling | `node --test sim/engine/test/ride.test.js sim/engine/test/findings.test.js sim/engine/test/limits.test.js sim/engine/test/turning.test.js` |
+| Only charging: the charger model, then what all 20 versions do with a charger | `node --test sim/engine/test/charger.test.js`, `.venv/bin/python tools/verify.py charging` |
+| Start a battery program in the boot probe (2.19, 1.91, `boot`), and its tests | `.venv/bin/python -m sim.probe --part battery 2.19`, `.venv/bin/python -m unittest sim.tests.test_battery_probe` |
 | Only the battery packs and the display with all 20 versions | `node --test sim/engine/test/packs.test.js sim/engine/test/shown.test.js` |
 | Take the stand-in battery pack's and display's reference replies from KingSong's battery and display programs again (only if those tools change; `--check` compares without writing) | `.venv/bin/python -m sim.pack_frames`, `.venv/bin/python -m sim.display_frames` |
-| Record rides for the 3D view (three rides of 2.55 are kept in `sim/web/rides/`) | `node sim/record.mjs 255` |
+| Set aside for now, to come back (see [simulator.md](simulator.md#future)): record rides. Three rides of 2.55 are kept in `sim/web/rides/`; the page does not play them | `node sim/record.mjs 255` |
+| Write the wheel's model file from its drawing, after changing `sim/web/wheel.js` | `node sim/web/models/build.mjs` |
 | Measure how fast the simulator runs a ride: the wheel's seconds for each second of the computer's, in Node. Add `cpu` to count processor time | `node sim/bench.mjs 255 20` |
-| The same in a browser, in a worker as the 3D view runs it | Serve the top folder as for the 3D view, then open `http://localhost:8000/sim/web/bench.html?version=255&seconds=20` |
+| The same with KingSong's display program 1.13 on a second chip (`wall` counts clock time, `cpu` processor time). A fifth word, `slow`, runs the strip timers one period at a time, to compare | `node sim/bench.mjs 255 20 wall 113` |
+| The same in a browser, in a worker as the 3D view runs it. Add `&display=113` for the display's own program, and `&slow=1` to it for the strip timers one period at a time | Serve the top folder as for the 3D view, then open `http://localhost:8000/sim/web/bench.html?version=255&seconds=20` |
 | Only the check of the simulator's translated code against its one-instruction-at-a-time core, all 20 versions | `node --test sim/engine/test/translate.test.js` |
-| Open the 3D view | In the top folder: `python3 -m http.server 8000 --bind 127.0.0.1`, then open `http://localhost:8000/sim/web/`. Served from there, the page offers the decrypted controller files it finds in `firmware/controller/` for a live ride |
+| What the controller puts on its Bluetooth line, with and without a module and a phone: see [bluetooth-feasibility.md](bluetooth-feasibility.md). About four minutes; not part of `verify.py` | `node sim/bluetooth_line.mjs` |
+| The Bluetooth radio's commands, each in one line; the tests of its program (no radio). See [bluetooth-feasibility.md](bluetooth-feasibility.md) | `sim/bluetooth/run.sh help`; `sim/bluetooth/run.sh test` |
+| A simulated wheel in the terminal that a phone app can connect to: keys to ride, or `--script`. See [bluetooth-feasibility.md](bluetooth-feasibility.md#8-the-live-simulator-behind-the-helper) | `sim/bluetooth/run.sh live` |
+| The tests of the bridge between the simulator and the radio (also run by `verify.py Bluetooth`) | `node --test sim/bluetooth/test/` |
+| The radio for the 3D page: a phone app then talks to the wheel the page shows. Prints a key and the address to open. Not at the same time as `live`: only one can be the radio. See [bluetooth-feasibility.md](bluetooth-feasibility.md#12-the-wheel-in-the-3d-page-behind-the-radio) | `sim/bluetooth/run.sh page` |
+| A summary of the audit log of what phones wrote to the simulated wheel (`sim/bluetooth/log/audit.jsonl`): by kind, and in full what changes the wheel. `--last` for the last session | `sim/bluetooth/run.sh log` |
+| The live wheel that keeps its flash (settings, lock, passwords) between runs, in `sim/bluetooth/state/`; `--fresh` starts anew | `sim/bluetooth/run.sh live --keep` |
+| Open the 3D view | In the top folder: `python3 tools/serve.py`, then open `http://localhost:8000/`. Served from there, the page offers the decrypted controller files it finds in `firmware/controller/` for a live ride |
+| Only the measurements converter 2 makes and the program never reads (2.55 and 2.37, about 25 s) | `node --test sim/engine/test/unread.test.js` |
 | Only start all 20 versions on the JavaScript machine and compare with the probe | `node --test sim/engine/test/controller.test.js` |
-| Record a version's start for the JavaScript core to repeat, then repeat it | `.venv/bin/python -m sim.trace 2.55 20000000 /tmp/t.jsonl`, then `node sim/engine/lockstep.js firmware/controller/KS-S16Pt_v255-decrypted.bin /tmp/t.jsonl` |
-| Make single-instruction cases with Unicorn, then run them in the JavaScript core | `.venv/bin/python -m sim.fuzz 300 1 /tmp/cases.jsonl`, then `node sim/engine/fuzz.js /tmp/cases.jsonl` |
+| Record a version's start for the JavaScript core to repeat, then repeat it | `.venv/bin/python -m sim.trace 2.55 20000000 /tmp/t.jsonl`, then `node sim/engine/lockstep.js firmware/controller/KS-S16Pt_v255-decrypted.bin /tmp/t.jsonl`. `sim.trace display` and `sim.trace battery` record those programs, for `test/lockstep.test.js` |
+| Record a display version's start the same way, with the made-up messages put into its memory | `.venv/bin/python -m sim.trace display 1.13 50000000 /tmp/d.jsonl` |
+| Make single-instruction cases with Unicorn, then run them in the JavaScript core | `.venv/bin/python -m sim.fuzz 300 1 /tmp/cases.jsonl`, then `node sim/engine/fuzz.js /tmp/cases.jsonl` (`… cases.jsonl m0plus` makes them for the battery's kind of processor; `test/fuzz.test.js` runs those) |
 | Run the interrupt programs on rp2040js again and save what it did (only if the programs change; needs the rp2040js package, which is not kept here) | `npm pack rp2040js@1.4.3`, unpack it, then `node sim/rp2040js_reference.mjs path/to/package > sim/engine/test/rp2040js.json` |
 | Show a function | `.venv/bin/python tools/showfn.py analysis/controller/2.55 080183c0` |
 | Find uses of a variable | `.venv/bin/python tools/xref.py analysis/controller/2.55 LimitSpeed` |

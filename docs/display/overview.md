@@ -188,6 +188,9 @@ In the emulator:
 - **Turning the lights off also turns off the red speed warning.** Brake and turn lights still work.
 - An error changes the lights at a standstill, but not while riding.
 - Music mode comes before the speed warning in the code, so it can hide it (read only).
+- **Most effects come in two or more styles, and the controller says which.** With controller 2.55's own settings the
+  start-up effect is a wipe that lights only part of each strip: 29, 17, 29 and 65 LEDs. Without them it fades all 80 in.
+  See [reference.md](reference.md#screen-and-light-outputs).
 
 **Braking** here means the wheel is slowing down, as measured by the controller. It is not a brake light switch.
 

@@ -90,7 +90,8 @@ are sent low byte first. The battery messages, which have a checksum, end differ
 | `C9` | 15, bit `10`: motor too hot |
 | `F1`, `F2` | Batteries 1 and 2. 1.3.9 expects an older layout. 2.55 sends two longer messages per battery: page `D0` (byte 17) with measurements, 103 bytes, and page `D1` with the status, 71 bytes (`08013c78`) |
 
-The controller adds 0.5 V to the voltage in `A9` and caps it at 84 V. **So the app cannot show a battery voltage above 84 V**, except through the warnings above (read).
+The controller adds 0.5 V to the voltage in `A9` and caps the result at 84.5 V. **So the app cannot show a battery voltage above 84.5 V**, except through the warnings above
+(read; run in the simulator with 2.55: inputs of 83.0, 84.1, 85.8 and 88.1 V were sent as 83.5, 84.5, 84.5 and 84.5 V). An earlier version of this page said 84 V.
 
 ### Phone to wheel
 "No" means that 2.55 ignores the command (read, `08010350`).
@@ -101,24 +102,26 @@ The controller adds 0.5 V to the voltage in `A9` and caps it at 84 V. **So the a
 | `40` | Switch the wheel off | Yes, only when stopped |
 | `41`, `42`, `44`, `45` | Set the connection password, clear it, log in with it; ask whether one is set | Yes |
 | `47`; `5D`, `5E` | Unlock once; lock on or off, read the lock | Lock: yes. Unlock: needs a reply that 1.3.9 calculates wrongly |
-| `50`, `51`; `59`, `5B` | Side light pattern; its four colours | Yes |
-| `53`, `54`; `6C`, `6D` | Headlight mode; ring light | Yes |
+| `50`, `51`; `59`, `5B` | Side light pattern; its four colours | Colours: yes. The app's pattern is stored and has no effect ([controller](controller/reference.md#settings-from-the-app)) |
+| `53`, `54`; `6C`, `6D` | Headlight flashing; ring light | Yes, but `6D`, the app's question whether the ring light is on, [gets no answer](controller/reference.md#settings-from-the-app) |
 | `56`, `57` | Bluetooth music on or off, read | Yes |
 | `61`, `63` | Set and read the serial number | Yes |
 | `66` | Factory settings | Yes |
 | `69`, `6A`; `73` | Voice language; voice and light on or off | Yes |
 | `70` | Start a controller update | Yes, only when stopped |
-| `7D`, `80`; `96`, `97` | Music light on or off; its pattern | Yes |
+| `7D`, `80`; `96`, `97` | Music light on or off; its pattern | On or off: yes. `7D` run in the simulator: it sets and clears the music bit of the display's message ([display/reference.md](display/reference.md#microphone-and-music-mode)). The pattern is stored and has no effect |
 | `7E`, `81` | Lift switch on or off, read | Yes |
 | `82` to `84`; `92` to `94` | Set and read the ride mode settings | Set: only when slow. Read: yes |
 | `85`, `98`; `87` | Speed alarms and tilt-back; ride mode | Set: only below about 3 km/h. Read: yes |
 | `88` | Beep | Yes. With voice on, it plays voice message 3 |
 | `89`; `8A` | Level calibration; balance angles | Yes. Calibration only when nearly stopped; the controller then restarts |
+| `8A` with first data byte 9 (8 to read) | The charge limit, 50 to 100 %, in data bytes 2 and 3 | Yes, at a standstill: set to 80 % in the simulator, all 20 versions then stopped charging a battery at 90 % with error 24 ([controller](controller/reference.md#charging)) |
 | `95` | Volume up, volume down, next and previous track | Yes: voice messages 17, 18, 19 and 20 |
 | `99`, `9A` | Read and set the speed password | Handled, not studied. Command `85` must carry this password; on a new chip it is `123456` ([controller](controller/reference.md#what-simulated-rides-showed)) |
 | `9B` | Ask for the model. Starts the messages above | Yes |
 | `74` to `79` | Read, clear and switch off the batteries | Handled differently: see [controller/reference.md](controller/reference.md#commands-passed-on-to-the-battery) |
 | `48`, `4A`, `60`, `65`, `7B`, `8B` | Older or scooter settings | No |
+| `7A` | 1.3.9: clear battery 1's cycle count | Not as the app means it: in 2.55 `7A` is the battery update, and needs a checksum ([updates.md](updates.md#battery-update)) |
 
 `95` can do more than the app uses: with byte 2 = 1 it plays the voice message given in byte 3, and it can make a different message play in place of one.
 
@@ -183,6 +186,13 @@ battery firmware 2.19, passed it through controller 2.55, and decoded it with th
 - **There is a "Remote unlock/lock car" page** (`87cf0c`). It finds a wheel by serial number or Bluetooth address, shows its lock state, the reason and its location, and can ask KingSong's server to lock
   or unlock it (`swap/remoteLock`, `swap/remoteUnLock`). Its states "waiting to lock" and "waiting to unlock" fit the check above: the wheel is locked the next time its rider's app connects.
   These requests need a logged-in session. The page is likely for dealers and KingSong staff; the server decides which accounts get it.
+
+## KingSong's iPhone app
+Its code was not read. What it writes to a wheel was seen once, on 2026-12-26, when the owner connected it to this project's
+simulated wheel: the list, and what controller 2.55 answers to each write, is in
+[bluetooth-feasibility.md](bluetooth-feasibility.md#what-kingsongs-iphone-app-writes). In short: it sets the date and time on
+the controller (`F9`, not seen in the Android versions' lists) and on both batteries, sends the batteries' unlock code
+`654321` at every connection, and writes an empty command `00` once a second. What it sends to KingSong is not known.
 
 ## How the older app is organised
 All in `com.kingsong.tune`:

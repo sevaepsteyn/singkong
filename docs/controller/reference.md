@@ -86,9 +86,63 @@ Found by letting BMS 2.19's own code build its status message with one fault set
   except for the number 26, which was run.
 - **No answer from a battery** for about half a minute gives the same beeps and error 27 (read). The time assumes 5 polls a second.
 - The battery's earlier warning level, before a fault, only blinks the battery bar. The exception is one flag whose meaning is not known.
-- Cell voltage too high and hot while charging make the controller stop charging (the flags were run, the charging code read).
+- Hot while charging makes the controller stop charging, with error 25; cell voltage too high does so from 2.53 on, with no error: see [Charging](#charging) (run on the simulator, all 20 versions).
 
 **Low-battery beeps** start 1 km/h below the lowered speed limit.
+
+## Charging
+Read in 2.55's charging code at `08015c60` (the decompiler shows it at the end of `0801b728`) and `08015a4c`, and then run:
+all 20 versions on the [simulator](../simulator.md#charging) with a made-up charger, our battery model and two stand-in
+packs (`sim/engine/test/charging.test.js`). Each line says which. Nothing was tested on a wheel or with a real charger.
+The code runs 50 times a second.
+
+**How the program knows a charger is in**
+- **Pin PB12, high while a charger is in the port** (read; run, all 20). Not a battery message, not the current, not the voltage.
+  A counter (`2000015c`) makes it count as in, or as out, after about 0.8 s (run: 0.84 s both ways).
+- The state is one for the whole wheel: `p_BatState` (`20003173`), 1 while charging (read).
+- **For the first second after any power-on the program counts a charger as in** (run, all 20: the display is told
+  "charging" from 0.4 to 1.2 s). The counter starts at the charging end (read).
+- A charger alone wakes the wheel (run, all 20): with the button not pressed the program holds its power pin from 1.4 s,
+  keeps the motor off, and tells the display "charging" with screen 0. That the charger gives the board its supply is likely: no
+  code for waking was found. Unplugged, the program lets go of its power 1.7 s later (run).
+- Plugged in while a rider stands on a switched-on wheel, **the wheel goes on balancing** (run, all 20). The program does not start
+  balancing while a charger is in (read, `0800c580`); nothing was found that stops a wheel that already balances (read).
+- When a charger is plugged into a wheel that is on and standing still, the program sends both packs command `FF` with data `E0`
+  (read, `08013a18`; run: each stand-in pack was sent it twice). The battery program's notes call it a fault reset.
+- Voice message 6 when a charger is plugged in, 8 when it is taken out (run, all 20).
+
+**The charger's current**
+- Measured on PC0, converter input 10 (read; run). The program takes **17 for each step of 4,096 above the level it found at
+  rest**, in units that are likely mA: its limit is 12,000 and the app's text says 12 A. A model current of 5 A read as 4,998 (run).
+- The level at rest is measured first, with pin PC1 held high for about 0.8 s (run, all 20). It must lie between 1,082 and
+  3,246 steps, or the current is taken as 0 and the current limit is never checked (read).
+- **Pin PC1, high, is how the program stops charging** (run, all 20: it goes high at each stop below). What the pin switches
+  was not seen; a switch in the charging path is likely. **The program sends the packs no command to stop** (read; `9A` is never sent).
+
+**When the program stops the current**
+
+| What | Limit | After | Shown | How known |
+|---|---|---|---|---|
+| Too much current | More than 12 A (12,000) | 1 s (50 passes) | Error 23, voice message 10 or 2 beeps every 3 s | Read; run, all 20: 13 A stopped after 1.02 s, 11.5 A never |
+| Battery voltage too high | More than 86.00 V | 0.4 s (20 passes) | Error 23, the same sound | Read; run, all 20, at 86.4 V |
+| The rider's charge limit | Level above the limit, if the limit is under 100 % | 0.4 s | Error 24, no sound | Read; run, all 20: limit 80 %, battery 90 % |
+| A pack reports "hot while charging" | The pack's flag | 1 s after the flag is seen (read) | Errors 26 and 25, voice message 10 | Run, all 20 |
+| A pack reports "cell voltage too high" | The pack's flag, with more than 0.6 A going in | About 5.5 s | **No error.** 2.53 to 2.55 only: up to 2.49 the flag gives error 26 and charging goes on; 2.50 to 2.52 do nothing | Run, all 20 |
+| Above 83.50 V for about 90 minutes | 270,500 passes | | No error | Read only |
+
+- After a stop with error 23 the current stays stopped while the charger is in. The display is told error 23, but for about 1 s in every 10 s
+  it is told no error (run in 2.55 with 15 A for 40 s; why was not looked into).
+- **The controller does not stop charging for a pack's "cold while charging", "charge current" or "pack voltage high":** it shows
+  error 26 and the current flows on (run, four versions, 7 s). The pack has its own switch for these: [bms/overview.md](../bms/overview.md#5-charging).
+- A second cause of error 25 was read and not run: bit 0 of byte 39 of a pack's status, likely a fault of its charge switch.
+- **The charge limit** is a percentage, `20003208`, 100 at first. Bluetooth command `8A` with first data byte 9 and the percentage in
+  data bytes 2 and 3 sets it, from 50 to 100, only at a standstill; first data byte 8 reads it (read, `08010a28`; the setting was run).
+  Without a level from the packs the program uses the voltage instead: 62.10 V + 0.24 V for each percent, so 81.30 V for 80 % (read, `08015a00`).
+- **Starting again** after a stop needs all of this for 2 s (read): under 74.00 V, under 0.6 A, fewer than 8 stops for current, no pack
+  flag, and the level under half of the limit. Run in 2.55 with 13 A into a battery at 30 %: after 2 s the program tried again,
+  eight times within 0.3 s, and then left the current off. Errors 23 and 24 are cleared when it starts again; the pack flags last until a restart (read).
+- **The battery level** told to the display: up to 2.52 worked out from the voltage, (V − 63.50) / 19.00; from 2.53 the higher of the
+  two packs' own levels (run, all 20; the formula read in 2.55 at `08017984`).
 
 ## Region limit
 New in 2.55. When settings load, the controller looks at three characters of the serial number:
@@ -123,11 +177,81 @@ numbers tried.
 - **Field weakening** adds motor current at high drive to reach more speed.
 - **Ride-mode strength** rises between 8 and 40 km/h.
 
+### Where the settings are kept
+In the chip's own flash, above the program (2.55; run in the simulator through a simulated phone, and read). More, with the
+flash before and after each command: [bluetooth-feasibility.md](../bluetooth-feasibility.md#10-what-a-phones-commands-change-and-what-survives).
+
+- **One block of 272 bytes, kept twice:** at `0803C000` and `0803C800`. In memory it is at `200031BC`. `0801881c` writes one
+  copy with a sum of the block after it, `080187ac` writes both and reads them back, `080186e8` loads one, `08018e88` chooses
+  at power-on, `080188d8` sets the defaults.
+- **Places in the block:** alarm speeds and tilt-back speed `4E`, serial number `62`, lock `90`, connection password `92`
+  (plain text; `FF FF FF FF` for none), idle time before power-off `A0`, speed password `A6`.
+- **More places in the block** (run in all 20 versions: each held what the program answers a phone, before and after a change; `sim/web/test/store.test.js`):
+  pedal angle `12`, side angle `14`, ride mode `1E`, Bluetooth music `56`, voice `5C`, language `74`, side lights `76`, light mode `78`,
+  headlight flashing `7A` (low four bits), headlight brightness `7B`, four colours `80`, `84`, `88`, `8C`, lift switch `A2`, music
+  spectrum `A4`, spectrum mode `AC`, miles `AF`, display styles at a standstill `C0` and riding `C3`. Only from 2.54: pedal strength `46`,
+  acceleration assist `48`, tilt-back by motor load `4A`; before it those places hold 0.
+- **Marks:** the block starts with `5465` and its last four bytes, at `104`, are `20220430` (read, `08018e88` and `080188d8` in 2.55; run in all 20).
+- **Where the working copy is in RAM** (read in each version's defaults; run). The headlight's mode is kept outside the block:
+
+| Versions | Block | Headlight's mode |
+|---|---|---|
+| 2.37, 2.38, 2.40 | `2000315C` | `20000378` |
+| 2.39 | `20003160` | `20000378` |
+| 2.41 | `20003164` | `20000378` |
+| 2.42 to 2.44 | `20003178` | `2000037C` |
+| 2.45 to 2.53, both 2.48 | `20003184` | `20000388` |
+| 2.54 | `200031B8` | `200003A8` |
+| 2.55 | `200031BC` | `200003AC` |
+
+- **A changed setting is in both copies within a second** (run: `85`, `3F`, `5D`, `41`). It survives a power-off.
+- **Factory settings (`66`, `0800d938`)** writes the defaults to the block and erases `0803A000`. Alarms, idle time, lock and
+  password go back; the serial number stays (run).
+- **Command `40`** switches the wheel off and writes two bytes at `0803A000` (run). What that page holds is not known.
+- **Command `70`** writes `55AAAA55` at `0803D000` when the wheel is stopped (read in `08010350`; run). At the next start the
+  program erases it (run, with no bootloader before the program).
+
 ## Bluetooth commands
 Commands are 20-byte messages starting `AA 55`, with the command number at byte 16, counting from 0. They set limits, alarms, pedal strength,
 lights, lock and idle-off time. A diagnostic mode can read all named internal values and change about 20, including
 balance strength and current limits.
 The commands KingSong's app uses, and the messages the controller sends back, are listed in [app.md](../app.md#bluetooth-messages).
+
+### Settings from the app
+Controller 2.55, handler `08010350`. "Run" means run in the simulator, where all 26 settings of the page's
+[App settings panel](../simulator.md#the-app-settings-panel) were set, read back and found in memory (`sim/web/test/settings-program.test.js`).
+
+| Command | Setting | Kept at | Allowed |
+|---|---|---|---|
+| `8A`, byte 2 = 0 ask, 1 set | Pedal angle front to back, 0.1° | `0x200031CE` | ±10° (`08019bf4`) |
+| `8A`, 2 and 3 | Side angle where the motor stops, 0.1° | `0x200031D0` | 40 to 70°, 50° after a reset (`08019c14`) |
+| `8A`, `0A` and `0B` | Miles on the display | `0x2000326B` | 0 or 1 |
+| `8A`, `0C` and `0D` | Tilt-back by motor load, % | `0x20003206` | 30 to 90 |
+| `87`, `9C`; `87`, `65` | Pedal strength; acceleration assist, % | `0x20003202`; `0x20003204` | Up to 100 |
+| `59`, `5B` | Four side-light colours | `0x2000323C` | |
+| `50` with byte 3 = 3 or 6 | Style of the display's idle or riding effect | `0x2000327A` + effect − 1 | 0 to 9 |
+| `3F` | Idle time before switching off, s | `0x2000325C` | 60 to 14,400, or 0 for never |
+
+- **No Bluetooth module is needed.** With nothing on serial line 1 the program goes on asking for the module's name, and takes phone
+  commands all the same, also ones sent during that question or right after it. It was so in all 20 versions, 2.37 to 2.55 (run,
+  `sim/web/test/store.test.js`; the question is `0800a0f8` in 2.55).
+- **Only in 2.54 and 2.55:** pedal strength (`87`, `9C`), acceleration assist (`87`, `65`) and tilt-back by motor load (`8A`, `0C`). The 18 versions
+  before them gave no answer to these and changed nothing (run).
+- **When they are taken** (read): `8A` only when stopped, `85` and `87` only up to 3 km/h. `89`, the level calibration, needs
+  under 1 km/h with little motor current for a moment. `85` must carry the speed password. A command that is refused changes nothing.
+- **The app cannot see whether the side lights are on.** The program answers `6D` only when byte 17 is 0. App 1.3.9 sends `14` there, as
+  in every message (`lightCirclerOnOffRead`), and gets no answer (run). The check is the same in all 20 versions (read). Switching them, `6C`, works.
+- **Light mode (`50` with byte 3 = 0, `0x20003234`) and spectrum mode (`97`, `0x20003268`) are stored and used nowhere else** (read).
+- **The headlight's mode and its flashing are not kept** when the wheel is switched off; all other settings in the panel are (run).
+- **A change is saved a moment later, and only when stopped.** The command sets a flag (`0x200031A9`), and the program's slow task writes all
+  settings to flash when the wheel is stopped (`0x200031AB`, read). At a standstill a change was lost if the power went 0.1 s after it, and
+  kept after 0.3 s (run). So a light changed while riding is saved at the next stop.
+- **Two colours can be missed by the display.** After `59` the program sends it colours 3 and 4 first, then 1 and 2. A style command that comes
+  right behind takes their place in the queue (`0x2000311D`), and colours 3 and 4 are then not sent until the next power-on. Seen in one run; it
+  depends on the moment.
+- **Level calibration (`89`, run):** the program restarts its chip and the wheel switches off. The next press of the button calibrates and switches off
+  about 9 s after the press began. The press after that rides. While the button is still held the program lets go of the power pin (PA12) about 2 s
+  into that press and takes it back when the button comes up; the calibration finishes all the same.
 
 ### Commands passed on to the battery
 All 65,536 combinations of command and sub-command were run through 2.55's own Bluetooth code
@@ -180,9 +304,9 @@ manual was opened later, for the parts the simulator models; read every "use" be
 | Clock | | External crystal, multiplied by 9. One bus at half speed | 72 MHz if the crystal is 8 MHz. The serial speeds then come out as exactly 115,200 and 9,600 baud, which supports it |
 | Timer 1 | PA8, PA9, PA10 | PWM, counting up and down to 2,250 (3,000 before 2.42): 16,000 periods a second (12,000). The pin settings are locked | The three motor phases |
 | | PB13, PB14, PB15 | Plain outputs, low at start, locked. The timer could drive these pins itself, but that is not switched on | Likely the enable inputs of the three motor driver stages |
-| | PB12 | Input, pulled down. It is the timer's emergency-stop pin, but that function is off at start | Not known |
-| Converter 2 | PA3, then PA2 or PA1 | Measured once in every PWM period, started by timer 1's fourth compare output one count before the top of the count. When done, the interrupt runs the Hall code `0800b79c` and the motor code `0800b1a0` (handler `0800863c`) | Likely two of three phase currents. The program rewrites the list as it runs (`0800be40`). With the motor off, 2.48 and later measure PA3 and PA2; earlier versions PA3 and PA1 (full start) |
-| Converter 1 | PB1, PB0, PA0, PC5, PC1, PC3, the chip's reference voltage, PC0, the chip's temperature | Measured over and over in this order and copied to `20003350` without the program's help | In this order: battery voltage, driver temperature, battery current, light, not known, motor temperature, reference, not known, chip temperature: see [Motor](#motor). PC1 is later made an output (`08016c08`, full start), so its place in the list reads the pin's own level |
+| | PB12 | Input, pulled down. It is the timer's emergency-stop pin, but that function is off at start | High while a charger is in the port: see [Charging](#charging) |
+| Converter 2 | PA3, then PA2 or PA1 | Measured once in every PWM period, started by timer 1's fourth compare output one count before the top of the count. When done, the interrupt runs the Hall code `0800b79c` and the motor code `0800b1a0` (handler `0800863c`) | Likely two of three phase currents. The program rewrites the list as it runs (`0800be40`). With the motor off, 2.48 and later measure PA3 and PA2; earlier versions PA3 and PA1 (full start). Its other list, 16 places of PA0, also runs once a period and is not read: see below |
+| Converter 1 | PB1, PB0, PA0, PC5, PC1, PC3, the chip's reference voltage, PC0, the chip's temperature | Measured over and over in this order and copied to `20003350` without the program's help | In this order: battery voltage, driver temperature, battery current, light, PC1 (which the program also drives as an output: see [Charging](#charging)), motor temperature, reference, the charger's current, chip temperature: see [Motor](#motor). PC1 is later made an output (`08016c08`, full start), so its place in the list reads the pin's own level |
 | Timer 3 | PC6, PC7, PC8 | Hall-sensor mode: the three inputs are combined and the counter restarts at every change. It counts 72 MHz / 401 | Hall sensors |
 | SPI 1 | PA5, PA6, PA7; select on PA4 | Master, 4.5 MHz at first, 18 MHz later | Motion sensor |
 | SPI 3 (full start) | PB3, PB4, PB5; select on PD2 | Master, 18 MHz. 21 bytes every 20 ms | The display: see below |
@@ -191,17 +315,17 @@ manual was opened later, for the parts the simulator models; read every "use" be
 | Timer 4 (full start) | PB9 | PWM, 500 periods a second, off at start | Not known |
 | Timer 8 (full start) | PC9 | PWM with a period of 89 processor cycles, about 809,000 a second, with a transfer at every period | Likely the light strips: this is the usual way to drive LEDs that take their data at 800,000 bits a second. Not followed in the code |
 | Real-time clock (full start) | | On a 32,768 Hz crystal, counting seconds. A mark `5050` in backup register 1 says it is set (`0800de58`) | |
-| Outputs (full start) | PB2, PC1, PC2 | | Not known |
+| Outputs (full start) | PB2, PC1, PC2 | | PC1: high to stop the charger's current (run): see [Charging](#charging). PB2, PC2: not known |
 | Serial 1 | PB6 out, PB7 in | 115,200 baud | Bluetooth: its send routine `08009744` is called by the status-message code `0800a0f8` |
-| Serial 3 | PB10 out, PB11 in | 9,600 baud | One battery pack: send routine `0800979c`, called by the battery code `08014800` |
-| Serial 4 | PC10 out, PC11 in | 9,600 baud | The other pack: send routine `080097fc`, same caller. Which pack is on which line is not known |
+| Serial 3 | PB10 out, PB11 in | 9,600 baud, then 115,200 before the first request: see below | One battery pack: send routine `0800979c`, called by the battery code `08014800` |
+| Serial 4 | PC10 out, PC11 in | The same as serial 3 | The other pack: send routine `080097fc`, same caller. Which pack is on which line is not known |
 | Output | PA12 | High while the program wants to stay on | Likely holds the board's power on: see [Switching on](#switching-on) |
 | Output | PB8 | | The beeper (`0801a0f0`, 2.55, read; beeps counted on it in all 20 versions) |
 | Output | PB9 | Timer 4, output 4: 500 times a second, in 2,000 steps | The headlight's brightness (`08017818`, 2.55, read; run in all 20 versions): see [the headlight](#the-headlight) |
 | Input | PC13 | Pulled down | The power button, high when pressed |
 | Input (full start) | PA11 | | The lift switch in the handle, high when lifted |
 | Watchdog | | Restarts the chip if not served for about 4.4 s. Its clock is a rough one: the chip's manual allows 3 to 6 s for this setting | |
-| Flash | | Seven 2 KB pages are erased when the chip is new: `0803B000`, `0803B800`, the four from `0803E000` to `0803FFFF` and, later in the start, `0803A000`. The program then writes a few half-words (27 in 2.55), follows the chip's rules for flash, and locks flash again | Saved settings. So the chip has at least 256 KB of flash |
+| Flash | | Seven 2 KB pages are erased when the chip is new: `0803B000`, `0803B800`, the four from `0803E000` to `0803FFFF` and, later in the start, `0803A000`. The program then writes a few half-words (27 in 2.55), follows the chip's rules for flash, and locks flash again | Saved values; the settings themselves are at `0803C000` and `0803C800`: see [Where the settings are kept](#where-the-settings-are-kept). So the chip has at least 256 KB of flash |
 
 - **Motion sensor.** The program reads the sensor's ID from register `75`. For ID `47` it sets registers `11`, `4E`, `50` and `4F`; for any other
   ID it sets `6B`, `19`, `1A`, `1C`, `1B` and `38`. It then checks that the ID reads the same again and is not zero (`0800c160`).
@@ -214,6 +338,15 @@ manual was opened later, for the parts the simulator models; read every "use" be
   axis and roll from its y axis, each as the angle of that axis above level, 4096 for 1°. With the sensor held still the
   programs read a little low: 9.93° for 10°, 19.76° for 20°, 29.28° for 30° (2.55). Both kinds of sensor give the same
   values. How the sensor is mounted in the wheel is not known, and a real sensor adds noise and offsets.
+- **The sensor's upright axis is not part of the angle.** Read in the code of 2.55, not run. The upright reading (`mpu_accz`,
+  `acce_z`; 4096 for 1 g) is used in two functions only. The sensor function (`0800e5d0`) averages it during calibration, filters
+  it if a flag is set, limits it to ±4096 and keeps it; the pitch's slow correction comes from the forward axis alone, through an
+  arcsine table (`08008f84`, which takes one value). The riding-state function (`0800c580`) lets the motor start only while the
+  upright reading is above 1024 (0.25 g); below −1024 it sets `20003336` to 500 and the start waits until that is 0 again (where it
+  is counted down was not read); its calibration step waits for five readings above 2048. So a push straight up or down, as from a
+  bump, does not change the angle the program works out, except through the forward axis when the wheel is tilted. In each of
+  the other 19 versions the reading is likewise used by two functions only (`tools/xref.py`); their code was not read. Written
+  for the [suspension plan](../suspension-plan.md#what-the-controllers-program-does-with-up-and-down).
 - **With no motion sensor the program still starts.** It sets the sensor up twice, then keeps reading it anyway,
   and sets one more bit (6) in its warning word `allwarnbit`. Run on the simulator's machine, 2.55. An earlier version of this page
   said the chip restarts every few seconds in this case. That was wrong: the wait seen then was for the slow crystal, next.
@@ -229,15 +362,61 @@ manual was opened later, for the parts the simulator models; read every "use" be
 - **Each battery line sends 60 bytes about 0.6 s after power-on:** three times eleven `FF` then nine `00`, at 9,600 baud, 62 ms in
   all. The 0.6 s is for a new chip, which first spends about 0.2 s erasing its settings pages; that time is an estimate. The same in all 20 versions, on both lines at once. Likely a signal to wake the packs; the battery's code was not
   checked for it. The Bluetooth line sends nothing in the first 0.9 s.
+- **Then both battery lines change to 115,200 baud** (115,385 by the setting), and stay there. Run in the simulator, all 20 versions, on a chip
+  that already has its settings: 9,600 from about 0.37 s after power-on, the 60 bytes gone at 0.43 s, the change at about 0.62 s, the first
+  request after it at 115,200 (`test/packs.test.js`). Read in 2.55: `080139c0` sets both lines to 9,600 and sends the 60 bytes;
+  `08009030`, which runs over and over, waits until both sends have ended (`200002bc`, `200002bd`), then calls `0800fc5c` once, which sets both
+  lines to 115,200. This is the speed of the battery program's [serial unit 1](../bms/reference.md#chip-wiring), which also takes the
+  controller's frames as they are. So a pack's unit 1 is likely what the controller's lines are joined to. No board was looked at.
+- **The Bluetooth line first asks the Bluetooth module for its name** (2.55, read in `0800a0f8`; run with the simulator's
+  board, `sim/bluetooth_line.mjs`). `BC 01 00 00 13 00` every 0.8 s, first at 0.8 s on a chip that already has its settings. The
+  answer must start `BC`, with `13` as its fifth byte and the name after it. A different name is replaced: `BC 09 00 00 12`
+  and `KSN-S16P-`, or with `Pro` after `S16P` unless the byte at `20003223` is `1` or `2`. With the right name it asks twice
+  and stops. With no answer it asks ten times, then sends `AT+ULKTE` and a zero byte every 2.4 s, up to 20 times. So the radio
+  is a separate module; which one, and what the text is for, is not known. More in
+  [bluetooth-feasibility.md](../bluetooth-feasibility.md).
 - **Then each pack is asked for its measurements:** `~25014642E00201FD30` and a carriage return, the
   [battery's message format](../bms/reference.md#serial-protocol) with command `42`. Seen on both lines on the simulator's machine,
   with no pack there to answer. The checksum fits the text. In 2.55 the first request leaves 0.48 s after the 60 bytes.
 - **With a pack answering, the program goes round four requests:** `42`, `44`, `C1`, `C2`, on each line. Run with the simulator's
   [stand-in pack](../simulator.md#battery-packs-and-display), all 20 versions: each request twice in 8 s up to 2.52, five times from 2.53 on.
   Both lines ask for pack number 1. An answer numbered 2 was not taken (2.55).
+- **Converter 2 also measures PA0 sixteen times in every PWM period, and the program never reads the result.** It is
+  KingSong's program that does this, not a fault of the simulator: a side effect of two things in the code, with no use.
+  Read in the code of 2.55; the set-up seen in the probe in all 20 versions (`sim/tests/test_controller.py`); the run on
+  the simulator with motor, packs and display, 2.55 and 2.37 (`sim/engine/test/unread.test.js`), and once for 2.48.
+  - *A list 16 places long.* The set-up (`0800b18c`) gives the library routine `08008804` these settings for converter 2:
+    on its own (not paired with converter 1), go through the whole list, once, started by the program, and **0 inputs**.
+    The routine writes the number less one, cut to eight bits, into the length field, so register `4001282C` becomes
+    `0FF00000`: by the chip's manual 16 places ([31] in [sources.md](../sources.md#chip-documents), section 11.12.9; "[31, …]" below is the same manual). The program never chooses the inputs for those places (registers
+    `40012830` and `40012834` are not written), so all 16 are input 0, pin PA0. Converter 1 is given 9 inputs by the
+    same routine. Whether KingSong meant the 0 is not known.
+  - *A write that changes nothing.* In every PWM period timer 1's handler (`0800f018`) calls `0800be90`, which has
+    `080087a8` choose the trigger for the current measurement again: it reads converter 2's control register, sets the
+    same choice and writes the value back. By the manual a converter that is on starts its first list when "on" is
+    written again and no other bit of that register changes [31, 11.3.1, 11.3.4, 11.12.3]. The two other writes in a
+    period switch the trigger off (`0800baf0`, after the currents are measured) and on (`0800f018`); they change a bit
+    and start nothing. That is the 48,000 writes a second of 2.55, 16,000 of them unchanged.
+  - *Nobody reads it.* The program uses converter 2's status, its two control registers, its sample times, the length
+    field and the second list with its two results, and never its result register `4001284C`. The first list has no
+    interrupt. The transfer channel copies 16-bit results from converter 1 only (`0800bde0`), and the two converters are
+    not paired, so converter 2's result is not in the upper half of converter 1's either [31, 11.12.3, 11.12.14].
+  - *When.* On the simulator the list starts 32 µs after the trigger for the currents, takes 18.7 µs (16 times 14
+    periods of the converter's 12 MHz clock), and is over 9.9 µs before the next trigger in 2.55 and 2.48, 20 µs in
+    2.37. In 5 s of riding no trigger came while the list ran. An earlier version of this page said the current
+    measurement breaks into the list; that was not so in these rides. The times rest on the simulator's guess of two
+    cycles for each instruction.
+  - *The count:* 256,000 measurements a second in 2.55 and 192,000 in 2.37. `sim/web/test/worker.test.js` checks it for 2.55.
+  - PA0 carries the battery current, which converter 1 measures too. Converter 2 measures it only because its list was left empty.
+  - Seen on the way, on the simulator, and not followed: two to four triggers a second start no current measurement.
+    Likely the converter's handler ran late and switched the trigger off after the timer's handler had switched it on.
 - **The display is on SPI bus 3, selected by PD2.** Every 20 ms the program sends 21 bytes: `A5 55`, 15 bytes, their sum as two
   bytes, low byte first, and two zeros. That is the message the [display's own program](../display/reference.md) expects, found
   there separately. One transfer in ten carries a message, five a second; the others, and the first ones, are all zeros. Run on the simulator's machine, all 20 versions.
+- **The light styles the display is told** (2.55, read; seen on the simulator's wire). Ten bytes at `20000620`, one for each of the
+  display's [light effects](../display/reference.md#09-light-settings-byte-2-selects), sent in message `09` by `0801648c`. They are loaded from the saved
+  settings at `2000327a` (`08017bc0`); a new chip's are 2, 2, 2, 1, 2, 1, 2, 1, 1, 1 (`080188d8`). A phone command changes and
+  saves them (in `08010350`, `08019450`; not followed).
 - **The display's answer is read in the same transfer** (`080167dc`, 2.55, read in the code and run). The program looks for `A5 55` in the first
   four bytes that come back, at any bit position, then takes 10 bytes and their sum. Answer `23` gives the display's version, kept at `2000311a`.
   Answer `01` with a last byte above 100 (the display's music mode) sets `200031ac` to 200; what that does was not traced.
@@ -299,11 +478,53 @@ program uses them. Nothing was tested on a wheel.
   balancing. A phone sets the number with Bluetooth command `61`: `AA 55`, the first 14 characters, `61`, the last 3
   characters, 20 bytes in all (`08010350`). The simulator uses the made-up number `KSSE6100000000001`.
 - **The lift switch is on PA11,** high when the wheel is lifted (`0800b57c`). While it is high the program does not start
-  balancing; when it goes low the program does.
+  balancing; when it goes low the program does. More: [The lift switch and the stand](#the-lift-switch-and-the-stand).
 - **With a number and a calibration saved, every version balances** within 2.5 s of a press, upright and standing still:
   `motionstep` 4, no warnings, PA12 high and the three motor outputs switched on. 2.48 to 2.53 take about 3.5 s.
 - **To start balancing the program needs** bits 0 and 2 of `200032da`, `200002be` at 1 (set in `0801a178`: serial number
   accepted, not locked, and more that was not followed) and `200003b4` at 0 (not lifted). Read in `0800c580`, 2.55.
+
+## The lift switch and the stand
+The owner, who rides an S16 Pro, says that the wheel leans back about 45° to rest on its shell, as on a stand; that the
+lift switch stops the balancing so that it can be put there; and that this works only standing still and upright. **That is
+the owner's description, not something we measured.** Below is what the program does. **How it is known:** read in 2.55
+(`0800b57c`, `0800c580`), and run on the simulator with the wheel moved by hand, all 20 versions, once
+(2026-12-26). `sim/engine/test/lift.test.js` repeats the main cases with 2.54 and 2.55.
+
+| Case (all 20 versions alike) | What the program does |
+|---|---|
+| Switch pressed, standing still | The motor's outputs go off after 0.41 s (41 counts of a task that runs 100 times a second), with 1 beep. State 2, "ready" |
+| Pressed for 0.3 s | Nothing |
+| Pressed at 5 km/h | **Refused:** it keeps driving, also after the wheel has come to a stop with the switch still held. The switch must be let go and pressed again at a standstill |
+| Pressed while tilted: 15°, 30°, 44° back, 20° forward, 30° to the side | The same as upright: off after 0.41 s |
+| Let go, upright and still | Drives again after 0.41 s, with 2 beeps, but not sooner than 2 s after it stopped |
+| Tilted back slowly, switch not touched | **Still driving at 45° back** (5 s tried). It stops at 48°, forward or back |
+| At rest 45° back, 10 s with the switch held, 10 s without | Motor off, power on, no error, no voice message. The beeps are the 2 for letting the switch go |
+| Raised from there at 5° a second, switch let go | Drives from 9.9° on, by its own reading |
+| Switched on while resting 45° back (2.55) | Stays in state 2 and waits |
+
+- **"No speed" is in the code.** When the count passes 40 the speed must be below 0.3 km/h by the program's own reading
+  (`VehicleSpeed` under 300). If it is not, a flag (`20000383`) refuses the switch until it has been let go below that speed.
+  At a steady 0.6 km/h the program still read 0 and took the press; at 0.8 km/h it read 0.78 and refused. A second
+  condition, in `0800c580`, wants the wheel not to have been above 3 km/h just before (`200032e4`).
+- **"Upright" is not in the code for the switch,** in any version: no tilt is looked at before the motor is cut. What makes
+  it look so is likely the wheel itself: a tilted wheel that balances rolls, and then the speed refuses the switch. Upright
+  is needed for **starting**: pitch and roll within 10° and the sensor feeling its weight the right way up (`acce_z` above 1024).
+- **Put on its stand without the lift switch, the program keeps driving the motor,** because 45° is short of its own 48°. By
+  the simulator only. On a wheel the last degrees may well differ.
+- **After starting tilted, it aims for that tilt first** and moves to level at 5° a second (`p_angleoffset_int`, 200 of 4096
+  every 10 ms). Brought upright faster than that by a hand, the simulated motor pushed against the hand for about 2 s, with up to 38 N·m.
+- **The display is told of stop mode** while the switch is held, from 2.42 on (byte 8, bit 6; `200031a6`). 2.37 to 2.41 do not
+  send it. Rolling faster than 0.2 km/h in stop mode gives 2 beeps again and again (`0801a178`).
+- **The setting of the switch** (`7E`): 0 off, 1 the switch, which is the factory value. With a higher value, from 2.42 on, the program
+  uses a tap instead: it starts or ends stop mode below 0.1 km/h, and a wheel that lies more than 45° over with its motor off leaves
+  stop mode. This mode was read, not run.
+- **A first power-on on the stand calibrates wrongly.** With the wheel 45° back, 2.54 and 2.55 calibrated all the same, took
+  that lean for level, then balanced there and refused to start upright (they read 45°). Run with a new chip. The same
+  can be expected of the level calibration from the app. **Calibrate only with the wheel upright.**
+
+Not known: what the wheel does in the moment between the cut and the stand; whether the real switch sits so that lifting
+or tilting by the handle presses it; whether a real wheel on its stand reads 45°.
 
 ## Motor
 What the program expects of the motor and of the board's sensors. **How it is known:** read in the code of 2.55, and run on
@@ -477,17 +698,24 @@ The starting values of RAM hold 7 pointers into the program: see [rebuilding.md]
 
 ## Not known
 - Whether the bootloader uses the size and checksum in the header.
-- Charging, calibration, lights and parts of the battery messages were only skimmed.
+- Parts of the battery messages were only skimmed.
+- Charging: what pins PC1 and PB12 are wired to; the real scale and rest level of the charge-current sensor on PC0; whether the charger powers the board; what sets error 33, which the charging code only clears; whether anything stops a balancing wheel when a charger is plugged in (none found).
+- What the light mode and spectrum mode from the app were meant to do, and whether a newer app asks for the side lights in the form that is answered.
 - How the controller accepts its own updates: that is in the bootloader, which has not been seen.
 - What the controller does with the display's music-mode answer (`200031ac`). What the memory chip on the display's bus holds.
 - What PB9's 500 Hz output drives, and whether timer 8 drives the light strips.
+- Whether a real chip starts converter 2's list of 16 as the manual says: no chip was measured. Whether KingSong meant
+  the list. Whether it disturbs the battery-current reading: converter 1 measures PA0 too, at times that overlap, and for
+  converters working as a pair the manual warns against that [31, 11.9.1]. Here they are not a pair.
 - Whether a wheel's board keeps the real-time clock running with the power off.
+- What the pages `0803A000`, `0803B000`, `0803E000` and `0803F000` hold. Three pairs of pages start with a mark `EEEE` or `0000` (`0800a5a4`), likely ST's way of keeping values in flash.
+- What reads the flag `20000502` that command `70` sets, and whether the controller restarts by itself after it.
 - What converter 1's inputs on PC1 and PC0 measure, how the temperature inputs are scaled, and what PB12 is for.
 - Whether PA12 really holds the power on, and what else `0801a178` checks before the wheel may balance.
 - The motor's real resistance, flux and inductance, the tyre's real size, and the real units of current: 0.01 A for the battery and about 0.035 A for a phase are likely.
 - Whether the free-spin stop works on a lifted wheel: see [Motor](#motor).
 - Why the program's figure for the voltage the motor generates did not follow the battery down on the roller.
-- Which battery pack is on which serial line, and how a pack knows its number: the controller asks for pack 1 on both. Also, both lines start at 9,600 baud, while the battery's
-  [changelog](../bms/changelog.md) says packs from 2.88 on talk at 115,200. Whether the controller changes the speed later was not traced.
+- Which battery pack is on which serial line, and how a pack knows its number: the controller asks for pack 1 on both.
+- What the 60 bytes at 9,600 baud are for, now that the requests are known to go out at 115,200.
 - The crystal's frequency: 8 MHz is assumed.
 - Why the tick keeps priority 0, the most urgent. It still had it 2 s after power-on on the simulator's machine, with everything started (2.55).

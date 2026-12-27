@@ -4,7 +4,7 @@ KingSong's whole controller program, run instruction by instruction on a model o
 battery, wheel and rider, so that findings such as [late tilt-back](controller/tilt-back.md) can be watched and tested as rides.
 
 **All nine steps of the [plan](#plan) exist.** Every one of the 20 controller versions starts, balances a model rider,
-rides, turns and is recorded for a [3D view](#recordings-and-the-3d-view) in the browser. **Nothing here says how a real
+rides, turns and is shown in a [3D view](#recordings-and-the-3d-view) in the browser. **Nothing here says how a real
 wheel behaves:** the rider, the tyre and several values of the motor and battery are made up, and nothing was tested on
 a wheel. What the rides do show is what the program does with given inputs.
 
@@ -24,6 +24,34 @@ value and the values written. It ends with the interrupts the program switched o
 
 What it found is in [controller/reference.md](controller/reference.md#board-wiring): the pins, the timers, the serial lines, the motion
 sensor's bus. All 20 controller versions start in it and set the board up the same way, apart from one timer value.
+
+**The display program** runs in it too: `.venv/bin/python -m sim.probe --part display 1.13`. `sim/display.py` adds what that
+program needs beyond the tick: the updates of timers 2 and 6, a made-up message from the controller every 20 ms (one of each
+kind, 2.25 s in all), and the end of each round of the light strips' transfers. All 11 display versions run the whole story
+and use the same 17 chip parts: [display/reference.md](display/reference.md#chip-wiring). Made up there: no byte moves on the SPI
+wire (a message is put straight into the program's memory), the microphone reads 0, and time is two cycles an instruction.
+`python -m sim.display_boot` keeps a second recording, made with `tools/boot_display.py`: the supply pin, and at six moments the
+pins of a screen refresh and the strips' compare values, in `sim/engine/test/display-boot.json`.
+This is the first stage of [running the display's own program](real-parts-plan.md) in the simulator.
+
+### The battery in the probe
+`python -m sim.probe --part battery [2.19 | 1.91 | boot | another version]` starts a battery program on what is likely its
+chip, a CMSemicon BAT32G157 (`sim/battery.py`). **No manual for that chip was found.** Where a register is and what its
+bits are called is from the maker's register list; how it is used is from the maker's driver code, which KingSong's
+program repeats nearly word for word ([sources](sources.md) [60]). Every answer below is made up from those two, and
+none says how the chip behaves in time:
+
+- flash reports "finished" at once; the converter finishes at once and gives half of its range for every input;
+- each interrupt source has a flag byte and a mask byte, and asks for its handler when flagged and not masked;
+- a serial unit's speed is worked out by the driver code's formula; bytes can be given to a unit from outside;
+- the transfer controller sends a block of bytes to a serial unit, one byte's time apart;
+- timer unit 1's channels ask after (count + 1) x divider cycles; the tick counter counts down;
+- pins read 0 unless set; **no device on the pins answers**: not the battery chip, not the sensors, not the memory.
+
+Program 2.19 is given the bootloader's bytes below it, as in a pack, because its clock comes from an option byte there.
+It starts at its own first instruction, not through the bootloader. What the runs showed is in
+[bms/reference.md](bms/reference.md#chip-wiring); `sim/tests/test_battery_probe.py` holds it. The probe class takes its
+memory map from a subclass now (`plain`, `devices`, `bits`), so that the same code serves both chips.
 
 ### What is made up
 - **The hardware.** A register keeps what was written to it and does nothing. The exceptions are six answers in `sim/controller.py`,
@@ -102,6 +130,27 @@ and idle code. The motor interrupt and the chip's parts will cost more, so it do
 Two more things about Unicorn 2.1.4 turned up. It keeps its translation of an instruction when the bytes are replaced, until told
 to forget it. And its instruction count does not count the "IT" instruction that starts a conditional group.
 
+### The smaller processor of the battery's chip
+The battery's chip is taken to have a Cortex-M0+ (likely: [bms/chips.md](bms/chips.md#microcontroller)). `new Machine({ small: true })` makes one.
+The rules are from ARM's user guide for that processor ([sources](sources.md) [63]):
+
+- **Instructions:** those of the guide's table 3-1 only (`sim/engine/small.js`). Any other one stops the run with an error, where the chip would have a fault.
+- **Addresses:** a load or store at an address that is not a multiple of its size stops the run too.
+- **Interrupts:** four levels of urgency and not sixteen, 32 interrupts, no priority grouping, and only one mask (PRIMASK).
+- **No bit-band.**
+
+Time is as for the other chips: every instruction counts as 2 cycles, a guess.
+
+**How it is checked**
+- `sim/fuzz.py` with `m0plus`: up to 300 random cases of each kind of instruction. Unicorn gives the results of those the processor has; the
+  guide's list says which must be refused. Unicorn 2.1.4 cannot say that: its Cortex-M0 model divides, and loads from odd addresses, without
+  complaint (`sim/tests/test_fuzz.py`).
+- **Battery 2.19's first 40 million instructions** (1.67 s of its time, with one request answered) give the same states, register
+  uses and interrupts as in the probe (`test/lockstep.test.js`). The core refused nothing. So in that stretch the program keeps to
+  the Cortex-M0+'s instructions and addresses, which fits the likely chip. The register values in it are the probe's made-up ones.
+  The first 20 million instructions of 1.91 did the same, tried once by hand.
+- The new code was broken on purpose in 24 places; tests were added until each was caught.
+
 ## Machine
 `sim/engine/machine.js` joins the core to the clock, a bus and the interrupt controller. This is what the chip's parts will plug into:
 a part takes a range of addresses on the bus, sets events on the clock, and asks for its interrupt.
@@ -110,7 +159,8 @@ a part takes a range of addresses on the bus, sets events on the clock, and asks
 |---|---|
 | `system.js` | The interrupt controller and the tick timer. It decides which interrupt comes next by ARM's rules: asked for, switched on, not masked, and more urgent than every handler now running |
 | `bus.js` | Passes each address to the part that owns it. Also the Cortex-M3's bit-band addresses, and plain registers for parts not yet modelled |
-| `machine.js` | Runs the processor up to the next clock event, or until something changes which interrupt is due |
+| `machine.js` | Runs the processor up to the next clock event, or until something changes which interrupt is due. A machine has its own speed: cycles for each instruction, and cycles a second (72 MHz unless told). Made with `sleeps`, it stops at "wait for interrupt" until an interrupt is asked for, and skips the time to the next clock event in one go; the controller's and the display's programs have no such instruction (counted), so this is for the battery's |
+| `rig.js` | Several machines side by side, each with its own clock, and the wires between them: see [The display on its own chip](#the-display-on-its-own-chip) |
 | `controller.js` | KingSong's program on the machine. Asked for `plain`, it models no part of the chip and uses the same six made-up answers as the probe |
 
 **What it does that the probe does not:** all interrupts, with priorities. A more urgent interrupt breaks into a handler; a less
@@ -202,12 +252,12 @@ stand in for the rest. Done so far:
 
 | File | Part | What it does |
 |---|---|---|
-| `timer.js` | Timer 1, the motor timer | Counts up, or up and down, with divider, top value and repeat count. Update flag, interrupt and trigger output. PWM compare values, with buffering. Tells a watcher when an output rises |
+| `timer.js` | Timer 1, the motor timer | Counts up, or up and down, with divider, top value and repeat count. Update flag, interrupt and trigger output. PWM compare values, with buffering. Tells a watcher when an output rises. For the display's chip: a compare match or an update can ask for a transfer, and a transfer to the burst address goes on to the registers the burst setting names |
 | `converter.js` | Converters 1 and 2 | The list measured over and over with a transfer for each result, and the triggered list that breaks into it and ends with an interrupt. Sample times, alignment, offsets |
 | `transfer.js` | Transfer controllers 1 and 2 | Copies between a register and memory when a part asks: both directions, three sizes, once or round and round, with flags and interrupts |
 | `pins.js` | Ports A to D | Each pin as input, with or without a pull resistor, or as output. The board can drive a pin and follow an output |
 | `serial.js` | Serial lines 1, 3 and 4 | Bytes out and in at the set speed, through transfers or one at a time, with "line idle" after a message |
-| `spi.js` | SPI bus 1 | A byte out and a byte back, at the set clock |
+| `spi.js` | SPI bus 1 | A byte out and a byte back, at the set clock. For the [display's chip](real-parts-plan.md), not used by the controller: the bus as a slave, with the master on the wire giving the clock, select by pin or by program, and transfers both ways |
 | `watchdog.js` | The watchdog | Counts down on its own clock once started, and stops the machine when it runs out: restarting is not modelled |
 | `flash.js` | The flash controller | Unlocking with the two keys, writing half-words to blank places, erasing a page, each with its time and flags. A write that breaks the rules is refused and counted |
 | `timer.js` again | Timer 3, the Hall timer | A change on a Hall pin keeps the count so far and starts the count again |
@@ -227,7 +277,7 @@ to the serial lines or to SPI bus 3 yet: what the program sends can be seen, and
   1,600 timer interrupts (1,200 before 2.42), the two current results must be those of the two inputs in the program's list, and the nine levels given to
   converter 1 must be in the program's table, in the order the program asked for.
 - The same 20 runs check the newer parts: the pins end up set the same way in every version, the motion sensor gets the same
-  first bytes as in the probe, always with its select pin low, and both battery lines first send the same 60 bytes at 9,600 baud. On a blank chip the program
+  first bytes as in the probe, always with its select pin low, and both battery lines first send the same 60 bytes at 9,600 baud (they [change to 115,200](controller/reference.md#board-wiring) before their first request). On a blank chip the program
   erases seven settings pages and writes its first settings with no write refused. A change on a Hall pin is seen by timer 3.
   The display gets a well-formed message every 20 ms, and the watchdog is served.
 - Clock control and the real-time clock have 13 tests from the manual: the speeds KingSong's settings give, a count of exactly
@@ -261,7 +311,17 @@ Not every sentence of those chapters was compared, and the chip is only likely t
   forgot to clear it would run again at once. KingSong's handlers clear their flags.
 - The timer's outputs are not drawn as edges: the part of the time an output is high is worked out when asked for.
 - Left out because the program does not use them: counting down only, capture inputs, the emergency-stop input, converters
-  working as a pair, copying from memory to memory, SPI as a slave, the pins' lock.
+  working as a pair, copying from memory to memory, the pins' lock.
+
+**Parts for the display's chip.** Three things the controller's program does not use were added for
+[the display's program](#the-display-on-its-own-chip): SPI as a slave, a timer's compare match
+asking for a transfer, and the timer's burst address. Each has tests with hand-worked values from the manual [31], and
+`test/display-parts.test.js` joins them with the settings the display program writes: 21 bytes each way on the link, and
+three strips' colours from memory to compare values and back through the strip decoder. `leds.js` is what hangs on the display's
+pins: the LED driver chips (after the TM1629A datasheet [58]) and the strips (after the WS2812B datasheet [59]); `test/leds.test.js`
+checks it against the recording above, where the pins must give the program's own copy of the screen and the compare values
+its own strip colours. These additions were broken on purpose in 62 places; the tests caught 51 at first, and tests were added
+until all were caught.
 
 **Speed:** about 100 million instructions a second with 16,000 current measurements and 16,000 timer interrupts a second, close to
 three times the real chip. The motor code that runs in the interrupt is the code for a wheel standing still with its motor off.
@@ -296,7 +356,7 @@ Step 4 of the plan: what sits outside the chip. Done so far:
   to end. The battery packs and the display are [separate devices](#battery-packs-and-display) that a test connects when it
   wants them. The program rides without all three: two seconds after a press its warning word is 0 in every version. What it
   does after a longer silence from the packs was not run.
-- The serial number is made up: `KSSE6100000000001`. The phone is only a way to put bytes on the Bluetooth line.
+- The serial number is made up: `KSSE6100000000001` in the engine's tests, and `KSSE61SIMULATED00` in the page and wherever a real phone can connect, so that it cannot be a real wheel's. The phone is only a way to put bytes on the Bluetooth line.
 
 **Reaching "ready"** (`test/ready.test.js`, all 20 versions). A new chip calibrates its sensor at the first power-on and
 switches itself off. With a serial number and that calibration in flash, a press of the button brings every version to
@@ -315,7 +375,7 @@ Two more devices, each a stand-in that only talks: `pack.js` and `display.js`. A
 
 | File | What it is |
 |---|---|
-| `pack.js` | `Pack`: answers the controller's four requests (measurements, status with fault flags, name, one more) on a battery line, 5 ms after the request. Cells, temperatures, current and faults can be set. It protects nothing and switches nothing off |
+| `pack.js` | `Pack`: answers the controller's four requests (measurements, status with fault flags, name, one more) on a battery line, 5 ms after the request. Cells, temperatures, current and faults can be set, or given from a battery model (`reads`, see [Charging](#charging)). It protects nothing and switches nothing off |
 | `display.js` | `Display`: takes the controller's 21-byte message on SPI bus 3 while pin D2 is low, keeps it, and answers in the next transfer. It draws nothing |
 
 **Checked against KingSong's own programs.** The pack's answers are compared byte for byte with what the battery program 2.19
@@ -345,6 +405,158 @@ The two devices were broken on purpose in 22 places. Their own tests caught 19; 
 - The display finds a message only at the start of a transfer; the real one finds it at any bit. It does not answer the update,
   test and "find my" messages. Music mode is a switch.
 - The faults were tried at a standstill, not at speed, where the reference says tilt-back waits.
+
+## The display on its own chip
+KingSong's display program can run too, on a second simulated chip next to the controller's, joined by their wire. Our small
+`Display` model stays the default. Stages S0 to D5 of [the plan](real-parts-plan.md). Nothing was tried on a display.
+
+| File | What it is |
+|---|---|
+| `displaychip.js` | `display(image)`: the display program on a machine of 64 MHz, with the chip's parts at an STM32F103's addresses: clock control, flash, two ports, timers 1, 2, 3 and 6, a converter, a transfer controller, SPI 2 as a slave. On its pins: the screen's four LED driver chips and the four strips (`leds.js`), the supply pin, the microphone as a level. `connect()` joins it to a board's SPI bus 3; `attach()` does that and gives a page the picture |
+| `feed.js` | Lets the two strip timers work ahead of the clock, which makes a ride with this chip about twice as fast and changes no result: see [below](#the-strip-timers-work-ahead) |
+| `microphone.js` | Sound for the microphone input: a test tone, a test sweep, or samples handed in from outside, such as the page's microphone: see [below](#the-microphone) |
+| `rig.js` | `Rig`: runs its machines in turn, in beats of 0.1 ms that always fall at the same moments, so a run does not depend on how it is cut into slices. Time is counted in a unit that every machine's cycle divides: 1/576,000,000 s for 72 and 64 MHz. `SpiWire`: when the master's byte ends, or its select pin changes, the slave is first brought up to that very time, then the byte passes: exact to the instruction. `SerialWire`: a byte one end has sent is handed to the other at the next beat, so up to 0.1 ms late; bytes sent at another speed than the receiver's are dropped and counted |
+
+**What is made up or left out**
+- Both chips start at the same moment. Whether the wheel does that is not known.
+- An instruction takes two cycles on the display's chip too.
+- With the supply pin off, the page shows the screen and the strips dark. That the pin switches their supply is likely, not known.
+- The microphone is a steady level, half of the converter's range, unless a sound is chosen: see [The microphone](#the-microphone). That silence is half of the range, and that the loudest sound just fills it, is made up. The voice chip's pins and the Find My pins go nowhere.
+- A write into flash by the display's program takes its time from the instruction that makes it. Before the strip timers were made to work ahead it was counted from the last clock event, up to 89 cycles earlier; so displays 1.11 and 1.12, which save their colours at the start, now run a few cycles differently from before. The controller's chip is as it was.
+- Bits on the wire are not modelled. If the two ends were set to different clock edges the bytes would still pass; the wire counts that, and it is 0.
+- Three blocks of the display's chip are plain registers that only keep what is written: backup registers, power control, pin remap. No register has a made-up answer.
+- The serial wire is not used by anything yet. It is for the battery's program.
+
+**How it is checked**
+- `test/machine.test.js`: a machine with three cycles an instruction; a sleeping machine starts every interrupt at the same cycle as one that spins, and gives the same run cut into pieces; a masked interrupt ends the sleep without its handler; a request below the priority floor does not end it; a reset wakes the machine; it sleeps in translated code too. The counts are worked out by hand.
+- `test/rig.test.js`, with programs written in the test (`test/thumb.js`, a few instructions): an SPI master and slave swap counted bytes, the first byte at a cycle worked out by hand; the same run for slices of one time unit, odd sizes and 20 ms; the same bytes at the same cycles as the simplest scheduler, one instruction at a time; a select pin; two machines passing a count over a serial line; wrong speeds; a stopped machine.
+- `test/lockstep.test.js`: the core repeats the first 50 million instructions of display 1.13 as Unicorn ran them, with 20,203 interrupts and 69 messages put into memory (`python -m sim.trace display 1.13 …`). 49,557 states agree.
+- `test/displaychip.test.js`, all 11 display files, 5 s each with a silent wire: the chip is set up as [the probe found](display/reference.md#chip-wiring), register by register; the supply comes on between 0.10 and 0.15 s; in 2.5 s the tick comes 250 times, timer 6 5,000 times, timer 2 24,992 times, and each strip timer finishes 848 rounds, each to within one; nothing is refused.
+- The same file: 1.13 told the made-up story of `tools/boot_display.py` for 16 s. At the six recorded moments the LED drivers show the recorded picture, in the very same 10 ms pass; the strips show the recorded colours within 0.1 s; the supply goes on and off and the first dot lights within 0.02 s of the recording. The pins' picture equals the program's own copy in over 99 of 100 passes (the others end in the middle of a redraw). A message with a wrong sum changes nothing.
+- `test/realdisplay.test.js`: controller 2.55 and display 1.13 from power-on, nothing scripted. The controller stands ready with no warning, as with our model. The display shows the recorded "KS" and "KS 16" pictures, then a battery picture that stands still. Its replies are byte for byte our model's, [one transfer later](display/reference.md#messages-data-byte-0-is-the-type), and reach the controller's memory at `20007769`. The same display told the same messages without the wire ends on the same picture and strips. Then all 20 controllers with 1.13, and all 11 displays with 2.55. A board with a display attached gives the same run for slices of 20 ms, 3.7 ms and one piece: registers, memory and clocks of both chips.
+- Broken on purpose, one place at a time, until every break was caught: the counts are in [the plan](real-parts-plan.md#where-the-work-stands).
+
+**What it showed** is in [display/reference.md](display/reference.md#messages-data-byte-0-is-the-type): when the reply goes out, what 1.04 and 1.05 answer, and when the screen lights.
+
+**The page.** At the display's box in the Architecture panel's drawing, the display can be set to "KingSong's program" with a file from `firmware/display/`, if this
+copy holds them; it applies from the next new ride. The worker then builds a rig. The Display panel draws the dots the LED
+drivers were sent and the four strips LED by LED; the wheel's two strips in the 3D view show the average colour of all four,
+because where each strip sits is not known. The words under the picture still come from the controller's message. `sim/web/real.js`, `sim/web/test/real.test.js`.
+
+### The strip timers work ahead
+Each of the two strip timers turns round 719,000 times a second, and at each turn takes one or three bytes from a buffer in
+RAM as its next pulse lengths. With a clock event for every turn, that was 2.9 million events a second on the display's
+clock, and the processor ran in pieces of about 22 instructions between them. Now (`feed.js`, and "Speed" at the top of `timer.js`):
+
+- A timer in that one steady state sets a single event up to 64 periods ahead, and works the periods in between out
+  late, one after the other, each exactly as its events would have: when that event comes, or sooner when anything
+  reads or writes the timer or the transfer channel, or asks for the strips.
+- The event is never later than the period in which the channel has something to say: the end of its round, where the
+  interrupt is asked for, or the half-way interrupt.
+- **A fence over RAM.** The bytes those periods will read are marked in the processor (`core.fence`, pieces of 64
+  bytes). A write into a marked piece, by an instruction or by another transfer, first makes the timer work out every
+  period up to that instruction's time; so each period reads what it would have read. Translated code looks at the fence
+  in each store, on this chip only: the controller's translated code is the same text as before, and its interpreted
+  writes ask one more question (is there a fence: no).
+- Anything else puts the timer back on one event a period: a write to any of its registers but the compare values a
+  transfer fills, another channel asking, an update interrupt, a compare value for channel 1 other than 0, counting both
+  ways, a repeat count, a transfer that goes anywhere but compare values 2 to 4, a buffer outside RAM.
+- One case is decided by the code and not by the order of events: another part's transfer writing into the strip's
+  buffer in the very cycle of a period. The period reads first. No program of KingSong's does that.
+- `display(image, { quick: false })` and `node sim/bench.mjs 255 20 wall 113 slow` keep the old way, to compare.
+
+Seen with 2.55 and 1.13 (run): clock events on the display's chip fell from 2.9 million a second to 0.1 million, the
+processor's runs from 1.5 million a second to 0.1 million; about 33,000 writes a second meet the fence, and all but a few
+of the 1.44 million periods a second are worked out late.
+
+**Speed, measured** (run) on a laptop that other work kept busy, so compare the lines of one round with each other and
+not with the older table further down. Each round ran the three rides one after the other, 20 s of riding each:
+
+| Where, and the load average | Controller alone | With display 1.13, one event a period (`slow`) | With display 1.13, working ahead |
+|---|---|---|---|
+| Node 26.15, load 12 to 24 | 8.39 s: 2.4 x real time | 30.67 s: 0.65 x | 18.68 s: 1.07 x |
+| Node 26.15, load 24 to 31 | 10.50 s: 1.9 x | 37.02 s: 0.54 x | 16.82 s: 1.19 x |
+| Chrome with a window, in a worker (`bench.html`), load 15 to 22 | 7.61 s: 2.6 x | 25.88 s: 0.77 x | 11.65 s: 1.72 x |
+
+So the ride with the real display takes 1.6 to 2.2 times less time than before. On the same laptop when it was nearly
+idle (load 5), Node took 18.1 s before and 10.5 to 12.9 s after, with a load of 33 by then: about 2 x real time is the
+most that was seen. Each pair of rides ends at the same numbers, digit for digit: 3.896520 km/h, 35.966947 m in Node and
+3.889499 km/h, 35.960330 m in Chrome (Chrome and Node differ from each other as they did before, see "Not known").
+Chrome without a window was not measured this time, and no measurement was made on a quiet computer.
+
+What is left on the display's chip (run, 1.13): about half of its instructions build the strips' buffers and about 45 %
+are a loop that waits for the next job without putting the processor to sleep. Skipping that loop would be the next
+gain; it was not tried.
+
+**That nothing changes is checked** as the translation was:
+- `test/feed.test.js`, no firmware: two machines with two timers and a transfer controller, one with feeds and one
+  without, given the same script; every interrupt with its cycle, every period's compare values and every register read
+  must agree. Rounds of 2,121 and 6,363 bytes with the interrupt at a cycle worked out by hand; rounds that end inside a
+  period; a byte written one cycle before, at, and one cycle after the period that reads it, for windows of 2, 5, 64 and
+  500 periods; the half-way interrupt; a channel that stops, and one switched off and on; eight settings that cannot be
+  worked out late; and 200 made-up programs of 300 steps each that write into and around the buffers and change settings
+  at any moment. Also the fence itself, in `step()` and in translated code, and that it starts 3 bytes before the buffer.
+- `test/ahead.test.js`: each of the 11 display programs rides with controller 2.55 twice, from power-on through standing
+  to leaning forward and back, 6.6 s. At six moments both chips' processor state and RAM, both clocks, the count of every
+  handler, the registers of the strip timers, the transfer controller, the SPI bus and the converter, the strips, the
+  screen, the wire and the wheel's place are the same. The same file checks that the two benchmark rides end where they
+  ended before this was built.
+- The new code was broken on purpose in nine places, one at a time: the fence one piece short, the fence not reaching
+  back for a word that starts before the buffer, a write worked out one cycle late, the half-way interrupt left out, a
+  read of the transfer channel not brought up to date, one copy too many and a start one byte off in the short cut for
+  plain bytes, and the fence not looked at by translated and by interpreted stores. `feed.test.js` failed for eight;
+  the ninth (the word that reaches in) got its own test, which now fails for it.
+- What two timers do in the same cycle, and which of two interrupts asked for in the same cycle comes first, was never
+  fixed by anything but the order of events, and cannot be seen by the program; the tests compare those in one order.
+
+### The microphone
+The display chip's microphone input can be given a sound, so that the display program's music mode has something to
+hear. What the program does with it is in [display/reference.md](display/reference.md#microphone-and-music-mode).
+
+- `microphone.js`: `Microphone` is off (the fixed level), a test tone (1 kHz), a test sweep (200 to 4,000 Hz in 4 s) or
+  "live", which plays samples that are pushed in. `machine.sound`, if set, is asked for the level at the chip's own time
+  each time the converter measures the input; unset, the level is the fixed one, and nothing differs from before.
+- **Live sound** comes at the page's pace and is used at the chip's. `Heard` keeps at most a quarter of a second: the
+  first sample is played when the chip next asks, the rest at 10,000 a second; if the chip runs out it gets silence,
+  and if it falls behind, the oldest sound is dropped. So a ride with the computer's microphone is not repeatable, and a
+  ride with the tone or the sweep is.
+- `resampler(from, to)` brings the browser's 44,100 or 48,000 samples a second down to 10,000, each output sample the
+  mean of the input over its time. That is a weak filter: sound above 5 kHz gets through, weakened, and the program
+  then hears it at a wrong pitch.
+- **Made up:** silence is half of the converter's range and a full-scale sample just reaches its ends. The wheel's
+  microphone and amplifier were not seen.
+- **The page.** With KingSong's display program running, click the Microphone box of the Architecture drawing. The
+  control (`sim/web/microphone.js`, in the element `#microphone`) offers: off, the tone, the sweep, and "This computer's
+  microphone". Only the last asks the browser for the microphone (`getUserMedia`), and only when it is chosen; the
+  browser then asks you. While it listens the control shows a red "Listening" and a Stop button, and the box says
+  "yours: listening". The sound goes from the browser's audio to the worker's simulated chip and nowhere else: nothing
+  is recorded, stored, sent or played. Without a microphone or without permission the fixed level stays, and the
+  control says why. With the small emulated display the control is disabled, with the reason. A switch beside it turns
+  the wheel's music light on or off; the wheel has it on as it comes. It is the "Music spectrum" of the
+  [App settings panel](#the-app-settings-panel) and goes out the same way, as the phone's command `7D` through the same
+  queue. It does not follow a change made in that panel or by a real phone.
+- **Checked:** `test/microphone.test.js` (engine): the tone, the sweep, the scaling, the resampling and the queue
+  against values worked by hand; then controller 2.55 and display 1.13 from power-on: silent, a 1 kHz tone, a 2 kHz
+  tone whose bars stand further along, a tone too faint to hear, and the phone's command switching music mode off.
+  `sim/web/test/microphone.test.js`: the control with stand-ins for the browser: it asks for nothing until the
+  computer's microphone is chosen; a refusal leaves the fixed level and says so; Stop lets the microphone go.
+- **Not checked:** a real microphone. In the tests the browser's microphone and audio are stand-ins, and in Chrome only
+  the tone and the sweep were tried: the permission question is the owner's to answer.
+
+**Speed, measured before that** on the same laptop as below, load average 3 to 5, with `node sim/bench.mjs 255 20 wall 113` and
+`bench.html?version=255&seconds=20&display=113`:
+
+| Where | Controller alone | With display 1.13 on a second chip |
+|---|---|---|
+| Node 26.15 | 5.5 to 6.8 s for the 20 s: 2.9 to 3.6 x real time | 17.5 to 18.0 s: 1.1 x real time |
+| Chrome 159 without a window, in a worker | 5.2 s: 3.8 x real time | 19.4 s: 1.03 x real time (before the bus was made quicker) |
+| The page itself in Chrome 159 without a window, 3D view drawn in software | not measured | 0.87 x real time: the page showed its slow-motion notice |
+
+The display's chip costs more than the controller's although it runs fewer instructions (32 against 36 million a second):
+its two strip timers turn round 719,000 times a second each, and each turn is a clock event and one or three transfers.
+About a quarter of the time goes into the program's instructions. The controller's ride alone is as fast as before, and ends
+in the same place to the last digit. With the real display the ride ends a little elsewhere (3.896520 against 3.909044 km/h):
+the display's replies come at other moments than the model's.
 
 ## Motor and battery
 Step 5 of the plan.
@@ -377,6 +589,73 @@ the program's speed read up to 9% wrong at 50 km/h in the versions with 12,000 p
 **Speed:** a riding board runs at about twice real time (72 million instructions a second on the computer used here). The search for
 the next interrupt took a third of the time until its answer was kept between changes.
 
+## Charging
+A made-up charger beside the battery model, so that what KingSong's controller program does while charging can be run.
+What the program does is in [controller/reference.md](controller/reference.md#charging); this section is about the model.
+
+| File | What it is |
+|---|---|
+| `charger.js` | `CHARGERS`, the ones to choose from, and `Charger`: plugged in or not; a voltage it charges to and a current it can give. It gives its full current until the battery's terminals come near its voltage, then (its voltage − the terminals' voltage) / the battery's resistance. It takes nothing back. Two chargers act as one that gives the sum. `timeLeft()`: seconds until the battery model is at 99.9 % |
+| `board.js` | `charger(plugged)` sets pin B12, which the program reads to know of a charger. `charging` is true while the program holds pin C1 low |
+| `drive.js` | Given a charger, it adds the charger's current to the battery model in every PWM period, as long as `board.charging` is true, and shows the current on converter input 10 |
+| `pack.js` | `reads(volts, amps, charge)`: the stand-in pack reports these, spread evenly over its cells, in place of its fixed readings |
+
+**The chargers**
+
+| In the page | Figures | Where they come from |
+|---|---|---|
+| Stock charger | 84 V, 5 A | KingSong's page for the S16 Pro gives a 5 A charger, two charging ports and 4 to 5 hours [1]; KingSong Europe gives 84 V, 5 A and two GX12-4 ports [2]; two shops the same [3] [4] |
+| Two stock chargers | 84 V, 2 × 5 A = 10 A | KingSong: up to 10 A with two chargers [1] |
+| Fast charger, 10 A | 84 V, 10 A | A FreeMotion charger in a shop [5]. **No fast charger sold for the S16 Pro was found.** This one is not listed as fitting it, and has a GX16 plug where the wheel has GX12. That it could be used is made up |
+| Too strong, 15 A | 84 V, 15 A | Made up, to show the program's limit of 12 A at work |
+
+From empty the stock charger takes 4.2 hours in the model, inside KingSong's 4 to 5. Whether one port of the wheel can carry 10 A is not known.
+
+**From KingSong's program** (read in 2.55, then run on all 20 versions): pin B12 tells it of a charger, pin C1 is how it
+stops the current, and input 10 is where it measures the current, 17 units for each step of 4,096.
+
+**Made up:**
+- How a charger's current falls off near full, and so the last part of the time to full. No charger was measured.
+- The 15 A charger, and that a 10 A charger could be plugged into one port: see the table below.
+- That pin C1 switches the charging path, so that a high pin stops the current at once and wholly. What the pin switches on the board was not seen.
+- The rest level of the current sensor: half of the converter's range. The program accepts a rest level between 1,082 and 3,246 steps.
+- That a charger gives the board its supply, so that plugging one into a wheel that is off starts the program. This is likely and not shown: the program then holds its own power, which fits.
+- In the page, the two stand-in packs report the battery model's voltage spread evenly over 20 cells, half of its current
+  each, and its level. They have no cells of their own, balance nothing and switch nothing off. No pack protects the battery here:
+  what a real pack does when charging is in [bms/overview.md](bms/overview.md#5-charging), read in its program and not simulated.
+- Nothing heats up, and the battery model takes any current.
+
+**Without a charger given, a ride is as before:** `Drive` leaves input 10 alone, and the benchmark ride ends at the same
+speed, place and lean to the last figure (`node sim/bench.mjs 255 20`).
+
+**How it is checked**
+- `test/charger.test.js`, against the formula: no current when unplugged or when the path is switched off, the full current
+  far below the charger's voltage, less near it, none above it.
+- `test/charging.test.js`, with KingSong's program, all 20 versions: what is listed in the controller's reference with "run".
+- `test/pack.test.js`: a pack given readings reports them.
+
+**In the page** the **Charger** panel has the choice of charger, a button to plug it in or take it out, and what matters while
+charging: the current, the battery's level and voltage, the time to full, the motor, and what KingSong's program does. The Charger box
+of the [Architecture drawing](#the-architecture-panel) has the same choice and button. Whether a charger is in is taken from the ride
+itself in both places, so they cannot disagree. The level can be set by hand in the panel or at the Battery box, so that
+there is something to charge; nothing on a wheel can do that.
+
+- **A charger goes in only while the wheel is parked on its stand,** switched on or off, and with one in, the wheel cannot be
+  stood up. Otherwise the button is off and the panel says why. **This is the page's rule, not the program's:** KingSong's program goes
+  on balancing when a charger is plugged in ([reference](controller/reference.md#charging)).
+- To choose another charger, take the first one out. A new ride starts with none in.
+- After error 23 the panel keeps the number for as long as the current stays stopped; the program takes it off the display for about a
+  second in every ten (run in 2.55 with 15 A, for 40 s).
+- The code: `sim/web/charging.js` (the words), `worker.js` `supply()` (the rule), `app.js`. Tests: `sim/web/test/charging.test.js`
+  (the words, and 2.55 with each charger: plugged in on the stand, taken out, then ridden) and `engine/test/charger.test.js`.
+- Seen in Chrome on 2026-12-26 with 2.55, starting at 50 %: 5.0 A with one stock charger, 10.0 A with two and with the
+  fast one, the level rising; 15 A stopped with error 23; Space refused with the cable in; then out, switched on, and ridden to over 30 km/h, where the
+  button was off. The same state on the drawing. The panel in a window of its own was not seen: the browser blocked the window.
+
+**Source:** [1] [KingSong S16 Pro](https://www.kingsong.com/products/kingsong-s16-pro), KingSong. [2] [KingSong S16 Pro](https://kingsongeurope.com/product/kingsong-s16-pro/), KingSong Europe.
+[3] [KingSong S16 / S16 Pro](https://www.neverwheelup.com/product/kingsong-s16-s16-pro/), NeverWheelUp. [4] [KingSong S16 Pro](https://oneride.eu/en/electric-unicycles/761-kingsong-s16-pro-electric-unicycle.html), OneRide.
+[5] [FreeMotion 84V/10A](https://zoomride.com/product/freemotion-84v-10a-fast-charger-3-pins-gx16/), ZoomRide. In [sources.md](sources.md) these are [54] and [64] to [67].
+
 ## Wheel and rider
 Steps 6 and 9 of the plan, in `wheel.js`.
 
@@ -393,12 +672,101 @@ pace. When the rider stops balancing, everything falls over as one piece about t
 **The motion sensor** shows what a sensor at the axle would: the tilt, the push of speeding up, the turning rates, and in
 a banked turn no pull to the side.
 
-**Made up:** the rider (80 kg on a wheel of about 30 kg, the weight 0.75 m above the axle), the drag, the rolling
+**Made up:** the test rides' rider (80 kg on a wheel of about 30 kg, the weight 0.75 m above the axle, 12 kg m²), the drag, the rolling
 resistance, how fast the rider changes lean, and the speed below which leaning stops turning the wheel. The rider does
 not react to anything: no bent knees, no stepping off, no correcting when the pedals move. Turning does not change the
 forwards-and-backwards equations. The tyre never slips and the road is flat.
 
+**Riders with a weight and a height** are in `rider.js`, for the page. `ridden(rider)` puts the rider on the wheel's
+shell and gives the values `Wheel` takes, and the mass the suspension carries:
+
+- the mass that tilts = shell + rider;
+- its centre above the axle = (shell × its centre's height + rider × the rider's centre's height) / the mass;
+- its inertia = each one's own, plus each one's mass × (its distance from the shared centre)²;
+- the drag = 0.4, taken for a rider of 80 kg and 1.75 m, × √(weight × height / (80 kg × 1.75 m)).
+
+**All of the scaling is made up and simple.** The rider's centre is taken to be 0.56 of the height above the soles. The
+rider's own inertia is mass × (height / 4)². The pedals' top is 0.05 m below the axle with the rider at rest: judged from
+KingSong's picture of the wheel from the front [54], not measured. A dealer gives a pedal height of 230 mm [91]; ours are 50 mm
+below the axle, 179 mm above the road. Whether the 230 mm is with a rider on is not said.
+
+**The wheel weighs 33 kg** under the page's riders (the owner's figure, 2026-12-26). It is a review's weight for the
+S16, 73 lb [56], used here for the S16 Pro. KingSong's page gave 31.8 kg for the S16 Pro when read again on 2026-12-26 [54]; the owner's 33 kg is kept. **How the 33 kg are split
+is made up:** 8 kg turn (motor, rim, tyre) and 25 kg are the shell, with its centre 0.1 m above the axle and 0.6 kg m² of
+its own.
+
+| Rider | Weight | Height | Mass that tilts | Centre above the axle | Inertia about it | Drag | Sag |
+|---|---|---|---|---|---|---|---|
+| Average female: the page's default | 74.9 kg | 1.626 m | 99.9 kg | 0.670 m | 23.8 kg m² | 0.373 | 22.2 mm |
+| Average male | 85.5 kg | 1.758 m | 110.5 kg | 0.746 m | 30.6 kg m² | 0.414 | 24.6 mm |
+| Custom, as an example 6 ft 1 in and 195 lb | 88.5 kg | 1.854 m | 113.5 kg | 0.793 m | 35.0 kg m² | 0.433 | 25.2 mm |
+| Custom, shortest and lightest | 30 kg | 1.20 m | 55 kg | 0.385 m | 7.0 kg m² | 0.203 | 12.2 mm |
+| Custom, shortest and heaviest | 180 kg | 1.20 m | 205 kg | 0.558 m | 22.8 kg m² | 0.497 | 45.6 mm |
+| Custom, tallest and lightest | 30 kg | 2.30 m | 55 kg | 0.721 m | 28.2 kg m² | 0.281 | 12.2 mm |
+| Custom, tallest and heaviest | 180 kg | 2.30 m | 205 kg | 1.099 m | 88.5 kg m² | 0.688 | 45.6 mm |
+| No rider: the wheel alone | none | none | 25 kg | 0.100 m | 0.6 kg m² | 0.100 | 5.6 mm |
+| The test rides' rider (`RIDDEN`, `SPRUNG`): 80 kg on a 30 kg wheel, set by hand | 80 kg | not given | 102 kg | 0.750 m | 12 kg m² | 0.400 | 22.7 mm |
+
+- **The page's list,** in the owner's order (2026-12-26): average female, the default; average male; custom; no rider. Until
+  then the first and default rider was a man of 6 ft 1 in and 195 lb, the owner's figures. He can be entered as Custom. **Notes on
+  this page of tries made before that change, where they say "the default rider", mean him.**
+- **The two averages are the same kind of figure, from one report** [55]: the mean weight and height of women and of men aged 20 to 29 in the
+  United States, measured from 2015 to 2018. Women: 74.9 kg and 162.6 cm, tables 3 and 9. Men: 85.5 kg and 175.8 cm,
+  tables 5 and 11. The four tables were read again for this. One small difference: pregnant women are left out of the
+  weights. The owner asked for ages 20 to 29 and named no country; the United States was our choice, and **the owner has since
+  said to keep it** (2026-12-26). For all ages from 20 up the report gives higher weights: 77.5 kg and 90.6 kg.
+- **Custom** takes a height of 120 to 230 cm (4 ft to 7 ft 6 in) and a weight of 30 to 180 kg (67 to 396 lb). **The limits
+  are made up:** the owner asked for them a bit wider than the first 140 to 210 cm and 40 to 150 kg (2026-12-26). Over 120 kg the panel says that it is more than the load KingSong
+  gives [54]. It starts as the average female, until something else is entered.
+- **The formulas over that range.** The centre of the weight is always 0.56 of the height and the spread always a quarter of
+  it, whatever the weight or the build, so a heavy rider and a light one of one height differ by weight alone. Nothing turns over or
+  jumps: more weight or more height always gives more inertia, more drag and a higher shared centre. Real bodies differ more: where a heavy person carries the
+  weight, and that a woman's centre is likely a little lower than a man's, are left out.
+- **No rider** is the 33 kg wheel by itself: 8 kg turn, and only the 25 kg shell tilts and rides on the spring. Its drag,
+  0.1, is **made up**, like the shell's other figures. The keys still move the weight ahead or to the side, as a push on
+  the wheel would. **The sideways balance is not real here:** the model keeps the wheel up sideways as if a rider did it.
+  A real wheel with nobody on it would likely fall over.
+- **What 2.55 does with them at low speed** (`test/rider.test.js`): let go, all stand upright. Leaning 2° forward for
+  3 s, the average female reaches 3.2 km/h, the average male 3.4 and a man of 6 ft 1 in and 195 lb 3.5; the four riders at the ends of the limits
+  2.1 to 4.6. Leaning 3° back for 3 s brings each nearly to a stop (between 0.8 km/h backwards and 0.6 forwards); the wheel never tilts more than 1.9°. With no rider it stays upright and in place when let go, and with the weight put the
+  same 2° ahead and 3° behind it creeps at 0.2 and -0.5 km/h and tilts 0.3° at most.
+- **On all 20 versions**, run once by hand in the simulator on 2026-12-26 and not a test: with no rider every version
+  stayed upright, with no fault, and the average man rode on every one (2.9 to 3.4 km/h after 3 s on the 2° lean).
+
+**The test rides still have their own rider, and why.** The owner asked for the test rides to carry the page's default rider,
+then the man of 6 ft 1 in. It was tried on 2026-12-26 (`RIDDEN` and `SPRUNG` worked out by `ridden()` from him) and **held back, because
+the rides changed in kind, not only in their numbers.** Run in the simulator, all 20 versions, the rides of
+`test/findings.test.js` and `test/limits.test.js`:
+
+- **No version dropped the rider, and none raised a fault.** Standing, riding off and slowing down were as before.
+- **2.54 and 2.55 rode smoothly, as before.** Their figures moved by up to 2 km/h: the top speed on a 6° lean rose by
+  1 to 2 km/h, and the first beep with the voice off came at 19.1 km/h, where it had been 18.1.
+- **2.37 to 2.53 swung their pedals at speed.** Four versions were followed half second by half second on the ride with
+  a 6° lean. In 2.40 the pedals swung over 2° to 5° within each half second from 18 km/h on; with the test rides' rider
+  they were steady to 22 km/h and then swung over about 1.5°. In 2.50 and 2.53 they swung over about 3° from 23 km/h.
+  In 2.55 they did not swing. The other versions were not followed; by their end results they group as 2.37 to 2.41, 2.42 to 2.53, and 2.54 with 2.55.
+- **What that did to the findings' rides:** "the pedals begin to come back" was at 18 to 25 km/h (it was 23 to 25, and
+  the finding is 24); 2.37 to 2.41 reached 40 km/h on a 6° lean before the tilt-back won (it was 35) and ended the ride
+  at 33 km/h (28); with a 30 km/h setting and the voice on, 15 of the 20 versions beeped, first at 28 to 33 km/h, where none
+  had beeped; the first beep of 2.37 to 2.41 with the voice off came at 18.2 km/h (it was 19.2).
+- **Which value does it:** the inertia alone, as far as 2.40 shows. With the test rides' 102 kg and 0.75 m and only the inertia raised from 12
+  to 35 kg m², 2.40 swung the same way; with the default rider's weight, height and drag and the inertia left at 12, it
+  did not. The woman's 23.8 kg m² made 2.40 swing as well.
+- **What it means is not known.** The rider here is one stiff piece with the shell, so the pedals have to turn all of
+  the rider with them. A real rider's ankles give, and the pedals turn far less than that. So a stiff rider of 35 kg m²
+  may be further from a real one than the old made-up 12, and the swinging may be the model's and not the wheel's.
+  Nothing here says a real wheel does this. The findings in
+  [docs/controller/reference.md](controller/reference.md#what-simulated-rides-showed) were made with the test rides'
+  rider and stand as written.
+- **So the page's ride is not the tests' ride.** The page's two averages have 2.0 and 2.5 times the test rider's inertia, a custom rider 1.0 to 5.4 times, and
+  on the versions up to 2.53 the page's rides swing at speed as described. The suspension in the page carries the chosen
+  rider; in the tests it carries 102 kg.
+
 **How it is checked**
+- `test/rider.test.js`: the figures in the table against sums worked by hand; the wheel's 33 kg; that `RIDDEN` and
+  `SPRUNG` are unchanged; the limits' four corners in proportion; and 2.55 carrying both averages, the man of 6 ft 1 in and the four corners: upright when let go, forward on a 2° lean, slower on
+  a 3° lean back, never tilted more than 6°; and 2.55 balancing the wheel with no rider. **No test rides the other 19 versions with these riders.** The trial above
+  was run once by hand and is not a test.
 - `test/wheel.test.js` and `test/sideways.test.js`, against results worked out by hand: a small tilt grows as
   cosh(t × √(m g l M / (M J − (m l)²))); energy is kept while falling; at the right angle for a torque the wheel holds the
   angle and gains speed at torque / (radius × M); drag and rolling resistance; a full circle of radius speed² / (g tan(lean))
@@ -413,51 +781,141 @@ forwards-and-backwards equations. The tyre never slips and the road is flat.
 
 What these runs showed about the programs is in [controller/reference.md](controller/reference.md#what-simulated-rides-showed).
 
+## Suspension
+`engine/suspension.js` is one weight (the shell, the pedals and the rider) on a spring and a damper, above a wheel that
+follows the road exactly, with hard stops. `engine/linkage.js` puts the shock behind a linkage, with the figures KingSong
+publishes. The plan for more, and what the sources say, is in [suspension-plan.md](suspension-plan.md).
+**Nothing here was measured on a wheel, and it moves the picture only:** the controller's program, the motion sensor and
+the ride do not feel it, and the road's bumps do not slow the wheel.
+
+| | Value | From |
+|---|---|---|
+| Travel at the wheel | 88 mm | KingSong [54], [90] |
+| Travel of the shock | 51 mm | KingSong's page for the S16, not the Pro [90]: likely the same |
+| Spring | 750 lb, taken as 750 lbf/in = 131.3 N/mm | KingSong [54], [90]; the unit is ours: likely, not known |
+| Leverage: the shock's movement for each mm at the wheel | 51 / 88 = 0.580, the same all the way | Worked out; that it is even is **made up** |
+| Spring as the wheel feels it | 131.3 × 0.580² = 44.1 N/mm | Worked out |
+| Preload | 0 mm of spring | **Made up**; whether the shock has a collar is not known |
+| Damping at the wheel | 1100 N·s/m going in, 2200 coming out | **Made up**: about a quarter and a half of the 4416 N·s/m at which the average male would just not bounce |
+| What rides on the spring | The rider and a 25 kg shell | The shell is **made up** |
+
+- **How the linkage works** (`Linkage`). With the wheel pushed in by `used`, the shock is pushed in by `shock(used)`, and
+  `ratio(used)` is how fast the one moves with the other. The spring's push at the wheel is its force × the ratio, because
+  the work at the wheel is the work at the shock. KingSong gives only the two ends, so the ratio is taken to change in a
+  straight line about its average, by a `progression` that is 0 by default: above 0 the suspension gets stiffer as it
+  goes in. The page has no slider for it.
+- **Sag.** The average female, the default (99.9 kg with the 25 kg shell), sinks 980 N / 44.1 N/mm = 22.2 mm, 25 % of the
+  travel; the average male (110.5 kg) 24.6 mm, 28 %; the wheel with no rider (25 kg) 5.6 mm, 6 %; a custom rider from
+  12.2 mm (30 kg, 14 %) to 45.6 mm (180 kg, 52 %), so nobody who may be entered rests on the stop. With the other reading of "750 lb", as the force with the shock pushed right in,
+  the default rider would sink 45 mm.
+- **The test rides are not changed.** They and the benchmark keep `SPRUNG` (80 mm, 25 N/mm, 400 N of preload: all made
+  up), and the suspension does not act on the ride in either.
+- **Checked:** `test/suspension.test.js` (the sag, the period of the bounce, the stops) and `test/linkage.test.js` against
+  results worked by hand: the pound an inch, the stiffness at the wheel, the preload, the sag of 113.5 kg and of the average female, that
+  pushing the wheel through its travel puts the same energy into the spring whatever the leverage curve, the period of
+  the bounce on the linkage (0.314 s), and a spring changed while riding. `web/test/worker.test.js` sends the page's
+  settings to a running ride and checks where it comes to rest. The linkage code was broken on purpose in six places;
+  each was caught, and so was a worker that drops the spring's settings.
+- **Looked at in Chrome** on 2026-12-26, before the Road choice moved to the Scene panel: the panel's sliders and
+  readouts (550 lb/in with 4 mm of preload showed 32.4 N/mm and 27 mm of sag, as worked by hand), and a ride over the
+  bumps at 20 to 47 km/h, where the wheel went 15 to 35 mm in and the bar and the picture followed. With the stiffest
+  spring and most preload it stood fully out, and the drawing held together at 88 mm. At 47 km/h it hit the stop once.
+- **The ride is not slowed.** `node sim/bench.mjs 255 20 cpu` ends as before, `3.909044 km/h, 35.984297 m, pitch -0.013232633`,
+  in 12.2 ms of processor time for 20 ms of ride (15.1 ms before the change, on a busier computer). The benchmark's own
+  suspension is `SPRUNG`, so this shows only that the changed `step` costs nothing that can be seen.
+
 ## Recordings and the 3D view
-Step 8 of the plan. `sim/record.mjs` runs rides and writes them to `sim/web/rides/`, 20 rows a second
-(`engine/recording.js`). `sim/web/` is a page that plays them:
+Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
 
-    node sim/record.mjs            # needs the controller files; three rides of 2.55 are already in the repository
-    python3 -m http.server 8000 --bind 127.0.0.1     # in the top folder of the repository
-    # then open http://localhost:8000/sim/web/
+    python3 tools/serve.py     # in the top folder of the repository
+    # then open http://localhost:8000/
 
-- **What it shows:** the wheel and rider on a road, with readings, charts, a bar to move through a recorded ride, and a
-  camera to drag around. Our own small WebGL renderer and our own drawing of a wheel and rider; no library and nothing of
-  KingSong's design.
+- **What it shows:** the wheel and a rider on a road, with readings, charts, and a camera to drag around. Our own small
+  WebGL renderer, no library. The wheel is our own drawing made to look like the S16 Pro; see "The models" below.
 - **Ride it yourself** is what the page starts with: it runs a controller program live, in a worker, with the motor, the
   battery, a battery pack on each line, the display, the wheel, a rider and the suspension. KingSong's programs are not in
   this repository. Served from the top folder of a copy that has fetched and decrypted them, the page lists the versions it
-  finds in `firmware/controller/` (from `manifest-decrypted.csv`) in the **Firmware** panel and rides the newest. Otherwise
-  it shows the recorded rides and asks for a decrypted controller file. The program stays in the browser. **Serve it only
-  to your own computer** (`--bind 127.0.0.1`): the server gives out the whole folder, KingSong's files included.
+  finds in `firmware/controller/` (from `manifest-decrypted.csv`) at the controller program's box in the **Architecture**
+  panel and gets the newest ready, 2.55 (see [Which version the page starts with](#which-version-the-page-starts-with)), parked and switched off (see [below](#parked-on-its-stand)). Otherwise it says that no controller program was found, opens that panel at that box and
+  asks there for a controller file. It takes one as KingSong's update server gives it, or one already made readable by
+  `tools/decrypt_controller.py`, and does not ask which: `sim/web/image.js` undoes the cipher in the browser
+  ([encryption.md](controller/encryption.md)), checked against the Python tool's output for 2.55. The page's words do not
+  mention the cipher. The program stays in the
+  browser. **Serve it only to your own computer** (`tools/serve.py` listens on 127.0.0.1 only, and tells the browser to keep no
+  copy of the files, so that a changed page is never mixed with old scripts): the server gives out the whole folder, KingSong's
+  files included.
+- **Recorded rides are set aside for now, and will come back.** It used to play three recorded rides of 2.55 and showed them
+  when it found no firmware. The panel, the bar at the bottom and the playback are taken out. `sim/record.mjs`,
+  `engine/recording.js`, their tests and the three files in `sim/web/rides/` stay; they were made with the test rides'
+  rider. See [Future](#future).
+- **Rider:** the **Rider** panel offers Average female, first, Average male, Custom and No rider, and shows what each makes of the
+  wheel's values ([above](#wheel-and-rider)). The choice changes the ride, not only the picture: the worker makes the wheel and the
+  suspension's load for that rider when a ride starts. With a ride running, a change waits for the next ride; the
+  panel's button starts one with the same controller program.
+  - **Custom** has a build, a height and a weight. Either centimetres or feet and inches may be typed, and either kilograms or
+    pounds: the other follows. A value outside the limits is refused in words, and the last good one is kept. The browser
+    remembers the custom rider's figures (not which rider was chosen: a visit starts with the average female).
+    It changes the ride only when a new one starts, like the other choices. `web/custom.js` has the limits, the units and the memory.
+  - **The figure** (`web/rider.js`) stands with its knees a little bent and its arms loose, in a helmet and dark glasses, feet flat on the
+    pedals. There are two builds, female and male: hers has narrower shoulders, wider hips and a narrower waist. The build changes the
+    picture only. Lengths go with the height; thicknesses with the square root of the weight for each metre of height; widths
+    halfway between, and a waist grows faster than a chest. **All the proportions are made up, judged by eye.** Against
+    sums over the shapes, the two averages take 71 and 86 litres for 74.9 and 85.5 kg, about what a body takes.
+    The feet are a group of their own, so they stay on the pedals while the rest leans about them; before, the toes went
+    through the pedals. With "No rider" no figure is drawn.
+- **After a fall** both views show the wheel lying on its side on the road, and the main view shows no rider. "Stand it up"
+  or a new ride brings the wheel upright and the rider back. **This is a picture, not physics, and made up:** the engine
+  stops the wheel where it touches down, tilted 45° forward or back or 80° to the side, and the readings keep those
+  values. The picture (`lying` and `toppled` in `web/model.js`) lays it nearly flat (86°) on the side it leaned to, on the
+  right if it went straight over, with its lowest point on the road and the pedal under it folded up. Where the rider goes
+  is not shown, and the wheel does not slide or tumble.
+- **The wheel alone:** the **Wheel** panel is a second, small view of the same ride without the rider, from nearer and
+  lower, with its own camera to drag. It is a second copy of the renderer on its own canvas, drawn only while the panel is
+  open. A switch to hide the rider in the main view would have been less code; a second view was chosen because the owner
+  asked for an additional view, and it lets the spring be watched while the rider is watched in the main view.
 - **Battery and display programs** can be chosen in the same panel, from the project's own lists. **Only the controller's
   program really runs.** The battery and the display are our models of battery program 2.19 and display program 1.13
   (above); choosing another only changes the name and version they report to the controller. The panel has a choice
-  between "our model" and "KingSong's program" for each; the second is switched off, because running those two programs
+  between an emulated one and "KingSong's program" for each; the second is switched off, because running those two programs
   themselves is not built yet.
-- **Controls:** the arrow keys lean the rider, up to 20° forward or back and 40° to the side (made-up limits). The power
+- **Parked on its stand,** where a ride starts and where the lift switch puts it: see [Parked on its stand](#parked-on-its-stand).
+- **Controls:** a held arrow key leans the rider further, up to 10° forward or back and 40° to the side. The lean forward or
+  back stays when the key is let go (the owner's choice), the lean to the side dies away, and Space stands the rider upright
+  at once (`sim/web/keys.js`, `test/keys.test.js`; made-up figures for the feel of the keys).
+  Until 2026-12-26 the limit was 20°: two taps left about 12° to 15° behind, which the wheel could not hold with the
+  default rider from a standstill. It dipped its pedals and fell (seen in Chrome, 2.55).
+  The keys do nothing while the wheel is being made ready or stood up. The power
   button and the switch under the handle work while they are held; what happens then is the program's own doing. Switched off at a
-  standstill, a hand holds the wheel until the program balances again. "Stand it up" puts a fallen wheel upright.
+  standstill with the rider on, a hand holds the wheel until the program balances again; with nobody on it, it goes onto its stand. "Stand it up" puts a fallen wheel upright and still, with the rider straight, the motor without current and the suspension at rest, and switches the controller off and on again with a hand on the wheel until it balances: after a fall the program keeps the motor off, so a wheel only set upright fell again at once (`test/stand.test.js`). The restart is ours; what a rider does on a wheel after a fall was not looked into.
 - **Display and lights:** the Display panel and the model show what the controller's live-status message asks for: the
   number on the 16 x 16 screen, the battery bar, and the light strips (red at the third alarm speed, red when braking,
   amber when turning). The rules are the ones read in the display program ([overview](display/overview.md)); the digits,
   the padlock and the riding and standing colours are our own, and music mode and the moving effects are left out. Which
-  turning bit is the left side is not known; the first is drawn on the left. A recorded ride does not hold these messages.
+  turning bit is the left side is not known; the first is drawn on the left. KingSong's product page calls the screen a
+  "32 × 32 Ride Display" [54]; the display program we read keeps 16 x 16 dots ([reference](display/reference.md)). The two
+  disagree and we have not found why: see [Not known](#not-known).
 - **Headlight:** the controller's own doing. The page shows the brightness the program gives timer 4's fourth output
   ([reference](controller/reference.md#the-headlight)), with a pool of light on the road. A short press of the power button
   steps through on, half, off. The light sensor follows the time of day with two made-up levels, dark and bright, so in
   the automatic mode the light comes on at night.
-- **Chart:** a recorded ride whole, or the last minute of a live one, from the same readings.
-- **Sound:** off until the Sound button is pressed. A beep for each time the beeper's pin goes high, and the browser's own
+- **Chart:** the last minute of the ride, from the same readings.
+- **Sound:** off until the speaker in the page's bottom left corner is pressed; pressing it again turns it off. The same
+  switch is at the Beeper's box in the Architecture panel, with a choice of speaker for the beeps (Chrome and Edge only; the
+  browser lists other speakers only after it has been allowed a microphone: "List my speakers" asks, listens to nothing and
+  lets the microphone go at once). The voice always uses the computer's usual speaker.
+  Seen in Chrome: the switch in both places. Not tried: a second speaker. A beep for each time the beeper's pin goes high, and the browser's own
   voice for a voice message. Both are stand-ins: the beeper's pitch is not known, and the wheel's speech is not in
   KingSong's programs, so the voice says the message's number and what it is for.
-- **Suspension:** `engine/suspension.js` is one spring and one damper between the wheel and everything on it, with hard
-  stops: stiffness, preload, and separate damping going in and coming out, each with a slider, and a smooth, bumpy or rough
-  road. `test/suspension.test.js` checks it against hand-worked results (the sag, the period of the bounce, the stops).
-  **All its values are made up;** the S16 Pro's spring and damper were not looked up. It moves the picture only: the
-  controller's program, the motion sensor and the ride do not feel it, and the road's bumps do not slow the wheel.
-- **Time of day:** a slider for the sky and the light (`sky.js`): sunrise at 6, noon overhead, sunset at 18.
-- **Performance:** the panel shows how fast the ride runs against the clock, pictures a second and the computer's work
+- **Suspension:** the **Suspension** panel has the spring in pounds an inch, its preload in millimetres of spring, and
+  the damping going in and coming out; it shows the spring as the wheel feels it, the sag in mm and percent, how far the
+  wheel and the shock are pushed in, and how often it hit the stop. A bar shows where it is between fully out and the
+  stop, with a mark where it rests (`gauge.js`). It starts on KingSong's figures: see [Suspension](#suspension). The road, smooth, bumpy
+  or rough, is chosen in the Scene panel. It moves the picture only. In the picture the shell, the pedals and the rider ride up and down on it, and the spring at the back
+  gets longer and shorter by the wheel's whole movement: the drawing has no linkage yet, so the drawn spring moves more
+  than the model's shock does.
+- **Time of day:** a slider for the sky and the light (`sky.js`): sunrise at 6, noon overhead, sunset at 18. It starts at this
+  computer's own time and follows its clock until the slider is moved; **Follow the clock** goes back to that.
+- **Performance:** the panel shows how fast the ride runs against the clock, frames a second and the computer's work
   for each 20 ms of the ride. Below 0.9 of real time the page says "slow motion" at the bottom. A slow ride shows the same
   things happening, only more slowly.
 - **Work the page saves** (branch `web-performance`). The page's own work was looked at apart from the engine's:
@@ -487,23 +945,412 @@ Step 8 of the plan. `sim/record.mjs` runs rides and writes them to `sim/web/ride
   - *Left alone:* drawing at the screen's full sharpness and at up to 120 pictures a second, the blur behind the panels
     themselves, and the charts, drawn whole for every picture while their panel is open. Each costs something; changing the
     first three changes the look.
-- **The model as a file:** "Save it as a glTF file" in the About panel writes the wheel and rider for other 3D programs.
-  The format is written from memory of the standard and the file was not opened in another program.
+- **Architecture:** a drawing of what the simulator is made of, lit where something passes: see
+  [The Architecture panel](#the-architecture-panel).
+- **Phone link** (in the Controls panel, off unless switched on): joins the wheel's Bluetooth line to a real radio on this
+  computer, so that a phone app talks to the wheel in the page. It needs `sim/bluetooth/run.sh page` running, which prints the key to
+  paste; the panel gives the steps. No phone has been tried with it: see
+  [bluetooth-feasibility.md](bluetooth-feasibility.md#12-the-wheel-in-the-3d-page-behind-the-radio). With it off, the page opens no socket.
+- **The models.** The wheel and the rider are two lists of parts (`wheel.js`, `rider.js`); the view, the pose and the
+  saved file take either or both. Each part moves with one of six groups: the tyre's turning, the fork that stays on the
+  axle, the shell that rides on the suspension, the spring stretched between those two, the rider's feet on the pedals, and the rest of the rider.
+  - **The wheel is our own drawing, made to look like the S16 Pro.** It was drawn from the six product pictures on
+    KingSong's page and the figures given there: a 16 x 3.0 tyre, 88 mm of travel, a linkage and a spring [54]. It has the
+    battery boxes beside the tyre with their grey caps and light strips, the orange frame with two lamps on each front leg,
+    a mudguard, the top with the display and the handle, pedals, and a coil spring with its arms at the back. **Nothing was
+    traced or copied, and no model, drawing or picture of KingSong's is in the repository.** The sizes were judged by eye
+    against the tyre, so they are not the wheel's real sizes. KingSong's name and marks are left off. It is made of about
+    45 simple shapes, so it is a likeness, not a copy.
+  - **It is kept as a model file,** `sim/web/models/s16-pro.gltf`, which the page loads with our own small reader in
+    `gltf.js`. `node sim/web/models/build.mjs` writes the file from `wheel.js`; change the drawing there and run it again.
+    A test fails if the file and the drawing differ. The reader reads what our writer writes and no more.
+  - **The rider** is built in code for a height and a weight; the scaling is made up.
+  - "Save both as a glTF file" in the About panel writes the wheel and the rider on it for other 3D programs.
+    The format is written from memory of the standard, and **no file of ours was opened in another program.**
 - **The look** follows a page the project's owner liked, [40] in [sources.md](sources.md#related-projects): a dusk sky,
   glass buttons and floating panels. Only its style sheet was looked at; no code or pictures were copied.
-- **How it is checked:** `sim/web/test/` checks the matrices, the shapes (every face looks outward), the poses, the
-  glTF file, the display's picture and lights, the sky, the rate meter, the lists of programs, the renderer's calls
-  (against a stand-in for WebGL) and the helpers of `pace.js` without a browser. The page itself was looked at in Chrome: the three rides played, with no errors in the
-  console. The live mode was run in Chrome with 2.55: riding about 25 s after the file was chosen, the arrow keys leaned
+- **The camera** starts a quarter of the way round from straight behind the wheel (0.45 rad; it was 0.9 until 2026-12-26, the owner's choice).
+  The Wheel panel has buttons for the front, top, rear and side views, and "3D" for the slanted view it opens with; a view turned by hand counts as 3D.
+- **The page opens with every panel closed** (the owner's choice, 2026-12-26): only the row of buttons, the sound button and the
+  message at the top show. Controls, Readings and Display used to be open. The keys are listed in the Controls panel.
+- **How it is checked:** `sim/web/test/` checks the matrices, the shapes (every face looks outward; volumes against sums
+  worked by hand), the poses, the spring's ends, the rider's height, how a fallen wheel lies and that nobody is on it, the glTF file written and read back, the model file
+  against the drawing, the display's picture and lights, the sky, the rate meter, the suspension's bar, the lists of
+  programs, the renderer's calls (against a stand-in for WebGL) and the helpers of `pace.js` without a browser. On
+  2026-12-26 the page with the new models was looked at in Chrome with 2.55: the wheel
+  in the Wheel panel from four sides and in the main view, both riders riding, the bar moving over the bumps, and the
+  page with no firmware in reach, with no errors in the console. After the faster engine and the page's saved work were merged in, it was looked at
+  again the same way: both views drawn by the renderer that hands a shape over once, both riders riding, the bar moving,
+  no errors. Looked at again on 2026-12-26 with 2.54: all four choices of rider, a forward fall with the default and the average
+  man and a sideways fall with no rider, and "Stand it up" after the default man's fall; no errors. The first look showed the
+  fallen wheel propped on its pedal in the air, so the pedal under it is now folded. The riders drawn anew were looked at in Chrome the same day with 2.55: both
+  averages from several sides, one leaning 17° forward and one 17° back, both builds at the four corners of the limits, and in the page itself rides with both averages, a custom
+  man of 210 cm and 110 kg, a custom woman of 145 cm and 48 kg, and no rider; typing 6 ft 1 in and 195 lb gave 185.4 cm and 88.5 kg, 20 lb was refused, and the
+  figures were there again after loading the page anew. No limb was detached and no foot went through a pedal; the first look showed the arms standing off the shoulders, since corrected.
+  Saving the glTF file from the page was not tried. **How good the likeness is, is for the owner to judge.**
+  Earlier, before these changes, the live mode was run in Chrome with 2.55: riding about 25 s after the file was chosen, the arrow keys leaned
   the rider and the wheel sped up, with no errors. **It ran in slow motion, at 0.2 to 0.4 of real speed;** the page now says so
   when it cannot keep up. A plain loop took 4.2 times as long in a worker of that Chrome window as in Node on the same
   computer, so the browser, not the page, was slow. The window was driven by a browser tool and may not have been in front;
-  whether a window in front is faster was not tried. It was not tried in Firefox or Safari, or on a phone.
+  a window in front is faster: see [In a Chrome window](#in-a-chrome-window). It was not tried in Firefox or Safari, or on a phone.
 
 **Broken on purpose.** The motor, drive, wheel, rider, recording and 3D-model code, and the faster interrupt bookkeeping, were
 broken in 43 places. Tests caught 37. Four of the six misses showed gaps: the ground under a wheel falling sideways, looking up a
 recording's exact row, where a part sits in the exported 3D file, and the battery-current sensor. A test was added for each and
 now catches it. One miss made no difference to any result. One is a guard in the 3D file's padding that no shape reaches.
+
+### The Architecture panel
+The **Architecture** button opens a drawing of the simulator as the page runs it: 38 boxes and 28 lines
+(`sim/web/architecture.js`). It is there so that nobody takes a model for the real thing.
+
+**The display is drawn as the ride has it.** With "Emulated display 1.13" chosen at the display's box, which is the default, the
+drawing is as described below. With "KingSong's program" it changes from the next new ride: 51 boxes and 34 lines, with a
+second chip drawn above the first. See [With KingSong's display program](#with-kingsongs-display-program).
+
+**The firmware choices are on the drawing,** at the part each one changes. There is no Firmware panel any more. A box
+marked ▾ carries a choice and shows what the ride has now; a click on it shows the choice under the drawing's key.
+
+| Box | Shows | Choice |
+|---|---|---|
+| KingSong's own controller program | The version riding, such as "2.55 (KS-S16Pt)" | The version, from the files found; or a controller file chosen by hand, which starts a ride at once |
+| The emulated display, or KingSong's display program when that rides | "emulated, as 1.13", or the program's version | The emulated display or KingSong's program; what the emulated display reports as; for KingSong's program, which file |
+| Each battery pack | "emulated, as 2.19" | What both packs report as. KingSong's battery program is listed but cannot be chosen: it is not built |
+| The microphone, only with KingSong's display program | "a fixed level", "a test tone", "a test sweep" or "yours: listening" | [The sound the display hears](#the-microphone), and the wheel's music light. Works at once, in the ride that is running |
+
+A program or a model chosen here takes effect at once: a new ride starts with it, the box shows the new choice, and the
+drawing changes to the matching view. The **Start a new ride** button beside it starts the same choices again. If the page finds no controller
+file, the Architecture panel opens with the controller program's box chosen, the box says "no file yet: click here",
+and the file chooser is under the drawing.
+
+The selects are the Firmware panel's own, moved with their ids; the code that reads them is unchanged. Which box
+carries which choice, and what a box says, is in `sim/web/choices.js` (tests: `test/choices.test.js`). **To put
+another control on a box** that already has a choice, add it inside that box's `<div class="choice" data-choice="…">`
+in `index.html`. For a box with no choice yet: give the part `choice: '<name>'` and `line: <which line of the box shows
+it>` in `architecture.js`; add a `.choice` div with that name and a `<span id="note-<name>">`; add the name to
+`CHOICES` in `choices.js`; and, if the box should show the choice as text, a case in `label()` and in `picks()` in `app.js`.
+
+Seen in Chrome with 2.55 and display 1.13 (2026-12-26): each box's choice opened; choosing KingSong's display program
+and controller 2.54 gave the two notes, and after "Start a new ride" the notes went, the drawing changed to the view
+with the display's chip, the choice stayed open at the display program's box, and the controller's box read 2.54. With
+the page served without the firmware folders, the panel opened at the controller's box with the file chooser. With
+the panel in a window of its own, the display's choice and "Start a new ride" worked the same. Not tried: choosing a
+file by hand in the browser (the chooser needs a person).
+
+**Four kinds of box,** told apart by colour and by outline, with a key under the drawing:
+
+| Kind | Looks like | Which |
+|---|---|---|
+| KingSong's own program, run as it is | Orange, filled, thick outline | The controller program, with its version. The only one, unless KingSong's display program is chosen: then that one too |
+| An emulated part, or a model of our own | Blue, thin outline | The processor core; the parts of the emulated STM32F103 (serial lines 1, 3 and 4, SPI buses 1 and 3, timers 1, 3 and 5, the two converters, the two transfer controllers, the pins, flash, the watchdog, the clocks); the emulated ICM-42688-P motion sensor; the emulated display and battery packs; and our own models: the motor, the battery, the wheel and rider, the suspension; the screen and light strips as the page draws them; the power hold, the beeper and the headlight as the page follows them |
+| An input: yours, made up or fixed | Violet, rounded like a pill | The rider's lean (the keys), the [App settings panel](#the-app-settings-panel) (its commands go into serial line 1), the power button, the lift switch, the charger (yours to plug in; made up), the light sensor (from the time of day in the Scene panel; its two levels, dark and bright, are made up), and the converter inputs with nothing behind them (the temperatures and two of unknown use at half of the range, the reference at 1.2 V); with KingSong's display program also the microphone (fixed, made up, or yours) |
+| Real, outside the simulator | Green, long dashes, rounded | The phone app and this computer's own Bluetooth radio, only while the **Phone link** in the Controls panel is on ([bluetooth-feasibility.md](bluetooth-feasibility.md#12-the-wheel-in-the-3d-page-behind-the-radio)) |
+| Not modelled, or not connected | Grey, dashed | The Bluetooth module on serial line 1, unless the **Phone link** is on; the memory chip on the display's bus (every byte reads 0), and timers 4 and 8 with the other plain registers |
+
+**The settings** have two lines of their own: the panel's commands into serial line 1, and, not a wire of the wheel, the look into
+the chip's memory that fills the panel. Each is lit only when that happens.
+
+**What the names say.** "Emulated" and a part number means that the part's registers or signals are followed, from its maker's
+document. It does not mean that the wheel has that part:
+
+| Name in the drawing | What is known of the wheel |
+|---|---|
+| Emulated STM32F103 (controller) | Likely this, or a GD32F30x |
+| Emulated STM32F103 (display) | Likely this, or a compatible chip |
+| Emulated ICM-42688-P | The motion sensor is likely this or one of the MPU-6000/6500 kind; which is not known |
+| Emulated TM1629A | Likely, from the signals; the chips' marking is not known |
+| Emulated WS2812B-style | The signals are like a WS2812B's; the LED type is not known |
+| Emulated display, emulated battery pack | Not a chip: they answer as display program 1.13 and battery program 2.19 do |
+
+What we made ourselves is not called emulated: "our physics" (motor, wheel and rider, suspension) and "made-up model" (battery).
+
+**An arrowhead shows which way things pass:** it lies at the end that receives. A line with one at each end passes something
+each way: serial lines 3 and 4, serial line 1 while the phone link is on (otherwise nothing answers there), the SPI buses to the motion sensor and the display, the charger's port (B12 in, C1 out), the
+current between battery and motor (braking gives it back), and the motor and the wheel (torque out, speed back). All others
+go one way. The bus to the memory chip does too, because nothing is there to answer; on a wheel the chip would. The arrowheads light with their
+line. Each link in `architecture.js` says it with `flow: 'one'` (from its first box to its second) or `flow: 'both'`.
+
+**The lines** are named for what they are: serial lines 1, 3 and 4; SPI bus 1 with its select pin A4, SPI bus 3 with D2
+for the display and A15 for the memory chip; PWM to the motor; the Hall signals back; the phase currents, the battery's
+voltage and current, the charger's current, the light level and the five fixed levels into the converters; the pins of the button (C13), the
+lift switch (A11), the power hold (A12), the charger's port (B12 in, C1 out), the beeper (B8) and the headlight (B9); and, between our own models, the current,
+the torque, what the motion sensor feels, the lean, the wheel's place on the road, the charger's current into the
+battery model, and what the two packs report of that model. The words under the drawing say
+of each box what it leaves out, in the words of this page: for one, that the two packs only report what the battery model has,
+and protect nothing.
+
+**What lights a line or a box is counted in the running simulator,** not scripted. The worker puts counters on the
+board it rides (`sim/web/counters.js`):
+
+| Counted | How |
+|---|---|
+| Bytes on each serial line, each way | In front of the line's `sent` and `feed`. "From the far end" is counted when the pack puts its answer on the line, not as each byte arrives |
+| Requests a pack answered, and the last one's command | In front of the pack's `receive` |
+| Bytes on SPI bus 1; bytes on SPI bus 3 while the display is selected, and while it is not; messages the display took, and the last one's kind | In front of each bus's `exchange` and the display's `select` |
+| Measurements by the converters, by input | In front of each converter's `input` |
+| Changes of the Hall pins; writes to flash | In front of the board's `hall` and the flash controller's `program` |
+| Instructions run, interrupt handlers started (timer 1, converter, timer 5, transfers), times the watchdog was served | Counts the engine keeps anyway, read at each sample |
+| Motor outputs on, torque, current, voltage, speed, lean, the levels of pins C13, A11 and A12, the headlight's brightness, the light level | Read at each sample |
+| Whether the charger is plugged in, its current, and whether the program has stopped it (pin C1) | Read at each sample |
+| Whether the motion sensor's readings or the suspension changed | Compared with the sample before |
+| Beeps, and changes of the lean from the keys | By the worker itself |
+
+A counter only adds one and passes the call on, and nothing in `sim/engine/` knows of them. While the panel is open the
+worker posts the totals after every fifth step: ten samples in a second of the wheel's time. With the panel closed it
+posts none. The page (`sim/web/activity.js`) lights a line when its count has grown since the sample before, keeps it
+lit for 0.15 s, so that a steady flow does not flicker, and then lets it fade to 1/e in each 0.4 s. A level, such as a
+held button or the motor outputs, lights for as long as it is on; current, torque and speed count as on above 0.05 A,
+0.05 N·m and 0.05 km/h. Pointing at a box or a line, or a click to keep it, shows its description and its numbers: so
+many a second of the wheel's time over the last second, or the level now. The drawing is SVG (`sim/web/drawing.js`),
+lit only while the panel is open, and an element is written only when its light changes by a tenth.
+
+#### With KingSong's display program
+When a ride runs [the display's own program](#the-display-on-its-own-chip), the box "Display: emulated" and its line
+to the page's picture are not drawn. In their place:
+
+| Box | Kind |
+|---|---|
+| KingSong's display program, with its file's name | KingSong's own program, run as it is |
+| The display's chip, as a frame, an emulated STM32F103: the emulated processor a second time; SPI bus 2 as a slave; ports A and B; timers 1 and 3 for the strips; the converter and timer 2 for the microphone; the transfer controller; timer 6, flash and clocks | Emulated |
+| The screen's four LED drivers (emulated TM1629A); the four light strips (emulated, WS2812B-style); the screen and lights as the page draws them | Emulated, or our own |
+| The small emulated display, which here only listens on the wire, for the words under the page's picture. It answers nothing | Emulated |
+| The microphone: a fixed level, or what was chosen on this box: a test tone, a test sweep, or "yours: listening" while the computer's microphone is used | An input |
+| The voice chip and the Find My module | Not modelled |
+
+The lines: SPI bus 3 from the controller's chip to SPI bus 2 of the display's; the same bytes to the listening model, and
+its words to the page; twelve pins to the LED drivers; four timer outputs to the strips; the dots and the colours to the
+page; the microphone's input. A test demands that every part of the engine's display chip (`displaychip.js`) is drawn,
+under its name there, and only in this picture.
+
+Counted for these, in the same way, and all 0 in a ride with the emulated display:
+
+| Counted | How |
+|---|---|
+| Instructions of the display program; its handlers started (transfers, timer 2, timer 6); rounds of colours the strips took | Counts the engine keeps anyway, read at each sample |
+| Changes of the twelve pins to the LED drivers | In front of the screen's `pin` |
+| Measurements of the microphone's input | In front of the display chip's converter `input` |
+| Whether the display program holds its supply pin high | Read at each sample |
+| Bytes on SPI bus 3 while the display is selected; the controller's messages and the last one's kind | As before, through the model that listens: its `select` tells when the display is selected |
+
+Seen with controller 2.55 and display 1.13 in the page's worker, run in Node (`sim/web/test/worker.test.js`), standing
+still: 32 million display instructions a second, 2,000 timer 6 and 9,997 timer 2 interrupts, 1,356 strip rounds and 42,328
+microphone readings a second, the supply pin high, and on the controller's side the same 1,050 bytes and 5 messages a
+second on the wire as with the emulated display.
+
+**Seen with 2.55** (run in the simulator, in Node and in Chrome): standing still, the lines to both packs, both SPI
+buses, the PWM, the phase currents and the other converter inputs are lit, and the Hall, torque, current and lean lines
+are dark. Rolling lights the Hall, torque, current and motion lines, and now and then the memory chip's. Serial line 1
+blinks: the program sends about 6 bytes a second to a Bluetooth module that is not there. The lift switch and the power
+button light their pins while held; a short press lights the headlight. The numbers: 36 million instructions, 16,000
+timer 1 interrupts, 2,000 beats, 30,000 bytes on the motion sensor's bus, 1,050 on the display's with 5 messages, 2.5
+requests to each pack, and 7 servings of the watchdog, each in a second.
+
+**What it costs.** With the counters on, the 20 s benchmark ride of 2.55 ended in the same place to the last digit, and
+took the same processor time within what the runs differ by among themselves: 4.25 to 4.88 s with counters against 4.30
+to 6.37 s without, seven runs of each, taken in turn on a busy computer. The busiest counter sees about 320,000
+converter measurements a second. Engine files were not changed. In Chrome the worker's time for a 20 ms step read 22.7
+to 23.8 ms with the counters and 22.1 to 23.4 ms without, panel closed, and the page drew 120 pictures a second with the
+panel open and closed; the computer was busy, and the ride ran at 0.74 to 0.86 of real time in both.
+
+**How it is checked.** `sim/web/test/architecture.test.js`: every box names files of the simulator that exist; every
+box inside the chip is a part of the engine's chip under that name, and every part of the engine's chip is drawn; every
+signal the drawing names is one the counters count; the packs are drawn on the lines the worker plugs them into; lines
+bend only at right angles, end on their boxes and cross no other box; names fit their boxes. The arrows are checked against what
+each count or level counts, the pins that the engine drives and those it reads, whether something answers on each bus, and, between our own
+models, a motor, a battery and a load moved by hand; turning any one arrow round, or giving it a second head, fails a test (each was tried). `counters.test.js` uses
+each part of a real board by hand and checks each count. `activity.test.js` checks the light and the rates against
+values worked by hand. `worker.test.js` runs the page's worker whole with 2.55, in a thread: no samples while the panel
+is closed, a sample every 0.1 s when asked, the rates above, nothing heard on the phone's line, and Hall changes once
+the rider leans. It needs the controller files. How the panel looks was judged by eye in Chrome at one window size
+(1339 x 783) with 2.55: the drawing, the key, pointing and clicking, the keys for lean, lift and power, and no errors
+from the page in the console. The arrowheads and the new names were looked at there too, with 2.54 (1339 x 732), in both ways the
+display is drawn. In a window of its own the panel's lines and heads were read from the page, lit; the window itself was not seen.
+
+**Not shown, or not checked**
+- The links inside the chip, between the program and each part: the frame stands for them. The clocks never light:
+  nothing is counted there.
+- The serial number and the first power-on that calibrates the motion sensor happen before the ride, on boards that are
+  not counted. Flash is only said to start from them.
+- The light strips' data from timer 8 and the sound of the beeper are not modelled, so they are not drawn as links.
+- A line that the program uses all the time, such as the converter inputs, is always lit. That is true, and tells little.
+- The beeper's line was not seen lit in Chrome: no beep came in the minute it was watched. The test of the counters
+  covers the count.
+- Not tried: Firefox, Safari, a phone, a narrow window, a touch screen. The words under the drawing were read on one
+  screen only. Nothing was tested on a wheel.
+
+**Found on the way** (2.55 and 2.37, run in the simulator): converter 2 measures input 0 sixteen times in every PWM
+period and the program does not read the result. KingSong's code was read for it since: the program does start that
+list, by a write that changes nothing, and the model follows the chip's manual. See
+[Board wiring](controller/reference.md#board-wiring).
+
+### Parked on its stand
+The owner's wishes (2026-12-26): the wheel leans back onto its stand when the lift switch stops the program, with nobody on
+it; a ride starts there, switched off, with the program loaded; and no new buttons.
+The owner on the real wheel (2026-12-26): parked, no part of the wheel itself touches the ground; it rests on a stand at its
+back. The stand is not modelled: parked is taken as the wheel leaning back 45°.
+
+- **At the start** (opening the page, "Start a new ride", or another program chosen) the wheel rests 45° back with
+  nobody on it, switched off. While the page says "Getting the wheel ready" it fetches the program, takes a new chip through the first power-on with its
+  calibration, and gives it a serial number; after the first time it takes a [kept copy](#the-kept-chip) of that chip instead. **Nothing of the program runs after that until the power button is pressed;** then it starts from
+  power-on, as a chip does, with no loading left to wait for. Keys pressed before the wheel is ready are ignored.
+- **That first calibration is done upright,** before the wheel is put on its stand: done on the stand, the
+  program would take 45° for level ([reference](controller/reference.md#the-lift-switch-and-the-stand)).
+- **To ride:** hold P for two seconds, press Space. In the other order it works too: a hand holds the wheel upright until it is switched on.
+- **To park:** hold the lift switch (L) at a standstill. If the program stops the motor, the rider steps off and the wheel
+  goes back onto its stand. If it does not, as when rolling, the wheel rides on and the page says so. Nothing is forced.
+- **To pick it up:** let the switch go and press Space, or "Stand it up". A hand brings it upright, KingSong's program starts by
+  itself, **with no restart**, and when the motor has stopped pushing against the hand, the hand lets go and the rider is back.
+- **What is made up:** the angle is the owner's "about 45 degrees", taken as 45. The rest is ours: with nobody on it and no motor
+  the shell's weight is taken 2° behind upright, so it goes backwards; it takes about 0.7 s and stops dead, with no bounce or sliding; the hand
+  turns it up at 45° a second and lets go when the motor has pushed less than 2 N·m for 0.3 s; a wheel leaning more than
+  20° to the side falls instead. The suspension carries the 25 kg shell as if it stood upright. In our drawing the tyre
+  touches the road and the mudguard hangs 3 cm above it: which part a real wheel rests on is not known.
+- **Falls stay falls:** with a rider on, or sideways, or forwards.
+- **Not looked after:** a level calibration from the App settings with "No rider" ends with the wheel on its stand; bring it
+  upright with Space before the press that calibrates.
+- **How it is checked:** `engine/test/wheel.test.js` (tipping back against the pendulum formula, the sensor at rest),
+  `web/test/park.test.js` (the start, parking, refusing while rolling, picking up, with 2.55), `web/test/model.test.js` (the
+  picture and the shadow). Seen in Chrome on 2026-12-26 with 2.55: the start, power and Space, L at a standstill, the wheel on
+  its stand in both views, picking it up, and L at 3 to 11 km/h, which the program refused; no errors. On a busy computer
+  getting ready took over 30 s, not ten.
+
+### Which version the page starts with
+The page starts with **the newest controller file, 2.55** (the owner's choice, 2026-12-26). For a while it started with
+the newest file on KingSong's main list, `KS-S16P`: 2.54. The selector still says each version's standing.
+
+- **Nothing of KingSong's calls 2.55 a test version.** The saved answer of KingSong's server
+  (`firmware/controller/release-notes.json`) gives all 21 entries the same `status` 1 and `useRange` 1. What sets 2.53
+  and 2.55 apart is only their list's name, `KS-S16Pt`. That the `t` means "test" is this project's guess
+  ([versions.md](controller/versions.md#what-the-list-names-may-mean)); so is taking `KS-S16P` for the riders' main list.
+  One list has KingSong's word for it: the note of `KS-S16PB` 2.48 says "test".
+- **So each version in the selector says how its standing is known** (`sim/web/status.js`, `test/status.test.js`):
+  "stable (main list)" for `KS-S16P`, "test (guessed)" for `KS-S16Pt`, "test (KingSong's note)" for `KS-S16PB`,
+  "unknown (side list)" for `KS-S16Pdb` and `KS-S16Pdig`. The words under the selector say that KingSong calls no
+  version stable. A file chosen by hand has no standing.
+- **The display's files** follow the same rule: `KS-S16DIS` is the main list, `KS-S16DISdb` a side list; the page
+  starts with 1.13, as before. The battery's list is not tagged: its names are too many to sort by name alone.
+- The tests and benches that name 2.55 still use 2.55.
+
+Seen in Chrome (2026-12-26), under the earlier rule: the page started with "Live · 2.54 (KS-S16P)", with 2.55 first in the selector as "test (guessed)".
+
+### The Changelog panel
+The **Changelog** button, and a button of that name at each box's choice in the Architecture panel, opens a panel with
+two parts that are never mixed, for the controller, the display or the battery:
+
+Most of KingSong's controller notes are in Chinese. Under each such note's heading the panel gives this project's own
+English first, marked "(our translation)", then KingSong's words as written
+(`docs/controller/release-notes-en.json`; `test/notes.test.js` checks that every Chinese note has one).
+
+- **KingSong's own notes** (orange bar): word for word as KingSong published them, mostly in Chinese for the controller,
+  with the list's name and the day of each note. The controller's come from `firmware/controller/release-notes.json`
+  (the note's own time on the server, as a day in UTC; it can differ from the upload day in the file's address), the
+  display's and the battery's from the `intro` and `created` columns of their `manifest.csv`. These files were already
+  part of the project; nothing more of KingSong's was copied.
+- **What this project found** (blue bar): the page `docs/<part>/changelog.md`, as it is, with its own words on how each
+  thing is known. Our translations of KingSong's notes are in its tables, so they are ours too.
+
+Opened from a box, the panel shows the version that box has: only that version's notes of KingSong's, and its rows
+marked in our tables. "All versions" shows every note. The page reads the files from the local server when the panel
+opens, as it reads the firmware lists. A small reader (`sim/web/markdown.js`) turns the pages' Markdown into HTML:
+headings, paragraphs, lists, tables, bold, slanted, code and links, with every character escaped first and links
+only to pages. `sim/web/notes.js` reads KingSong's notes; `sim/web/changes.js` is the panel. Tests:
+`test/markdown.test.js` (which also reads the three changelog pages whole), `test/notes.test.js`.
+**Without the local files** the panel says in plain words that they are not here.
+
+Seen in Chrome (2026-12-26): the three parts from their boxes at 2.54, 1.13 and 2.19; a link to a heading moved within
+the panel; "All versions"; the panel in a window of its own; and, served without the files, the plain note. Not
+tried: the links to other pages, which open the Markdown file itself in a new tab.
+
+### The App settings panel
+The settings that KingSong's app offers, for the wheel in the ride: pedal angle, ride mode, speed alarms and tilt-back, lights and
+their colours, voice, units, idle time, the lift switch, the level calibration and the factory settings. No Bluetooth is involved:
+
+- **Read from memory.** What the panel shows is read straight from the simulated chip's memory, ten times a second while the panel is
+  open: the program's working copy while the wheel is on, the copy in flash while it is off. So a change by a real phone on the
+  [phone link](bluetooth-feasibility.md#12-the-wheel-in-the-3d-page-behind-the-radio), or a factory reset, shows up here too.
+- **Written by KingSong's program.** Each control puts the app's own 20-byte command on the input of serial line 1, so the
+  program's own checks and side effects apply. If the new value is not in memory within 1.5 s of the wheel's time, the panel says that the wheel
+  did not take it and puts the control back. The panel never writes in memory or flash itself.
+- **One queue into the line.** The panel and the phone link share it (`sim/bluetooth/inbox.js`). It puts whole messages on the line one
+  after another, so both can be used at once. A linked phone also gets the program's answers to the panel's commands.
+- **Nothing answers in the Bluetooth module's place.** The program does not need it to take commands: see
+  [Settings from the app](controller/reference.md#settings-from-the-app).
+- **Which versions:** the place of the settings in memory was checked for all 20 controller files, 2.37 to 2.55. A file is known by its
+  checksum. For any other file, a changed one included, the panel says that it does not know where the settings are: the controls stay grey and only the buttons
+  work. Pedal strength, acceleration assist and tilt-back by motor load exist only in 2.54 and 2.55; the panel says so in the others.
+- **Lock and password** are not controls here, but the panel says if the wheel is locked or has a connection password. With a
+  password the program takes no changes after a power-on until a phone has logged in
+  ([more](bluetooth-feasibility.md#10-what-a-phones-commands-change-and-what-survives)).
+- **Many settings are taken only at a standstill,** as on the program's own terms: see
+  [Settings from the app](controller/reference.md#settings-from-the-app). Tilt the pedals with an upright rider and the wheel rolls
+  away: after that, it takes no more of these until it is stopped.
+- **A new wheel refuses high speeds** for the alarms and tilt-back: 2.37 and 2.45 refused 35 km/h, 2.46 refused 45 and 2.55 refused 55 (run).
+- **The settings are kept** in the simulated wheel's flash when it is switched off and on during a ride, except the headlight's mode and flashing. A new ride starts with a new wheel.
+- **The level calibration** restarts the controller's chip. The page restarts it when the program asks, and a hand holds the wheel.
+  Then hold the power button: the program calibrates and switches off after about 9 s. Hold it once more to ride. With KingSong's
+  display program running, the display is restarted too: a simplification.
+- **Left out on purpose:** the lock, passwords, the serial number, the ageing test and updates.
+- **Not in app 1.3.9:** pedal strength, acceleration assist, load tilt-back, headlight brightness, the two light styles and miles. Controller 2.55
+  takes the commands; the newer app sends the same command numbers, but its screens were not matched to them one by one.
+
+**Code:** `sim/web/settings.js` (the bytes of each command), `store.js` (where each setting is in memory, for each version), `remote.js` (what
+is known and whether a change was taken), `remotepanel.js` (the controls), `sim/bluetooth/inbox.js` (the queue).
+
+**How it is checked** (`sim/web/test/`): `store.test.js` runs all 20 versions with nothing on the Bluetooth line. It compares what the store reads
+with what the program answers when a phone asks for the same setting, before and after changing every one, and looks again when the wheel is
+off. `settings-program.test.js` gives all 26 settings to 2.55, looks at the addresses read in its code, and does it again after a power
+cycle. `settings.test.js` compares the bytes with ones taken by hand from the app's code. `settings-display.test.js` checks what the program
+then tells the display. `worker-settings.test.js` takes the level calibration the whole way in the page's worker. `remote.test.js` covers the
+panel's state. `sim/bluetooth/test/inbox.test.js` and `worker-link.test.js` have a phone and the panel write at the same time.
+
+**Found on the way:** in Node, a ride that was behind the clock kept messages to the worker waiting, once for 58 s of the wheel's time, so
+the worker's tests failed on a busy computer. The worker's "go on at once" (`soon` in `pace.js`) now uses Node's own call there.
+In Chrome, messages came through at a tenth of real time as it was.
+
+Seen in Chrome (2026-12-26, the computer very busy, so the ride ran at about a tenth of real time). With 2.54: the panel filled in; the third alarm,
+the headlight, the idle time and a colour were changed and shown back; factory settings put them back; after "Switch off" the panel showed what the
+wheel kept, greyed out. With 2.41: an alarm was changed, 45 km/h was refused, and the panel said so; pedal strength was marked as not in that version. With
+a 2.54 file changed in one byte the panel said that it does not know where the settings are. The Architecture drawing showed the panel, its two lines and
+the module that is not connected. **Not checked:** a real phone beside the panel, the panel in a window of its own, the calibration button
+pressed in the page (its steps are tested in the worker), Firefox and Safari. The light strips drawn for our own display model do
+not use the chosen colours; KingSong's display program does get them, but the strips were not looked at with it.
+
+### Panels in windows of their own
+Every panel's heading has a small ↗ button beside the ×: it opens the panel in a browser window of its own, sized to
+the panel, which can be resized and moved to another screen. The panel leaves the page while it is out. It comes back
+when the window is closed or its ↙ button is pressed. Several can be out at once, and the ride goes on in the page.
+
+- **How:** the panel's own elements are moved into the new window (`sim/web/windows.js`), an empty page of the same
+  origin opened by the click, and the page's style sheet is linked there too. Nothing is rebuilt and no panel's code
+  is copied: the page's code goes on filling the same elements, so a panel out in a window is as live as one in the
+  page, and what works for one panel works for all. The other way, a second page that builds the panel again and is
+  sent the numbers, would need each panel's code twice, or a rewrite of all of them. The button is added by one piece
+  of code to every `.panel` with an id; no panel is named, so a new panel gets it without more work.
+- **Sizes:** `sim/web/popout.js` (pure; `test/popout.test.js`) works out the window's place and size from the panel's,
+  allowing for the browser's zoom, and keeps which panels are out. In a window the Architecture drawing and the Wheel
+  view grow with the window.
+- **Keys:** with a popped-out window in front, the keys work as in the page (lean, P, L and the rest): the window
+  passes them on, except while typing in a field or using a select. Keys held when the window loses the focus are let go.
+- **"Draw only while open"** counts a panel in a window as open. Its nav button brings its window to the front.
+- **Closing or reloading the page** closes the windows. Which were out, and where, is kept in the browser's storage
+  for this page only (`ks-sim-windows`: panel names and window places, checked when read). After a reload the page
+  does not open windows by itself, as browsers block that: a **Restore N windows** button appears among the nav
+  buttons, with a × to forget them. Chrome allows one window for each click, so each click restores one, and the page says so.
+- **A blocked pop-up** is said in the page's banner, and the panel stays where it was.
+
+Seen in Chrome (2026-12-26, with 2.55): Architecture, Wheel, Charts and Controls each in a window, live (lit lines,
+the 3D wheel, the chart); the arrow keys and the Lift button worked from the Controls window; putting back, closing,
+and restoring after a reload worked. **Not checked:** how the windows look, as the testing tool cannot take a picture
+of them, so sizes and styles were read from the page instead; the other seven panels, which use the same code;
+Firefox and Safari, where moving a WebGL canvas between windows may not keep its picture; a second screen; a phone.
+
+## Future
+Wanted, not built:
+- **A better stance for the rider:** arms out, and knees that bend with the suspension. The owner liked it and put it
+  off. Today the figure is stiff, and the suspension lifts it whole.
+- **Recorded rides in the page again:** playing a recording, with its bar. They were switched off on 2026-12-26 to be
+  come back to. The recordings hold only the motion, and were made with the test rides' rider; with riders to choose
+  from, a recording would need to say which rider it had.
+- **A rider of any height and weight.** `ridden()` and `riderParts()` already take any.
 
 ## Speed of a ride
 A live ride must run at least as fast as the wheel: 36 million instructions a second, with over 30,000 interrupts a
@@ -552,12 +1399,73 @@ ridden for 20 s with the rider leaning 3° forward and back. The ride ends in th
 The computer was an Apple M4 laptop (4 fast cores, 6 slow) on which other programs were working hard most of the time:
 its load average was between 8 and 250. So these numbers are rough, and the comparison side by side says more than
 any one of them. In Chrome it was the headless browser started from the command line, not a window with the 3D view;
-the page itself was not measured. Making the new chip takes 5 to 6 s in Node, about as before: translating pays only
+the page itself was measured later: see [below](#in-a-chrome-window). Making the new chip takes 5 to 6 s in Node, about as before: translating pays only
 after a few seconds.
 
 **What was tried and did not help:** translating an address the fourth time it is reached. The browser's own compiler
 then gets thousands of functions that are run only a few times each, and the whole ride ran five times slower than
 before. Processor time (`node sim/bench.mjs 255 20 cpu`) is a poor measure here: it counts the compiler's threads too.
+
+### In a Chrome window
+Looked at on 2026-12-26 with 2.55 and our display model, on the M4 laptop with a load of 4 to 12. The question was why the page
+took 21 to 27 ms for each 20 ms of a ride in a tab driven by a browser tool, when Node takes 6 to 8.
+
+**The answer: Chrome gives a page that is out of sight the computer's slow processors.** macOS runs such a page's process
+at background priority: `ps -axo pid,pri,%cpu,command` shows 4 for it, and 47 for a page in front. The tab of the browser tool was at
+4 too while it rode, though the page itself was told that it was visible and drew 110 to 120 frames a second. So the
+page cannot tell, and cannot ask for more. The older slow figures from such a tab (0.2 to 0.7 of real time) likely have the same cause.
+
+| Where | Work for 20 ms of the ride | Against the clock |
+|---|---|---|
+| Node, flat out (`sim/bench.mjs`; the page's worker) | 5.7 to 7.9 ms; 6.9 ms | 2.5 to 3.5 x if let run |
+| Node, the page's worker in step with the clock | 7.2 to 8.7 ms | 1.00 |
+| Chrome without a window, the whole page | 7.5 to 11.9 ms | 1.00 |
+| Chrome window in front, own fresh profile | 6.3 to 12.5 ms, one run 10 to 15 ms | 1.00 |
+| The same with drawing switched off | 6.3 to 8.6 ms; with drawing 7.6 to 8.7 ms in the same ride | 1.00 |
+| The same with a debugger attached to page and worker | 11 to 13.5 ms | 1.00 |
+| The page hidden behind another tab, no window | 21 to 26 ms | 0.93 falling to 0.76 |
+| The page hidden behind another tab, in a window | 25 to 44 ms | 0.75 to 0.47 |
+| The browser tool's tab in the owner's Chrome | 25 to 40 ms | 0.60 to 0.73 |
+
+- **What to expect:** in a window in front, real time with about half of the time to spare. A window wholly covered by another, or
+  a tab behind another, may run in slow motion, and nobody sees it.
+- **Not the cause:** the debugger, and the drawing (each a millisecond or two at most, within the noise). Code not yet translated or
+  compiled costs a little: 12 to 13 ms in a ride's first seconds after a new chip was made, 9 to 10 later in the same run; never slow motion in front.
+  In a profile of the worker the time was the chip itself; sending the state did not show.
+- **In step with the clock costs more than flat out,** by about a quarter in Node. Likely the processor slows down or
+  sleeps between the short pieces of work; not looked into.
+- **A fault of ours, mended:** the ride used to owe all the time it had lost. After 20 s out of sight it ran at 1.9 to 2.4 times
+  real time until it had caught up. The same would follow "Stand it up", which holds the worker up. Now at most a tenth of a second is made
+  up (`Beat` in `pace.js`), and after the same 20 s it ran at 1.11 in the first second and 1.00 after that. The page also forgets its
+  measured speed when it comes back into sight.
+
+How it was measured: a Chrome with a fresh profile, with and without a window, driven over its debugging port; the page's own
+`cost` and the wheel's time against the clock, averaged over 5 s pieces of a ride. Other programs were running, so
+differences of 1 or 2 ms mean nothing.
+
+### The kept chip
+A new chip's first power-on takes 12 s of the wheel's time: 3 to 5 s in Chrome in front, and about 9 to 12 s in the browser tool's tab.
+All that comes of it is the chip's flash. So the page's worker keeps that in the browser (`sim/web/chips.js`) and
+starts the next rides from a copy.
+
+| Until the wheel is ready, from the start of the worker | Before | After |
+|---|---|---|
+| Chrome without a window | 3.4 to 5.7 s, every time | the first time 3.2 s; then 0.04 s |
+| Chrome window in front | 4.0 to 5.6 s, every time | the first time 3.6 s; then 0.06 s |
+
+- **Where:** IndexedDB, database `simulator`, table `chips`, 256 KB for each chip. It holds KingSong's program with its saved
+  settings, so it stays in this browser on this computer, like the file itself; it now stays there after the page is closed.
+- **When it is made again:** for another controller file, another serial number, or a change to `chips.js`, `engine/board.js` or any file that
+  one imports. The page reads those files and hashes them, so no version number has to be raised by hand. The chips of
+  an older recipe are deleted when a new one is kept. A copy that does not match its own hash is made again.
+- **What is not kept:** anything saved during a ride. The page never kept settings between rides, and still does not: a new ride
+  starts with a new wheel, as the App settings panel says. Only switching off and on, or "Stand it up", in the same ride keeps them.
+- **To clear it:** "Forget the kept chips" in the Performance panel, which also says whether this ride's chip was kept or newly made.
+- **Without storage** (Node, a browser that refuses it, a page neither from this computer nor over https) the chip is made every time, as before.
+- **How it is checked:** `sim/web/test/chips.test.js`, with a storage in memory: made once, made again when it should be, a ride's changes do not
+  reach it, and a ride of 2.55 from a kept chip ends as one from a chip made afresh (speed, place, tilt, registers, flash, to the last
+  bit). In Chrome with the real storage: 10 s of the page's worker standing upright with a rider, 500 states, the same on a new and on a kept chip.
+- **Messages wait:** what the page sends while the wheel is made ready is kept and handled in order after that.
 
 ## Plan
 Each step starts with a failing test. Expected values come from a formula, a datasheet, or KingSong's own code as these pages describe it.
@@ -576,10 +1484,9 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 | 9 | Turning and falling sideways | Done, with a simple model of turning |
 
 ## Not known
-- How fast a ride runs in a browser window with the 3D view, on a quiet computer. Headless Chrome ran the benchmark at
-  about three times real time, close to Node: see [Speed of a ride](#speed-of-a-ride). The one window tried earlier ran
-  at 0.2 to 0.4 of real time, and a plain loop ran four times slower there than in Node; why is not known. The owner saw
-  0.7 of real time in a Chrome window before this work, while the computer was busy with other programs.
+- How fast a ride runs in the owner's own Chrome window with their profile and extensions, in front. A Chrome with a fresh
+  profile keeps real time: see [In a Chrome window](#in-a-chrome-window). Why Chrome gives the browser tool's tab background priority
+  while telling it that it is visible was not looked into; nor were Firefox, Safari or battery power tried.
 - Why the same ride ends a little differently in Chrome than in Node: 3.902616 against 3.909044 km/h after the 20 s of the
   benchmark, before this work and after it. Each is the same every time. A likely cause is a mathematical function
   that the two give a last digit apart; it was not looked for.
@@ -594,16 +1501,32 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 - Why the program leaves the tick at the most urgent priority. It is still so two seconds after power-on, with everything started (2.55).
 - The motor's and the current sensors' real values. Until they are measured, a simulated ride can show what the program does with
   made-up inputs, not what a wheel does.
+- What a rider's and the wheel's real figures are: where the weight's centre is, the inertia, the drag, the shell's weight
+  and where it sits. All are made up but the wheel's 33 kg, and the page's two averages give 2.0 and 2.5 times the inertia of
+  the test rides' rider.
+- The suspension's real parts: who makes the shock, whether it has a preload collar or damping knobs, how the linkage's
+  leverage changes through the travel, the damping, and what "750 lb" measures. See the [plan](suspension-plan.md).
+- Why KingSong gives 230 mm for the pedals' height when our drawing, judged from its pictures, has them 179 mm above the road.
+- Whether the swinging of the pedals at speed with a rider of 24 to 35 kg m² (2.37 to 2.53, see
+  [Wheel and rider](#wheel-and-rider)) is something a wheel does, or comes from the rider being one stiff piece.
+- Why KingSong's page calls the screen 32 × 32 [54] when the display program keeps 16 x 16 dots. The page may count
+  something else, or the program may drive more than we read.
+- Whether the wheel's drawing has the real wheel's sizes. They were judged by eye from pictures.
 - How a real rider changes a ride. The model rider is stiff and does not react, which matters most for tilt-back.
 - How a real tyre turns when leaned. The banked-turn rule is the simplest that keeps a rider upright.
 - What the memory chip on the display's bus holds, and what the program does with it.
 - What the program does after a long silence from the battery packs or the display, and what it does with the packs' measurements:
   only the fault flags were tried.
 - How a real pack numbers itself in its answers. The controller asks for pack 1 on both lines and takes only answers numbered 1.
-- When the real display puts its answer on the bus. Ours sends it in the next transfer.
+- Why the real display program puts its reply on the bus in the second transfer after a message. Our `Display` model still
+  sends it in the next one; the controller takes both.
+- How fast a ride with the real display runs in a browser window. Headless Chrome managed real time, only just.
 
 ## Source
-Our own code and runs. The chip parts follow ST's manual RM0008: [31] in [sources.md](sources.md#chip-documents). The motion sensor follows its datasheet [39]. The idea of running whole firmware against a simulated wheel, a log for registers that are not modelled, and the
+Our own code and runs. The chip parts follow ST's manual RM0008: [31] in [sources.md](sources.md#chip-documents). The LED decoders follow the TM1629A and WS2812B datasheets: [58] and [59] there. Sleeping at "wait for interrupt" follows ARM's ARMv7-M manual, from memory of it. The motion sensor follows its datasheet [39]. The idea of running whole firmware against a simulated wheel, a log for registers that are not modelled, and the
 choice of 2 cycles an instruction follow EUC Studio: [30] in [sources.md](sources.md#related-projects). Its documents were read; no code was copied.
 The second opinion on the interrupt rules is rp2040js: [33] in [sources.md](sources.md#tools). It was run, and what it did is saved; no code was copied.
 The other emulators are [34] to [38] in [sources.md](sources.md#related-projects).
+The wheel's look and KingSong's figures for it are from KingSong's product page [54]; the averages' weights and heights from the CDC's
+tables [55]; the S16's weight from a review [56]: all in [sources.md](sources.md#the-wheels-look-and-the-riders).
+The suspension's figures are from KingSong's pages for the S16 Pro [54] and the S16 [90], and a dealer's [91]: [sources.md](sources.md#the-suspension).

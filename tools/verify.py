@@ -6,7 +6,7 @@ Usage: .venv/bin/python tools/verify.py                  every check: needed bef
        .venv/bin/python tools/verify.py --list           the checks, what each takes, and whether it would run now
 
 Options: --since BRANCH   with --changed: compare with this branch or commit and not with main
-         --jobs N         keep at most N processors busy (default: half of them, or the KS_VERIFY_JOBS setting)
+         --jobs N         keep at most N processors busy (default: four fifths of them, or the KS_VERIFY_JOBS setting)
          --no-cache       run every chosen check, also those that passed before with the same files
          --no-wait        if another run holds the lock, stop at once with exit code 2
          --full           every check: the same as giving no names
@@ -137,6 +137,12 @@ def engine(file, threads):
     return [] if r.returncode == 0 else [l for l in r.stdout.split('\n') if l.startswith(('✖', 'not ok'))][:12] or r.stderr.strip().split('\n')[-6:]
 
 
+def bluetooth_helper():
+    """The Bluetooth helper's own logic passes its tests, built with the Swift on this computer. No radio is used."""
+    r = subprocess.run(['sh', 'sim/bluetooth/run.sh', 'test'], capture_output=True, text=True, cwd=R)
+    return [] if r.returncode == 0 else (r.stdout + r.stderr).strip().split('\n')[-12:]
+
+
 def javascript_reads(files):
     """Node.js can read each of these files: they have no mistakes of grammar. It does not run them."""
     bad = []
@@ -243,25 +249,30 @@ def checks(jobs):
     return all_
 
 
-# One check for each test file of the simulator's JavaScript engine (sim/engine/test/) and of its 3D view (sim/web/test/).
+# One check for each test file of the simulator's JavaScript engine (sim/engine/test/), of its 3D view (sim/web/test/) and of
+# the Bluetooth bridge (sim/bluetooth/test/).
 # Each reads the JavaScript files it imports, the other files in its part of sim/, and the firmware and analysis. Those
 # that start Python read the simulator's Python scripts too. Those that run every controller version get `jobs` threads
 def engine_checks(jobs, py, scripts):
     node = subprocess.run(['node', '--version'], capture_output=True, text=True).stdout.strip()
-    other = lambda folder: [p.relative_to(R).as_posix() for p in (R / folder).glob('**/*') if p.is_file() and p.suffix not in ('.js', '.mjs')]
+    other = lambda folder: [p.relative_to(R).as_posix() for p in (R / folder).glob('**/*') if p.is_file() and p.suffix not in ('.js', '.mjs') and 'build' not in p.relative_to(R).parts]
     probe = sorted(L.python_needs(R, [p for p in scripts if p.startswith('sim/') and not p.startswith('sim/tests/')]))
     found = []
-    for folder, prefix in (('sim/engine/test', ''), ('sim/web/test', '3D view, ')):
+    for folder, prefix in (('sim/engine/test', ''), ('sim/web/test', '3D view, '), ('sim/bluetooth/test', 'Bluetooth, ')):
         for p in sorted((R / folder).glob('*.test.js')):
             file, text = p.relative_to(R).as_posix(), p.read_text()
             needs = [*L.js_needs(R, [file]), *other('sim/engine'), *DATA, *COMMON]
-            if prefix: needs += other('sim/web')
+            if prefix: needs += other('sim/bluetooth' if 'bluetooth' in folder else 'sim/web')
             if '.venv' in text: needs += probe
-            starts = jobs if re.search(r"import \{[^}]*\beach\b[^}]*\} from '\./versions\.js'", text) else 6 if 'sim.trace' in text else 1
+            starts = jobs if re.search(r"import \{[^}]*\beach\b[^}]*\} from '[./a-z]*/versions\.js'", text) else 6 if 'sim.trace' in text else 1
             found.append(Check(f'Simulator engine: {prefix}{p.name.removesuffix(".test.js")}', lambda file=file: engine(file, jobs), needs, starts, about=f'{py} node {node} {file}', code=[engine]))
     # the files that no test loads, such as the page's own script, get the one check that can be made without a browser
     loaded = {n for c in found for n in c.needs}
     rest = sorted(q.relative_to(R).as_posix() for q in (R / 'sim').glob('**/*') if q.suffix in ('.js', '.mjs') and q.relative_to(R).as_posix() not in loaded)
+    # the helper's own tests are in Swift, which comes with macOS; elsewhere they are left out
+    if shutil.which('swiftc') and (R / 'sim/bluetooth/run.sh').exists():
+        swift = subprocess.run(['swiftc', '--version'], capture_output=True, text=True).stdout.strip().split('\n')[0]
+        found.append(Check('Bluetooth helper', bluetooth_helper, [*other('sim/bluetooth'), *COMMON], 1, about=swift, code=[bluetooth_helper]))
     return [Check('JavaScript that no test loads', lambda: javascript_reads(rest), [*rest, *COMMON], quick=True), *found]
 
 
@@ -345,9 +356,10 @@ def main():
         return 0
 
     # a full run, and any run with a check that starts several processes, waits for its turn on this computer
+    # a run in the main folder, where git's own folder is, goes ahead of the worktrees' runs that wait: merges wait for it
     heavy, lock = [c for c in todo if not c.quick], None
     if heavy and (not (args.names or args.changed) or any(c.starts > 1 for c in heavy)):
-        shared().mkdir(parents=True, exist_ok=True); lock = L.Lock(shared() / 'verify.lock', R)
+        shared().mkdir(parents=True, exist_ok=True); lock = L.Lock(shared() / 'verify.lock', R, first=(R / '.git').is_dir())
         if not lock.take(wait=False):
             if args.no_wait: print(f'{lock.describe()}. Not waiting, as --no-wait was given: nothing was checked.'); return 2
             waited = time.time()
@@ -375,7 +387,7 @@ def main():
     names = {c.name for c in all_}
     if failed: print(f'\n{len(failed)} of {len(chosen)} checks failed, in {took(time.time() - started)}. If firmware is missing, see "Setup" in docs/tools.md.')
     else: print(f'\n{f"All {len(chosen)} checks" if len(chosen) > 1 else "The check"} passed, in {took(time.time() - started)}' + (f': {len(todo)} run now, {len(kept)} passed before with the same files (--no-cache runs those again)' if kept else ''))
-    if len(chosen) < len(all_): print(f'{len(all_) - len(chosen)} checks were not chosen. Run everything, with no names and without --changed, before merging into main.')
+    if len(chosen) < len(all_): print(f'{len(all_) - len(chosen)} checks were not chosen. Everything, with no names and without --changed, is run on main after a batch of merges.')
     if not any(n.startswith('Simulator engine') for n in names): print('The simulator engine was skipped: Node.js is not installed')
     if 'Rebuilding' not in names: print('Rebuilding was skipped: the Arm toolchain is not in .tools/arm-gnu')
     return 1 if failed else 0

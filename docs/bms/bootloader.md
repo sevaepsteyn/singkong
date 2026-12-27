@@ -16,13 +16,17 @@ Static analysis only, nothing tested on hardware. KingSong lists it under KS-16S
 The second copy is erased and written, but never read by this bootloader or by BMS 1.91. No rollback was found.
 
 ## Start-up (`0x0800219C`)
-1. Wait on port 0 pin 3. If it stays low through several timeouts, remain in the bootloader (recovery path).
+1. Wait on port 0 pin 3 (PA03 by the chip maker's names, likely: see [reference.md](reference.md#chip-wiring)). If it stays low through several timeouts, remain in the bootloader (recovery path).
 2. Read the update flag: `0xAA` (update requested) or `0x55` (update in progress) means stay in the bootloader.
 3. Any other value: jump to the application (`0x08000828`).
 
 Before jumping, the only check is that the application's initial stack pointer is a RAM address. The image is
 not checksummed at boot. The application clears the flag itself once it starts, so an interrupted
 update leaves the BMS in the bootloader. A hard fault in the bootloader also sets `AA` and restarts.
+
+In the boot probe, with no program above it, the bootloader sets serial unit 1 to 115,200 baud, sends ` ff ff Ver=1c` there (hex 1c
+is 28, its version) and stays in its loop. Run, v28, on a chip model whose answers are made up:
+[reference.md](reference.md#chip-wiring).
 
 ## Frame format
 `AA 55 | type | byte 3 | length | payload | XOR`
@@ -63,5 +67,5 @@ These checks catch accidental corruption only. They do not show who made an imag
 The main controller passes them on from Bluetooth, without checking who sent them. See [updates.md](../updates.md#battery-update).
 
 ## Open questions
-- Which physical connector carries these serial ports, and what port 0 pin 3 is wired to.
+- Which physical connector carries these serial ports, and what port 0 pin 3 (PA03) is wired to.
 - Meaning of frame byte 3.
