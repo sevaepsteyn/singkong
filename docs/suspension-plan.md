@@ -1,7 +1,7 @@
 # Plan: fuller suspension in the simulator
 
-The simulator's suspension is one weight on a straight spring with made-up values, and it moves the picture only
-([simulator.md](simulator.md#recordings-and-the-3d-view)). This plan says what a fuller one would cover, what each part
+The simulator's suspension is one weight on a spring and a damper, and it moves the picture only
+([simulator.md](simulator.md#suspension)). This plan says what a fuller one would cover, what each part
 would rest on, the stages, and what only the owner can answer. **Nothing here was tested on a wheel.** The simulator shows
 what the model does with these figures, not how a real S16 Pro rides.
 
@@ -77,7 +77,7 @@ behind a switch that is off for them.
 
 | | Stage | Test | State |
 |---|---|---|---|
-| 1 | **KingSong's figures in the model.** A linkage between shock and wheel; the spring in lb/in, the preload in mm of spring; the page's default becomes 88 mm, 51 mm, 750 lb/in; sag in mm and percent for each rider | Wheel stiffness and sag by hand; the work at the wheel equals the spring's energy for any leverage curve; the bounce's period | Being built |
+| 1 | **KingSong's figures in the model.** A linkage between shock and wheel; the spring in lb/in, the preload in mm of spring; the page's default becomes 88 mm, 51 mm, 750 lb/in; sag in mm and percent for each rider | Wheel stiffness and sag by hand; the work at the wheel equals the spring's energy for any leverage curve; the bounce's period | **Built**: see [simulator.md](simulator.md#suspension) |
 | 2 | **Two weights.** The tyre as a spring, the weight below the suspension, a bump stop and top-out that push back, rail friction, damping at the shock for slow and fast movement | The two bounce frequencies of two weights on two springs by hand; energy kept without damping; the decay for a known damping ratio; friction's dead band; the tyre leaving the ground | Next |
 | 3 | **A display of it.** Travel over the last seconds, and force against travel or speed, in the Suspension panel or its own panel; bottom-outs marked | The trace's scaling and its marks, on made-up samples | After 2 |
 | 4 | **The real adjusters in the page**: clicks and turns, presets by rider weight, a spring to choose | Needs the owner's answers 1 to 3 | Waits |

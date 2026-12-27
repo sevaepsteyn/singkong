@@ -94,16 +94,18 @@
 
 <section class="panel" id="springs" style="right:300px; top:132px; width:300px" hidden>
   <h2>Suspension <button class="close" aria-label="Close">×</button></h2>
-  <label class="row">Spring <output id="stiffness-value"></output><input type="range" id="stiffness" min="10" max="60" step="1" value="25"></label>
-  <label class="row">Preload <output id="preload-value"></output><input type="range" id="preload" min="0" max="900" step="25" value="400"></label>
-  <label class="row">Compression damping <output id="compression-value"></output><input type="range" id="compression" min="0" max="4000" step="100" value="800"></label>
-  <label class="row">Rebound damping <output id="rebound-value"></output><input type="range" id="rebound" min="0" max="6000" step="100" value="1600"></label>
+  <label class="row">Spring <output id="rate-value"></output><input type="range" id="rate" min="400" max="1000" step="50" value="750"></label>
+  <label class="row">Preload, of spring <output id="preload-value"></output><input type="range" id="preload" min="0" max="15" step="0.5" value="0"></label>
+  <label class="row">Compression damping <output id="compression-value"></output><input type="range" id="compression" min="0" max="4000" step="100" value="1100"></label>
+  <label class="row">Rebound damping <output id="rebound-value"></output><input type="range" id="rebound" min="0" max="6000" step="100" value="2200"></label>
   <label class="row">Road <select id="road" class="pill small"><option value="smooth">Smooth</option><option value="bumps">A bump every 20 m</option><option value="rough">Rough</option></select></label>
   <dl id="spring-list"></dl>
   <div class="travel" id="travel" role="img" aria-label="How far the suspension is pushed in"><span id="travel-used"></span><i id="travel-rest"></i></div>
   <div class="travel-ends quiet"><span>fully out</span><span>on the stop</span></div>
-  <p class="quiet">One spring and one damper with made-up values, not the S16 Pro's parts. The controller's program does
-  not feel it here: it changes the picture, not the ride.</p>
+  <p class="quiet">KingSong's figures: 88 mm of travel, a 750 lb spring, and a shock that moves 51 mm (given for the
+  S16). The pounds are taken as pounds an inch: likely, not known. Ours and made up: an even linkage, the damping, the
+  sliders and their ranges; which adjusters the real shock has is not known. Not measured on a wheel. The controller's
+  program does not feel it here: it changes the picture, not the ride.</p>
 </section>
 
 <section class="panel" id="world" style="right:300px; top:520px; width:300px" hidden>

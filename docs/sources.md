@@ -95,7 +95,7 @@ branch was using 41 to 53 when these were added.
 | [56] | [Best 16-inch Wheel Yet: KingSong S16](https://freshlycharged.com/the-new-kingsong-s16/), Freshly Charged, 6 January 2024; no author named; no licence stated. Read on 2026-12-26 through a tool that fetches a page and answers questions about it, so not word for word | The S16 (not the Pro): 73 lb, an 88 mm coil suspension, a dot-matrix display, a trolley handle. Used only to say that our 30 kg is not KingSong's figure. Read again the same way on 2026-12-26 for the [suspension plan](suspension-plan.md): it lists "88mm coil suspension (75 lbs force)", which disagrees with KingSong's 750 lb |
 
 ## The suspension
-For the [suspension plan](suspension-plan.md) and the simulator's [suspension](simulator.md#recordings-and-the-3d-view). All opened on
+For the [suspension plan](suspension-plan.md) and the simulator's [suspension](simulator.md#suspension). All opened on
 2026-12-26; nothing was copied. The numbers start at 90 because other branches were adding sources at the same time.
 [54] and [56] above were read again for it.
 

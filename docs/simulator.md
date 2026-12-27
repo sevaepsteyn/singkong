@@ -478,9 +478,10 @@ shell and gives the values `Wheel` takes, and the mass the suspension carries:
 **All of the scaling is made up and simple.** The rider's centre is taken to be 0.56 of the height above the soles. The
 rider's own inertia is mass × (height / 4)². The shell is 22 kg with its centre 0.1 m above the axle and 0.6 kg m² of its
 own; 8 kg more turn, as in the test rides. The pedals' top is 0.05 m below the axle with the rider at rest: judged from
-KingSong's picture of the wheel from the front [54], not measured. KingSong does not give the S16 Pro's weight on the
-page we read; a review gives 73 lb (33 kg) for the S16 [56]. Our 30 kg is kept so that only the rider differs from the
-test rides.
+KingSong's picture of the wheel from the front [54], not measured. KingSong's page gives the S16 Pro's weight as 31.8 kg
+(when read again on 2026-12-26; it gave none when first read) [54], and a pedal height of 230 mm is given by a dealer [91];
+a review gives 73 lb (33 kg) for the S16 [56]. Our 30 kg, and our pedals 50 mm below the axle (179 mm above the road), are
+kept so that only the rider differs from the test rides. Whether KingSong's 230 mm is with a rider on is not said.
 
 | Rider | Weight | Height | Mass that tilts | Centre above the axle | Inertia about it | Drag |
 |---|---|---|---|---|---|---|
@@ -519,6 +520,41 @@ test rides.
 - `test/turning.test.js`: a turn, a fall to the side, and the lean at which the motor is cut, all 20 versions.
 
 What these runs showed about the programs is in [controller/reference.md](controller/reference.md#what-simulated-rides-showed).
+
+## Suspension
+`engine/suspension.js` is one weight (the shell, the pedals and the rider) on a spring and a damper, above a wheel that
+follows the road exactly, with hard stops. `engine/linkage.js` puts the shock behind a linkage, with the figures KingSong
+publishes. The plan for more, and what the sources say, is in [suspension-plan.md](suspension-plan.md).
+**Nothing here was measured on a wheel, and it moves the picture only:** the controller's program, the motion sensor and
+the ride do not feel it, and the road's bumps do not slow the wheel.
+
+| | Value | From |
+|---|---|---|
+| Travel at the wheel | 88 mm | KingSong [54], [90] |
+| Travel of the shock | 51 mm | KingSong's page for the S16, not the Pro [90]: likely the same |
+| Spring | 750 lb, taken as 750 lbf/in = 131.3 N/mm | KingSong [54], [90]; the unit is ours: likely, not known |
+| Leverage: the shock's movement for each mm at the wheel | 51 / 88 = 0.580, the same all the way | Worked out; that it is even is **made up** |
+| Spring as the wheel feels it | 131.3 × 0.580² = 44.1 N/mm | Worked out |
+| Preload | 0 mm of spring | **Made up**; whether the shock has a collar is not known |
+| Damping at the wheel | 1100 N·s/m going in, 2200 coming out | **Made up**: a quarter and a half of the 4416 N·s/m at which the default rider would just not bounce |
+| What rides on the spring | The rider and a 22 kg shell | The shell is **made up** |
+
+- **How the linkage works** (`Linkage`). With the wheel pushed in by `used`, the shock is pushed in by `shock(used)`, and
+  `ratio(used)` is how fast the one moves with the other. The spring's push at the wheel is its force × the ratio, because
+  the work at the wheel is the work at the shock. KingSong gives only the two ends, so the ratio is taken to change in a
+  straight line about its average, by a `progression` that is 0 by default: above 0 the suspension gets stiffer as it
+  goes in. The page has no slider for it.
+- **Sag.** The default rider (110.5 kg with the shell) sinks 1084 N / 44.1 N/mm = 24.6 mm, 28 % of the travel; the
+  second rider (96.9 kg) 21.5 mm, 24 %. With the other reading of "750 lb", as the force with the shock pushed right in,
+  the default rider would sink 49 mm.
+- **The test rides are not changed.** They and the benchmark keep `SPRUNG` (80 mm, 25 N/mm, 400 N of preload: all made
+  up), and the suspension does not act on the ride in either.
+- **Checked:** `test/suspension.test.js` (the sag, the period of the bounce, the stops) and `test/linkage.test.js` against
+  results worked by hand: the pound an inch, the stiffness at the wheel, the preload, the sag of both riders, that
+  pushing the wheel through its travel puts the same energy into the spring whatever the leverage curve, the period of
+  the bounce on the linkage (0.314 s), and a spring changed while riding. `web/test/worker.test.js` sends the page's
+  settings to a running ride and checks where it comes to rest. The linkage code was broken on purpose in six places;
+  each was caught.
 
 ## Recordings and the 3D view
 Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
@@ -571,15 +607,13 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
 - **Sound:** off until the Sound button is pressed. A beep for each time the beeper's pin goes high, and the browser's own
   voice for a voice message. Both are stand-ins: the beeper's pitch is not known, and the wheel's speech is not in
   KingSong's programs, so the voice says the message's number and what it is for.
-- **Suspension:** `engine/suspension.js` is one spring and one damper between the wheel and everything on it, with hard
-  stops: stiffness, preload, and separate damping going in and coming out, each with a slider, and a smooth, bumpy or rough
-  road. `test/suspension.test.js` checks it against hand-worked results (the sag, the period of the bounce, the stops).
-  **All its values are made up.** KingSong's page gives 88 mm of travel and a 750 lb spring [54]; ours has 80 mm and
-  25 N/mm, as before, and what "750 lb" measures is not said there. It carries the chosen rider and the shell. It moves the
-  picture only: the controller's program, the motion sensor and the ride do not feel it, and the road's bumps do not slow
-  the wheel. In the picture the shell, the pedals and the rider ride up and down on it, and the spring at the back gets
-  longer and shorter. A bar in the panel shows how far it is pushed in between fully out and the stop, with a mark where
-  it rests (`gauge.js`).
+- **Suspension:** the **Suspension** panel has the spring in pounds an inch, its preload in millimetres of spring, and
+  the damping going in and coming out; it shows the spring as the wheel feels it, the sag in mm and percent, how far the
+  wheel and the shock are pushed in, and how often it hit the stop. A bar shows where it is between fully out and the
+  stop, with a mark where it rests (`gauge.js`). It starts on KingSong's figures: see [Suspension](#suspension). It moves
+  the picture only. In the picture the shell, the pedals and the rider ride up and down on it, and the spring at the back
+  gets longer and shorter by the wheel's whole movement: the drawing has no linkage yet, so the drawn spring moves more
+  than the model's shock does.
 - **Time of day:** a slider for the sky and the light (`sky.js`): sunrise at 6, noon overhead, sunset at 18.
 - **Performance:** the panel shows how fast the ride runs against the clock, pictures a second and the computer's work
   for each 20 ms of the ride. Below 0.9 of real time the page says "slow motion" at the bottom. A slow ride shows the same
@@ -874,6 +908,9 @@ Each step starts with a failing test. Expected values come from a formula, a dat
   made-up inputs, not what a wheel does.
 - What a rider's and the wheel's real figures are: where the weight's centre is, the inertia, the drag, the shell's weight
   and where it sits. All are made up, and the page's riders give 1.9 and 2.8 times the inertia of the test rides' rider.
+- The suspension's real parts: who makes the shock, whether it has a preload collar or damping knobs, how the linkage's
+  leverage changes through the travel, the damping, and what "750 lb" measures. See the [plan](suspension-plan.md).
+- Why KingSong gives 230 mm for the pedals' height when our drawing, judged from its pictures, has them 179 mm above the road.
 - Why KingSong's page calls the screen 32 × 32 [54] when the display program keeps 16 x 16 dots. The page may count
   something else, or the program may drive more than we read.
 - Whether the wheel's drawing has the real wheel's sizes. They were judged by eye from pictures.
@@ -894,3 +931,4 @@ The second opinion on the interrupt rules is rp2040js: [33] in [sources.md](sour
 The other emulators are [34] to [38] in [sources.md](sources.md#related-projects).
 The wheel's look and KingSong's figures for it are from KingSong's product page [54]; the average woman's weight and height from the CDC's
 tables [55]; the S16's weight from a review [56]: all in [sources.md](sources.md#the-wheels-look-and-the-riders).
+The suspension's figures are from KingSong's pages for the S16 Pro [54] and the S16 [90], and a dealer's [91]: [sources.md](sources.md#the-suspension).

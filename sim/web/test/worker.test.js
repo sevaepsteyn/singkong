@@ -18,12 +18,14 @@ test('a ride in the worker: samples come only when asked for, and show what the 
   // Wait until the messages so far satisfy a condition
   let check = null
   const until = met => new Promise(done => { check = () => { if (met()) { check = null; done() } }; check() })
-  worker.on('message', data => { if (data.state) got.states++; if (data.activity) got.samples.push(data.activity); if (data.made) got.made = data.made; check?.() })
+  worker.on('message', data => { if (data.state) { got.states++; got.state = data.state } if (data.activity) got.samples.push(data.activity); if (data.made) got.made = data.made; check?.() })
   const failed = new Promise((_, fail) => worker.on('error', fail))
   try {
     worker.postMessage({ firmware: new Uint8Array(image(file)), rider: { mass: 80, height: 1.75 } })
     await Promise.race([failed, until(() => got.states >= 20)])
     assert.equal(got.samples.length, 0)                               // the panel is closed: nothing is sent for it
+    // the suspension rests on KingSong's spring behind the linkage: 102 kg x 9.81 / 44.115 N/mm = 22.68 mm of the 88 mm
+    assert.ok(Math.abs(got.state.used - 0.022682) < 1e-5, `${got.state.used}`); assert.ok(Math.abs(got.state.rise - (0.088 - 0.022682)) < 1e-5)
     assert.deepEqual(got.made, { pack: 'KSS16+A-3062-2.19', display: [1, 13] })
 
     worker.postMessage({ watch: true })
@@ -63,6 +65,12 @@ test('a ride in the worker: samples come only when asked for, and show what the 
     await Promise.race([failed, until(() => got.states > 0)]); const count = got.samples.length, states = got.states
     await Promise.race([failed, until(() => got.states >= states + 15)])
     assert.ok(got.samples.length <= count + 1, 'samples went on after the panel was closed')
+
+    // a softer spring and some preload, sent as the page's sliders send them: 550 lb/in is 96.320 N/mm, 32.351 N/mm at the
+    // wheel; 4 mm of preload push 96.320 x 4 x 51 / 88 = 223.29 N; so it sinks (1000.62 - 223.29) / 32.351 = 24.03 mm
+    worker.postMessage({ spring: { rate: 550 * 175.1268 } }); worker.postMessage({ spring: { preload: 0.004 } })
+    const then = got.states; await Promise.race([failed, until(() => got.states >= then + 150)])
+    assert.ok(Math.abs(got.state.used - 0.024028) < 2e-4, `${got.state.used}`)
   } finally { await worker.terminate() }
 })
 
