@@ -37,7 +37,12 @@ export class LogView {
     const { element: root } = this, add = (...a) => this.#add(...a)
     root.replaceChildren()
     add(root, 'h3', '', `${data.size / 0x100000} MB, a made-up part of a likely kind`)
-    const facts = add(root, 'p', 'now'), pages = add(root, 'div', 'map pages')
+    const facts = add(root, 'p', 'now')
+    // the logs first: they are what the chip is for
+    const table = columns => { const title = add(root, 'h3', ''), frame = add(root, 'div', 'log'), whole = add(frame, 'table', ''), row = add(add(whole, 'thead', ''), 'tr', ''); for (const [name] of columns) add(row, 'th', '', name); return { title, frame, body: add(whole, 'tbody', ''), columns } }
+    const logs = { rides: table(RIDES), events: table(EVENTS) }
+    add(root, 'p', 'under', 'Times are by the wheel\'s own clock. A phone app sets it; until then it starts at 2015-01-14 17:42:55, here at each switch-on.')
+    add(root, 'h3', '', 'What is where'); const pages = add(root, 'div', 'map pages')
     pages.setAttribute('role', 'img'); pages.setAttribute('aria-label', 'A map of the external flash: one square for each block of 64 KB. The list below says the same')
     const squares = data.used.map((_, k) => { const part = data.map.find(p => k * BLOCK < p.first + p.size), square = add(pages, 'i', `r-${part.id}`); add(square, 'b', ''); return square })
     add(root, 'p', 'under', 'Each square is a block of 64 KB, filled as far as it is used.')
@@ -47,9 +52,7 @@ export class LogView {
       add(head, 'i', `r-${part.id}`); add(head, 'b', '', part.name); add(head, 'code', '', address(part.first)); add(head, 'span', '', `${n(part.size / 1024)} KB`)
       if (part.what) add(row, 'p', '', part.what)
     }
-    const table = columns => { const title = add(root, 'h3', ''), frame = add(root, 'div', 'log'), whole = add(frame, 'table', ''), row = add(add(whole, 'thead', ''), 'tr', ''); for (const [name] of columns) add(row, 'th', '', name); return { title, frame, body: add(whole, 'tbody', ''), columns } }
-    this.#parts = { facts, squares, rides: table(RIDES), events: table(EVENTS) }
-    add(root, 'p', 'under', 'Times are by the wheel\'s own clock. A phone app sets it; until then it starts at 2015-01-14 17:42:55, here at each switch-on.')
+    this.#parts = { facts, squares, ...logs }
   }
 
   // Write one table out again
