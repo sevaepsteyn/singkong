@@ -52,7 +52,8 @@ export class Suspension {
   }
 }
 
-// A spring and damper for an S16 Pro with the rider of wheel.js: 102 kg carried, 80 mm of travel. All made up
+// A spring and damper for an S16 Pro with the test rides' rider of wheel.js: 102 kg carried, 80 mm of travel. All made up.
+// The page gives it the chosen rider's weight (rider.js)
 export const SPRUNG = { mass: 102, travel: 0.08, stiffness: 25000, preload: 400, compression: 800, rebound: 1600 }
 
 // Roads to try it on: the height of the road [m] at a place x metres ahead of the start. The same right across

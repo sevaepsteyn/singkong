@@ -32,58 +32,39 @@ All six steps are done and committed. Nothing is pushed or merged.
 | F | Documents | Done: `docs/simulator.md` ("Wheel and rider", "Recordings and the 3D view", "Future", "Not known"), `docs/sources.md` [54] to [56], README, `docs/tools.md` |
 
 ## Being done now
-**2026-12-26 18:32 Paused** at the coordinator's word (the owner is near a usage limit). Nothing is running.
+**2026-12-26 20:05** The full `verify.py` is running (or waiting its turn) on the state below. After it: report to the
+coordinator. Nothing else is in hand.
 
-**Where it stopped:** step 1 of the plan below is done, steps 2 to 8 are not started. **No value and no code is changed
-yet:** the wheel is still 30 kg, `RIDDEN` and `SPRUNG` are the old ones, every test is as it was at `3d640b5`. Nothing is
-half-done in any file of the repository.
+## The 33 kg wheel and the test rides' rider (2026-12-26)
+The owner's words: "bring the tests' rider into line with the new riders", "change the wheel's own weight from 30 kg to
+33 kg", "keep the US average as the 'average woman'".
 
-**Step 1's result is outside the repository** and may be gone after a restart:
-`/private/tmp/claude-501/s/201266315565/scratchpad/rides/before.json` (what the jobs `ridden`, `tiltback`, `turned`,
-`equipped` and `limited` with the four rides `voiced`, `beeping`, `low`, `dropped` of `limits.test.js` return on the 20
-versions, old values), written by `dump.mjs` beside it. The `region` ride was left out by mistake. If the file is gone,
-make it again before changing anything: a short script that calls `each(jobs, name, how)` from
-`sim/engine/test/versions.js` for each of those and writes the results as JSON. It takes about 8 minutes.
-
-**The next three steps:**
-1. Add the `region` ride to the record of the old values (and make the record again if it is gone).
-2. Plan steps 2 and 3: the failing test in `rider.test.js`, then the 25 kg shell in `rider.js` with `RIDDEN` and
-   `SPRUNG.mass` worked out from the default rider. `rider.js` must stop importing `wheel.js` first (a circle otherwise).
-   The last test in `rider.test.js` says "the rider must change the ride" against the plain ride: with the default rider
-   in the plain ride that holds for the woman only.
-3. Plan step 4: record again, compare version by version, and stop and report if any version rides badly.
-
-**Worked by hand for the new values, to be checked again:** the man on a 25 kg shell: 113.5 kg, centre about 0.7926 m up,
-inertia about 34.99 kg m^2 (the test rides have 12 now), drag 0.43303, sag about 28.5 mm (so `REST` about 0.051).
-
-### The owner's words (2026-12-26)
-- "bring the tests' rider into line with the new riders"
-- "change the wheel's own weight from 30 kg to 33 kg"
-- "keep the US average as the 'average woman'": nothing to change; written where the choice is described.
-
-### Plan
-1. Record what the ride jobs return on the 20 versions with the old values (a script outside the repository).
-2. Test first: `rider.test.js` asks for a 25 kg shell, and for `RIDDEN` and `SPRUNG` to be what `ridden()` makes of the
-   default rider. See it fail.
-3. `sim/engine/rider.js` holds the wheel's own values and takes nothing from `wheel.js`; `RIDDEN` in `wheel.js` and
-   `SPRUNG.mass` in `suspension.js` are worked out from it. 33 kg = 8 kg turning (kept) + 25 kg shell (was 22).
-4. Record the same jobs again and compare, version by version. For each test whose numbers change: is the behaviour the
-   same, or did it move? **If a version rides badly with the new values, stop and report; do not tune.**
-5. Run each test file that rides, one at a time; change expected values only after looking at them.
-6. The drawing's resting height (`REST` in `sim/web/model.js`) for the new sag; rebuild the model file; the page's tests.
-7. Documents: the table in `docs/simulator.md`, every finding that gives a number from a ride and repeats of it.
-8. `verify.py --changed`, then the whole `verify.py`.
-
-### What depends on `RIDDEN` and `SPRUNG`
-| What | Where |
+| Asked | State |
 |---|---|
-| The values | `sim/engine/wheel.js` (`RIDDEN`), `sim/engine/suspension.js` (`SPRUNG`), `sim/engine/rider.js` (`BODY` spreads `RIDDEN`) |
-| Ride jobs, all `new Wheel(RIDDEN)` | `sim/engine/test/jobs.js`: `ridden`, `tiltback`, `turned`, `equipped`, `limited`, `translated`, `bothWays` |
-| Tests that use those jobs | `ride`, `findings`, `limits`, `turning`, `shown`, `translate`, `rider` in `sim/engine/test/` |
-| Other programs | `sim/bench.js`, `sim/record.mjs` (rides in `sim/web/rides/`), `sim/bluetooth/live.mjs`, `sim/bluetooth/record.mjs` (`recording.json`, `test/bridge.test.js`) |
-| The page | `sim/web/worker.js`, `sim/web/app.js`, `sim/web/test/counters.test.js`, `sim/web/model.js` (`REST`), the model file |
-| Documents | `docs/simulator.md` ("Wheel and rider", "Made up", "Speed of a ride"), `docs/controller/reference.md` ("What simulated rides showed"), README |
-| Python | No copy found |
+| The wheel weighs 33 kg | **Done, for the page's riders.** `BODY` in `sim/engine/rider.js`: 8 kg turn, the shell is 25 kg (was 22). The man: 113.5 kg, centre 0.793 m, 35.0 kg m², sag 28.5 mm. The woman: 99.9 kg, 0.670 m, 23.8 kg m², 23.2 mm. The drawing's resting height `REST` went from 53 to 51 mm and the model file was rebuilt |
+| The test rides carry the default rider | **Tried, and held back: stopped to report, as told.** `RIDDEN` and `SPRUNG` are the old ones. See below |
+| The average woman stays the United States' | Nothing to change. The owner's decision is written in `docs/simulator.md` |
+
+**Why the test rides were held back.** With `RIDDEN` and `SPRUNG` worked out from the default rider, all 20 versions were
+run through the ride jobs and compared with the old results. No version dropped the rider or raised a fault, but **2.37
+to 2.53 swing their pedals at speed** (2.40: over 2° to 5° each half second from 18 km/h), and the rides behind the
+findings move: the pedals begin to come back at 18 to 25 km/h (was 23 to 25), 2.37 to 2.41 reach 40 km/h on a 6° lean
+(was 35), 15 of 20 versions beep with the voice on at a 30 km/h setting (none did), 2.37 to 2.41's first beep with the
+voice off is at 18.2 km/h (was 19.2). 2.54 and 2.55 ride smoothly. **The inertia alone does it** (12 to 35 kg m², tried on
+2.40); the weight, height and drag do not. The page's two riders do the same in the page. All of it is in
+`docs/simulator.md`, "Wheel and rider". By the recorded results, `findings.test.js` and `limits.test.js` would fail with
+the new values (pedals back before 22.5 km/h; top speed over 37; a voice alarm past 20.8 and 31.2; the first beep of
+2.37 to 2.41 outside 19 to 19.5); the tests themselves were not run with them.
+
+**To take it up again:** the change is three lines: in `wheel.js` `export const RIDDEN = ridden(RIDERS[0]).wheel`, in
+`suspension.js` `mass: ridden(RIDERS[0]).carried`, each importing `ridden` and `RIDERS` from `rider.js` (which already
+takes nothing from them), and the test in `rider.test.js` that now says they are unchanged. The records of the rides
+before and after, the script that made them and the half-second traces are outside the repository and may be gone:
+`/private/tmp/claude-501/s/201266315565/scratchpad/rides/` (`before.json`, `before-region.json`, `after.json`,
+`dump.mjs`, `compare.py`, `trace.mjs`, `derived.diff`). They take about 10 minutes to make again.
+
+**Not touched:** the recorded rides in `sim/web/rides/` and `sim/bluetooth/recording.json` (made with `RIDDEN`, which has
+not changed), `sim/bench.js`, the findings in `docs/controller/reference.md`.
 
 ## Done since the six steps
 - **2026-12-26 14:49: the riders changed.** Default: man, 6 ft 1 in, 195 lb (88.5 kg, 1.854 m). Second: average woman, 20–29
@@ -121,19 +102,19 @@ inertia about 34.99 kg m^2 (the test rides have 12 now), drag 0.43303, sag about
 - How fast the merged page rides in a browser on a quiet computer.
 - **How good the likeness to the S16 Pro is.** It is about 45 simple shapes, sized by eye from KingSong's pictures. For the
   owner's eyes.
-- The other 19 controller versions with the new riders: only 2.55 was tried.
+- The page's riders on the other versions, as tests: 2.55 is tested; all 20 were run once by hand with the man (see above), 2.40 with the woman.
 - Saving the glTF file from the page, and opening any of our glTF files in another 3D program.
 - Firefox, Safari, a phone.
 
 ## Open: for the owner
-1. **Which "average 20-29 female"?** Taken: United States, women aged 20 to 29, 2015 to 2018 (CDC): 74.9 kg, 162.6 cm.
-   Another country's figures are a two-number change in `sim/engine/rider.js`. One figure is drawn for both riders, in
-   two sizes: hers is not a woman's shape.
-2. **The page's ride is now not the tests' ride.** The riders' made-up scaling gives 2.8 and 1.9 times the inertia of the test
-   rides' rider. 2.55 rides both. Should the tests' rider be brought into line later, or left?
-3. **The wheel's own weight** stays at the made-up 30 kg. A review gives 33 kg for the S16; KingSong's page gives none.
-4. **KingSong's page says "32 × 32 Ride Display";** the display program keeps 16 x 16 dots. Written under "Not known".
-5. Sources are numbered [54] to [56] because the `bluetooth` branch uses 41 to 53.
+1. **The test rides' rider.** Three ways on: (a) leave the tests on their own rider, as now; (b) take the default rider's
+   weight, height and drag into the tests but keep the inertia at 12: 2.40 rode smoothly so, the other versions were not
+   tried; (c) take all of it, accept that 2.37 to 2.53 swing at speed in the simulator, and make the findings' rides
+   again, with new numbers in the tests and in `docs/controller/reference.md`. A fourth, larger: a rider whose ankles
+   give, so that the pedals do not have to turn all of the rider.
+2. **The page's riders swing on 2.37 to 2.53 at speed** today, for the same reason. Leave it, or give the page's riders
+   a smaller inertia until the rider is modelled better?
+3. **KingSong's page says "32 × 32 Ride Display";** the display program keeps 16 x 16 dots. Written under "Not known".
 
 ## Future, written in `docs/simulator.md`
 A better stance (arms out, knees bending with the suspension); recorded rides in the page again; more riders.
@@ -150,7 +131,7 @@ A better stance (arms out, knees bending with the suspension); recorded rides in
 | The page and its controls; the travel bar | `sim/web/index.html`, `sim/web/app.js`; `sim/web/gauge.js` |
 | The live ride | `sim/web/worker.js` |
 | Riders and what they make of the wheel's values | `sim/engine/rider.js` |
-| The test rides' values, unchanged | `sim/engine/wheel.js` (`RIDDEN`), `sim/engine/suspension.js` (`SPRUNG`) |
+| The test rides' own rider, set by hand | `sim/engine/wheel.js` (`RIDDEN`), `sim/engine/suspension.js` (`SPRUNG`) |
 | Tests | `sim/web/test/`, `sim/engine/test/rider.test.js` |
 | What is written about it | `docs/simulator.md`: "Wheel and rider", "Recordings and the 3D view", "Future" |
 

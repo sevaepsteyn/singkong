@@ -194,8 +194,8 @@ test('the wheel is drawn to the figures it stands for: a 3 inch tyre, the engine
   near(bounds(find('tyre').shape)[1][2] * 2, 3 * 0.0254, 1e-3)
   near(top('left pedal', 'shell') - RADIUS, BODY.pedal, 1e-9); near(PEDAL, BODY.pedal - REST, 1e-12)
   near(top('display', 'shell'), top('top', 'shell') + 0.004, 1e-6); near(DISPLAY[1] + REST, 0.427, 1e-12)
-  // the drawing's resting height is the default rider's: 80 mm less the sag of 110.5 kg, (110.5 x 9.81 - 400) / 25000 = 27.4 mm, to the millimetre
-  near(REST, 0.053, 1e-12)
+  // the drawing's resting height is the default rider's: 80 mm less the sag of 113.5 kg, (113.5 x 9.81 - 400) / 25000 = 28.5 mm, to the millimetre
+  near(REST, 0.051, 1e-12)
   // pushed right in, the mudguard still clears the tyre, and every part of the shell is above the road
   assert.ok(Math.hypot(...find('mudguard').shape.positions.slice(0, 2)) > RADIUS + 0.01)
   for (const p of list) { const [low] = bounds(p.shape), at = pose()
