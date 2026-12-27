@@ -242,6 +242,14 @@ manual was opened later, for the parts the simulator models; read every "use" be
 - **With a pack answering, the program goes round four requests:** `42`, `44`, `C1`, `C2`, on each line. Run with the simulator's
   [stand-in pack](../simulator.md#battery-packs-and-display), all 20 versions: each request twice in 8 s up to 2.52, five times from 2.53 on.
   Both lines ask for pack number 1. An answer numbered 2 was not taken (2.55).
+- **Converter 2 also measures PA0 sixteen times in every PWM period, and the program does not read the result.** Run in
+  the simulator with motor, packs and display, counting each measurement by input: 256,000 a second in 2.55 and 192,000
+  in 2.37, next to the two phase currents once a period. Converter 2's first list is set to 16 places, all input 0. In
+  2.55 the program writes converter 2's control register 48,000 times a second; 16,000 of those writes leave it
+  unchanged (the instruction is at or just before `080087b2`), and by the manual's rule a write that sets "on" again and
+  changes nothing else starts the first list. The result register was not read once in a second. So it is likely a side
+  effect with no use. It rests on our model of that rule; a chip was not measured, and the code was not read.
+  `sim/web/test/worker.test.js` checks the count for 2.55.
 - **The display is on SPI bus 3, selected by PD2.** Every 20 ms the program sends 21 bytes: `A5 55`, 15 bytes, their sum as two
   bytes, low byte first, and two zeros. That is the message the [display's own program](../display/reference.md) expects, found
   there separately. One transfer in ten carries a message, five a second; the others, and the first ones, are all zeros. Run on the simulator's machine, all 20 versions.
@@ -488,6 +496,8 @@ The starting values of RAM hold 7 pointers into the program: see [rebuilding.md]
 - How the controller accepts its own updates: that is in the bootloader, which has not been seen.
 - What the controller does with the display's music-mode answer (`200031ac`). What the memory chip on the display's bus holds.
 - What PB9's 500 Hz output drives, and whether timer 8 drives the light strips.
+- Whether the 16 measurements of PA0 that converter 2 makes in every PWM period are meant, and whether they disturb the
+  current measurement on a real chip. In the simulator the triggered measurement breaks into them.
 - Whether a wheel's board keeps the real-time clock running with the power off.
 - What converter 1's inputs on PC1 and PC0 measure, how the temperature inputs are scaled, and what PB12 is for.
 - Whether PA12 really holds the power on, and what else `0801a178` checks before the wheel may balance.

@@ -36,6 +36,8 @@ test('a ride in the worker: samples come only when asked for, and show what the 
     assert.ok(Math.abs(rate('timer1Interrupts') - 16_000) < 20, `${rate('timer1Interrupts')}`)
     assert.ok(Math.abs(rate('beatInterrupts') - 2_000) < 5, `${rate('beatInterrupts')}`)
     assert.ok(Math.abs(rate('phaseSamples') - 32_000) < 40, `${rate('phaseSamples')}`)      // two phase currents in every PWM period
+    assert.ok(Math.abs(rate('batterySamples') - 10_582) < 20, `${rate('batterySamples')}`)  // two of the nine inputs that converter 1 goes round
+    assert.ok(Math.abs(rate('spareSamples') - 256_000) < 400, `${rate('spareSamples')}`)    // 16 in every PWM period, on converter 2
     assert.ok(Math.abs(rate('displayBytes') - 1050) < 25, `${rate('displayBytes')}`)        // 21 bytes every 20 ms
     assert.ok(Math.abs(rate('displayMessages') - 5) <= 1, `${rate('displayMessages')}`)
     for (const name of ['serial3Out', 'serial3In', 'serial4Out', 'serial4In', 'pack3Requests', 'pack4Requests', 'imuBytes', 'batterySamples', 'lightSamples', 'fixedSamples', 'converterInterrupts', 'watchdogServed', 'serial1Out'])

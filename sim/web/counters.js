@@ -15,6 +15,7 @@ export const COUNTS = [
   'displayBytes', 'displayMessages',                 // bytes on SPI bus 3 while the display is selected, and sound messages it took
   'otherBytes',                                      // bytes on SPI bus 3 while the display is not selected: nothing answers them
   'phaseSamples', 'batterySamples', 'lightSamples', 'fixedSamples',     // measurements by the two converters, by what is behind the input
+  'spareSamples',                                    // converter 2's measurements of input 0: a list the program starts in every PWM period and does not read (2.55)
   'hallEdges',                                       // changes of the three Hall pins
   'timer1Interrupts', 'converterInterrupts', 'beatInterrupts', 'transferInterrupts',     // handlers of the program that were started
   'flashWrites', 'watchdogServed',
@@ -24,11 +25,13 @@ export const COUNTS = [
 export const LEVELS = ['driven', 'torque', 'amps', 'volts', 'kmh', 'lean', 'powered', 'button', 'lifted', 'headlight', 'light']
 
 // Converter inputs by what the simulator puts behind them (drive.js, board.js): the three phase currents; the battery's
-// current and voltage; the light sensor. The rest stay at fixed levels: 8, 10, 11, 13 and 16 at half, 17 at the reference
-const INPUTS = new Array(18).fill('fixedSamples')
-for (const n of [1, 2, 3]) INPUTS[n] = 'phaseSamples'
-for (const n of [0, 9]) INPUTS[n] = 'batterySamples'
-INPUTS[15] = 'lightSamples'
+// current and voltage; the light sensor. The rest stay at fixed levels: 8, 10, 11, 13 and 16 at half, 17 at the reference.
+// Converter 1 goes round nine inputs. Converter 2 measures the phase currents, and input 0 in a list of its own
+const INPUTS = [new Array(18).fill('fixedSamples'), new Array(18).fill('spareSamples')]
+for (const n of [0, 9]) INPUTS[0][n] = 'batterySamples'
+INPUTS[0][15] = 'lightSamples'
+for (const n of [1, 2, 3]) INPUTS[0][n] = INPUTS[1][n] = 'phaseSamples'
+const SAMPLES = [...new Set(INPUTS.flat())]
 
 const STILL = 2e-5                                   // metres: the suspension counts as moved when it changed by more than this between two samples
 
@@ -43,7 +46,7 @@ export class Counters {
   #now = null                    // the board being counted, with the models around it
   #read = {}                     // what the board's own counts showed when they were last added to the totals
   #seen = { motion: '', used: null }
-  #measured = new Float64Array(18)                   // measurements of each converter input
+  #measured = [new Float64Array(18), new Float64Array(18)]             // measurements of each input, by converter 1 and by converter 2
 
   // Put the counters on a board that has its display, its packs and its motor already: { display, packs: { 3, 4 }, drive,
   // wheel, suspension }. A new board after a power-off goes on with the same totals
@@ -76,10 +79,9 @@ export class Counters {
       }
     }
     parts.spi3.exchange = byte => { if (selected) totals.displayBytes++; else totals.otherBytes++; return bus ? bus(byte) : 0 }
-    // the busiest of them, about 330,000 measurements a second in 2.55: counted by input in an array, and sorted when sampled
-    const measured = this.#measured
-    for (const converter of [parts.converter1, parts.converter2]) {
-      const input = converter.input
+    // the busiest of them, about 320,000 measurements a second in 2.55: counted by input in an array, and sorted when sampled
+    for (const [k, converter] of [parts.converter1, parts.converter2].entries()) {
+      const input = converter.input, measured = this.#measured[k]
       converter.input = n => { measured[n]++; return input(n) }
     }
     const hall = board.hall.bind(board)
@@ -102,8 +104,8 @@ export class Counters {
     const { machine } = this.#now.board
     this.#grown('steps', machine.core.steps)
     this.#grown('watchdogServed', machine.parts.watchdog.served)
-    for (const name of new Set(INPUTS)) this.totals[name] = 0
-    for (let n = 0; n < INPUTS.length; n++) this.totals[INPUTS[n]] += this.#measured[n]
+    for (const name of SAMPLES) this.totals[name] = 0
+    for (const k of [0, 1]) for (let n = 0; n < 18; n++) this.totals[INPUTS[k][n]] += this.#measured[k][n]
     for (const [name, numbers] of Object.entries(HANDLERS)) this.#grown(name, numbers.reduce((sum, n) => sum + machine.taken[FIRST + n], 0))
   }
 
