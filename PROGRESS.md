@@ -19,11 +19,32 @@ up, from counts taken in the running simulator.
 - **Written up:** `docs/simulator.md`, "The Architecture panel"; a finding on converter 2 in
   `docs/controller/reference.md`, "Board wiring" and "Not known"; a line in `README.md`.
 
-## Being done now (2026-12-26 16:13 PST)
-- Nothing: the work is finished and reported. The branch waits for the owner.
+## More work, asked on 2026-12-26 after the first piece was merged
+The first piece is merged into main; main (`ed3526b`) was merged back here as `27954bf`, with the real display's choice
+and its chip in the drawing.
+
+**A. Panels that pop out.** The owner's words: "allow architecture panel and actuall all panels to be pop-out-able".
+1. Choose the mechanism: move a panel's own elements into a window opened from the click, with the page's style sheet,
+   so that the opener's code goes on handling them; rebuild only what cannot move.
+2. Pure parts with tests first (`sim/web/test/`): which panels are out, where, what is remembered; the window's size.
+3. A pop-out control on every `.panel`'s heading, made by one piece of code for all panels: none named one by one.
+4. Keys in a popped-out window, "draw only while open", closing with the main page, a blocked pop-up said in the page,
+   a "restore windows" control.
+
+**B. The firmware choices on the drawing.** The owner's words: "move the firmware selectors into the architecture diagram".
+1. Pure part with tests first: which box carries which choice, what a box shows for each state, the no-firmware case.
+2. The Firmware panel's selects are moved, not rewritten (same ids), to the words under the drawing, shown for the box
+   they belong to; the box shows the choice as text. With no controller file the Architecture panel opens at the
+   controller's box. Then the Firmware panel and its pill go.
+3. Data-driven by box, so that other branches (microphone, charger, a real battery) add a control the same way.
+
+Then Chrome, `docs/simulator.md`, the full `verify.py`.
+
+## Being done now (2026-12-26 18:09 PST)
+- Reading the merged `app.js`, `index.html`, `drawing.js`, `architecture.js`.
 
 ## Next
-- Nothing planned. For the owner to decide: see the open points.
+- A, then B.
 
 ## Open or not checked
 - Not tried: Firefox, Safari, a phone, a narrow or short window, touch. One window size in Chrome (1339 x 783).
