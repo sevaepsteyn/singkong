@@ -7,7 +7,7 @@ import { files, chosen, skip, image, each } from '../../engine/test/versions.js'
 import { Store, PROGRAMS, crc32 } from '../store.js'
 import { SETTINGS, same } from '../settings.js'
 import { CHANGES, wheel } from './settings-wheel.js'
-import { prepared } from '../../engine/test/jobs.js'
+import { prepared } from '../../engine/test/made.js'
 import { Board } from '../../engine/board.js'
 
 const NEWER = ['strength', 'assist', 'load']           // from 2.54 on

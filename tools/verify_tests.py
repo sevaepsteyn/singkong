@@ -509,7 +509,7 @@ class RealLists(unittest.TestCase):
     def test_every_file_a_test_names_is_on_its_checks_list(self):
         missing, seen = [], 0
         for c in self.checks.values():
-            if c.quick: continue
+            if c.quick or c.name == 'Choosing the checks': continue        # that one reads the scripts' text, not what they read
             for test in [n for n in c.needs if re.search(r'\.test\.js$|(^|/)test_\w+\.py$', n)]:
                 for f in self.quoted(test): seen += 1; missing += [] if L.covers(c.needs, f) else [f'{c.name}: {test} reads {f}']
         self.assertEqual(missing, []); self.assertGreater(seen, 50)

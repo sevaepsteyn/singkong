@@ -2,7 +2,7 @@
 // line 1, and the store that reads its settings. Nothing answers on that line; what the program says there is only
 // overheard, in `said` and `answers`. Not a test itself.
 import { files, image } from '../../engine/test/versions.js'
-import { prepared } from '../../engine/test/jobs.js'
+import { prepared } from '../../engine/test/made.js'
 import { Board } from '../../engine/board.js'
 import { Display, connect } from '../../engine/display.js'
 import { Inbox } from '../../bluetooth/inbox.js'

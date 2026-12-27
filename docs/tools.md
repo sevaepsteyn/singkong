@@ -53,8 +53,18 @@ Options: `--jobs N` keeps at most N processors busy; `--no-cache` runs checks ag
 names, and the firmware, analysis files and pages that those scripts name. Each JavaScript test file is a check of its own, and reads the engine files it imports.
 On a branch, `--changed` asks git which files differ from the point where the branch left main, committed or not, and runs the checks that
 read one of them. The quick checks always run: packages, firmware and app files, documentation links, that every Python script
-can be read, that the JavaScript no test loads can be read, and the tests of `verify.py` itself. So a change to pages only takes
-seconds, unless a test reads the page: most of it is the tests of `verify.py`, 23 s on a very busy computer (load above 100). If a changed file is on no check's list, such as `.gitignore`, every check runs.
+can be read, and that the JavaScript no test loads can be read. So a change to pages only takes a few seconds, unless a test
+reads the page. The tests of `verify.py` itself (13 s) run again only after a change to a script.
+- **A file calls for the tests that read it, not for its whole folder** (since 2026-12-27). `sim/web/index.html` calls for the
+  five tests that name it and `style.css` for one; before, each called for all 41 tests of the 3D view. The recorded replies in
+  `sim/engine/test/*.json` call for the 1 to 9 tests that name them (before: 109), the Bluetooth helper's files for 1 or 2 (before: 11).
+- **Listings that only people read call for nothing:** `analysis/` files that no check lists (`decompiled.c`, `listing.asm`,
+  `ramrefs.tsv`, `switches.txt`), `tools/ghidra/`, `.gitignore` (`UNREAD` in `verify.py`). Before, each called for every check.
+  Any other file that is on no check's list still calls for every check.
+- **Still wide, because the tests do ride on them:** the engine's own scripts (`core.js`, `clock.js`, `bus.js` and the like
+  call for about 50 tests each), `requirements.txt`, and `verify.py` itself, whose passes are remembered all the same.
+- The made chip is in `sim/engine/test/made.js` and the charger's runs in `charging-jobs.js`, apart from `jobs.js`, so that a
+  test which needs only those is not called for by a change to the packs, the display or the charger (the charger: 15 checks, before 42).
 
 **`--changed` on main** compares with the last commit in main's history that is known to have passed, so it also sees what was
 committed on main since then. A commit is marked as passed when a run on it ends with no failure, nothing was left uncommitted, and
@@ -105,7 +115,7 @@ agents were working on it, so the load is given: with a load above 10 the clock 
 | Engine test `ride` | 182 s | 25 s | 19 |
 | Pictures of the display | 170 s | 107 s | 264 |
 | Engine test `lockstep` | 165 s | 51 s | 62 |
-| Controller from power-on | 133 s | 40 s | 257 |
+| Controller from power-on (now one `Probe:` check for each file of `sim/tests/`) | 133 s | 40 s | 257 |
 | Rebuilding with moved code | 95 s | 41 s | 237 |
 | Engine test `ready` | 73 s | 15 s | 23 |
 | Display from power-on | 51 s | 127 s | 274 |
@@ -119,6 +129,22 @@ agents were working on it, so the load is given: with a load above 10 the clock 
 The simulator's engine tests take about 4,400 s of processor time and the Python checks about 520 s: nine tenths of the work is the
 20-version rides. The old script ran five checks at once, and its engine check ran three test files at once with nine worker threads each,
 so one run could have more than 30 threads busy on 10 processors, and three runs at once about 100.
+
+**How long a run takes now, with the newest versions.** Measured on 27 December 2026 on the same computer, load 4 to 15:
+
+| Run | Time |
+|---|---|
+| Every check, nothing remembered (`verify.py --no-cache`): 143 checks | 4.2 minutes, 1,420 s of processor time |
+| The same with every version, by the table above (not run again since) | 13 to 20 minutes, about 4,900 s |
+| Every check again, nothing changed | 3 to 5 seconds |
+| After a change to the test helpers that 20 checks read | 90 seconds |
+| The slowest single checks: 3D view `riding` 75 s, `lockstep` 55 to 72 s, 3D view `park` 41 to 67 s, `fuzz` 53 s, battery probe 44 s | |
+| One ride test such as `verify.py limits`, `turning`, `findings` | 15 to 30 seconds (with every version: 1.5 to 3.5 minutes) |
+
+**Time limits.** `verify.py` stops a test file that is still running after 5 minutes (30 with every version) and counts it as
+failed (`LIMIT`, `limited`). The tests' own limits in `sim/web/test/` are 30 to 120 s, about three times what each takes on a
+quiet computer; before, they were 2 to 15 minutes, and a test that hung held a run up for that long. On a very busy computer
+a limit can end a test that would have passed: run it again by name.
 
 **How long a run with every version takes.** Measured on the same computer and day, with other agents at work (load 5 to 26):
 

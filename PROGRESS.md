@@ -4,8 +4,10 @@
 version of each program only (controller 2.55, display 1.13, battery 2.19) unless `--full` or `--all-versions` is given; and
 shorter time limits in the tests.
 
-**State on 2026-12-27 00:25:** the version rule is written and tested, not committed yet. Being done: one timed run of every
-check with the newest versions; then the time limits; then the figures in `docs/tools.md`.
+**State on 2026-12-27 01:05:** done and committed on this branch, up to main at `18bfa28`'s parent. Not merged. Nothing is being worked on.
+
+**Result:** every check with nothing remembered takes 4.2 minutes (13 to 20 before), 1,420 s of processor time (about 4,900
+before). A ride test takes 15 to 30 s (1.5 to 3.5 minutes before). A page or style edit calls for 1 to 5 tests (41 before).
 
 ## Done
 - `pick`, `chosen`, `runs`, `without` in `sim/engine/test/versions.js`; `chosen` in `display-jobs.js`. `each()` takes the chosen
@@ -21,7 +23,15 @@ check with the newest versions; then the time limits; then the figures in `docs/
 - `tools/verify_tests.py`: three new tests of the keys and the setting (66 pass). `versions.test.js`: three new tests of `pick`.
 - Docs: "One version of each program" in `docs/tools.md`, a rule in `AGENTS.md`.
 
+- Time limits: the tests' own in `sim/web/test/` cut to 30 to 120 s; `verify.py` stops a test file after 5 minutes (30 with every version).
+- Narrower lists: page files, recorded replies and the Bluetooth helper's files call for the tests that name them; listings
+  that only people read call for nothing (`UNREAD`); `made.js` and `charging-jobs.js` split from `jobs.js`.
+- The probe's Python tests are one check for each file (`Probe: ...`); the tests of `verify.py` are remembered like the others.
+- `riding.test.js` (new on main) takes the newest of its four versions.
+
 ## Checked
+- `verify.py --no-cache`, newest versions: all 143 checks passed in 4.2 minutes (2026-12-27 00:43). After the later changes
+  `verify.py` ran the 51 and then 20 checks they called for: all passed. `verify_tests.py`: 70 pass.
 - Each of the 16 many-version engine tests on its own with one version: all pass; together about 450 s of processor time
   (about 4,400 s with every version, by the table in `docs/tools.md`).
 - `sim.tests.test_controller`, `test_display_probe`, `test_battery_probe`: 30 pass, 1 skipped (1.91).

@@ -205,10 +205,10 @@ def rebuilding():
 # This script is on every check's list, so that `--changed` runs everything after a change to it; but only those functions
 # are part of the key, so that a change elsewhere in this script does not make every check run again
 class Check:
-    def __init__(self, name, run, needs, starts=1, quick=False, about='', code=()):
+    def __init__(self, name, run, needs, starts=1, quick=False, about='', code=(), own=False):
         self.name, self.run, self.needs, self.starts, self.quick = name, run, sorted(set(needs)), starts, quick
         self.about = f'{about} {L.source_mark(code)} {PARTS} {APP}'
-        self.keyed = [n for n in self.needs if n not in OWN]
+        self.keyed = [n for n in self.needs if own or n not in OWN]
         self.wider = None
 
     # Say which versions the tests run, if not all of them: this goes into the key, so that a pass with the newest version
@@ -274,7 +274,9 @@ def every_check(jobs, wide=True):
         Check('App files', app_files, [f'{APP}/', *COMMON], quick=True),
         Check('Documentation links', doc_links, [*pages, 'docs/', *COMMON], quick=True),
         Check('Python scripts', python_scripts, [*scripts, *COMMON], quick=True),
-        Check('Choosing the checks', lambda: run('verify_tests.py'), ['tools/verify_tests.py', *COMMON], quick=True),
+        # the tests of this script: they also look at the lists of the real checks, which are made from the scripts. Its key
+        # holds this script too, unlike the others', so it runs again after a change here and not after a change to a page
+        Check('Choosing the checks', lambda: run('verify_tests.py'), ['tools/verify_tests.py', *scripts, *sorted(p.relative_to(R).as_posix() for p in (R / 'sim').glob('**/*.js') if not (MADE | L.SKIP) & set(p.relative_to(R).parts)), *COMMON], own=True, code=[run]),
         made('Decryption', decryption, ['tools/decrypt_controller.py']),
         made('Starting memory rebuilds', starting_memory, ['tools/restore_ram.py', 'tools/emulate_tiltback.py']),
         tool('Controller model', 'controller_model.py', starts=4), tool('Battery model', 'bms_model.py'),
@@ -286,11 +288,10 @@ def every_check(jobs, wide=True):
         tool('Phone, controller and battery', 'battery_link.py', starts=6), tool('Starting values of RAM', 'ram_values.py'),
     ]
     # one check for each file of the probe's tests, so that they run side by side and a change calls for those that read it.
-    # Those that start many versions at once count as 6; the recorded replies in sim/engine/test/ are theirs to check
-    replies = [p.relative_to(R).as_posix() for p in (R / 'sim/engine/test').glob('*.json')]
+    # Those that start many versions at once count as 6
     for p in sorted((R / 'sim/tests').glob('test_*.py')):
         file = p.relative_to(R).as_posix(); module = file[:-3].replace('/', '.')
-        all_.append(Check(f'Probe: {p.stem[5:]}', lambda module=module: boot_probe(module), [*reads([file, 'sim/tests/__init__.py']), *COMMON, *replies],
+        all_.append(Check(f'Probe: {p.stem[5:]}', lambda module=module: boot_probe(module), [*reads([file, 'sim/tests/__init__.py']), *COMMON],
                           many(6) if 'multiprocessing' in p.read_text() else 1, about=f'{py} {module}', code=[boot_probe]))
     # This needs a copy of KingSong's app, which is not needed for anything else
     if (R / APP / 'SoftTuner_1.4.173.apk').exists():
@@ -322,8 +323,7 @@ def engine_checks(jobs, py, scripts, data, many=lambda starts: starts):
             scripts_used = L.js_needs(R, [file]); loaded |= scripts_used
             # of sim/engine/ only package.json counts for all: the recorded replies in test/ are read by the tests that name them
             needs = [*scripts_used, *data.inputs(scripts_used), 'sim/engine/package.json', *COMMON]
-            # the page and its style sheet are read by a few tests only, which name them: an edit to them calls for those
-            if 'bluetooth' in folder: needs += other('sim/bluetooth')
+            # the page, its style sheet and the Bluetooth helper's files are read by the few tests that name them: an edit calls for those
             if any('.venv' in (R / s).read_text() for s in scripts_used): needs += probe
             starts = many(jobs) if re.search(r"import \{[^}]*\beach\b[^}]*\} from '[./a-z]*/versions\.js'", text) else many(6) if 'sim.trace' in text else 1
             found.append(Check(f'Simulator engine: {prefix}{p.name.removesuffix(".test.js")}', lambda file=file: engine(file, jobs), needs, starts, about=f'{py} node {node} {file}', code=[engine]))
@@ -334,7 +334,7 @@ def engine_checks(jobs, py, scripts, data, many=lambda starts: starts):
         swift = subprocess.run(['swiftc', '--version'], capture_output=True, text=True).stdout.strip().split('\n')[0]
         found.append(Check('Bluetooth helper', bluetooth_helper, [*other('sim/bluetooth'), *COMMON], 1, about=swift, code=[bluetooth_helper]))
     # the files of the page that no test names, such as a picture, are listed here so that a change to one does not call for every check
-    loose = [f for folder in ('sim/web', 'sim/engine') for f in other(folder) if not any(L.covers(c.needs, f) for c in found)]
+    loose = [f for folder in ('sim/web', 'sim/engine', 'sim/bluetooth') for f in other(folder) if not any(L.covers(c.needs, f) for c in found)]
     return [Check('JavaScript that no test loads', lambda: javascript_reads(rest), [*rest, *loose, *COMMON], quick=True), *found]
 
 

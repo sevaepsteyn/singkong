@@ -6,7 +6,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { files } from '../../engine/test/versions.js'
-import { prepared } from '../../engine/test/jobs.js'
+import { prepared } from '../../engine/test/made.js'
 import { Board } from '../../engine/board.js'
 import { BASE } from '../../engine/controller.js'
 import { Display, connect as show } from '../../engine/display.js'
