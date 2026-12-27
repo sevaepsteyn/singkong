@@ -1,6 +1,6 @@
 # Progress: suspension
 
-**Now (2026-12-27, 03:35):** patches of soft sand in the desert are built, written up ("Soft patches" in `docs/simulator.md`) and looked at in Chrome; `verify.py --changed` is running.
+**Now (2026-12-27, 03:50):** the hills with moguls, left of a strip of grass (below). The patches of soft sand in the desert are ready to merge: written up ("Soft patches" in `docs/simulator.md`), looked at in Chrome.
 - `desert.js` (the pattern, `bed`, `ploughs`), `dirt.js` (`#sink`, `stuck`), `track.js` (`bog`), `scene.js` (`bog` in LAND, one texture), few lines in `worker.js`, `app.js`, `index.html`.
 - `crash.js`: `SAND`, `WRENCH`, `bog`, `stands`, `#sand`, a few lines in `begin`, `#rest`, `done`, `story`. The branch crash-physics has VEER in `#move`: it must not act on a wheel in soft sand (`this.bog(...)` above 0), or none stays standing.
 
@@ -17,6 +17,7 @@ The desert and the grass are merged into main (bc29682).
 - `sim/engine/knees.js`, `sim/web/crouch.js`: the knees in the ride and in the picture.
 
 ## Checked
+- The soft patches: `verify.py --changed` with main (`bb0dd28`) merged in: all 64 checks passed.
 - The desert and the grass: `verify.py --changed` with main (`7d21802`) merged in: all 34 checks passed.
 - `verify.py --changed` with main (`bb5b94e`) merged in: all 27 checks passed.
 - In Chrome, before that merge: a kept lean of three taps, 10 to 34 cm at 22 to 28 km/h ridden over, thrown off at 46 cm.
