@@ -71,13 +71,13 @@ export class Drawing {
     make(group, 'rect', { class: 'box', x, y, width, height, rx })
     const glow = make(group, 'rect', { class: 'glow', x, y, width, height, rx }), rows = part.name.length + (part.readings?.length ?? 0), middle = x + width / 2
     // the lines in the middle of the box, or from its top with a button under them
-    const top = part.choice ? y + 12.5 : y + height / 2 - (rows - 1) * 6.5 + 4, texts = part.name.filter((_, k) => !part.choice || k !== part.line)
+    const top = part.choice ? y + 11 : y + height / 2 - (rows - 1) * 6.5 + 4, texts = part.name.filter((_, k) => !part.choice || k !== part.line)
     const lines = texts.map((line, k) => make(group, 'text', { x: middle, y: top + k * 13, 'text-anchor': 'middle', class: k ? 'second' : '' }, line))
     ;(part.readings ?? []).forEach((what, k) => this.#numbers.push({ element: make(group, 'text', { class: 'number', x: middle, y: top + (texts.length + k) * 13, 'text-anchor': 'middle' }), what, item: part, said: '' }))
     this.#listen(group, part); this.#lights.push({ glow, item: part, names: part.signals ?? [], step: 0 })
     if (!part.choice) { this.#lines.set(part.id, lines); group.setAttribute('tabindex', 0); return }
     // the box is reached by the keyboard at its button, so not a second time by itself
-    const mark = add(this.#parts.marks, 'button', `mark ${part.kind}`, ''), said = add(mark, 'span', '', part.name[part.line])
+    const mark = add(this.#parts.marks, 'button', `pick ${part.kind}`, ''), said = add(mark, 'span', '', part.name[part.line])
     add(mark, 'i', '', '▾'); mark.type = 'button'; mark.setAttribute('aria-haspopup', 'dialog'); mark.setAttribute('aria-expanded', false)
     const name = () => { mark.setAttribute('aria-label', `${part.title}: ${said.textContent}. Choose`); mark.title = said.textContent }
     name(); this.#marks.set(part.id, mark)
@@ -179,7 +179,7 @@ export class Drawing {
     })
     stage.addEventListener('click', event => {
       if (dragged) { dragged = false; event.stopPropagation(); return }
-      if (!event.target.closest('.part, .link, .mark, #arch-card')) this.#choose(null)
+      if (!event.target.closest('.part, .link, .pick, #arch-card')) this.#choose(null)
     }, true)
     head.querySelector('.close').addEventListener('click', () => this.#shut())
     stage.addEventListener('keydown', event => { if (event.key === 'Escape' && this.#chosen) { event.stopPropagation(); this.#shut() } })
@@ -196,14 +196,15 @@ export class Drawing {
 
   // Show this part of the drawing
   #see(view) {
-    const { svg, stage } = this.#parts, { width, height } = this.#size
+    const { svg, stage, marks } = this.#parts, { width, height } = this.#size
     this.#view = view; this.#drew = 0; this.#placed = ''
     svg.setAttribute('viewBox', `${view.x} ${view.y} ${width / view.scale} ${height / view.scale}`)
     stage.classList.toggle('near', this.#moved)
-    // the buttons keep their size on the screen, at the foot of their boxes, and are no wider than those
+    // the buttons are never smaller than can be read and pressed, however small the drawing; near by they grow a little. They lie at the foot of their boxes, and are hardly wider than those
+    marks.style.fontSize = `${Math.round(11 * Math.max(1, Math.min(1.5, view.scale)) * 10) / 10}px`
     for (const [id, mark] of this.#marks) {
       const [x, y, wide, high] = PARTS.find(part => part.id === id).box, [left, foot] = spot(view, [x + wide / 2, y + high])
-      mark.style.transform = `translate(${Math.round(left)}px, ${Math.round(foot - 3 * view.scale)}px) translate(-50%, -100%)`; mark.style.maxWidth = `${Math.max(40, Math.round(wide * view.scale - 8))}px`
+      mark.style.transform = `translate(${Math.round(left)}px, ${Math.round(foot - 3 * view.scale)}px) translate(-50%, -100%)`; mark.style.maxWidth = `${Math.max(40, Math.round(wide * view.scale + 10))}px`
     }
   }
 

@@ -410,7 +410,7 @@ function picks() {
 // light is the App settings panel's "Music spectrum", sent the same way
 const microphone = new MicrophoneControl($('microphone'), { send: message => live?.worker.postMessage(message), light: on => remote.set('music', on ? 1 : 0, state.time ?? 0) })
 let running = {}                                   // the same for the ride that is running: what it was started with
-// Write each choice on the boxes that carry it, and say under the drawing when a choice waits for the next ride
+// Write each choice on the boxes that carry it, and say in the card when a choice waits for the next ride
 function showChoices() {
   const now = picks()
   for (const choice of Object.keys(CHOICES)) {

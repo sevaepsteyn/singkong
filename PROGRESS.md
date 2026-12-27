@@ -2,16 +2,24 @@
 
 The Architecture panel, after the owner's review of it at a window of 1363 x 732 (2026-12-26). Main is merged in at `8ba801d`.
 
-## Plan
-1. Every panel: the heading (×, pop-out) stays in sight and only the body scrolls; panels open below the header's real height; the notice clear of both.
-2. The drawing keeps its size when a box is clicked; words and choice beside it; the display's chip beside the controller's; zoom and drag.
-3. Real buttons on the boxes for the choices, of a fixed screen size, opening the list at the box; boxes reachable by the keyboard.
-4. Chips drawn as packages with pins, only pin names the docs give.
-5. Live readings on boxes and lines; each direction lit by itself; dashes that move, faster for a higher rate.
+## State (2026-12-26 23:36)
+**Done, not merged.** Nothing in hand. How it works now: [docs/simulator.md](docs/simulator.md#the-architecture-panel), and
+[Where panels lie](docs/simulator.md#where-panels-lie) for all 14 panels.
 
-## State (2026-12-26 23:16)
-Being done now: confirming the review in Chrome and measuring the frame rate before any change. Nothing is changed yet.
+1. Every panel's heading stays and only the body scrolls; panels open below the header's real height; notices are in a strip at the bottom.
+2. The drawing keeps its size; choice and words are in a card at the box; the display's chip is beside the controller's; zoom and drag.
+3. A real button on each box with a choice, reached by the keyboard; the lists are written out in the card.
+4. Chips drawn as packages, pins named from the docs only.
+5. Live numbers on boxes and lines; each way lit by itself, with dashes that run faster for more.
+
+## Checked
+Run one file at a time, all pass: `panels`, `choices`, `architecture`, `activity`, `viewport`, `popout` in `sim/web/test/`; the doc links.
+`verify.py --changed` was not run: it is for the merge. What was seen in Chrome, and the frame rates, are in docs/simulator.md.
+
+## Open
+- Not checked: Firefox, Safari, a phone, touch, a screen reader; how the panel's own window looks; frame rate on a quiet computer.
+- At a phone's width the whole drawing is too small to read without zooming in.
 
 ## Where things are
-`sim/web/architecture.js`, `drawing.js`, `choices.js`, the `#built` section of `index.html`, the panel parts of `style.css`; tests in `sim/web/test/`.
-Seen in Chrome with `python3 tools/serve.py 8211` from this worktree.
+`sim/web/`: `architecture.js` (data, pins, ways, numbers), `drawing.js`, `viewport.js` (new), `panels.js` (new; the panel code that was in `app.js`), `choices.js`, `activity.js`,
+`windows.js` (puts each panel's body in its own element), the `#built` section and `#notes` of `index.html`, `style.css`.

@@ -41,7 +41,7 @@ export const played = on => ({ short: on ? 'played here' : 'counted', long: on ?
 // The battery model's level in words, for its box: from 0 to 1, as it is now
 export const charged = level => { const words = `level ${Math.round(level * 100)} %`; return { short: words, long: words } }
 
-// What a choice's boxes show, and the note under the drawing. running: the label of what the ride has, or null with no
+// What a choice's boxes show, and the note in the card. running: the label of what the ride has, or null with no
 // ride. picked: the label of what is chosen now, or null. text null: the box keeps its own words
 export function told(choice, { running, picked }) {
   if (running && picked && picked.long !== running.long) return { text: running.short, note: `Chosen: ${picked.long}. It applies from the next new ride.` }

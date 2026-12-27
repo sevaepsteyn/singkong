@@ -1019,22 +1019,24 @@ The **Architecture** button opens a drawing of the simulator as the page runs it
 
 **The display is drawn as the ride has it.** With "Emulated display 1.13" chosen at the display's box, which is the default, the
 drawing is as described below. With "KingSong's program" it changes from the next new ride: 51 boxes and 34 lines, with a
-second chip drawn above the first. See [With KingSong's display program](#with-kingsongs-display-program).
+second chip drawn beside the first. See [With KingSong's display program](#with-kingsongs-display-program).
 
 **The firmware choices are on the drawing,** at the part each one changes. There is no Firmware panel any more. A box
-marked ▾ carries a choice and shows what the ride has now; a click on it shows the choice under the drawing's key.
+that carries a choice has a button marked ▾ with what the ride has now. The button, or a click on the box, opens a card beside
+the box with the choice: the lists of programs are written out, so a second click picks one.
 
 | Box | Shows | Choice |
 |---|---|---|
 | KingSong's own controller program | The version riding, such as "2.55 (KS-S16Pt)" | The version, from the files found; or a controller file chosen by hand, which starts a ride at once |
 | The emulated display, or KingSong's display program when that rides | "emulated, as 1.13", or the program's version | The emulated display or KingSong's program; what the emulated display reports as; for KingSong's program, which file |
 | Each battery pack | "emulated, as 2.19" | What both packs report as. KingSong's battery program is listed but cannot be chosen: it is not built |
+| The battery, the charger, the beeper | "level 60 %", "not plugged in", "counted" | The battery model's level, the charger, the page's sound. They work at once |
 | The microphone, only with KingSong's display program | "a fixed level", "a test tone", "a test sweep" or "yours: listening" | [The sound the display hears](#the-microphone), and the wheel's music light. Works at once, in the ride that is running |
 
 A program or a model chosen here takes effect at once: a new ride starts with it, the box shows the new choice, and the
-drawing changes to the matching view. The **Start a new ride** button beside it starts the same choices again. If the page finds no controller
+drawing changes to the matching view. The **Start a new ride** button in the card starts the same choices again. If the page finds no controller
 file, the Architecture panel opens with the controller program's box chosen, the box says "no file yet: click here",
-and the file chooser is under the drawing.
+and the file chooser is in its card.
 
 The selects are the Firmware panel's own, moved with their ids; the code that reads them is unchanged. Which box
 carries which choice, and what a box says, is in `sim/web/choices.js` (tests: `test/choices.test.js`). **To put
@@ -1050,7 +1052,14 @@ the page served without the firmware folders, the panel opened at the controller
 the panel in a window of its own, the display's choice and "Start a new ride" worked the same. Not tried: choosing a
 file by hand in the browser (the chooser needs a person).
 
-**Four kinds of box,** told apart by colour and by outline, with a key under the drawing:
+**Using it.** The drawing fills the panel and keeps its size whatever is clicked. Scroll over it, or press + and −, to come
+nearer or go back; drag to move it once it is nearer; **Whole** shows all of it. Pointing at a box or a line says its name and numbers in the panel's
+heading. A click opens a card beside it with what it is, its numbers and its choice; a second click, the card's × or Esc
+closes it. With the keyboard, Tab goes through the ▾ buttons and then the boxes, and Enter opens the card. Space does not: it
+belongs to the ride. The lines cannot be reached with the keyboard. Which part of the drawing is in sight and where the card goes is in `sim/web/viewport.js`
+(tests: `test/viewport.test.js`).
+
+**Kinds of box,** told apart by colour and by outline, with a key under the drawing:
 
 | Kind | Looks like | Which |
 |---|---|---|
@@ -1068,8 +1077,8 @@ document. It does not mean that the wheel has that part:
 
 | Name in the drawing | What is known of the wheel |
 |---|---|
-| Emulated STM32F103 (controller) | Likely this, or a GD32F30x |
-| Emulated STM32F103 (display) | Likely this, or a compatible chip |
+| STM32F103, "likely, or a GD32F30x", "emulated here" (controller) | Likely this, or a GD32F30x |
+| STM32F103, "likely, or one like it; emulated here" (display) | Likely this, or a compatible chip |
 | Emulated ICM-42688-P | The motion sensor is likely this or one of the MPU-6000/6500 kind; which is not known |
 | Emulated TM1629A | Likely, from the signals; the chips' marking is not known |
 | Emulated WS2812B-style | The signals are like a WS2812B's; the LED type is not known |
@@ -1077,19 +1086,40 @@ document. It does not mean that the wheel has that part:
 
 What we made ourselves is not called emulated: "our physics" (motor, wheel and rider, suspension) and "made-up model" (battery).
 
+**A chip is drawn as a package:** an outline with pins on its edges, a dot at pin 1, the part's number as a marking with "likely"
+under it, and a dim die behind. The die is our own drawing, of no chip in particular; there is no photo. Each part inside lies near
+the pins it uses.
+- **The named pins are from the docs:** [the controller's](controller/reference.md#board-wiring) and [the display's](display/reference.md#chip-wiring).
+  Each stands where its line leaves the chip. A test compares them with those pages.
+- **The pins without a name, their number and their order are made up.** The package of the wheel's chips is not known.
+- Two lines leave a chip without a pin of their own: the look into the memory, which is no wire, and the listening display,
+  which hears the controller's pin PB5. That PB5 carries the data out is from general knowledge of the STM32F103.
+- Of the five fixed converter inputs, PB0 and PC3 are named at the line. The third is PC1, named at the charger's port; the other two are inside the chip.
+
+**Numbers on the drawing,** written up to four times a second: volts and amps on the battery's box, the amps on its line to the motor,
+torque on the line from motor to wheel, speed and lean on the wheel's box, the lean on the rider's line, the charger's amps,
+the headlight's brightness, bytes a second on serial lines 1, 3 and 4 (each way by itself, with an arrow) and on the SPI
+buses to the motion sensor and the display, and "high" or "low" for the power button (PC13), the lift switch (PA11), the power hold (PA12) and the charger's port (PB12, PC1).
+
+**Light runs the way things pass.** A line that is lit has dashes moving along it. A line with an arrowhead at each end has two
+rows of dashes, and each lights by itself with its own arrowhead: the pack's answer apart from the program's question, current from the battery apart from current given back.
+The two rows of an SPI bus always light together, as each byte out brings one back. The dashes run faster for more: with the
+logarithm of the count a second, or of the size of a current, a torque or a speed. Something that is only on or off runs at one slow pace. The paces
+are picked for the eye and are not the speed of anything. With "reduce motion" set in the system the dashes stand still.
+
 **An arrowhead shows which way things pass:** it lies at the end that receives. A line with one at each end passes something
 each way: serial lines 3 and 4, serial line 1 while the phone link is on (otherwise nothing answers there), the SPI buses to the motion sensor and the display, the charger's port (B12 in, C1 out), the
 current between battery and motor (braking gives it back), and the motor and the wheel (torque out, speed back). All others
-go one way. The bus to the memory chip does too, because nothing is there to answer; on a wheel the chip would. The arrowheads light with their
-line. Each link in `architecture.js` says it with `flow: 'one'` (from its first box to its second) or `flow: 'both'`.
+go one way. The bus to the memory chip does too, because nothing is there to answer; on a wheel the chip would. Each arrowhead lights with its
+own way. Each link in `architecture.js` says it with `flow: 'one'` (from its first box to its second) or `flow: 'both'`.
 
 **The lines** are named for what they are: serial lines 1, 3 and 4; SPI bus 1 with its select pin A4, SPI bus 3 with D2
 for the display and A15 for the memory chip; PWM to the motor; the Hall signals back; the phase currents, the battery's
 voltage and current, the charger's current, the light level and the five fixed levels into the converters; the pins of the button (C13), the
 lift switch (A11), the power hold (A12), the charger's port (B12 in, C1 out), the beeper (B8) and the headlight (B9); and, between our own models, the current,
 the torque, what the motion sensor feels, the lean, the wheel's place on the road, the charger's current into the
-battery model, and what the two packs report of that model. The words under the drawing say
-of each box what it leaves out, in the words of this page: for one, that the two packs only report what the battery model has,
+battery model, and what the two packs report of that model. The card
+says of each box what it leaves out, in the words of this page: for one, that the two packs only report what the battery model has,
 and protect nothing.
 
 **What lights a line or a box is counted in the running simulator,** not scripted. The worker puts counters on the
@@ -1113,9 +1143,9 @@ worker posts the totals after every fifth step: ten samples in a second of the w
 posts none. The page (`sim/web/activity.js`) lights a line when its count has grown since the sample before, keeps it
 lit for 0.15 s, so that a steady flow does not flicker, and then lets it fade to 1/e in each 0.4 s. A level, such as a
 held button or the motor outputs, lights for as long as it is on; current, torque and speed count as on above 0.05 A,
-0.05 N·m and 0.05 km/h. Pointing at a box or a line, or a click to keep it, shows its description and its numbers: so
-many a second of the wheel's time over the last second, or the level now. The drawing is SVG (`sim/web/drawing.js`),
-lit only while the panel is open, and an element is written only when its light changes by a tenth.
+0.05 N·m and 0.05 km/h. Pointing at a box or a line shows its numbers, and a click its description too: so
+many a second of the wheel's time over the last second, or the level now. The boxes and lines are SVG (`sim/web/drawing.js`),
+written only when a light changes by a tenth or a number changes. The moving light is on a canvas over them, drawn 30 times a second. Nothing is drawn while the panel is closed.
 
 #### With KingSong's display program
 When a ride runs [the display's own program](#the-display-on-its-own-chip), the box "Display: emulated" and its line
@@ -1179,7 +1209,18 @@ the rider leans. It needs the controller files. How the panel looks was judged b
 from the page in the console. The arrowheads and the new names were looked at there too, with 2.54 (1339 x 732), in both ways the
 display is drawn. In a window of its own the panel's lines and heads were read from the page, lit; the window itself was not seen.
 
+**Looked at in Chrome after the owner's review** (2026-12-26, 2.55, display 1.13, some with 2.54): page sizes 1239 x 704, 1363 x 732 and
+1920 x 1080 (the last two in a frame inside a page, scaled down), parked and riding, with our display and with KingSong's program;
+420 x 704, parked; zoom, drag, the keyboard, the charger, the level, the sound, a change of version. Before, at 1363 x 783, the drawing went from 484 to 384 points high on
+a click, the × was 61 points above the panel after scrolling, and the ▾ was 5 points wide. Now the drawing keeps its size, the button is at least
+19 points high, and at 1363 x 732 with KingSong's display program the box names are about 9 points (7.3 before, as the owner measured).
+In a window of its own the sizes were read from the page and a version was changed there; the window itself was not seen.
+**Cost:** one computer, very busy, wheel switched on: 74 to 96 pictures a second with the panel open and 87 to 92 closed; before the change 75 to 80 and 80 to 86,
+with the wheel off. That is within what the runs differ by. The panel's own code took 9.7 ms of each second, against 3.5 ms before.
+
 **Not shown, or not checked**
+- At a phone's width the whole drawing is too small to read, and the ▾ buttons cover their boxes: zoom in. With the header
+  taking more than half of a small window, panels lie over its last rows.
 - The links inside the chip, between the program and each part: the frame stands for them. The clocks never light:
   nothing is counted there.
 - The serial number and the first power-on that calibrates the motion sensor happen before the ride, on boards that are
@@ -1188,8 +1229,7 @@ display is drawn. In a window of its own the panel's lines and heads were read f
 - A line that the program uses all the time, such as the converter inputs, is always lit. That is true, and tells little.
 - The beeper's line was not seen lit in Chrome: no beep came in the minute it was watched. The test of the counters
   covers the count.
-- Not tried: Firefox, Safari, a phone, a narrow window, a touch screen. The words under the drawing were read on one
-  screen only. Nothing was tested on a wheel.
+- Not tried: Firefox, Safari, a phone, a touch screen (two fingers do not zoom; the buttons do), a screen reader. Nothing was tested on a wheel.
 
 **Found on the way** (2.55 and 2.37, run in the simulator): converter 2 measures input 0 sixteen times in every PWM
 period and the program does not read the result. KingSong's code was read for it since: the program does start that
@@ -1327,6 +1367,13 @@ a 2.54 file changed in one byte the panel said that it does not know where the s
 the module that is not connected. **Not checked:** a real phone beside the panel, the panel in a window of its own, the calibration button
 pressed in the page (its steps are tested in the worker), Firefox and Safari. The light strips drawn for our own display model do
 not use the chosen colours; KingSong's display program does get them, but the strips were not looked at with it.
+
+### Where panels lie
+Every panel is a heading and a body, and only the body scrolls, so the × and the ↗ stay in sight. `sim/web/panels.js` puts a panel
+below the header as high as that is now, moves it up if it is too tall for its place, and cuts it to the room there is. A panel can be
+dragged by its heading, but its whole heading stays in the window. When the window or the header changes, the panels
+follow. Notices are in a strip at the bottom of the page, which panels leave free. Tests: `test/panels.test.js`. In Chrome all 14 panels were opened at 1239 x 704 and their bodies
+scrolled to the end: both buttons were in sight and on top in each.
 
 ### Panels in windows of their own
 Every panel's heading has a small ↗ button beside the ×: it opens the panel in a browser window of its own, sized to
