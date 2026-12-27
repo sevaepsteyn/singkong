@@ -15,7 +15,7 @@ import { attach } from '../../engine/displaychip.js'
 function made() {
   const board = new Board(new Uint8Array(64)), display = show(board, new Display({}))
   const packs = { 3: plug(board, 3, new Pack({})), 4: plug(board, 4, new Pack({})) }
-  const drive = { torque: 0, current: 0, volts: 84 }, wheel = { velocity: 0, lean: 0 }, suspension = new Suspension(SPRUNG)
+  const drive = { torque: 0, current: 0, volts: 84 }, wheel = { velocity: 0, asked: 0 }, suspension = new Suspension(SPRUNG)
   return { board, display, packs, drive, wheel, suspension, parts: board.machine.parts }
 }
 const request = command => frame('250146', command, [])                // what the controller sends a pack, with a sound checksum
@@ -95,7 +95,7 @@ test('what the worker itself sees is noted by name; an unknown name is a mistake
 test('levels are read from the board and the models at the moment of the sample', () => {
   const m = made(), c = new Counters(); c.attach(m.board, m)
   m.board.button(true); m.board.lifted(true); m.board.daylight(0.05)
-  Object.assign(m.drive, { torque: 12, current: 3.5, volts: 80.5 }); m.wheel.velocity = 5; m.wheel.lean = 0.1
+  Object.assign(m.drive, { torque: 12, current: 3.5, volts: 80.5 }); m.wheel.velocity = 5; m.wheel.asked = 0.1
   const { levels } = c.sample(0)
   assert.equal(levels.button, 1); assert.equal(levels.lifted, 1); assert.equal(levels.light, 0.05)
   assert.equal(levels.torque, 12); assert.equal(levels.amps, 3.5); assert.equal(levels.volts, 80.5); assert.equal(levels.kmh, 18); assert.equal(levels.lean, 0.1)
@@ -126,7 +126,7 @@ function twoChips() {
   rig.add(board.machine)
   const real = attach(rig, board, new Uint8Array(64))
   const packs = { 3: plug(board, 3, new Pack({})), 4: plug(board, 4, new Pack({})) }
-  const drive = { torque: 0, current: 0, volts: 84 }, wheel = { velocity: 0, lean: 0 }, suspension = new Suspension(SPRUNG)
+  const drive = { torque: 0, current: 0, volts: 84 }, wheel = { velocity: 0, asked: 0 }, suspension = new Suspension(SPRUNG)
   return { board, real, display: real.heard, packs, drive, wheel, suspension, parts: board.machine.parts }
 }
 

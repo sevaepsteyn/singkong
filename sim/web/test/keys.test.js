@@ -3,7 +3,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { leaned, LEAN, TIP } from '../keys.js'
+import { leaned, tapped, LEAN, TIP, TAP } from '../keys.js'
 
 const still = { ahead: 0, side: 0, upright: false }
 // Hold these keys for so many seconds, in pictures of 1/60 s
@@ -34,4 +34,10 @@ test('Space stands the rider upright quickly, whatever else is held', () => {
 
 test('the keys do nothing to the lean in no time', () => {
   assert.deepEqual(leaned({ lean: 3, tip: -2 }, { ahead: 1, side: 1, upright: false }, 0), { lean: 3, tip: -2 })
+})
+
+test('every press leans the rider by a step, however short it was, within the same limit', () => {
+  assert.deepEqual(tapped({ lean: 0, tip: 3 }, 2), { lean: 2 * TAP, tip: 3 })
+  assert.deepEqual(tapped({ lean: 2 * TAP, tip: 0 }, -2), { lean: 0, tip: 0 })          // as many back as forward: upright, exactly
+  assert.equal(tapped({ lean: LEAN, tip: 0 }, 1).lean, LEAN)
 })

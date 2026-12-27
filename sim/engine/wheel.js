@@ -14,6 +14,12 @@
 // The rider steers the speed by `lean`: the angle by which the weight is ahead of the shell's own upright line. It is
 // moved slowly, so its own speed is left out of the equations.
 //
+// A rider can also keep their own balance (`poise`, off unless it is set). Then they ride by `asked`, the angle of their weight ahead
+// of the VERTICAL, and the wheel moves `lean` so that the weight is there whatever the pedals do, as ankles would: with a
+// short delay, and only as far as the ankles bend. Without it, pedals that tilt take the rider's weight along with them.
+// Standing upright at walking pace, such a rider also leans a little against the way the wheel rolls until it stands still. This is a made-up rider,
+// not physics; the equations are the same.
+//
 // Sideways it is simpler, and less of it is physics. While the rider balances, the lean to the side (`roll`) follows the
 // angle the rider asks for (`tip`) smoothly, and the wheel turns at the rate that keeps a rider in a banked turn from
 // being pulled to either side: g tan(roll) / speed. Near standstill that turn fades out. When the rider stops balancing
@@ -39,6 +45,9 @@ export class Wheel {
   pitch = 0                      // radians, forward positive: the shell's angle from upright
   rate = 0                       // radians a second
   lean = 0                       // radians: how far the weight is ahead of the shell's upright line
+  asked = 0                      // radians: with `poise`, how far the rider wants the weight ahead of the vertical
+  stopping = false               // with `poise`: the rider brings the wheel to a standstill, whatever `asked` says
+  poise = null                   // how the rider keeps their own balance (POISE in rider.js); null: stiff, `lean` stays as it is set
   acceleration = 0               // metres a second squared, in the last step
   held = false                   // a hand holds the wheel still and at its angle
   raising = 0                    // radians a second: how fast that hand is bringing it upright, 0 when it only holds
@@ -104,6 +113,7 @@ export class Wheel {
       if (this.terrain) this.terrain.leave(this)
       return
     }
+    if (this.poise && !this.loose) this.#balance(dt)
     if (this.terrain?.takes(this)) {                 // on the dirt road: it moves the wheel in its own way, and the rest goes on as here
       const moved = this.terrain.roll(this, dt, torque)
       if (this.terrain.air) this.#adrift(dt, moved); else this.#sideways(dt, moved)
@@ -134,6 +144,21 @@ export class Wheel {
   #raised(dt) {
     const way = -Math.sign(this.pitch), by = this.raising * dt
     if (Math.abs(this.pitch) <= by) { this.pitch = 0; this.raising = 0 } else { this.pitch += way * by; this.rate = way * this.raising }
+  }
+
+  // The rider's own balance over dt: the lean from the shell follows what puts the weight where the rider wants it
+  #balance(dt) {
+    const { quickness, reach, still, creep, straight, brake } = this.poise, v = this.velocity
+    if (this.stopping) { this.#towards(Math.max(-brake, Math.min(brake, -still * v)), quickness, reach, dt); return }
+    // upright and slow: against the way it rolls, less and less towards the speed `creep` and the lean `straight`
+    const calm = Math.max(0, 1 - (v / creep) ** 2) * Math.max(0, 1 - Math.abs(this.asked) / straight)
+    this.#towards(this.asked - still * v * calm, quickness, Math.max(reach, Math.abs(this.asked)), dt)       // on level pedals any lean can be asked for
+  }
+
+  // Bring the weight towards this angle ahead of the vertical, with ankles that bend no further than `most`
+  #towards(weight, quickness, most, dt) {
+    const want = Math.max(-most, Math.min(most, weight - this.pitch))
+    this.lean += (want - this.lean) * Math.min(1, quickness * dt)
   }
 
   // The lean to the side, the turn it gives and the place on the ground, moved on by dt. moved: metres ridden in this step

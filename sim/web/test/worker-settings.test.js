@@ -34,9 +34,10 @@ test('settings and the level calibration through the worker', { skip: !file && '
   await wait(() => !state.powered); from = state.time
   await wait(() => state.time > from + 3); assert.deepEqual([known.idle, known.headlight], [30, undefined], 'off: what flash kept')
   assert.equal(state.powered, false); assert.equal(state.held, true); assert.equal(state.fallen, false)
+  let tilted = 0; worker.on('message', data => { if (data.state) tilted = Math.max(tilted, Math.abs(data.state.pitch)) })
   from = await press()
-  await wait(() => !state.powered); assert.ok(state.time - from > 6 && state.time - from < 11, `on for ${state.time - from} s to calibrate`)
-  await press(); assert.equal(state.powered, true); assert.equal(state.driven, true)
+  await wait(() => !state.powered); assert.ok(tilted < 0.01, `upright all through the calibration, not on its stand: ${tilted}`); assert.ok(state.time - from > 6 && state.time - from < 11, `on for ${state.time - from} s to calibrate`)
+  await press(); await wait(() => !state.held); assert.equal(state.aboard, true); assert.equal(state.powered, true); assert.equal(state.driven, true)
   await wait(() => known.headlight !== undefined); assert.equal(known.idle, 30)
   worker.postMessage({ settings: false }); from = state.time; await wait(() => state.time > from + 0.5); const count = told.length
   worker.postMessage({ commands: setting('idle').write(20, known) }); from = state.time; await wait(() => state.time > from + 1); assert.equal(told.length, count, 'closed: no more is read')

@@ -1,7 +1,7 @@
 // The page: runs a controller program live with a chosen rider, and shows the ride in the 3D view with readings and charts.
 // Recorded rides are switched off here for now (docs/simulator.md, "Future"); sim/record.mjs still makes them.
 import { Scene } from './scene.js'
-import { leaned } from './keys.js'
+import { leaned, tapped } from './keys.js'
 import { Held } from './held.js'
 import { Programs, OWN } from './programs.js'
 import { Banner } from './banner.js'
@@ -86,7 +86,7 @@ look($('view'), scene, 1.6, 30); look($('wheel-view'), alone, 0.8, 6, () => look
 const READINGS = [
   ['Speed', s => `${s.kmh.toFixed(1)} km/h`],
   ['Pedals tilted', s => `${(s.pitch * DEGREES).toFixed(1)}°`],
-  ['Rider leaning', s => `${(s.lean * DEGREES).toFixed(1)}°`],
+  ['Rider leaning', s => s.aboard === false && rider.mass ? 'off the wheel' : `${((s.ahead ?? s.pitch + s.lean) * DEGREES).toFixed(1)}°`],
   ['Lean to the side', s => `${(s.roll * DEGREES).toFixed(1)}°`],
   ['Motor torque', s => `${s.torque.toFixed(0)} N·m`],
   ['Battery current', s => `${(s.amps - (s.charging ?? 0)).toFixed(1)} A`],
@@ -601,11 +601,11 @@ addEventListener('keydown', e => {
   if (!live || typing(e.target)) return
   const key = keys.press(e)
   if (key === null) { letGo(); return }              // a browser shortcut
-  if (!e.repeat) { if (key === 'p') press(true); if (key === 'l') lift(true); if (key === ' ' && live.ready) live.worker.postMessage({ upright: true }) }      // Space also brings a wheel up from its stand
+  if (!e.repeat) { if (['arrowup', 'w'].includes(key)) presses++; if (['arrowdown', 's'].includes(key)) presses--; if (key === 'p') press(true); if (key === 'l') lift(true); if (key === ' ' && live.ready) live.worker.postMessage({ upright: true }) }      // Space also brings a wheel up from its stand
   if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) e.preventDefault()
 })
 // Let go of every key and button of the ride: once the window has lost the keyboard or is out of sight, no release is heard
-function letGo() { keys.clear(); press(false); lift(false) }
+function letGo() { keys.clear(); presses = 0; press(false); lift(false) }
 addEventListener('blur', letGo); document.addEventListener('visibilitychange', () => { if (document.hidden) letGo() })
 addEventListener('keyup', e => { const key = keys.release(e.key); if (key === 'p') press(false); if (key === 'l') lift(false) })
 
@@ -645,6 +645,7 @@ function showMusic() {
   $('music-mic').hidden = listening; $('music-mic').disabled = !live?.real; $('music-stop').hidden = !listening
 }
 
+let presses = 0                                      // new presses of the forward keys, less those of the back keys, since the last frame
 let told = {}                                       // the lean last sent, and the worker it was sent to
 
 // Move the rider's lean with the keys held down (keys.js), and tell the worker when it has changed
@@ -653,10 +654,11 @@ function steer(seconds) {
   const ahead = (held('arrowup', 'w') ? 1 : 0) - (held('arrowdown', 's') ? 1 : 0), side = (held('arrowright', 'd') ? 1 : 0) - (held('arrowleft', 'a') ? 1 : 0)
   // nothing leans the rider while the wheel is still being made ready or stood up, and a rider who is off the wheel does not lean
   const off = live.busy || state.parked || (state.aboard === false && rider.mass)
-  Object.assign(live, off ? { lean: 0, tip: 0 } : leaned(live, { ahead, side, upright: held(' ') }, seconds))
-  if (told.worker === live.worker && told.lean === live.lean && told.tip === live.tip) return
-  told = { worker: live.worker, lean: live.lean, tip: live.tip }
-  live.worker.postMessage({ lean: live.lean / DEGREES, tip: live.tip / DEGREES })
+  Object.assign(live, off ? { lean: 0, tip: 0 } : leaned(tapped(live, presses), { ahead, side, upright: held(' ') }, seconds)); presses = 0
+  const stopping = !off && held(' ')                  // Space held: the rider brings the wheel to a standstill
+  if (told.worker === live.worker && told.lean === live.lean && told.tip === live.tip && told.stopping === stopping) return
+  told = { worker: live.worker, lean: live.lean, tip: live.tip, stopping }
+  live.worker.postMessage({ lean: live.lean / DEGREES, tip: live.tip / DEGREES, stopping })
 }
 
 // ---- every picture -------------------------------------------------------------------------------------------------------
