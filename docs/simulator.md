@@ -1249,6 +1249,9 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   be dragged down until only its heading was left, and shrank on the way. **The Display panel is open from the start,** in the bottom right corner,
   as far from the edges as the speaker is in the bottom left; the notices' strip ends to the left of it. Seen in Chrome: it opens there, and
   a drag far down stops with the whole panel in the window.
+- **Shift with the lean and steer keys** goes much further and faster (the owner's wish, 2026-12-27, to try crashes from a rider's mistake):
+  up to 35° forward or back and 75° to the side, at twice the speed, and 3° for a single press. Without Shift the limits stay 10° and 40°;
+  a lean left past them stays until the other key or Space takes it back. All made up (`sim/web/keys.js`, `test/keys.test.js`). Not tried in a browser.
 - **The third button's words follow the wheel** (the owner's wish, 2026-12-27; `sim/web/corner.js`): "Stand it up" on the stand or on the way
   there; "Park" while the program balances the wheel, greyed above 3 km/h; "Reset" after a fall, when the simulated chip has stopped, or when the wheel is off with nothing
   holding it. Park does what a rider does by hand: it brakes to a standstill with the lift switch held, the program stops the motor,
@@ -1289,11 +1292,11 @@ recording's exact row, where a part sits in the exported 3D file, and the batter
 now catches it. One miss made no difference to any result. One is a guard in the 3D file's padding that no shape reaches.
 
 ### The Architecture panel
-The **Architecture** button opens a drawing of the simulator as the page runs it: 38 boxes and 30 lines
+The **Architecture** button opens a drawing of the simulator as the page runs it: 39 boxes and 30 lines
 (`sim/web/architecture.js`). It is there so that nobody takes a model for the real thing.
 
 **The display is drawn as the ride has it.** With "Emulated display 1.13" chosen at the display's box, which is the default, the
-drawing is as described below. With "KingSong's program" it changes from the next new ride: 51 boxes and 36 lines, with a
+drawing is as described below. With "KingSong's program" it changes from the next new ride: 53 boxes and 36 lines, with a
 second chip drawn beside the first. See [With KingSong's display program](#with-kingsongs-display-program).
 
 **The firmware choices are on the drawing,** at the part each one changes. There is no Firmware panel any more. A box
@@ -1357,21 +1360,21 @@ waits while the page is out of sight, so the numbers stand still then. The numbe
 the browser for its list of old entries, which can come up with nothing in it; that list was not seen here.
 
 #### What is in the chips' memory
-The **Memory** box on the controller's chip, and the one on the display's chip while the display firmware runs, open a wider card. Before, there was only a
-"Flash" box with the number of writes a second: nothing said what is kept, where, or how full the chip is, RAM was not shown at all, and the box of the
-memory chip said that nothing is known of what it holds, though its ride log had been found.
+Each emulated chip has a **Flash** box and a **RAM** box, the controller's always and the display's while the display firmware runs. Each opens a card of its own, so
+the two can be open side by side. Flash is what a chip keeps with the power off, RAM what the program works with while it is on. The Flash box lights when the program
+writes to flash. The RAM box never lights: the program writes to RAM all the time and nothing counts that; the map shows what changes.
 
-| Shown | How it is known |
-|---|---|
-| Flash, one square for each page of 2 KB, filled as far as it is used; an edge lights when the page is written | Read from the emulated chip |
-| The parts of flash: bootloader, firmware, time switched on, saved values, both copies of the settings, update mark, odometer, free room | Places: [controller](controller/reference.md#where-the-settings-are-kept) and [display](display/reference.md#layout) reference. What is in each now (the copies agree, the last odometer record, a mark): read from the chip |
-| Writes of 2 bytes, erases of a page, and when the last was, in this ride | Counted when the flash controller has finished each one. An odometer set by the page is marked "by this page" |
-| RAM, one square for every 256 bytes: still 0, in use, or changed since the last look | Read from the chip |
-| How many bytes get starting values or zeros, and where the main stack starts | Read from the program's file |
-| How deep the main stack has been | The deepest place that is no longer 0, so the least it can have been |
-| Odometer, trip and time switched on, with their addresses | Read from RAM, only for the 20 known programs |
-| The chip that this browser keeps | `sim/web/chips.js`: its flash after a new wheel's first power-on. A ride works on a copy |
-| The memory chip, the display and the packs | From the docs, not from the ride |
+| Card | Shown | How it is known |
+|---|---|---|
+| Flash | One square for each page of 2 KB, filled as far as it is used; an edge lights when the page is written | Read from the emulated chip |
+| Flash | The parts of flash: bootloader, firmware, time switched on, saved values, both copies of the settings, update mark, odometer, free room | Places: [controller](controller/reference.md#where-the-settings-are-kept) and [display](display/reference.md#layout) reference. What is in each now (the copies agree, the last odometer record, a mark): read from the chip |
+| Flash | Writes of 2 bytes, erases of a page, and when the last was, in this ride | Counted when the flash controller has finished each one. An odometer set by the page is marked "by this page" |
+| RAM | One square for every 256 bytes: still 0, in use, or changed since the last look. With the power off, what it held last, and a note that a real chip loses it | Read from the chip |
+| RAM | How many bytes get starting values or zeros, and where the main stack starts | Read from the program's file |
+| RAM | How deep the main stack has been | The deepest place that is no longer 0, so the least it can have been |
+| RAM | Odometer, trip and time switched on, with their addresses | Read from RAM, only for the 20 known programs |
+| Flash, controller | The chip that this browser keeps | `sim/web/chips.js`: its flash after a new wheel's first power-on. A ride works on a copy |
+| Flash, controller | The external flash, the display and the packs | From the docs, not from the ride |
 
 How much memory the wheel's chips have is not known. The programs use addresses in the first 256 KB of flash, so the map shows that much; the emulated chips
 have more, which stays empty. Every page has its own square, so the map has no zoom: in a window of its own the squares grow with it.
@@ -1379,17 +1382,17 @@ have more, which stays empty. Every page has its own square, so the map has no z
 **How:** `sim/web/memory.js` looks, in the worker, and `memoryview.js` draws. Twice a second of the wheel's time, only while such a card is open; a look took
 0.07 ms (2.55, in Node). Nothing in `sim/engine/` was changed: the counts are taken where the flash controller hands its finished work to the memory. Tests:
 `test/memory.test.js` (the parts make up 256 KB and lie at the docs' addresses; a changed setting is 136 writes and one erase on each copy; an odometer set by
-the page marks its pages). Seen in Chrome with 2.55 and display 1.13: both cards, a change of the ride mode, and the controller's card in a window of its own, live.
+the page marks its pages; what each card holds). Seen in Chrome with 2.55 and display 1.13: all four cards, the controller's two side by side, and a change of the ride mode.
 
 **Kinds of box,** told apart by colour and by outline, with a key under the drawing:
 
 | Kind | Looks like | Which |
 |---|---|---|
 | KingSong's own program, run as it is | Orange, filled, thick outline | The controller program, with its version. The only one, unless KingSong's display program is chosen: then that one too |
-| An emulated part, or a model of our own | Blue, thin outline | The processor core; the parts of the emulated STM32F103 (serial lines 1, 3 and 4, SPI buses 1 and 3, timers 1, 3 and 5, the two converters, the two transfer controllers, the pins, flash, the watchdog, the clocks); the emulated ICM-42688-P motion sensor; the emulated display and battery packs; and our own models: the motor, the battery, the wheel and rider, the suspension; the screen and light strips as the page draws them; the power hold, the beeper and the headlight as the page follows them |
+| An emulated part, or a model of our own | Blue, thin outline | The processor core; the parts of the emulated STM32F103 (serial lines 1, 3 and 4, SPI buses 1 and 3, timers 1, 3 and 5, the two converters, the two transfer controllers, the pins, flash, RAM, the watchdog, the clocks); the emulated ICM-42688-P motion sensor; the emulated display and battery packs; and our own models: the motor, the battery, the wheel and rider, the suspension; the screen and light strips as the page draws them; the power hold, the beeper and the headlight as the page follows them |
 | An input: yours, made up or fixed | Violet, rounded like a pill | The rider's lean (the keys), the [Wheel settings panel](#the-wheel-settings-panel) (its commands go into serial line 1), the power button, the lift switch, the charger (yours to plug in; made up), the light sensor (from the time of day in the Scene panel; its two levels, dark and bright, are made up), and the converter inputs with nothing behind them (the temperatures and two of unknown use at half of the range, the reference at 1.2 V); with KingSong's display program also the microphone (fixed, made up, or yours) |
 | Real, outside the simulator | Green, long dashes, rounded | The phone app and this computer's own Bluetooth radio, only while the **Phone link** in the Controls panel is on ([bluetooth-feasibility.md](bluetooth-feasibility.md#12-the-wheel-in-the-3d-page-behind-the-radio)) |
-| Not modelled, or not connected | Grey, dashed | The Bluetooth module on serial line 1, unless the **Phone link** is on; the memory chip on the display's bus (every byte reads 0), and timers 4 and 8 with the other plain registers |
+| Not modelled, or not connected | Grey, dashed | The Bluetooth module on serial line 1, unless the **Phone link** is on; the external flash on the display's bus (every byte reads 0), which the [controller's page](controller/reference.md#board-wiring) calls the memory chip, and timers 4 and 8 with the other plain registers |
 
 **The settings** have two lines of their own: the panel's commands into serial line 1, and, not a wire of the wheel, the look into
 the chip's memory that fills the panel. Each is lit only when that happens.
@@ -1432,11 +1435,11 @@ are picked for the eye and are not the speed of anything. With "reduce motion" s
 **An arrowhead shows which way things pass:** it lies at the end that receives. A line with one at each end passes something
 each way: serial lines 3 and 4, serial line 1 while the phone link is on (otherwise nothing answers there), the SPI buses to the motion sensor and the display, the charger's port (B12 in, C1 out), the
 current between battery and motor (braking gives it back), and the motor and the wheel (torque out, speed back). All others
-go one way. The bus to the memory chip does too, because nothing is there to answer; on a wheel the chip would. Each arrowhead lights with its
+go one way. The bus to the external flash does too, because nothing is there to answer; on a wheel the chip would. Each arrowhead lights with its
 own way. Each link in `architecture.js` says it with `flow: 'one'` (from its first box to its second) or `flow: 'both'`.
 
 **The lines** are named for what they are: serial lines 1, 3 and 4; SPI bus 1 with its select pin A4, SPI bus 3 with D2
-for the display and A15 for the memory chip; PWM to the motor; the Hall signals back; the phase currents, the battery's
+for the display and A15 for the external flash; PWM to the motor; the Hall signals back; the phase currents, the battery's
 voltage and current, the charger's current, the light level and the five fixed levels into the converters; the pins of the button (C13), the
 lift switch (A11), the power hold (A12), the charger's port (B12 in, C1 out), the beeper (B8) and the headlight (B9); and, between our own models, the current,
 the torque, what the motion sensor feels, the lean, the wheel's place on the road, the charger's current into the
@@ -1504,7 +1507,7 @@ second on the wire as with the emulated display.
 
 **Seen with 2.55** (run in the simulator, in Node and in Chrome): standing still, the lines to both packs, both SPI
 buses, the PWM, the phase currents and the other converter inputs are lit, and the Hall, torque, current and lean lines
-are dark. Rolling lights the Hall, torque, current and motion lines, and now and then the memory chip's. Serial line 1
+are dark. Rolling lights the Hall, torque, current and motion lines, and now and then the external flash's. Serial line 1
 blinks: the program sends about 6 bytes a second to a Bluetooth module that is not there. The lift switch and the power
 button light their pins while held; a short press lights the headlight. The numbers: 36 million instructions, 16,000
 timer 1 interrupts, 2,000 beats, 30,000 bytes on the motion sensor's bus, 1,050 on the display's with 5 messages, 2.5
