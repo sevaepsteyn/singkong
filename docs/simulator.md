@@ -1289,11 +1289,11 @@ recording's exact row, where a part sits in the exported 3D file, and the batter
 now catches it. One miss made no difference to any result. One is a guard in the 3D file's padding that no shape reaches.
 
 ### The Architecture panel
-The **Architecture** button opens a drawing of the simulator as the page runs it: 38 boxes and 28 lines
+The **Architecture** button opens a drawing of the simulator as the page runs it: 38 boxes and 30 lines
 (`sim/web/architecture.js`). It is there so that nobody takes a model for the real thing.
 
 **The display is drawn as the ride has it.** With "Emulated display 1.13" chosen at the display's box, which is the default, the
-drawing is as described below. With "KingSong's program" it changes from the next new ride: 52 boxes and 34 lines, with a
+drawing is as described below. With "KingSong's program" it changes from the next new ride: 51 boxes and 36 lines, with a
 second chip drawn beside the first. See [With KingSong's display program](#with-kingsongs-display-program).
 
 **The firmware choices are on the drawing,** at the part each one changes. There is no Firmware panel any more. A box

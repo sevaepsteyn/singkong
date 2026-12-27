@@ -1,6 +1,6 @@
 # Progress: architecture
 
-The Architecture panel, after the owner's review of it at a window of 1363 x 732 (2026-12-26). Main is merged in at `7ca2865`.
+The Architecture panel, after the owner's review of it at a window of 1363 x 732 (2026-12-26). Main is merged in at `bba418c`.
 
 ## State (2026-12-27)
 The owner's review and the independent cards are merged. **Done since, ready to merge:** the owner's request for "better memory and storage info": a Memory card
@@ -14,7 +14,7 @@ for each emulated chip (`sim/web/memory.js`, `memoryview.js`), with a map of fla
 5. Live numbers on boxes and lines; each way lit by itself, with dashes that run faster for more.
 
 ## Checked
-`node --test`, all pass: `memory`, `cards`, `architecture`, `counters`, `viewport`, `choices`. `verify.py --changed`: see the last line of this section.
+`node --test`, all pass: `memory`, `cards`, `architecture`, `counters`, `viewport`, `choices`. `verify.py --changed` with main at `bba418c` merged in: all 26 checks passed (2026-12-27 02:10).
 
 ## Open
 - Not checked: Firefox, Safari, a phone, touch, a screen reader; how the panel's own window looks; frame rate on a quiet computer.
