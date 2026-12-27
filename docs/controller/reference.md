@@ -197,6 +197,37 @@ lights, lock and idle-off time. A diagnostic mode can read all named internal va
 balance strength and current limits.
 The commands KingSong's app uses, and the messages the controller sends back, are listed in [app.md](../app.md#bluetooth-messages).
 
+### Settings from the app
+Controller 2.55, handler `08010350`. "Run" means run in the simulator, where all 26 settings of the page's
+[App settings panel](../simulator.md#the-app-settings-panel) were set, read back and found in memory (`sim/web/test/phone.test.js`).
+
+| Command | Setting | Kept at | Allowed |
+|---|---|---|---|
+| `8A`, byte 2 = 0 ask, 1 set | Pedal angle front to back, 0.1° | `0x200031CE` | ±10° (`08019bf4`) |
+| `8A`, 2 and 3 | Side angle where the motor stops, 0.1° | `0x200031D0` | 40 to 70°, 50° after a reset (`08019c14`) |
+| `8A`, `0A` and `0B` | Miles on the display | `0x2000326B` | 0 or 1 |
+| `8A`, `0C` and `0D` | Tilt-back by motor load, % | `0x20003206` | 30 to 90 |
+| `87`, `9C`; `87`, `65` | Pedal strength; acceleration assist, % | `0x20003202`; `0x20003204` | Up to 100 |
+| `59`, `5B` | Four side-light colours | `0x2000323C` | |
+| `50` with byte 3 = 3 or 6 | Style of the display's idle or riding effect | `0x2000327A` + effect − 1 | 0 to 9 |
+| `3F` | Idle time before switching off, s | `0x2000325C` | 60 to 14,400, or 0 for never |
+
+- **When they are taken** (read): `8A` only when stopped, `85` and `87` only up to 3 km/h. `89`, the level calibration, needs
+  under 1 km/h with little motor current for a moment. `85` must carry the speed password. A command that is refused changes nothing.
+- **The app cannot see whether the side lights are on.** The program answers `6D` only when byte 17 is 0. App 1.3.9 sends `14` there, as
+  in every message (`lightCirclerOnOffRead`), and gets no answer (run). The check is the same in all 20 versions (read). Switching them, `6C`, works.
+- **Light mode (`50` with byte 3 = 0, `0x20003234`) and spectrum mode (`97`, `0x20003268`) are stored and used nowhere else** (read).
+- **The headlight's mode and its flashing are not kept** when the wheel is switched off; all other settings in the panel are (run).
+- **A change is saved a moment later, and only when stopped.** The command sets a flag (`0x200031A9`), and the program's slow task writes all
+  settings to flash when the wheel is stopped (`0x200031AB`, read). At a standstill a change was lost if the power went 0.1 s after it, and
+  kept after 0.3 s (run). So a light changed while riding is saved at the next stop.
+- **Two colours can be missed by the display.** After `59` the program sends it colours 3 and 4 first, then 1 and 2. A style command that comes
+  right behind takes their place in the queue (`0x2000311D`), and colours 3 and 4 are then not sent until the next power-on. Seen in one run; it
+  depends on the moment.
+- **Level calibration (`89`, run):** the program restarts its chip and the wheel switches off. The next press of the button calibrates and switches off
+  about 9 s after the press began. The press after that rides. While the button is still held the program lets go of the power pin (PA12) about 2 s
+  into that press and takes it back when the button comes up; the calibration finishes all the same.
+
 ### Commands passed on to the battery
 All 65,536 combinations of command and sub-command were run through 2.55's own Bluetooth code
 ([battery_link.py](../../tools/battery_link.py)).
@@ -594,8 +625,9 @@ The starting values of RAM hold 7 pointers into the program: see [rebuilding.md]
 
 ## Not known
 - Whether the bootloader uses the size and checksum in the header.
-- Calibration, lights and parts of the battery messages were only skimmed.
+- Parts of the battery messages were only skimmed.
 - Charging: what pins PC1 and PB12 are wired to; the real scale and rest level of the charge-current sensor on PC0; whether the charger powers the board; what sets error 33, which the charging code only clears; whether anything stops a balancing wheel when a charger is plugged in (none found).
+- What the light mode and spectrum mode from the app were meant to do, and whether a newer app asks for the side lights in the form that is answered.
 - How the controller accepts its own updates: that is in the bootloader, which has not been seen.
 - What the controller does with the display's music-mode answer (`200031ac`). What the memory chip on the display's bus holds.
 - What PB9's 500 Hz output drives, and whether timer 8 drives the light strips.

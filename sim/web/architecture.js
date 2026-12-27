@@ -164,8 +164,8 @@ export const PARTS = [
     source: [M + 'displaychip.js'], about: "The voice chip behind pins A0 and A1 of the display's chip and the Find My module on pins A7 and A8 are not modelled: the program's pulses go nowhere and are not counted. What the voice chip says is not known." },
 
   // ---- on the serial lines ----
-  { id: 'phone', kind: 'absent', box: [14, 171, 150, 44], name: ['Phone or Bluetooth', 'module: not connected'], title: 'The phone', also: ['serial1Out', 'serial1In'],
-    source: [M + 'board.js', 'bluetooth_line.mjs'], about: "The wheel's Bluetooth module and a phone behind it. Not connected in the page: what the program sends goes nowhere and nothing answers. The serial number was given on this line before the ride began. From the terminal, sim/bluetooth/ lets a phone app talk to a simulated wheel.",
+  { id: 'phone', kind: 'model', box: [14, 171, 150, 44], name: ['Bluetooth module:', 'our stand-in'], title: 'The Bluetooth module and the phone', also: ['serial1Out', 'serial1In'],
+    source: ['bluetooth/bridge.js', 'web/phone.js'], about: "A stand-in for the wheel's Bluetooth module, with the App settings panel as the phone. Not connected until that panel is first opened in a ride: until then what the program sends goes nowhere and nothing answers. The serial number was given on this line before the ride began. From the terminal, sim/bluetooth/ lets a phone app talk to a simulated wheel.",
     linked: { kind: 'outside', name: ['Phone app, by this', "computer's own radio"], title: 'The phone app', signals: ['radioIn', 'radioOut'], also: ['serial1Out', 'serial1In'],
       about: "A real phone and its app, not ours and not simulated, reached through this computer's own Bluetooth radio: sim/bluetooth/run.sh page runs the radio, and the page talks to it over a socket on this computer. The update command (70) is held back; every write is in the audit log." } },
   { id: 'pack3', choice: 'pack', line: 1, kind: 'model', box: [14, 239, 150, 44], name: ['Battery pack, line 3:', 'our model'], title: 'The battery pack on line 3', signals: ['pack3Requests'], last: ['pack3', 'Last request answered', REQUESTS],
@@ -208,7 +208,7 @@ export const PARTS = [
 // the corners between. `label` is the short text drawn beside it: [x, y, text, 'start', 'middle' or 'end']
 export const LINKS = [
   { id: 'line1', from: ['serial1', 'left'], to: ['phone', 'right'], label: [203, 187, 'serial 1', 'middle'], title: 'Serial line 1, to the Bluetooth module', signals: ['serial1Out', 'serial1In'],
-    about: 'Serial line 1 at 115,200 baud: pin B6 out, B7 in. In 2.55 the program asks the Bluetooth module for its name every 0.8 s, then tries a text command. In the page nothing is on the line, so nothing comes back.',
+    about: 'Serial line 1 at 115,200 baud: pin B6 out, B7 in. In 2.55 the program asks the Bluetooth module for its name every 0.8 s, then tries a text command. Nothing comes back until the App settings panel is opened; then our stand-in answers, and what that panel sends goes in.',
     linked: { title: 'Serial line 1, to the phone link', about: "Serial line 1 at 115,200 baud: pin B6 out, B7 in. With the phone link on, our bridge stands where the wheel's Bluetooth module would: it answers the program's question for the module's name, passes the phone's writes on one at a time with a pause, and sends the program's messages to the phone." } },
   { id: 'line3', from: ['serial3', 'left'], to: ['pack3', 'right'], label: [203, 255, 'serial 3', 'middle'], title: 'Serial line 3, to a battery pack', signals: ['serial3Out', 'serial3In'], also: ['pack3Requests'], last: ['pack3', 'Last request answered', REQUESTS],
     about: 'Serial line 3 at 9,600 baud: pin B10 out, B11 in. The program asks the pack for its measurements, its status, its name and one more message, in turn, and the pack model answers each.' },

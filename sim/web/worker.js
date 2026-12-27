@@ -6,6 +6,7 @@
 // height come with the controller file, and the battery's level; a charger can be plugged in and out (engine/charger.js),
 // and the two packs report the battery model's state. The rider's weight and height: the wheel and the suspension's load are made for that rider when a ride starts.
 // The suspension's settings come as { suspension: its damping } and { spring: the rate and preload of the spring behind the linkage }.
+// Commands of KingSong's app (settings.js) go to the program on its Bluetooth line, and its answers come back as `heard`.
 // While the page's Architecture panel is open it also sends, ten times a second of the wheel's time, what passed between the parts.
 // If the page asks for the phone link, the wheel's Bluetooth line is joined to a socket on this computer, behind which
 // sim/bluetooth/run.sh page has a real radio: a phone app then talks to this wheel (bluetooth/link.js).
@@ -24,6 +25,7 @@ import { attach } from '../engine/displaychip.js'
 import { soon } from './pace.js'
 import { Counters } from './counters.js'
 import { Link, address } from '../bluetooth/link.js'
+import { Phone } from './phone.js'
 
 let board, wheel, drive, timer, display, motor, battery, packs
 const charger = new Charger()                      // the page's charger: made up, 84 V and 5 A
@@ -36,11 +38,22 @@ let daylight = 0.5                                 // the light sensor's level, 
 let beeps = 0                                      // how many times the beeper's pin went high
 const counters = new Counters()                    // what passes between the parts, for the Architecture panel
 let watched = false, since = 0                     // whether that panel is open, and steps since the last sample was sent
+const phone = new Phone()                          // the App settings panel's end of the Bluetooth line; silent until that panel is used
 const SAMPLE = 5                                   // a sample every so many steps: ten a second
 const suspension = suspended(0)                    // KingSong's travel and spring behind an even linkage; the load comes with the rider
 const SERIAL = 'KSSE61SIMULATED00'                 // the wheel's serial number: plainly made up, in case a phone app passes it on
+// What the link says of itself goes to the page. Only one phone can have the wheel's Bluetooth line: while the helper is
+// joined, the App settings panel's stand-in leaves it, and comes back when the helper goes
+let taken = false
+function told(status) {
+  postMessage({ radio: status })
+  const now = status.state === 'connected' || status.state === 'phone'
+  if (now === taken) return
+  taken = now; if (now) phone.leave(); else phone.back()
+  postMessage({ line: now ? 'taken' : 'ours' })
+}
 // The link to a phone, through the radio that run.sh page starts. Off until the page asks; then the page is told how it stands
-const link = new Link({ open: url => new WebSocket(url), tell: status => postMessage({ radio: status }), note: (name, by) => counters.note(name, by), about: { serial: SERIAL } })
+const link = new Link({ open: url => new WebSocket(url), tell: told, note: (name, by) => counters.note(name, by), about: { serial: SERIAL } })
 
 // The state the 3D view draws
 const state = () => ({ x: wheel.place[0], z: wheel.place[1], heading: wheel.heading, roll: wheel.roll, pitch: wheel.pitch, lean: wheel.lean,
@@ -66,6 +79,7 @@ function power(flash) {
   link.attach(board)
   board.machine.parts.pinsB.watch(8, level => { if (level === 1) { beeps++; counters.note('beeps') } })       // the beeper, on pin B8
   counters.attach(board, { display, real, packs, drive, wheel, suspension, charger })
+  phone.attach(board)                                // after the counters, so that they count its bytes too
   postMessage({ made: { pack: packs[3].name, display: real ? null : display.version } })       // what the models call themselves; no display model answers when KingSong's program runs
 }
 
@@ -90,6 +104,8 @@ function step() {
   run(0.02); ridden += 0.02
   // the two packs report the battery model: its voltage, half of its current each, and its level
   for (const line of [3, 4]) packs[line].reads(drive.volts, (drive.current - drive.charging) / 2, battery.charge)
+  const heard = phone.step(); if (heard.length) postMessage({ heard })
+  if (board.machine.system.resetAsked) power(board.flash())       // the program asked for a restart of its chip, as it does for the level calibration
   for (let k = 1; k <= 20; k++) suspension.step(0.001, road(from + (wheel.place[0] - from) * k / 20))
   link.step(ridden)
   cost += (performance.now() - began - cost) * 0.1
@@ -157,6 +173,7 @@ self.onmessage = ({ data }) => {
   }
   if (data.level !== undefined && !data.firmware) battery.charge = data.level     // the battery's level set by hand: nothing a wheel can do
   if (data.stand) stand()
+  if (data.phone) postMessage({ line: phone.send(data.phone) ? 'ours' : 'taken' })
   if (data.suspension) Object.assign(suspension, data.suspension)
   if (data.spring) Object.assign(suspension.spring, data.spring)
   if (data.daylight !== undefined) { daylight = data.daylight; board?.daylight(daylight) }

@@ -13,8 +13,9 @@ import { COUNTS, LEVELS } from '../counters.js'
 
 const file = files.findLast(f => f.includes('_v255')) ?? files.at(-1)
 
-test('a ride in the worker: samples come only when asked for, and show what the program really does', { skip: !file && 'needs a controller file', timeout: 400_000 }, async () => {
+test('a ride in the worker: samples come only when asked for, and show what the program really does', { skip: !file && 'needs a controller file', timeout: 400_000 }, async t => {
   const worker = new Worker(new URL('./host.js', import.meta.url)), got = { states: 0, quiet: 0, samples: [], made: null }
+  t.after(() => worker.terminate())                  // also when it runs out of time: a worker left alone would ride on for ever
   // Wait until the messages so far satisfy a condition
   let check = null
   const until = met => new Promise(done => { check = () => { if (met()) { check = null; done() } }; check() })
@@ -98,8 +99,9 @@ test('a ride in the worker: samples come only when asked for, and show what the 
   } finally { await worker.terminate() }
 })
 
-test('a ride with KingSong\'s display program: its chip\'s counts come, the wire and the messages are counted as before', { skip: (!file || !displays.length) && 'needs a controller file and a display file', timeout: 300_000 }, async () => {
+test('a ride with KingSong\'s display program: its chip\'s counts come, the wire and the messages are counted as before', { skip: (!file || !displays.length) && 'needs a controller file and a display file', timeout: 300_000 }, async t => {
   const worker = new Worker(new URL('./host.js', import.meta.url)), got = { states: [], samples: [], made: null }
+  t.after(() => worker.terminate())                  // also when it runs out of time: a worker left alone would ride on for ever
   let check = null
   const until = met => new Promise(done => { check = () => { if (met()) { check = null; done() } }; check() })
   worker.on('message', data => { if (data.state) got.states.push(data.state); if (data.activity) got.samples.push(data.activity); if (data.made) got.made = data.made; check?.() })
