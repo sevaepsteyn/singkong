@@ -958,14 +958,17 @@ rule is made up.** With the average female it comes at about 3.4 m/s, a fall of 
 | | Speed onto it | In the air | Comes down at | Suspension used, of 88 mm | Knees bent, of 163 mm | Pedals tilt up to |
 |---|---|---|---|---|---|---|
 | Bump, jump of 10 cm | 17.9, 15.9 km/h | 0.17, 0.17 s | 1.0, 0.9 m/s | 43, 49 mm | 83, 90 mm | 2, 2° |
-| 22 cm | 14.9, 14.8 | 0.34, 0.37 | 2.1, 2.2 | 59, 60 | 116, 118 | 4, 4 |
-| 34 cm | 15.4, 15.4 | 0.46, 0.46 | 2.8, 2.8 | 73, 74 | 142, 142 | 6, 4 |
-| 46 cm | 16.0, 16.0 | 0.53, 0.51 | 3.3, 3.3 | 83, 83 | 160, 159 | 10, 5 |
-| **58 cm: too big** | 16.1, 16.9 | 0.58, 0.57 | 3.7, 3.7 | 88, 88 | right through: thrown off | 13, 7 |
+| 22 cm | 15.1, 15.1 | 0.34, 0.37 | 2.1, 2.2 | 59, 60 | 116, 118 | 4, 4 |
+| 34 cm | 15.1, 15.2 | 0.45, 0.46 | 2.8, 2.8 | 73, 73 | 141, 142 | 6, 4 |
+| 46 cm | 15.1, 15.1 | 0.52, 0.48 | 3.3, 3.2 | 83, 81 | 159, 156 | 8, 3 |
+| **58 cm: too big** | 15.1, 17.1 | 0.57, 0.57 | 3.7, 3.7 | 88, 88 | right through: thrown off | 9, 7 |
 | 70 cm: one size past it | 16.5, 16.8 | 0.60, 0.57 | 4.0, 3.9 | 88, 88 | right through: thrown off | 22, 6 |
 
-(After each fall the ride began again behind the obstacle.) It depends on the speed. At 10 km/h she stayed on over everything but the jump of 70 cm; at 20 km/h she was thrown off from 46 cm on,
-met at 17 to 19 km/h after a new start. The average male at 15 km/h: from 58 cm on too.
+(After each fall the ride began again behind the obstacle.) **It depends on the speed.** At 10 km/h she stayed on over everything but the jump of 70 cm. At 20 and 25 km/h 34 cm still went well and
+46 cm threw her off, bump and jump. The average male at 15 km/h: thrown off from 58 cm on too.
+
+**With a lean that is kept, as the page's keys give it.** 10 and 22 cm, bump and jump, one at a time, with leans of 2°, 5° and 10° kept, and with 5° let go just before: at 20, 25 and about 30 km/h the 22 cm ones
+were ridden over every time, 24 of 24. `web/test/jumps.test.js` rides the four small ones in the page's worker, with the lean kept and with Space before them.
 
 **What is physics.** On the dirt road the wheel (8 kg), the shell (25 kg) and the rider move up and down each on its own, with the
 suspension and the knees between them, in steps of one PWM period.
@@ -973,7 +976,9 @@ suspension and the knees between them, in steps of one PWM period.
 - *Leaving the ground.* The ground can only push. When it falls away faster than the weight and the suspension bring the wheel down, the wheel is in the
   air. The suspension pushes it down until it hangs at the end of its travel.
 - *In the air* everything falls together, and gravity turns nothing. Nothing holds the tyre, so the motor spins the wheel freely. It turns the **shell alone** the other way (0.85 kg m²
-  about the axle, made up): a weightless rider's feet hold no pedal, so the rider goes on tilting as they did when the wheel left the ground.
+  about the axle, made up): a weightless rider's feet hold no pedal.
+- *The rider in the air* leaves the lip still turning forward, 60° a second on a jump of 22 cm at 25 km/h. **Made up:** they bring the legs back under their weight, to the lean they ride with, as a swing
+  does that just does not swing past (12 a second: most of it is done after a quarter of a second). That takes no ground: the feet go one way and the weight the other.
 - *Landing.* The wheel's own fall ends at once; the rest goes into the suspension and the knees. The feet have the pedals again: rider and shell tilt as one.
 - The wheel is round: it rolls over a lip and does not reach into a corner.
 
@@ -993,11 +998,16 @@ That was our made-up rider's fault, not KingSong's program's. With the feet weig
 | Bump, at 15 km/h, average female, 2.55 | Pedals tilt, rider stiff in the air | Pedals tilt now | Wheel's speed in the air, before and now |
 |---|---|---|---|
 | 12 cm, by itself | -5° to 2° | -1° to 2° | 30, 18 km/h |
-| 34 cm, in the series | -8° to 17° | -6° to 6° | 51, 25 |
-| 46 cm, in the series | -12° to 37° | -5° to 10° | 70, 33 |
+| 34 cm, in the series | -8° to 17° | up to 6° | 51, 25 |
+| 46 cm, in the series | -12° to 37° | up to 8° | 70, 33 |
 
-At 20 km/h the pedals stayed within 8° up to 34 cm. The 12 cm bump's 22° to 45° that a script had shown for such a rider, before the knees and with quicker ankles, is not seen: 2° at 10, 15 and 20 km/h.
+At 20 km/h the pedals stayed within 10° up to 34 cm. The 12 cm bump's 22° to 45° that a script had shown for such a rider, before the knees and with quicker ankles, is not seen: 2° at 10, 15 and 20 km/h.
 Tried and left out: a tyre that skids when it has to push harder than 0.7 of its load. By itself it did not help; with the weightless feet it changed the pedals by a few degrees at most and "too big" not at all.
+**The rider who fell on jumps** (mended 2026-12-27, reported by the owner from the page). With only the shell turning in the air, the rider went on turning as they had left the lip and did nothing about it.
+Over the 22 cm jump at 25 km/h with a kept lean of 5° they went from 11° to 38° ahead of the wheel in 0.43 s. The pedals were level as it landed and the program did all it could (180 N·m), but no motor catches
+that: the pedals reached 45° and the wheel was down. It happened from 20 to 25 km/h on, on the 22 cm bump too with more lean; the knees were never bent through. The series test, at a steady 15 km/h, did not show it.
+The legs above mend it: the same jump now keeps the pedals within 9° and the rider within 11°.
+
 **None of this is measured on a wheel or a rider,** and it is not a warning or a promise for riders. The other versions were not tried.
 
 **In the page.** The Suspension panel's last rows give the last obstacle: its kind, size and the speed onto it; the longest time in the air there and how far
@@ -1008,10 +1018,11 @@ The wheel's soft shadow is not drawn on the obstacles.
 **Checked:** `test/dirt.test.js` against sums worked by hand: the flight off a lip 0.4 m high going up at 1 m/s (0.398 s, 1.59 m, down at
 2.91 m/s); energy kept over a long hill; how far a fall pushes an undamped spring in, and that it reaches the stop from 1.30 m/s
 on; the wheel's spin and the body's turning in the air, and how spin and speed meet on landing; level dirt rides as the paved road does; and off the dirt every number is the
-same to the last bit; gravity turns nothing in the air; there the motor turns the shell and not the rider; how far a landing bends the knees, the three weights' common movement in the air, and that a hard one throws the rider off. `test/dirtride.test.js` has the 12 cm kerb,
+same to the last bit; gravity turns nothing in the air; there the motor turns the shell and not the rider, who brings the legs back under the weight; how far a landing bends the knees, the three weights' common movement in the air, and that a hard one throws the rider off. `test/dirtride.test.js` has the 12 cm kerb,
 and the ride of the table, about a minute: the rider must first be thrown off one size before the last, and on the smaller sizes the pedals stay within the 12° that her ankles bend. `web/test/obstacle.test.js`
 steers from the paved road over the grass to the first bump and back in the page's worker. `web/test/scene.test.js` checks that what is drawn has the shape that is ridden.
-**Looked at in Chrome** on 2026-12-26, before the rider's own balance and the weightless feet, with 2.55, the page's keys pressed by a script, at a tenth to a third of real time: the rider stayed on
+**Looked at in Chrome** on 2026-12-27 with 2.55 and the average female: the up key tapped three times and the lean kept, steered along the dirt by a script that pressed the side keys. She rode over all six
+bumps and jumps of 10, 22 and 34 cm at 22 to 28 km/h and was thrown off by the 46 cm bump at 24 km/h. Before that, on 2026-12-26 and before the rider's own balance and the weightless feet, with 2.55, the page's keys pressed by a script, at a tenth to a third of real time: the rider stayed on
 over the bumps and jumps of 10 to 46 cm and was thrown off at the 58 cm bump (16.2 km/h, 0.58 s in the air, down at 3.7 m/s). The Suspension panel said why, the wheel lay
 on its side without a rider, and "Stand it up" put both back, riding. The drawn knees bent on landing and were almost straight in the air. No errors came from the page.
 

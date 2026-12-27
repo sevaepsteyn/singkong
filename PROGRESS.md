@@ -1,7 +1,7 @@
 # Progress: suspension
 
-**Now (2026-12-27, 01:35):** the owner, on main's page: "the rider always crashes on jumps now". Riding as the page does, with a lean from the keys that is kept, at 10 to 30 km/h, over the
-10 and 22 cm jumps and bumps, to find what throws the rider or drops the wheel. Then a failing test in the worker, and the mend. Main is merged in at `a6a1a58`.
+**Now (2026-12-27, 01:50):** the crash on jumps found and mended in `sim/engine/dirt.js`: in the air the rider went on tipping forward and did nothing about it; now they bring the legs back under
+the weight (made up). `sim/web/test/jumps.test.js` rides as the page's keys do. Main merged in; `verify.py --changed` is running.
 
 ## Done
 - `sim/engine/track.js` (the shape), `sim/engine/dirt.js` (slopes, flight, landing), `sim/web/dirtroad.js` (mounds and signs),
