@@ -381,7 +381,7 @@ power hangs on it is likely, not known: no board was looked at.
   with its power for 3 s more, the program writes nothing, does not drive the motor and does not hold PA12 again. So stopping there loses nothing.
 - **What the simulator does:** the chip runs no further instruction, and its parts do nothing (`machine.cut()`). Time goes on for
   the motor, the battery and the wheel, which can roll and fall. KingSong's display on its own chip loses its power with the controller's (likely too).
-  Before, a wheel that had switched itself off went on running its program, and took as much of the computer as a ride.
+  Before, a wheel that had switched itself off went on running its program, and took nearly as much of the computer as a ride: 2.6 to 3.1 s of processor time for 10 s, now 0.05 s.
 - **Switching on again** is a new `Board` made from the old one's `flash()`, as the page has always done for the button and
   for a charger. A button let go within the first half second no longer leaves the program running: the wheel does not come on.
 - A `Board` that is made and run without the button, the pin or a charger is taken to have its power from elsewhere, as on a
@@ -1458,6 +1458,19 @@ its load average was between 8 and 250. So these numbers are rough, and the comp
 any one of them. In Chrome it was the headless browser started from the command line, not a window with the 3D view;
 the page itself was measured later: see [below](#in-a-chrome-window). Making the new chip takes 5 to 6 s in Node, about as before: translating pays only
 after a few seconds.
+
+**The idle loop, the converter's list and the power, 2026-12-26.** Processor time for the same 20 s ride of 2.55 (`cpu`), three
+runs of each in turn on the M4 laptop, load 9 to 50. All end in the same place, to the last digit.
+
+| | Processor time, three runs | Clock events a second | Calls of translated functions a second |
+|---|---|---|---|
+| Before (with the [two faults](#two-faults-of-time) put right) | 7.0, 7.0, 7.5 s | 433,000 | 3.44 million |
+| One event for a list nobody looks at | 5.3, 5.7, 7.2 s | 193,000 | 3.24 million |
+| And the idle loop in one go | 4.6, 5.0, 6.4 s | 193,000 | 2.64 million |
+
+The runs of one round are to be compared with each other: the third of each came when the computer was busier.
+Tried after that and left out: functions of up to 64 instructions in place of 32 (6.4 to 8.9 s against 6.7 to 7.2 s: no gain to be
+seen). A quicker way for a function that ends where it began was not built: that is 7 calls in a hundred.
 
 **What was tried and did not help:** translating an address the fourth time it is reached. The browser's own compiler
 then gets thousands of functions that are run only a few times each, and the whole ride ran five times slower than
