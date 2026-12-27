@@ -24,10 +24,10 @@ Two things for KingSong's display program on its own simulated chip (`sim/engine
 
 ## Done
 - 2026-12-26 18:02: this file replaced with the branch's own notes.
-- 2026-12-26 18:20: measured. With display 1.13 nearly all the extra time was the two strip timers' clock events
+- 2026-12-26, about 18:10: measured. With display 1.13 nearly all the extra time was the two strip timers' clock events
   (2.9 million a second on the display's clock, against 0.1 million now), which also cut the processor's runs into
   pieces of about 22 instructions.
-- 2026-12-26 18:25: the strip timers work ahead of the clock: `sim/engine/feed.js`, `timer.js` ("Speed"), a fence over
+- 2026-12-26, about 18:20: the strip timers work ahead of the clock: `sim/engine/feed.js`, `timer.js` ("Speed"), a fence over
   RAM in `core.js` and `translate.js`, hooks in `transfer.js`. `display(image, { quick: false })` keeps the old way.
   `node sim/bench.mjs 255 20 wall 113` took 10.5 s where it took 18 to 25 s (the computer was busy both times), and ends
   on the same numbers; `... 113 slow` runs the old way.
@@ -35,7 +35,7 @@ Two things for KingSong's display program on its own simulated chip (`sim/engine
   fence) passes; `sim/engine/test/ahead.test.js` (all 11 display files with 2.55 both ways, the two benchmark ends).
 
 ## Being done now
-- **Paused on 2026-12-26 at about 18:40, at the owner's word (usage limit).** Nothing is running: the run of
+- **Paused on 2026-12-26 at 18:31, at the owner's word (usage limit).** Nothing is running: the run of
   `verify.py ahead feed` was stopped before it gave a result.
 
 ## Exactly where it stopped
