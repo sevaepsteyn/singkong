@@ -953,7 +953,7 @@ feet stay on the pedals. On the paved road the rider is one stiff weight, as bef
 rule is made up.** With the average female it comes at about 3.4 m/s, a fall of 0.6 m, when the suspension is nearly or quite on its stop too. A wheel whose pedals tilt 45° is down as well, as on the paved road.
 
 **How "too big" was found.** It is the first size that throws the rider off, for 2.55 with the page's average female, who
-[keeps her own balance](#the-wheel-and-the-rider), and the suspension as the page starts it, ridden at about 15 km/h. Run in the simulator on 2026-12-27, one series:
+[keeps her own balance](#wheel-and-rider), and the suspension as the page starts it, ridden at about 15 km/h. Run in the simulator on 2026-12-27, one series:
 
 | | Speed onto it | In the air | Comes down at | Suspension used, of 88 mm | Knees bent, of 163 mm | Pedals tilt up to |
 |---|---|---|---|---|---|---|
@@ -965,7 +965,7 @@ rule is made up.** With the average female it comes at about 3.4 m/s, a fall of 
 | 70 cm: one size past it | 16.5, 16.8 | 0.60, 0.57 | 4.0, 3.9 | 88, 88 | right through: thrown off | 22, 6 |
 
 (After each fall the ride began again behind the obstacle.) It depends on the speed. At 10 km/h she stayed on over everything but the jump of 70 cm; at 20 km/h she was thrown off from 46 cm on,
-met at 18 to 19 km/h after a new start. The average male at 15 km/h: from 58 cm on too.
+met at 17 to 19 km/h after a new start. The average male at 15 km/h: from 58 cm on too.
 
 **What is physics.** On the dirt road the wheel (8 kg), the shell (25 kg) and the rider move up and down each on its own, with the
 suspension and the knees between them, in steps of one PWM period.
