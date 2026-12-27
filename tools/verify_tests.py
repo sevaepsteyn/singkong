@@ -183,10 +183,10 @@ class Turns(unittest.TestCase):
     def test_width_is_held_to_the_limit(self):
         self.assertEqual(L.width(9, 4), 4); self.assertEqual(L.width(1, 4), 1); self.assertEqual(L.width(0, 4), 1)
 
-    def test_the_limit_comes_from_the_option_then_the_setting_then_half_the_processors(self):
+    def test_the_limit_comes_from_the_option_then_the_setting_then_four_fifths_of_the_processors(self):
         self.assertEqual(L.limit(3, {'KS_VERIFY_JOBS': '2'}, 10), 3)
         self.assertEqual(L.limit(None, {'KS_VERIFY_JOBS': '2'}, 10), 2)
-        self.assertEqual(L.limit(None, {}, 10), 5); self.assertEqual(L.limit(None, {}, 1), 1)
+        self.assertEqual(L.limit(None, {}, 10), 8); self.assertEqual(L.limit(None, {}, 4), 3); self.assertEqual(L.limit(None, {}, 1), 1)
         self.assertEqual(L.limit(0, {}, 10), 1)
 
 
