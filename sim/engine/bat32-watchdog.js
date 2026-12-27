@@ -13,7 +13,8 @@ const SERVE = 0xAC
 
 export class Watchdog extends Part {
   expired = null
-  served = 0
+  served = 0                     // times the program served it. Rounds of its idle loop that were passed over do not count
+  kept = null                    // called each time the program serves it
   #since                         // the clock's time when the count last started
 
   // option: the option byte. hz: processor cycles a second
@@ -39,5 +40,6 @@ export class Watchdog extends Part {
     if (!(mask & 0xFF00)) return
     if ((value >> 8 & 0xFF) !== SERVE) { this.expired?.('the watchdog was given a wrong value'); return }
     this.served++; this.#since = this.clock.now
+    this.kept?.()
   }
 }

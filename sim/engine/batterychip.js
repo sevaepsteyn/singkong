@@ -19,6 +19,7 @@ import { Transfers } from './bat32-transfer.js'
 import { Converter } from './bat32-converter.js'
 import { Timer } from './bat32-timer.js'
 import { Watchdog } from './bat32-watchdog.js'
+import { Idle } from './bat32-idle.js'
 
 export const BASE = 0x08003000, BOOT = 0x08000000   // where the battery program and its bootloader sit
 export const HZ = 48_000_000
@@ -55,13 +56,15 @@ export function battery(image, { below = null, data = null } = {}) {
   machine.load(BASE, image)
   const watchdog = new Watchdog({ clock, hz: HZ, option: core.read8(OPTION) })
   watchdog.expired = why => machine.stop(why)
+  const idle = new Idle(machine, () => transfers.moves)
+  watchdog.kept = () => idle.served()
 
   bus.add(0x40005000, 0x40, transfers); bus.add(0x40006000, 0x180, interrupts)
   bus.add(0x40020000, 0x40, flash); bus.add(DATA, dataFlash.bytes.length, dataFlash)
   bus.add(0x40021000, 4, watchdog); bus.add(0x40040000, 0x90, pins)
   bus.add(0x40041000, 0x120, serial0); bus.add(0x40041200, 0x120, serial1)
   bus.add(0x40042180, 0x1F0, timer); bus.add(0x40045000, 0x20, converter)
-  machine.parts = { interrupts, flash, data: dataFlash, transfers, pins, serial0, serial1, converter, timer, watchdog }
+  machine.parts = { interrupts, flash, data: dataFlash, transfers, pins, serial0, serial1, converter, timer, watchdog, idle }
   machine.reset(BASE)
   return machine
 }

@@ -171,7 +171,7 @@ Pins PA00 to PA02 are left as analog inputs (the reset state) and are the conver
   recorded. `C2` carries the 17 letters `KSC02AV0222D08***` when no serial number is saved (the earlier recording had zeros there, because
   memory was not set up by the program in that run).
 - With every device silent, the status reply (`44`) after 5 s has **one flag more than a healthy pack**: bit 3 of the hex digit at
-  place 87 of the frame. It is none of the 17 flags listed in [controller/reference.md](../controller/reference.md#battery-faults). Likely "the battery chip does not answer"; not traced.
+  place 87 of the frame. It is none of the 17 flags listed in [controller/reference.md](../controller/reference.md#battery-faults), and not a fault: it says how pin PC07 stands (below).
 - **1.91** starts the same way: 48 MHz, a 1 ms tick, the same two serial units at the same speeds. It leaves unmasked: an outside pin's
   source (3), serial 0 and 1 received (8, 11), a timer of unit 0 (18) and source 36. It writes text to unit 1 (`goto0x9875`, three times,
   then `Rease+write`), then moves PC00, PC01 and PB06 by hand with waits between (likely its SPI battery chips). It answered no request within 3 s; why was not traced.
@@ -192,10 +192,20 @@ written from the sister chips' manual; 2.19 unless named; `sim/engine/test/batte
 - **Two packs on one line (read, 2.19).** Pack 1 passes a frame for pack 2 on to its slow line with `A5` before it (`0x08004B50`). An answer that comes back there, with `AA` before `~`,
   goes on to the fast line (`0x080094E4`, `0x08004C10`). So the slow line likely joins the two packs. Not run with two packs.
 
+**What a whole pack showed** (27 December 2026: 2.19 from power-on on the simulator's chip with a simulated battery chip and cells, [simulator.md](../simulator.md#a-real-pack);
+`sim/engine/test/realpack.test.js`)
+- **Byte 37 of the status data** tells how pins and switches stand (read, `0x080045D4`, from `0x20001817`): bit 1 charging on, bit 2 output on, bit 5 the charger's input (PC05), bit 7 pin PC07
+  turned round, likely the load's input. Bit 7 is the "one flag more" of a pack with silent devices.
+- **The status request carries "at rest".** Controller 2.55 sends `~25014644C0040100FCCE` while it is in use and `~25014644C0040101FCCD` at rest: the second data byte. With 00, or without the byte, the pack takes the wheel to be
+  in use for the next 1,000 passes, about 250 s (`0x20001832`).
+- **The current in the `42` reply** is in hundredths of an ampere, negative while current flows out.
+- **Cells 17 and 19 read low for about the first half minute** after a start: 3,769 mV for a cell at 3,944 after 15 s, seen in one run. Their smoothed values start from the
+  wrong inputs, 17 to 20, of which 17 and 19 are joined to a neighbour. In our model such an input reads 0; what a real pack's reads is not known.
+- **When the battery chip stops answering** the last readings stay in the `42` reply. The program counts readings tried (`0x200005F0`) and right (`0x200005F8`). What it does after a longer silence was not run.
+
 ## Open questions
 - Exact microcontroller and SPI battery chip (candidates in [bms/chips.md](chips.md)).
 - Full decode of commands `90`-`E7`. Which ones a phone can send is in [controller/reference.md](../controller/reference.md#commands-passed-on-to-the-battery).
 - What is on pins PA03, PA04, PB04, PB05, PC05 to PC10 and PD07 to PD11 of 2.19 ([Chip wiring](#chip-wiring)), and which converter input measures what.
 - Whether serial unit 0 (9,600 baud, frames with `A5` or `AA` before them, pack number 2) joins the two packs on a wheel, as the code suggests.
 - What the last field of the `42` reply is, and what 2.19 keeps at `0x0803C800` and `0x0803CC00`, which it writes again at every start.
-- The one status flag a pack with silent devices sets beyond the 17 named ones.
