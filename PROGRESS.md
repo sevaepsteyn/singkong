@@ -6,9 +6,9 @@ Branch `real-parts`, worktree `worktrees/real-parts`. Rules for these notes: [AG
 Run KingSong's own battery and display programs in the simulator, each on its own simulated chip, next to the controller's
 program, so that the page can offer "our model" or "KingSong's program" for each.
 
-## Where it stands (26 December 2026, 17:22)
+## Where it stands (26 December 2026, 17:32)
 The owner answered the plan's eight questions (they are in the plan with the answers). Main is merged in at `794d674`
-(`sim-performance`, Bluetooth, the 3D models). The battery stages are not to be started without word from the coordinator.
+(`sim-performance`, Bluetooth, the 3D models), and again at `890b66c` (the Architecture panel). The battery stages are not to be started without word from the coordinator.
 
 - **Done, D1:** `python -m sim.probe --part display` runs all 11 display files through one message of each kind
   (`sim/display.py`, `sim/tests/test_display_probe.py`); `python -m sim.display_boot` writes
@@ -28,15 +28,19 @@ The owner answered the plan's eight questions (they are in the plan with the ans
 - **Done:** the new code broken on purpose in 80 places, tests added until every break that can show is caught; the docs
   (`docs/real-parts-plan.md` "Where the work stands", `docs/simulator.md` "The display on its own chip",
   `docs/display/reference.md` "When the reply goes out", `docs/tools.md`).
-- **Being done now (26 December 2026, 17:22):** nothing. The display stages are finished and reported to the coordinator.
+- **Done, the Architecture panel with the real display:** main's panel merged in (`4eb0fbf`). The panel draws the display
+  as the ride has it: our model, or KingSong's program on its own chip (`sim/web/architecture.js` `when`, `VIEWS`, `shows`;
+  `drawing.js` `show()`; `counters.js` counts for the display's chip; tests in `sim/web/test/`). The page's file list no
+  longer loses display 1.07 (`e025863`).
+- **Being done now (26 December 2026, 17:32):** nothing. Reported to the coordinator.
   **The battery stages (B0's probe run to B7) are not to be started without the coordinator's word.**
 
 ## Open, or not checked
 - No user manual for the BAT32G157 was found; only its register list, header, driver code and datasheet.
 - What the page still lacks for the real display is listed in `docs/real-parts-plan.md`, "What the page still needs".
 - `tools/boot_display.py` gives the display program no timer 2 interrupt. It was left as it is.
-- Last check, 26 December 2026, 17:15, at `528a469`: `verify.py --changed` ran 76 of the 78 checks in 12.4 min, all passed;
-  the full `verify.py` straight after: all 78 passed, 71 of them taken from that run with the same files.
-  `node sim/bench.mjs 255 20`: 5.47 s, ending at 3.909044 km/h as before the work.
-- Main has moved on since it was merged in here at `794d674`; it is not merged in again.
+- Last check, 26 December 2026, 17:30, at `e025863`: `verify.py --jobs 8`: all 82 checks passed, 19 run then and 63 taken
+  from earlier runs with the same files. `node --test sim/web/test/`: 84 pass. `node sim/bench.mjs 255 20`: 5.48 s, ending
+  at 3.909044 km/h as before the work. The page was looked at in headless Chrome with each display choice and the
+  Architecture panel open: no errors but a missing favicon. Not looked at in a window by a person.
 - Next, if asked: the strip timers worked out only when needed, for speed; the microphone; the battery stages.
