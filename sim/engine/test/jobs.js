@@ -467,3 +467,32 @@ export function lit(file) {
   board.daylight(0.05); board.run(3)
   return { version: version(file), seen, dark: board.headlight, powered: board.powered }
 }
+
+// Switched on, balancing, and then switched off with the button, twice from the same flash. Once as it is: what runs after the
+// power has gone. And once with a chip that keeps its power, to see what the program would still have done
+export function switchedOff(file) {
+  const flash = prepared(file).flash
+  const life = keeps => {
+    const board = new Board(flash), { machine } = board, { timer1 } = machine.parts, wheel = new Wheel(RIDDEN)
+    const drive = new Drive(board, { motor: new Motor(S16.motor), battery: new Battery(S16.battery), load: wheel }), cut = machine.cut.bind(machine)
+    let gone = null                                  // what there was at the moment the power went
+    machine.cut = () => { gone ??= { time: board.time, flash: board.flash(), driven: timer1.drives(1), busy: machine.parts.flash.get(0x0C) & 1 }; if (!keeps) cut() }
+    wheel.held = true; board.button(true); board.run(1.5); board.button(false); board.run(2.5)
+    const on = { powered: board.powered, driven: timer1.drives(1), off: board.off }
+    board.button(true); board.run(3); const pressed = { powered: board.powered, off: board.off }; board.button(false)
+    while (!gone && board.time < 20) board.run(0.01)
+    return { board, machine, wheel, drive, on, pressed, gone }
+  }
+  const a = life(false), core = a.machine.core, before = { pc: core.r[15], taken: a.machine.taken.join(), time: a.board.time, ram: core.state().ram }
+  a.wheel.held = false; a.wheel.velocity = 1; a.board.run(2)                      // nobody holds the wheel now: it falls over by itself
+  const same = (x, y) => Buffer.from(x).equals(Buffer.from(y))
+  const after = { still: core.r[15] === before.pc && a.machine.taken.join() === before.taken && same(core.state().ram, before.ram),
+    passed: a.board.time - before.time, fallen: a.wheel.fallen, flash: same(a.board.flash(), a.gone.flash), off: a.board.off }
+  // again from its flash
+  const next = new Board(a.board.flash()); next.button(true); next.run(1.5); next.button(false); next.run(1)
+  // the chip that keeps its power: does it hold the power again, drive, or write to flash in the next 3 s?
+  const b = life(true); let held = 0, drove = 0
+  for (let i = 0; i < 300; i++) { b.board.run(0.01); if (b.board.powered) held++; if (b.machine.parts.timer1.drives(1)) drove++ }
+  return { version: version(file), on: a.on, pressed: a.pressed, gone: { time: a.gone.time, driven: a.gone.driven, busy: a.gone.busy }, after, next: { powered: next.powered, off: next.off, stopped: next.machine.stopped },
+    kept: { time: b.gone.time, held, drove, flash: same(b.board.flash(), b.gone.flash) } }
+}

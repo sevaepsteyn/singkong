@@ -34,8 +34,8 @@ export class Drive {
     this.volts = battery.volts(0)
     board.analog[REFERENCE_INPUT] = REFERENCE; board.analog[BUS_INPUT] = BUS_ZERO
     this.#sense()
-    const tick = () => { this.#step(); board.machine.clock.after(this.#period(), tick) }
-    board.machine.clock.after(this.#period(), tick)
+    const tick = () => { this.#step(); board.machine.clock.after(this.#period(), tick, true) }
+    board.machine.clock.after(this.#period(), tick, true)       // true: this goes on when the chip has no power
   }
 
   // Cycles in one PWM period: the timer counts up to its top and down again. 4,500 until the program has set the timer up
@@ -74,7 +74,7 @@ export class Drive {
     const after = this.motor.hall()
     if (after[0] === halls[0] && after[1] === halls[1] && after[2] === halls[2]) return
     const part = before - Math.floor(before), into = moved > 0 ? (1 - part) / moved : part / -moved
-    this.board.machine.clock.after(Math.max(0, Math.min(this.#period() - 1, Math.round(into * this.#period()))), () => this.board.hall(...after))
+    this.board.machine.clock.after(Math.max(0, Math.min(this.#period() - 1, Math.round(into * this.#period()))), () => this.board.hall(...after), true)
   }
 
   // Set the program's inputs from the state now

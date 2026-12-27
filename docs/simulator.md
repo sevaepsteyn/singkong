@@ -97,6 +97,8 @@ time", "after this many cycles", "every so many cycles". Nothing reads the real 
 - A repeating event keeps to exact multiples of its period.
 - The count stays exact for about four years of the wheel at 72 MHz.
 - `next()` gives the time of the next event: the processor may run up to there without missing anything.
+- An event is the chip's, or the world's: the motor, the battery and the wheel. When the chip loses its power, `cut()` ends
+  the chip's events, and the world's go on. See [The power](#the-power).
 
 ```
 node --test sim/engine/test/
@@ -253,13 +255,13 @@ stand in for the rest. Done so far:
 | File | Part | What it does |
 |---|---|---|
 | `timer.js` | Timer 1, the motor timer | Counts up, or up and down, with divider, top value and repeat count. Update flag, interrupt and trigger output. PWM compare values, with buffering. Tells a watcher when an output rises. For the display's chip: a compare match or an update can ask for a transfer, and a transfer to the burst address goes on to the registers the burst setting names |
-| `converter.js` | Converters 1 and 2 | The list measured over and over with a transfer for each result, and the triggered list that breaks into it and ends with an interrupt. Sample times, alignment, offsets |
+| `converter.js` | Converters 1 and 2 | The list measured over and over with a transfer for each result (one clock event for the whole list where the results go nowhere: see [Speed of a ride](#speed-of-a-ride)), and the triggered list that breaks into it and ends with an interrupt. Sample times, alignment, offsets |
 | `transfer.js` | Transfer controllers 1 and 2 | Copies between a register and memory when a part asks: both directions, three sizes, once or round and round, with flags and interrupts |
 | `pins.js` | Ports A to D | Each pin as input, with or without a pull resistor, or as output. The board can drive a pin and follow an output |
 | `serial.js` | Serial lines 1, 3 and 4 | Bytes out and in at the set speed, through transfers or one at a time, with "line idle" after a message |
 | `spi.js` | SPI bus 1 | A byte out and a byte back, at the set clock. For the [display's chip](real-parts-plan.md), not used by the controller: the bus as a slave, with the master on the wire giving the clock, select by pin or by program, and transfers both ways |
 | `watchdog.js` | The watchdog | Counts down on its own clock once started, and stops the machine when it runs out: restarting is not modelled |
-| `flash.js` | The flash controller | Unlocking with the two keys, writing half-words to blank places, erasing a page, each with its time and flags. A write that breaks the rules is refused and counted |
+| `flash.js` | The flash controller | Unlocking with the two keys, writing half-words to blank places, erasing a page, each with its time and flags. The time counts from the instruction that writes. A write that breaks the rules is refused and counted |
 | `timer.js` again | Timer 3, the Hall timer | A change on a Hall pin keeps the count so far and starts the count again |
 | `timer.js` again | Timer 5 | The program's beat: 2,000 interrupts a second |
 | `spi.js` again | SPI bus 3 | The bus of the display and a memory chip. The display can be [connected](#battery-packs-and-display); the memory chip is not modelled: its bytes read 0 |
@@ -338,6 +340,8 @@ Step 4 of the plan: what sits outside the chip. Done so far:
 | `board.js` | The board around the chip | The power button, the lift switch, the Hall sensors' pins, the pin that holds the power on, a phone's bytes on the Bluetooth line, and the analogue inputs. `factory()` takes a new chip through its first power-on, gives it a serial number and returns the flash for later runs |
 
 **How it is checked**
+- `test/latch.test.js`: in a ride of 12 s every message of the motion sensor holds the readings of one moment (2.55 and 2.37).
+  See [Two faults of time](#two-faults-of-time).
 - Eight tests of the sensor alone, with values worked out from the ICM-42688-P's datasheet ([39] in [sources.md](sources.md#chip-documents)).
 - From end to end, in all 20 versions: the sensor is tilted 10° forward and 5° to one side, and the program's own variables
   must show it: the identity it found, the pull along each axis (4096 = 1 g), pitch and roll (4096 = 1°), and then the turning rates.
@@ -349,8 +353,10 @@ Step 4 of the plan: what sits outside the chip. Done so far:
   each battery pack, 72 MHz from the clock settings, and the real-time clock counting seconds.
 
 **What is made up or left out**
-- The older kind's registers are from memory of the MPU-6500's register list, which was not opened. Only what KingSong's program
+- The older kind's registers are from memory of the MPU-6500's register list, which was not opened; the MPU-6000's was, later ([68]), for how a message is read. Only what KingSong's program
   uses is there. The sensor has no noise, no offset and no delay, and no filter of its own.
+- That all readings of one message are from one moment is stated for the MPU-6000 [68]. The ICM-42688-P's datasheet [39] was
+  searched and does not say; it is taken to be the same there.
 - Which way the sensor is mounted in the wheel is not known. "Forward" here means along the sensor's x axis.
 - The memory chip on the display's bus is not there: nothing is known of what it holds, so a model would be made up from end
   to end. The battery packs and the display are [separate devices](#battery-packs-and-display) that a test connects when it
@@ -363,6 +369,41 @@ switches itself off. With a serial number and that calibration in flash, a press
 balancing, with no warnings and the motor outputs on. Without the factory step it does not balance; lifted, it does not
 balance until put down; with no press it holds its power for a moment and lets go. What this showed about the program is
 under [Switching on](controller/reference.md#switching-on).
+
+### The power
+**How it is known:** what the programs do with the pin is run, in all 20 versions (`test/power.test.js`). That the board's
+power hangs on it is likely, not known: no board was looked at.
+
+- **What gives the controller power:** the power button while it is pressed, pin PA12 while the program holds it high, and
+  a charger while one is plugged in. When the last of the three goes, the power goes.
+- **What the programs do:** with the button pressed, PA12 goes high 0.55 s after power-on. Switched off with the button, held for 3 s,
+  the program lets go of PA12 2.5 s after the button. By then the motor is off and nothing is being written to flash. Left
+  with its power for 3 s more, the program writes nothing, does not drive the motor and does not hold PA12 again. So stopping there loses nothing.
+- **What the simulator does:** the chip runs no further instruction, and its parts do nothing (`machine.cut()`). Time goes on for
+  the motor, the battery and the wheel, which can roll and fall. KingSong's display on its own chip loses its power with the controller's (likely too).
+  Before, a wheel that had switched itself off went on running its program, and took as much of the computer as a ride.
+- **Switching on again** is a new `Board` made from the old one's `flash()`, as the page has always done for the button and
+  for a charger. A button let go within the first half second no longer leaves the program running: the wheel does not come on.
+- A `Board` that is made and run without the button, the pin or a charger is taken to have its power from elsewhere, as on a
+  bench, until the first of them comes.
+- **Not here:** the time the supply takes to fall, and what the battery's own board does when the wheel is off.
+
+### Two faults of time
+Found by a review of the engine on 2026-12-26 and put right, each with a test that failed before (`test/latch.test.js`).
+
+- **The motion sensor mixed two moments in one message.** Our model worked out each byte as it was read, and the wheel moves on
+  16,000 times a second, so a message could begin before a step and end after it. In a ride of 12 s with about 24,000 messages, 2.55 got
+  462 (2.37: 250) that mixed two moments, and in 9 (7) of the values the high byte was from one moment and the
+  low byte from the next: a number that never was. The MPU-6000 copies its readings at once while nobody talks to it [68], so that a read
+  gets one moment. The model now keeps the readings as they are when the message starts.
+- **The controller's flash counted a write from the last clock event,** up to some thousandths of a millisecond before the
+  instruction that writes, so the write ended too soon. The display's chip already had this right.
+
+**The benchmark ride ends elsewhere since then:** 3.885876 km/h, 35.944176 m, pitch -0.013271735, where it was 3.909044 km/h,
+35.984297 m, -0.013232633. With display 1.13: 3.893531 km/h, 35.959417 m, -0.013263277, where it was 3.896520, 35.966947,
+-0.013231594. The new figures are the right ones, because the program is no longer given readings that the wheel never had. The
+difference, 4 cm in 36 m, is what a few changed readings do to a ride in which every step follows from the one before.
+Figures below that name the old end were measured before.
 
 **Found on the way:** the program [starts without a sensor, but not without the slow crystal](controller/reference.md#board-wiring);
 [how the controller reaches the display](controller/reference.md#board-wiring); a memory chip on the same bus; and a fault in our own transfer
@@ -555,7 +596,7 @@ hear. What the program does with it is in [display/reference.md](display/referen
 The display's chip costs more than the controller's although it runs fewer instructions (32 against 36 million a second):
 its two strip timers turn round 719,000 times a second each, and each turn is a clock event and one or three transfers.
 About a quarter of the time goes into the program's instructions. The controller's ride alone is as fast as before, and ends
-in the same place to the last digit. With the real display the ride ends a little elsewhere (3.896520 against 3.909044 km/h):
+in the same place to the last digit. With the real display the ride ends a little elsewhere (3.893531 against 3.885876 km/h; before the [two faults](#two-faults-of-time) were put right 3.896520 against 3.909044):
 the display's replies come at other moments than the model's.
 
 ## Motor and battery
@@ -1368,6 +1409,18 @@ second in 2.55, plus the chip's parts, the motor and the wheel. Two things make 
   does twice in every 13 instructions, the machine used to stop the processor, look for due events and a waiting
   interrupt, and start it again. Now the core asks the machine first (`core.masked`), and goes on if no interrupt may
   come and the next clock event is still the one the run was planned up to. In that case stopping changed nothing.
+- **The idle loop is taken in one go.** About half of all instructions are the 13 that the program goes round when no task
+  has work: interrupts off, add 1 to a word in RAM, interrupts as before, an empty function, and again. One round
+  leaves nothing but that word, its flags and two registers that are the same each time. So the function of this loop adds up as many rounds
+  as fit before the next clock event, and leaves what they would leave (`idle()` in `translate.js`). Nothing can come in between: only a clock event
+  asks for an interrupt while the program uses no register of the chip, and the machine is asked first, as above.
+  Only these very instructions are taken for the loop. All 20 versions have it, in one place (2.55: `0800d82c`).
+- **A list of measurements that nobody looks at takes one clock event.** Converter 2 measures the same input 16 times in every
+  PWM period, and [the program never reads the result](controller/reference.md#board-wiring). While a list asks for no transfer and no interrupt, the
+  converter has one event at its end. If something looks at it or changes it before that, what is done by then is worked out from the time. One
+  exception: a program that reads a result in the middle of such a list gets the input as it is at that moment, less than one conversion late, the first time;
+  after that each conversion has its event again. KingSong's program does not read one.
+- **A wheel that is off runs nothing:** see [The power](#the-power).
 - Smaller: the search for the next interrupt ends at the highest interrupt ever asked for, and is skipped when none waits.
 
 **How it is checked**
@@ -1380,6 +1433,10 @@ second in 2.55, plus the chip's parts, the motor and the wheel. Two things make 
   the count of each interrupt and the wheel's place are the same at three moments.
 - The single-instruction cases that Unicorn makes for the core (`test/fuzz.test.js`) are run a second time through the
   translator: of about 30,000 cases it translates over 20,000, and each leaves what Unicorn leaves.
+- `test/translate.test.js` also runs the idle loop alone, with step() and in one go, over runs cut up in many ways, with its
+  word about to go round and with interrupts masked; with any one bit of its instructions changed it is not taken for the loop.
+- `test/converter.test.js` lets a made-up program do anything to a converter at any time, 3,000 times over, with one event
+  for a list and with one for each conversion: flags, results, interrupts and transfers are the same.
 - Small programs: a run cut into pieces gives the same as one run; a changed instruction or constant in flash is seen;
   a program that writes its own next instruction; a run never goes past the number of instructions asked for.
 - Every other test of the engine runs on translated code as well, the findings and recordings among them. None needed a new expected value.
@@ -1523,7 +1580,7 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 - How fast a ride with the real display runs in a browser window. Headless Chrome managed real time, only just.
 
 ## Source
-Our own code and runs. The chip parts follow ST's manual RM0008: [31] in [sources.md](sources.md#chip-documents). The LED decoders follow the TM1629A and WS2812B datasheets: [58] and [59] there. Sleeping at "wait for interrupt" follows ARM's ARMv7-M manual, from memory of it. The motion sensor follows its datasheet [39]. The idea of running whole firmware against a simulated wheel, a log for registers that are not modelled, and the
+Our own code and runs. The chip parts follow ST's manual RM0008: [31] in [sources.md](sources.md#chip-documents). The LED decoders follow the TM1629A and WS2812B datasheets: [58] and [59] there. Sleeping at "wait for interrupt" follows ARM's ARMv7-M manual, from memory of it. The motion sensor follows its datasheet [39], and for how a message is read the MPU-6000's register map [68]. The idea of running whole firmware against a simulated wheel, a log for registers that are not modelled, and the
 choice of 2 cycles an instruction follow EUC Studio: [30] in [sources.md](sources.md#related-projects). Its documents were read; no code was copied.
 The second opinion on the interrupt rules is rp2040js: [33] in [sources.md](sources.md#tools). It was run, and what it did is saved; no code was copied.
 The other emulators are [34] to [38] in [sources.md](sources.md#related-projects).

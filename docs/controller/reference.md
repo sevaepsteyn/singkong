@@ -469,7 +469,11 @@ program uses them. Nothing was tested on a wheel.
 
 - **The power button is on PC13,** high when pressed (`08009cd4`, the power states, `cartstep`).
 - **PA12 likely holds the power on.** With no press the program sets PA12 high about 1.4 s after power-on and lets go about
-  0.7 s later. With the button held for the first 1.5 s it keeps PA12 high.
+  0.7 s later. With the button held for the first 1.5 s it sets PA12 high after 0.55 s and keeps it high.
+- **Switching off ends with letting go of PA12.** Run in all 20 versions, standing still, with the button held for 3 s: PA12
+  goes low 2.5 s after the button is let go. The motor's outputs are off by then and no write to flash is under way.
+  In the simulator the chip's power is then left on for 3 s more: the program writes nothing to flash, does not switch the
+  motor on and does not raise PA12 again. That fits a pin the power hangs on (`sim/engine/test/power.test.js`).
 - **A new chip does not ride at its first power-on.** With blank settings the program calibrates the motion sensor
   (`motionstep` 8, 9, 10), saves the result to flash and lets go of PA12 after about 9 s (10.6 s in 2.48 to 2.53).
   The wheel must stand still and upright for this.
