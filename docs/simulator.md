@@ -950,15 +950,14 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   - *The panels:* a cell, the Display panel's dots and its strips are written only when they change, and the rider's
     lean is sent to the worker only when it moves. Small, and not measured.
   - *The glass:* a button inside a panel no longer blurs what is behind it a second time: 14 blurred pieces over the
-    moving view where there were 24. The panels looked the same by eye in Chrome. The cost of a blur was not measured.
+    moving view where there were 24. The panels looked the same by eye in Chrome. Now there is one blurred piece in all.
   - *In Chrome:* the changed page was run once with 2.55, through a browser tool, on a computer busy with other work.
     It rode at 0.67 of real time with 31 ms of work for each step, so the loop lost nothing to waiting; a lean from the
     keys reached the worker while it was behind; no errors. **The old and new loops were not compared in a browser**:
     the computer was too busy. In a second try the worker's thread got almost no processor time, at a low priority; the
     window may not have been in front.
-  - *Left alone:* drawing at the screen's full sharpness and at up to 120 pictures a second, the blur behind the panels
-    themselves, and the charts, drawn whole for every picture while their panel is open. Each costs something; changing the
-    first three changes the look.
+  - *What limits the drawing* was measured later: the blur behind buttons and panels. See
+    [What limits the drawing](#what-limits-the-drawing). Left alone: the screen's full sharpness, and up to 120 pictures a second.
 - **Architecture:** a drawing of what the simulator is made of, lit where something passes: see
   [The Architecture panel](#the-architecture-panel).
 - **Phone link** (in the Controls panel, off unless switched on): joins the wheel's Bluetooth line to a real radio on this
@@ -1467,6 +1466,60 @@ page cannot tell, and cannot ask for more. The older slow figures from such a ta
 How it was measured: a Chrome with a fresh profile, with and without a window, driven over its debugging port; the page's own
 `cost` and the wheel's time against the clock, averaged over 5 s pieces of a ride. Other programs were running, so
 differences of 1 or 2 ms mean nothing.
+
+### What limits the drawing
+Measured on 2026-12-26 on the M4 MacBook Pro (its own 120 Hz screen, a full-size window, page zoom 110 %, so 2.2 dots for each
+unit of the page), in a Chrome with a fresh profile. The review that asked for this saw 120 pictures a second fall to 51 with eight
+panels open, while the script took 1.4 ms a picture.
+
+**The answer: the blur behind the buttons and panels, not the sharpness.** Each blurred piece makes the graphics card stop, copy
+and blur what is drawn so far, and go on. There were 14 for the buttons and one more for each panel. Each cause alone, on
+the page as it was, in pictures a second (three tries of 2.2 s each, with the wheel on and standing still):
+
+| Case | No panel open | Eight panels open |
+|---|---|---|
+| As it was | 70, 77, 85 | 42, 47, 58 |
+| No blur at all | 120, 120, 120 | 118, 120, 120 |
+| Blur behind the panels only, not the buttons | not measured | 71, 100, 118 |
+| 1.5 dots in place of 2.2, blur as it was | 120, in the one try | 55, 62, 63 |
+| 1 dot in place of 2.2, blur as it was | 120, in the one try | 73, 82, 66 |
+
+- **The one try** was a first round with less other work on the computer. There no panel open gave 120 in every case, and eight
+  panels gave 78. In that round, with eight panels: without the Wheel panel 85, with it open but its 3D view not drawn 79, without the Charts panel 80,
+  without the panels' shadows 78, with the main view not drawn 81. So none of these is the cause.
+- **Sharpness without the blur:** 120 at both 2.2 and 1.5 with eight panels. With twice the dots 74 to 112, and with three times 61 to 76. So
+  the page's own screen is well within reach, and a much larger one may not be.
+- **The script:** 1.1 to 1.5 ms a picture with eight panels, about a third of it the charts.
+
+**What was changed:**
+- One sheet lies under all the panels, cut to their shapes, and has the page's only blur (`sim/web/glass.js`). It is cut again only when a panel
+  opens, closes, moves or changes size. With no panel open there is no blur.
+- The buttons and the speaker have no blur. They are a little darker instead.
+- The sheet cannot blur one panel behind another. A panel that lies over another is nearly solid while it does, so that its words can be read.
+- The charts are drawn when the ride has a new point for them, at most 20 times a second, and not for every picture.
+
+Before and after, two windows of each, taken in the order before, after, after, before:
+
+| Panels open | Before | After | Script a picture, before and after |
+|---|---|---|---|
+| None | 60 to 68 | 120 | 0.35 ms, 0.35 ms |
+| Readings | 59 to 62 | 120 | 0.35 ms, 0.35 ms |
+| Wheel | 56 to 64 | 103 to 120 | 0.5 ms, 0.6 ms |
+| Eight | 43 to 46 | 103 to 120 | 1.2 ms, 0.9 ms |
+| Eight and Architecture | 42 to 44 | 100 to 118 | 1.2 ms, 0.9 ms |
+
+- **To the eye** (screenshots at noon and at dusk, old beside new): panels that do not overlap look the same. The buttons are a little darker, and a
+  post or a line behind one is sharp. A panel over another has lost its see-through look and is dark all over, most plainly by day.
+- **Not done, and why:** no limit on the sharpness, and no sharpness that changes by itself: on this screen it gained nothing once the
+  blur was gone. A page that drew less sharply whenever the frame rate fell would also do so when other programs keep the
+  processor busy, where it does not help. The Wheel panel's 3D view is drawn as often as the main one: it costs little.
+- **How far to trust it:** other programs kept the computer very busy (a load of 27 to 200), so the figures jump about. The order of the cases
+  was turned round for each try, and the blur made the difference every time. The owner went on working, so the window was not always in front:
+  Chrome was told to draw a covered window as one in sight (`--disable-backgrounding-occluded-windows`).
+- **Not checked:** Firefox and Safari, which may treat the cut sheet otherwise; a larger screen; battery power; a wheel on the
+  move, though the view is drawn afresh for every picture either way.
+- **Tests:** `sim/web/test/glass.test.js` for the sheet's outline and for which panel lies over which. In Chrome without a window: opening, dragging
+  one over another, closing, a smaller window, and the Charts panel in a window of its own, where it went on being drawn.
 
 ### The kept chip
 A new chip's first power-on takes 12 s of the wheel's time: 3 to 5 s in Chrome in front, and about 9 to 12 s in the browser tool's tab.
