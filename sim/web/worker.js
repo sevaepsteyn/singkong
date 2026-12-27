@@ -24,6 +24,7 @@
 // is read from the chip's memory (store.js) and sent as `settings`, with its counters, when it has changed. { odometer: metres } sets the
 // odometer in the chip's flash (odometer.js), which no command does; the answer is { wound: { metres, done } }.
 // While the page's Architecture panel is open it also sends, ten times a second of the wheel's time, what passed between the parts.
+// While a memory card of that panel is open ({ memory: true }), what lies in the chips' flash and RAM goes there twice a second (memory.js).
 // If the page asks for the phone link, the wheel's Bluetooth line is joined to a socket on this computer, behind which
 // sim/bluetooth/run.sh page has a real radio: a phone app then talks to this wheel (bluetooth/link.js).
 import { Board, factory } from '../engine/board.js'
@@ -48,6 +49,7 @@ import { Link, address } from '../bluetooth/link.js'
 import { Inbox } from '../bluetooth/inbox.js'
 import { Store } from './store.js'
 import { wind } from './odometer.js'
+import { Memories } from './memory.js'
 
 let board, wheel, drive, timer, display, motor, battery, packs
 const charger = new Charger()                      // what is in the charging ports, or was last
@@ -68,6 +70,7 @@ let beeps = 0                                      // how many times the beeper'
 const microphone = new Microphone()                // the sound on the real display's microphone input: off unless the page says
 const counters = new Counters()                    // what passes between the parts, for the Architecture panel
 let watched = false, since = 0                     // whether that panel is open, and steps since the last look for this panel and for Wheel settings
+let memories = null, looking = false, looks = 0    // the watch over the chips' memory, whether a memory card is open, and samples since it was last sent
 const inbox = new Inbox()                          // the one way into serial line 1, for the Wheel settings panel and the phone link
 let store = null, shown = null                     // reads the settings of this ride's program; what the page was last told, null while its panel is closed
 const CALM = 2                                     // newton metres: a motor that pushes less than this against the hand is taken to balance; made up
@@ -108,6 +111,7 @@ function power(flash) {
   inbox.attach(board); link.attach(board)
   board.machine.parts.pinsB.watch(8, level => { if (level === 1) { beeps++; counters.note('beeps') } })       // the beeper, on pin B8
   counters.attach(board, { display, real, packs, drive, wheel, suspension, charger })
+  memories.attach({ controller: board.machine, display: real?.machine }, () => ridden)
   postMessage({ made: { pack: packs[3].name, display: real ? null : display.version } })       // what the models call themselves; no display model answers when KingSong's program runs
 }
 
@@ -227,9 +231,13 @@ function tell() {
 function odometer(metres) {
   const { powered } = board, balances = timer.drives(1) && !wheel.held && !wheel.fallen && !lift && Math.abs(wheel.velocity) < WALK
   const done = store.known && (!powered || !charger.plugged && (wheel.parked || balances)) && wind(board, metres)
+  if (done) memories.wound(ridden)
   if (done && powered && wheel.parked) { power(board.flash()); board.button(true); run(1.5); board.button(false); run(2.5) } else if (done && powered) stand()
   postMessage({ wound: { metres, done } })
 }
+
+// Tell the page what lies in the chips' memory
+function remember() { looks = 0; postMessage({ memory: memories.look(ridden) }) }
 
 let back = false                                   // the pedals are tilted back at speed, as when the program slows the rider down
 let said = ''                                      // what the page was last told of the ride; forgotten when a notice comes in between
@@ -252,6 +260,7 @@ function ride() {
       since = 0
       if (shown !== null) tell()                    // also before the first power-on: what the made chip has in flash
       if (watched) postMessage({ activity: counters.sample(ridden) })
+      if (looking && ++looks >= 5) remember()
     }
     const refused = lift && timer.drives(1) && Math.abs(wheel.velocity) > 0.3        // the switch is held and the program rides on
     // from 4 degrees back above 15 km/h, until they are within 2 degrees again: made up, only for the page's words
@@ -285,7 +294,7 @@ async function begin(data) {
   // its first power-on, upright: the program sets up its motion sensor and switches itself off
   const made = await chips.get(data.firmware, { serial: SERIAL }, () => postMessage({ say: 'Getting the wheel ready. The first time takes about ten seconds…', busy: true }))
   postMessage({ chip: { kept: made.kept } })
-  link.about.controller = data.name ?? null; store = new Store(data.firmware)
+  link.about.controller = data.name ?? null; store = new Store(data.firmware); memories = new Memories(data.firmware, parts.displayFile)
   who = data.rider ?? RIDERS[0]; aboard = who.mass > 0; lift = picked = false
   const rider = carrying(who)
   wheel = new Wheel(rider.wheel); wheel.poise = aboard ? POISE : null; wheel.terrain = dirt; dirt.last = null; motor = new Motor(S16.motor); battery = new Battery(S16.battery)
@@ -317,6 +326,7 @@ function take(data) {
   if (data.pause !== undefined) pause(data.pause)
   if (data.settings !== undefined) shown = data.settings ? '' : null       // the Wheel settings panel was opened or closed
   if (data.radio) { if (data.radio.key !== undefined) link.connect(address(data.radio.key)); else link.disconnect() }
+  if (data.memory !== undefined) { looking = data.memory; if (looking && board) remember() }
   if (!wheel) return
   if (data.lean !== undefined || data.tip !== undefined) counters.note('leanChanges')
   if (aboard || !who.mass) {                         // a rider who has stepped off does not lean; with no rider at all the keys push the wheel
