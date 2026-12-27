@@ -24,9 +24,19 @@ Two things for KingSong's display program on its own simulated chip (`sim/engine
 
 ## Done
 - 2026-12-26 18:02: this file replaced with the branch's own notes.
+- 2026-12-26 18:20: measured. With display 1.13 nearly all the extra time was the two strip timers' clock events
+  (2.9 million a second on the display's clock, against 0.1 million now), which also cut the processor's runs into
+  pieces of about 22 instructions.
+- 2026-12-26 18:25: the strip timers work ahead of the clock: `sim/engine/feed.js`, `timer.js` ("Speed"), a fence over
+  RAM in `core.js` and `translate.js`, hooks in `transfer.js`. `display(image, { quick: false })` keeps the old way.
+  `node sim/bench.mjs 255 20 wall 113` took 10.5 s where it took 18 to 25 s (the computer was busy both times), and ends
+  on the same numbers; `... 113 slow` runs the old way.
+- Tests written: `sim/engine/test/feed.test.js` (no firmware: hand-worked times, 200 made-up programs both ways, the
+  fence) passes; `sim/engine/test/ahead.test.js` (all 11 display files with 2.55 both ways, the two benchmark ends).
 
 ## Being done now
-- 2026-12-26 18:02: step 1, reading the display chip's code and measuring where the time goes.
+- 2026-12-26 18:30: `verify.py ahead feed` is running (it waits its turn). Meanwhile: reading the display program for
+  what it expects of the microphone and how music mode is switched on (step 4).
 
 ## Next
 Steps 2 to 6 above.

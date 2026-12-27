@@ -10,6 +10,10 @@ import { Board } from '../board.js'
 import { Rig } from '../rig.js'
 import { prepared } from './jobs.js'
 import { names, value, version as controllerVersion, files as controllers } from './versions.js'
+import { Motor, Battery, S16 } from '../motor.js'
+import { Drive } from '../drive.js'
+import { Wheel, RIDDEN } from '../wheel.js'
+import { Pack, connect as plug } from '../pack.js'
 
 export const FIRMWARE = join(ROOT, 'firmware/display')
 // The display files, oldest first: 1.04 to 1.13, with the "db" copy of 1.08
@@ -232,3 +236,36 @@ export function attached(file, { shows = files.at(-1), seconds = 4, slice = 0.02
     bytes: real.wire.bytes, time: rig.seconds, steps: [board.machine.core.steps, real.machine.core.steps] }
 }
 
+
+// The same ride twice with this display file and the newest controller, set up as the browser's worker sets it up: once
+// with the display's strip timers working ahead of the clock (feed.js) and once with a clock event for each of their
+// periods, as before. Returns, for each, everything that could differ, at several moments: a hash of each chip's
+// processor state and RAM, both clocks, how often each handler started, the registers of the strip timers and of the
+// transfer controller, what the strips and the screen show, what went over the wire, and where the wheel is
+export function aheadOrNot(shows, options) {
+  const controller = options?.controller ?? controllers.at(-1)
+  const ride = quick => {
+    const board = new Board(prepared(controller).flash), wheel = new Wheel(RIDDEN), rig = new Rig(), moments = []
+    rig.add(board.machine)
+    const real = attach(rig, board, image(shows), { quick }), machine = real.machine, { timer1, timer3, transfers, spi2, converter } = machine.parts
+    for (const line of [3, 4]) plug(board, line, new Pack({}))
+    const drive = new Drive(board, { motor: new Motor(S16.motor), battery: new Battery(S16.battery), load: wheel })
+    const sum = (core, more) => { const s = core.state(); return createHash('sha256').update(s.ram).update(JSON.stringify({ ...s, ram: null, attention: null, more })).digest('hex') }
+    const moment = () => {
+      const registers = []
+      for (const part of [timer1, timer3, transfers, spi2, converter]) for (let o = 0; o < 0x90; o += 4) if (!(part === converter && o === 0x4C)) registers.push(part.get(o))
+      moments.push({
+        controller: sum(board.machine.core), display: sum(machine.core, registers), clocks: [board.machine.clock.now, machine.clock.now, rig.now],
+        taken: [[...board.machine.taken].join(), [...machine.taken].join()], supply: machine.supply(), rows: machine.screen.rows(),
+        strips: machine.strips.map(s => [hex(s.shown), s.frames, s.extra]), wire: [real.wire.bytes, real.wire.unheard], status: real.status ?? null,
+        metres: wheel.position, pitch: wheel.pitch, amps: drive.current,
+      })
+    }
+    // Power on with the button held, as the worker does; then stand, lean forward, lean back. The slices are uneven on purpose
+    wheel.held = true; board.button(true); rig.run(0.4137); moment(); rig.run(1.0863); board.button(false); moment()
+    rig.run(1.5); moment(); rig.run(1); wheel.held = false; moment()
+    for (const lean of [3, -3]) { wheel.lean = lean * Math.PI / 180; for (let i = 0; i < 40; i++) rig.run(0.02); moment() }
+    return { moments, late: [timer1.coasted, timer3.coasted], hits: machine.feeds?.hits ?? 0, frames: machine.strips.map(s => s.frames), stopped: [board.machine.stopped, machine.stopped] }
+  }
+  return { version: version(shows), with: ride(true), without: ride(false) }
+}
