@@ -373,13 +373,16 @@ KingSong's display program can run too, on a second simulated chip next to the c
 | File | What it is |
 |---|---|
 | `displaychip.js` | `display(image)`: the display program on a machine of 64 MHz, with the chip's parts at an STM32F103's addresses: clock control, flash, two ports, timers 1, 2, 3 and 6, a converter, a transfer controller, SPI 2 as a slave. On its pins: the screen's four LED driver chips and the four strips (`leds.js`), the supply pin, the microphone as a level. `connect()` joins it to a board's SPI bus 3; `attach()` does that and gives a page the picture |
+| `feed.js` | Lets the two strip timers work ahead of the clock, which makes a ride with this chip about twice as fast and changes no result: see [below](#the-strip-timers-work-ahead) |
+| `microphone.js` | Sound for the microphone input: a test tone, a test sweep, or samples handed in from outside, such as the page's microphone: see [below](#the-microphone) |
 | `rig.js` | `Rig`: runs its machines in turn, in beats of 0.1 ms that always fall at the same moments, so a run does not depend on how it is cut into slices. Time is counted in a unit that every machine's cycle divides: 1/576,000,000 s for 72 and 64 MHz. `SpiWire`: when the master's byte ends, or its select pin changes, the slave is first brought up to that very time, then the byte passes: exact to the instruction. `SerialWire`: a byte one end has sent is handed to the other at the next beat, so up to 0.1 ms late; bytes sent at another speed than the receiver's are dropped and counted |
 
 **What is made up or left out**
 - Both chips start at the same moment. Whether the wheel does that is not known.
 - An instruction takes two cycles on the display's chip too.
 - With the supply pin off, the page shows the screen and the strips dark. That the pin switches their supply is likely, not known.
-- The microphone is a steady level, so music mode never sees sound. The voice chip's pins and the Find My pins go nowhere.
+- The microphone is a steady level, half of the converter's range, unless a sound is chosen: see [The microphone](#the-microphone). That silence is half of the range, and that the loudest sound just fills it, is made up. The voice chip's pins and the Find My pins go nowhere.
+- A write into flash by the display's program takes its time from the instruction that makes it. Before the strip timers were made to work ahead it was counted from the last clock event, up to 89 cycles earlier; so displays 1.11 and 1.12, which save their colours at the start, now run a few cycles differently from before. The controller's chip is as it was.
 - Bits on the wire are not modelled. If the two ends were set to different clock edges the bytes would still pass; the wire counts that, and it is 0.
 - Three blocks of the display's chip are plain registers that only keep what is written: backup registers, power control, pin remap. No register has a made-up answer.
 - The serial wire is not used by anything yet. It is for the battery's program.
@@ -400,7 +403,81 @@ copy holds them; it applies from the next new ride. The worker then builds a rig
 drivers were sent and the four strips LED by LED; the wheel's two strips in the 3D view show the average colour of all four,
 because where each strip sits is not known. The words under the picture still come from the controller's message. `sim/web/real.js`, `sim/web/test/real.test.js`.
 
-**Speed, measured** on the same laptop as below, load average 3 to 5, with `node sim/bench.mjs 255 20 wall 113` and
+### The strip timers work ahead
+Each of the two strip timers turns round 719,000 times a second, and at each turn takes one or three bytes from a buffer in
+RAM as its next pulse lengths. With a clock event for every turn, that was 2.9 million events a second on the display's
+clock, and the processor ran in pieces of about 22 instructions between them. Now (`feed.js`, and "Speed" at the top of `timer.js`):
+
+- A timer in that one steady state sets a single event up to 64 periods ahead, and works the periods in between out
+  late, one after the other, each exactly as its events would have: when that event comes, or sooner when anything
+  reads or writes the timer or the transfer channel, or asks for the strips.
+- The event is never later than the period in which the channel has something to say: the end of its round, where the
+  interrupt is asked for, or the half-way interrupt.
+- **A fence over RAM.** The bytes those periods will read are marked in the processor (`core.fence`, pieces of 64
+  bytes). A write into a marked piece, by an instruction or by another transfer, first makes the timer work out every
+  period up to that instruction's time; so each period reads what it would have read. Translated code looks at the fence
+  in each store, on this chip only: the controller's translated code is the same text as before, and its interpreted
+  writes ask one more question (is there a fence: no).
+- Anything else puts the timer back on one event a period: a write to any of its registers but the compare values a
+  transfer fills, another channel asking, an update interrupt, a compare value for channel 1 other than 0, counting both
+  ways, a repeat count, a transfer that goes anywhere but compare values 2 to 4, a buffer outside RAM.
+- One case is decided by the code and not by the order of events: another part's transfer writing into the strip's
+  buffer in the very cycle of a period. The period reads first. No program of KingSong's does that.
+- `display(image, { quick: false })` and `node sim/bench.mjs 255 20 wall 113 slow` keep the old way, to compare.
+
+Seen with 2.55 and 1.13 (run): clock events on the display's chip fell from 2.9 million a second to 0.1 million, the
+processor's runs from 1.5 million a second to 0.1 million; about 33,000 writes a second meet the fence, and all but a few
+of the 1.44 million periods a second are worked out late.
+
+**That nothing changes is checked** as the translation was:
+- `test/feed.test.js`, no firmware: two machines with two timers and a transfer controller, one with feeds and one
+  without, given the same script; every interrupt with its cycle, every period's compare values and every register read
+  must agree. Rounds of 2,121 and 6,363 bytes with the interrupt at a cycle worked out by hand; rounds that end inside a
+  period; a byte written one cycle before, at, and one cycle after the period that reads it, for windows of 2, 5, 64 and
+  500 periods; the half-way interrupt; a channel that stops, and one switched off and on; eight settings that cannot be
+  worked out late; and 200 made-up programs of 300 steps each that write into and around the buffers and change settings
+  at any moment. Also the fence itself, in `step()` and in translated code.
+- `test/ahead.test.js`: each of the 11 display programs rides with controller 2.55 twice, from power-on through standing
+  to leaning forward and back, 6.6 s. At six moments both chips' processor state and RAM, both clocks, the count of every
+  handler, the registers of the strip timers, the transfer controller, the SPI bus and the converter, the strips, the
+  screen, the wire and the wheel's place are the same. The same file checks that the two benchmark rides end where they
+  ended before this was built.
+- What two timers do in the same cycle, and which of two interrupts asked for in the same cycle comes first, was never
+  fixed by anything but the order of events, and cannot be seen by the program; the tests compare those in one order.
+
+### The microphone
+The display chip's microphone input can be given a sound, so that the display program's music mode has something to
+hear. What the program does with it is in [display/reference.md](display/reference.md#microphone-and-music-mode).
+
+- `microphone.js`: `Microphone` is off (the fixed level), a test tone (1 kHz), a test sweep (200 to 4,000 Hz in 4 s) or
+  "live", which plays samples that are pushed in. `machine.sound`, if set, is asked for the level at the chip's own time
+  each time the converter measures the input; unset, the level is the fixed one, and nothing differs from before.
+- **Live sound** comes at the page's pace and is used at the chip's. `Heard` keeps at most a quarter of a second: the
+  first sample is played when the chip next asks, the rest at 10,000 a second; if the chip runs out it gets silence,
+  and if it falls behind, the oldest sound is dropped. So a ride with the computer's microphone is not repeatable, and a
+  ride with the tone or the sweep is.
+- `resampler(from, to)` brings the browser's 44,100 or 48,000 samples a second down to 10,000, each output sample the
+  mean of the input over its time. That is a weak filter: sound above 5 kHz gets through, weakened, and the program
+  then hears it at a wrong pitch.
+- **Made up:** silence is half of the converter's range and a full-scale sample just reaches its ends. The wheel's
+  microphone and amplifier were not seen.
+- **The page.** With KingSong's display program running, click the Microphone box of the Architecture drawing. The
+  control (`sim/web/microphone.js`, in the element `#microphone`) offers: off, the tone, the sweep, and "This computer's
+  microphone". Only the last asks the browser for the microphone (`getUserMedia`), and only when it is chosen; the
+  browser then asks you. While it listens the control shows a red "Listening" and a Stop button, and the box says
+  "yours: listening". The sound goes from the browser's audio to the worker's simulated chip and nowhere else: nothing
+  is recorded, stored, sent or played. Without a microphone or without permission the fixed level stays, and the
+  control says why. With our display model the control is disabled, with the reason. A switch beside it sends the
+  phone's command `7D`, music light on or off, to the controller; the wheel has it on as it comes.
+- **Checked:** `test/microphone.test.js` (engine): the tone, the sweep, the scaling, the resampling and the queue
+  against values worked by hand; then controller 2.55 and display 1.13 from power-on: silent, a 1 kHz tone, a 2 kHz
+  tone whose bars stand further along, a tone too faint to hear, and the phone's command switching music mode off.
+  `sim/web/test/microphone.test.js`: the control with stand-ins for the browser: it asks for nothing until the
+  computer's microphone is chosen; a refusal leaves the fixed level and says so; Stop lets the microphone go.
+- **Not checked:** a real microphone. In the tests the browser's microphone and audio are stand-ins, and in Chrome only
+  the tone and the sweep were tried: the permission question is the owner's to answer.
+
+**Speed, measured before that** on the same laptop as below, load average 3 to 5, with `node sim/bench.mjs 255 20 wall 113` and
 `bench.html?version=255&seconds=20&display=113`:
 
 | Where | Controller alone | With display 1.13 on a second chip |
@@ -740,7 +817,7 @@ to the page's picture are not drawn. In their place:
 | The display's chip, as a frame: our processor core a second time; SPI bus 2 as a slave; ports A and B; timers 1 and 3 for the strips; the converter and timer 2 for the microphone; the transfer controller; timer 6, flash and clocks | Our models |
 | The screen's four LED drivers; the four light strips' decoder; the screen and lights as the page draws them | Our models |
 | Our display model, which here only listens on the wire, for the words under the page's picture. It answers nothing | Our model |
-| The microphone: a fixed level | An input |
+| The microphone: a fixed level, or what was chosen on this box: a test tone, a test sweep, or "yours: listening" while the computer's microphone is used | An input |
 | The voice chip and the Find My module | Not modelled |
 
 The lines: SPI bus 3 from the controller's chip to SPI bus 2 of the display's; the same bytes to the listening model, and

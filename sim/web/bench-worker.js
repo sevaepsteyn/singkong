@@ -8,5 +8,5 @@ self.onmessage = async ({ data }) => {
   // with a display version, KingSong's display program runs too
   const shows = data.display && (await displayFiles()).map(f => f.file).find(f => f.includes(`_v${data.display}_`))
   if (data.display && !shows) return postMessage({ lines: [`no display file for version ${data.display}`] })
-  postMessage({ lines: [file, ...(shows ? [shows] : []), ...report(bench(await bytes(file), data.seconds, undefined, shows ? await displayBytes(shows) : null))] })
+  postMessage({ lines: [file, ...(shows ? [shows] : []), ...report(bench(await bytes(file), data.seconds, undefined, shows ? await displayBytes(shows) : null, data.slow ? { quick: false } : undefined))] })
 }
