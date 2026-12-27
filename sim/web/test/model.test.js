@@ -4,10 +4,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { box, cylinder, ring, limb, ball, prism, arc, coil } from '../shapes.js'
 import { apply, chain, translate, turnX, turnY, turnZ, multiply, identity, lookAt, perspective } from '../matrix.js'
-import { pose, RADIUS, PEDAL, SHOCK, REST, DISPLAY } from '../model.js'
+import { pose, lying, toppled, RADIUS, PEDAL, SHOCK, REST, DISPLAY } from '../model.js'
 import { BODY } from '../../engine/rider.js'
 import { wheelParts } from '../wheel.js'
-import { riderParts, crown } from '../rider.js'
+import { riderParts, crown, aboard } from '../rider.js'
 import { RIDERS, ridden } from '../../engine/rider.js'
 import { suspended } from '../../engine/linkage.js'
 import { gltf, read } from '../gltf.js'
@@ -101,15 +101,54 @@ test('standing still and upright the tyre touches the ground, and the rider stan
   const shoe = list.find(p => p.name === 'right shoe'); near(apply(shoe.place, [0, 0, 0])[2], apply(pedal.place, [0, 0, 0])[2], 0.011)
 })
 
-test('a rider is as tall as asked: the top of the head is the height above the pedals, for 1.854 m and for 1.626 m', () => {
-  assert.deepEqual(RIDERS.map(r => r.height), [1.854, 1.626])
-  for (const rider of RIDERS) {
+test('a rider is as tall as asked: the top of the head is the height above the pedals, for 1.854 m, 1.626 m and 1.758 m', () => {
+  assert.deepEqual(RIDERS.map(r => r.height), [1.854, 1.626, 1.758, 0])
+  for (const rider of RIDERS.filter(r => r.mass)) {
     const head = riderParts(rider).find(p => p.name === 'head'), [, high] = bounds(head.shape)
     near(apply(head.place, [0, high[1], 0])[1], rider.height, 1e-6); near(crown(rider), rider.height, 1e-9)
     const shoe = riderParts(rider).find(p => p.name === 'left shoe'), [low] = bounds(shoe.shape)
     assert.ok(apply(shoe.place, [0, low[1], 0])[1] >= 0 && apply(shoe.place, [0, low[1], 0])[1] < 0.02, 'soles on the pedal')
   }
   assert.deepEqual(riderParts().map(p => p.name), riderParts(RIDERS[1]).map(p => p.name))
+})
+
+test('no rider is no figure: the list of parts is empty', () => {
+  assert.deepEqual(riderParts(RIDERS[3]), []); assert.deepEqual(riderParts({ mass: 0, height: 0 }), [])
+})
+
+test('whose figure is drawn: the rider while the wheel is up, nobody after a fall, the rider again when it is stood up; with no rider, nobody', () => {
+  const [man, , , none] = RIDERS, up = { fallen: false }, down = { fallen: true }
+  assert.deepEqual([up, down, up].map(state => aboard(state, man)), [man, null, man])
+  assert.deepEqual([up, down, up].map(state => aboard(state, none)), [null, null, null])
+})
+
+test('a fallen wheel is drawn lying on its side on the road: flat, not tilted forward, nothing under the road, something on it', () => {
+  const ride = { x: 3, z: 1, heading: 0.4, roll: 0.1, pitch: 0.7, lean: 0.2, spin: 2, ground: 0.02, rise: 0.05, fallen: false }
+  const list = wheelParts()
+  assert.equal(lying(ride, list), ride)                                     // still up: drawn as it is
+  for (const [roll, side] of [[0.1, 1], [1.4, 1], [-1.4, -1], [-0.3, -1], [0, 1]]) {
+    const down = lying({ ...ride, roll, fallen: true }, list)
+    assert.deepEqual([down.pitch, down.lean, down.x, down.z, down.heading, down.spin, down.rise], [0, 0, 3, 1, 0.4, 2, 0.05])
+    assert.equal(Math.sign(down.roll), side); assert.ok(Math.abs(down.roll) > 1.3 && Math.abs(down.roll) <= Math.PI / 2, `rolled ${down.roll}`)
+    // every corner of every part of the wheel, where the pose puts it: its height above the road
+    const groups = pose(down); let lowest = 1e9
+    for (const p of toppled(down, list)) { const at = multiply(groups[p.group], p.place); for (let i = 0; i < p.shape.positions.length; i += 3) lowest = Math.min(lowest, apply(at, [...p.shape.positions.slice(i, i + 3)])[1] - 0.02) }
+    assert.ok(lowest > -0.002 && lowest < 0.02, `the lowest point is ${lowest} m above the road`)
+  }
+})
+
+test('the pedal under a fallen wheel is folded up against the shell, so that the tyre is near the road; the other parts stay', () => {
+  const list = wheelParts(), low = (p, groups) => { const at = multiply(groups[p.group], p.place); let y = 1e9; for (let i = 0; i < p.shape.positions.length; i += 3) y = Math.min(y, apply(at, [...p.shape.positions.slice(i, i + 3)])[1]); return y }
+  assert.equal(toppled({ fallen: false, roll: 0.3 }, list), list)
+  for (const [roll, under] of [[1.4, 'right pedal'], [-1.4, 'left pedal']]) {
+    const state = { fallen: true, roll, rise: REST }, shown = toppled(state, list)
+    assert.deepEqual(shown.filter((p, k) => p !== list[k]).map(p => p.name), [under])
+    // folded, the 14 cm that stuck out sideways stand up from the hinge, 125 mm from the middle
+    const flat = list.find(p => p.name === under), folded = shown.find(p => p.name === under), z = Math.sign(roll)
+    const tip = p => apply(p.place, [0, 0, z * 0.07])
+    near(tip(flat)[2], z * 0.265, 1e-6); near(tip(folded)[2], z * 0.125, 1e-6); near(tip(folded)[1] - tip(flat)[1], 0.14, 1e-6)
+    assert.ok(low(shown.find(p => p.name === 'tyre'), pose(lying(state, list))) < 0.12)
+  }
 })
 
 test('thickness goes with the square root of the weight for each metre of height: 4 times the weight, twice as thick, no taller', () => {

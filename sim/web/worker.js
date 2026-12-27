@@ -83,7 +83,7 @@ function power(flash) {
 function stand() {
   Object.assign(wheel, { fallen: false, held: true, pitch: 0, rate: 0, roll: 0, rollRate: 0, yawRate: 0, velocity: 0, acceleration: 0, lean: 0, tip: 0, balancing: true })
   motor = new Motor(S16.motor); suspension.settle()
-  postMessage({ say: 'Standing it up and switching on…', busy: true })
+  postMessage({ say: 'Standing it up and switching on…', busy: true }); said = ''
   power(board.flash())
   board.button(true); run(1.5); board.button(false); run(2.5); wheel.held = false
 }
@@ -113,10 +113,11 @@ function tell() {
   if (text !== shown) { shown = text; postMessage({ settings, version: store.version }) }
 }
 
+let said = ''                                      // what the page was last told of the ride; forgotten when a notice comes in between
 // Keep the wheel's time in step with the clock on the wall, a fiftieth of a second at a time
 function ride() {
   const began = performance.now(), from = ridden
-  let told = ''
+  said = ''
   const turn = () => {
     const due = from + (performance.now() - began) / 1000
     let ran = 0
@@ -128,11 +129,11 @@ function ride() {
       if (watched) postMessage({ activity: counters.sample(ridden) })
     }
     const say = board.machine.stopped ? `The chip stopped: ${board.machine.stopped}`
-      : wheel.fallen ? 'The rider is down. "Stand it up" starts again.'
+      : wheel.fallen ? 'The wheel is down. "Stand it up" starts again.'
       : !board.powered ? 'Switched off. Hold the power button for two seconds to switch on.'
       : charger.plugged && !timer.drives(1) ? 'The charger is in. The motor is off.'
       : timer.drives(1) ? 'Riding. Lean with the arrow keys.' : 'Switched on, the motor is off.'
-    if (say !== told) { told = say; postMessage({ say }) }
+    if (say !== said) { said = say; postMessage({ say }) }
     if (board.machine.stopped) return
     // behind the clock: go on at once, after the page's messages; in step with it: sleep until the next 20 ms are due
     if (ran === 3) soon(turn)

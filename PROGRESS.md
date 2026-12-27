@@ -1,6 +1,6 @@
 # Progress: app-settings
 
-Branch `app-settings`, worktree `worktrees/app-settings`. Main at `439aa95` is merged in.
+Branch `app-settings`, worktree `worktrees/app-settings`. Main at `e3d2672` is merged in.
 The coordinator merges; nothing is merged into main or pushed from here.
 
 ## Goal
@@ -12,8 +12,8 @@ The App settings panel no longer goes through a stand-in Bluetooth module. Appro
 4. The stand-in (`phone.js`) and the hand-over of the line (`leave`, `back`, `told`, `{ line }`) go.
 5. The Architecture panel says what is really there. 6. No tool that writes bytes in flash.
 
-## Being done now (2026-12-26, 21:12 PST)
-- `verify.py --changed --jobs 8`, with main merged in. The owner loosened the rule for now: that is enough to report ready, no full run.
+## Being done now (2026-12-26, 21:30 PST)
+- The tests of the touched files, one at a time, with main at `e3d2672` merged in. The coordinator runs `verify.py --changed` at merge time (the owner's rule for now).
 
 ## Done
 - **Point 3, settled:** with nothing on the line, all 20 versions take phone commands, also during and right after their question for the module's

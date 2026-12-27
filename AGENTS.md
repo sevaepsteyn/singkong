@@ -10,11 +10,14 @@ commands and setup are in [docs/tools.md](docs/tools.md).
 - **Do not commit the controller's decompiled code** (`decompiled.c` and `listing.asm`). It is ignored by git and is made on each computer.
 - **Check every change with `tools/verify.py`.** It works offline and must pass. See [Checking](docs/tools.md#checking).
   - After a change: `.venv/bin/python tools/verify.py --changed`. It runs the checks that the changed files call for.
-    For a change to pages only, that takes about a second.
+    For a change to pages only, that takes about a second. (For now this is run at merge time only: see below.)
   - **Loosened for now (2026-12-26, the owner's word, to keep work moving; tighten again later if wanted):**
-    - A branch may be merged into main once `--changed` passes on it with main merged in. No full run is needed for that.
-    - On main, the full run (`.venv/bin/python tools/verify.py`, every check) is made once after a batch of merges and before a
-      push, not after each merge. Small fixes on main need only `--changed` or the tests of the files they touch.
+    - An agent on a branch runs only the tests of the files it touched, one file at a time (`node --test <file>`, or
+      `verify.py <name>` for a long engine test), and says in its report which it ran. It does not run `--changed` or the full run.
+    - Whoever merges the branch runs `--changed` on it with main merged in, once, at merge time. No full run is needed for that.
+    - No full run (`.venv/bin/python tools/verify.py`, every check) is made for now, on main or anywhere, unless the owner asks
+      for one. Small fixes on main need only the tests of the files they touch. A full run should be made before the rules
+      are tightened again; until then main is checked only piece by piece.
     - A check that fails only because the computer is busy (a time limit, with a high load) may be run again by its name on its
       own; say so in the report. A check that fails for any other reason still stops the merge.
     - The stricter rule this replaces: every check before a branch is merged, and again on main after each merge.
