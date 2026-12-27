@@ -14,11 +14,13 @@ const SHORT = 14 * 6, LONG = 252 * 6                        // cycles for the sh
 // A converter on a clock. Input n reads n/20 of full scale, unless the test changes volts
 function setup(quick = true) {
   const clock = new Clock(), asked = [], moved = [], volts = Array.from({ length: 18 }, (_, n) => n / 20)
+  const counts = new Array(18).fill(0)
   const adc = new Converter({ clock, system: { request: n => asked.push([clock.now, n]) }, irq: 18, input: n => volts[n], period: 6, quick })
   adc.base = BASE
   const set = (offset, value) => adc.write(BASE + offset, 4, value), get = offset => adc.read(BASE + offset, 4)
   adc.transfer = () => moved.push([clock.now, get(DR)])
-  return { clock, adc, asked, moved, volts, set, get }
+  adc.counted = n => { counts[n]++ }
+  return { clock, adc, asked, moved, volts, set, get, counts }
 }
 const level = n => Math.floor(n / 20 * 4096)
 
@@ -221,6 +223,7 @@ test('any use of the converter gives the same with one event for a list as with 
       both(t => [t.asked, t.moved])
     }
     both(t => t.get(SR)); both(t => t.get(DR)); both(t => t.clock.now)
+    both(t => t.counts)                                       // and nobody's count of the measurements misses one
     assert.ok(events[0] <= events[1]); saved += events[1] - events[0]
   }
   assert.ok(read > 2000 && saved > 10_000, `${read} reads, ${saved} events saved`)

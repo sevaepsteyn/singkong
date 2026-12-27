@@ -79,7 +79,10 @@ export function lifted(file) {
   board.sensor.gyro = [0, 0, 0]
   board.run(0.05); const speeding = now()
   board.run(1.6)
-  return { version: version(file), still, rolled, speeding, top: now() }
+  // near its highest speed the motor's current jumps for a moment, by 10 A or more in one to two of every hundred moments
+  // (2.38, 2.55): of nine moments, the one with the voltage in the middle
+  const tops = Array.from({ length: 9 }, () => { board.run(0.0013); return now() }).sort((a, b) => a.volts - b.volts)
+  return { version: version(file), still, rolled, speeding, top: tops[4] }
 }
 
 // A rider on the wheel, forwards and backwards only. Held upright while it is switched on, let go, then the rider leans

@@ -29,6 +29,7 @@ const MATTERS = ADON | CONT | DMA | ALIGN              // the bits of control re
 const SAMPLE = [3, 15, 27, 57, 83, 111, 143, 479]           // sample times in half periods: 1.5, 7.5, 13.5, 28.5, 41.5, 55.5, 71.5, 239.5
 
 export class Converter extends Part {
+  counted = null                 // called with the input's number for every measurement, also those that nobody looks at: for those who count
   transfer = null                // called after each result of the first list, if the program asked for transfers
   #r = new Uint32Array(0x50 >> 2)
   // The first list: the place in it, the event for the end of the conversion under way, and whether that is still to be done.
@@ -51,7 +52,7 @@ export class Converter extends Part {
   #time(n) { return (SAMPLE[this.#r[(n < 10 ? SMPR2 : SMPR1) >> 2] >>> 3 * (n < 10 ? n : n - 10) & 7] + 25) * this.period / 2 }
 
   // The input's level as a number from 0 to 4,095
-  #measure(n) { return Math.min(4095, Math.max(0, Math.floor(this.input(n) * 4096))) }
+  #measure(n) { this.counted?.(n); return Math.min(4095, Math.max(0, Math.floor(this.input(n) * 4096))) }
 
   // The input at this place (from 0) in the first list: five bits each, six to a register
   #listed(k) { return this.#r[(k < 6 ? SQR3 : k < 12 ? SQR2 : SQR1) >> 2] >>> 5 * (k % 6) & 31 }
@@ -119,9 +120,13 @@ export class Converter extends Part {
     first.event = this.clock.at(first.from + ends[ends.length - 1], this.#finish)
   }
 
+  // For those who count: the conversions of a list with one event that were passed over, up to the one numbered `to`
+  #passed(to) { const first = this.#first; for (let k = first.seen; k < to; k++) this.counted(this.#listed(first.at + k)) }
+
   // The end of a list with one event: its last result is measured now, on time
   #finish = () => {
     const first = this.#first
+    if (this.counted !== null) this.#passed(first.ends.length - 1)
     first.event = null; first.waiting = false; first.ends = null
     first.at = this.#last()
     this.#result(this.#listed(first.at))
@@ -135,6 +140,7 @@ export class Converter extends Part {
     let done = first.seen
     while (done < first.ends.length - 1 && first.ends[done] <= passed) done++
     if (done === first.seen) return
+    if (this.counted !== null) this.#passed(done - 1)
     first.seen = done
     this.#result(this.#listed(first.at + done - 1))
   }
