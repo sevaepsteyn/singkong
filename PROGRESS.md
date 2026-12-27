@@ -10,8 +10,8 @@ Main merged in. Reading the program: who reads the lift switch (pin A11), and un
 ## Plan
 1. Read 2.55 and 2.54, then run them: lift switch at a standstill, rolling, tilted; the cut-off angle; at rest at 45 degrees; starting again. All 20 versions where cheap.
 2. The physics: tipping back with nobody on it and coming to rest on the stand (`sim/engine/wheel.js`), test first.
-3. The worker: "Park it" and "Pick it up", test first, with KingSong's program.
-4. The picture in both 3D views, the page's buttons, the readings.
+3. The worker, test first, with KingSong's program: **no new buttons, by the owner's word**. The lift switch (button, L) parks; Space and "Stand it up" bring it upright, without a restart if the program allows it. The rider is off while it is parked and back when the program balances.
+4. The picture in both 3D views, the page's words, the readings.
 5. Docs: `docs/controller/reference.md`, `overview.md`, `docs/simulator.md`, the Architecture panel's texts. A look in a browser.
 
 ## Done
