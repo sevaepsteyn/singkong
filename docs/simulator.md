@@ -611,6 +611,8 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   - *Left alone:* drawing at the screen's full sharpness and at up to 120 pictures a second, the blur behind the panels
     themselves, and the charts, drawn whole for every picture while their panel is open. Each costs something; changing the
     first three changes the look.
+- **Architecture:** a drawing of what the simulator is made of, lit where something passes: see
+  [The Architecture panel](#the-architecture-panel).
 - **The models.** The wheel and the rider are two lists of parts (`wheel.js`, `rider.js`); the view, the pose and the
   saved file take either or both. Each part moves with one of five groups: the tyre's turning, the fork that stays on the
   axle, the shell that rides on the suspension, the spring stretched between those two, and the rider.
@@ -648,6 +650,129 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
 broken in 43 places. Tests caught 37. Four of the six misses showed gaps: the ground under a wheel falling sideways, looking up a
 recording's exact row, where a part sits in the exported 3D file, and the battery-current sensor. A test was added for each and
 now catches it. One miss made no difference to any result. One is a guard in the 3D file's padding that no shape reaches.
+
+### The Architecture panel
+The **Architecture** button opens a drawing of the simulator as the page runs it: 37 boxes and 23 lines
+(`sim/web/architecture.js`). It is there so that nobody takes a model for the real thing.
+
+**The display is drawn as the ride has it.** With "Our model" chosen in the Firmware panel, which is the default, the
+drawing is as described below. With "KingSong's program" it changes from the next new ride: 50 boxes and 29 lines, with a
+second chip drawn above the first. See [With KingSong's display program](#with-kingsongs-display-program).
+
+**Four kinds of box,** told apart by colour and by outline, with a key under the drawing:
+
+| Kind | Looks like | Which |
+|---|---|---|
+| KingSong's own program, run as it is | Orange, filled, thick outline | The controller program, with its version. The only one, unless KingSong's display program is chosen: then that one too |
+| Our model of a part | Blue, thin outline | The processor core; the chip's parts (serial lines 1, 3 and 4, SPI buses 1 and 3, timers 1, 3 and 5, the two converters, the two transfer controllers, the pins, flash, the watchdog, the clocks); the motion sensor; the display; the two battery packs; the motor; the battery; the wheel and rider; the suspension; the screen and light strips as the page draws them; the power hold, the beeper and the headlight as the page follows them |
+| An input: yours, made up or fixed | Violet, rounded like a pill | The rider's lean (the keys), the power button, the lift switch, the light sensor (two made-up levels), and the converter inputs with nothing behind them (the temperatures and two of unknown use at half of the range, the reference at 1.2 V) |
+| Not modelled, or not connected | Grey, dashed | The phone or Bluetooth module on serial line 1 (**not connected in the page**: what the program sends goes nowhere), the memory chip on the display's bus (every byte reads 0), and timers 4 and 8 with the other plain registers |
+
+**The lines** are named for what they are: serial lines 1, 3 and 4; SPI bus 1 with its select pin A4, SPI bus 3 with D2
+for the display and A15 for the memory chip; PWM to the motor; the Hall signals back; the phase currents, the battery's
+voltage and current, the light level and the six fixed levels into the converters; the pins of the button (C13), the
+lift switch (A11), the power hold (A12), the beeper (B8) and the headlight (B9); and, between our own models, the current,
+the torque, what the motion sensor feels, the lean, and the wheel's place on the road. The words under the drawing say
+of each box what it leaves out, in the words of this page: for one, that the two packs report fixed readings and are not
+joined to the battery model that feeds the motor.
+
+**What lights a line or a box is counted in the running simulator,** not scripted. The worker puts counters on the
+board it rides (`sim/web/counters.js`):
+
+| Counted | How |
+|---|---|
+| Bytes on each serial line, each way | In front of the line's `sent` and `feed`. "From the far end" is counted when the pack puts its answer on the line, not as each byte arrives |
+| Requests a pack answered, and the last one's command | In front of the pack's `receive` |
+| Bytes on SPI bus 1; bytes on SPI bus 3 while the display is selected, and while it is not; messages the display took, and the last one's kind | In front of each bus's `exchange` and the display's `select` |
+| Measurements by the converters, by input | In front of each converter's `input` |
+| Changes of the Hall pins; writes to flash | In front of the board's `hall` and the flash controller's `program` |
+| Instructions run, interrupt handlers started (timer 1, converter, timer 5, transfers), times the watchdog was served | Counts the engine keeps anyway, read at each sample |
+| Motor outputs on, torque, current, voltage, speed, lean, the levels of pins C13, A11 and A12, the headlight's brightness, the light level | Read at each sample |
+| Whether the motion sensor's readings or the suspension changed | Compared with the sample before |
+| Beeps, and changes of the lean from the keys | By the worker itself |
+
+A counter only adds one and passes the call on, and nothing in `sim/engine/` knows of them. While the panel is open the
+worker posts the totals after every fifth step: ten samples in a second of the wheel's time. With the panel closed it
+posts none. The page (`sim/web/activity.js`) lights a line when its count has grown since the sample before, keeps it
+lit for 0.15 s, so that a steady flow does not flicker, and then lets it fade to 1/e in each 0.4 s. A level, such as a
+held button or the motor outputs, lights for as long as it is on; current, torque and speed count as on above 0.05 A,
+0.05 N·m and 0.05 km/h. Pointing at a box or a line, or a click to keep it, shows its description and its numbers: so
+many a second of the wheel's time over the last second, or the level now. The drawing is SVG (`sim/web/drawing.js`),
+lit only while the panel is open, and an element is written only when its light changes by a tenth.
+
+#### With KingSong's display program
+When a ride runs [the display's own program](#the-display-on-its-own-chip), the boxes "Display: our model" and its line
+to the page's picture are not drawn. In their place:
+
+| Box | Kind |
+|---|---|
+| KingSong's display program, with its file's name | KingSong's own program, run as it is |
+| The display's chip, as a frame: our processor core a second time; SPI bus 2 as a slave; ports A and B; timers 1 and 3 for the strips; the converter and timer 2 for the microphone; the transfer controller; timer 6, flash and clocks | Our models |
+| The screen's four LED drivers; the four light strips' decoder; the screen and lights as the page draws them | Our models |
+| Our display model, which here only listens on the wire, for the words under the page's picture. It answers nothing | Our model |
+| The microphone: a fixed level | An input |
+| The voice chip and the Find My module | Not modelled |
+
+The lines: SPI bus 3 from the controller's chip to SPI bus 2 of the display's; the same bytes to the listening model, and
+its words to the page; twelve pins to the LED drivers; four timer outputs to the strips; the dots and the colours to the
+page; the microphone's input. A test demands that every part of the engine's display chip (`displaychip.js`) is drawn,
+under its name there, and only in this picture.
+
+Counted for these, in the same way, and all 0 in a ride with our model:
+
+| Counted | How |
+|---|---|
+| Instructions of the display program; its handlers started (transfers, timer 2, timer 6); rounds of colours the strips took | Counts the engine keeps anyway, read at each sample |
+| Changes of the twelve pins to the LED drivers | In front of the screen's `pin` |
+| Measurements of the microphone's input | In front of the display chip's converter `input` |
+| Whether the display program holds its supply pin high | Read at each sample |
+| Bytes on SPI bus 3 while the display is selected; the controller's messages and the last one's kind | As before, through the model that listens: its `select` tells when the display is selected |
+
+Seen with controller 2.55 and display 1.13 in the page's worker, run in Node (`sim/web/test/worker.test.js`), standing
+still: 32 million display instructions a second, 2,000 timer 6 and 9,997 timer 2 interrupts, 1,356 strip rounds and 42,328
+microphone readings a second, the supply pin high, and on the controller's side the same 1,050 bytes and 5 messages a
+second on the wire as with our model.
+
+**Seen with 2.55** (run in the simulator, in Node and in Chrome): standing still, the lines to both packs, both SPI
+buses, the PWM, the phase currents and the other converter inputs are lit, and the Hall, torque, current and lean lines
+are dark. Rolling lights the Hall, torque, current and motion lines, and now and then the memory chip's. Serial line 1
+blinks: the program sends about 6 bytes a second to a Bluetooth module that is not there. The lift switch and the power
+button light their pins while held; a short press lights the headlight. The numbers: 36 million instructions, 16,000
+timer 1 interrupts, 2,000 beats, 30,000 bytes on the motion sensor's bus, 1,050 on the display's with 5 messages, 2.5
+requests to each pack, and 7 servings of the watchdog, each in a second.
+
+**What it costs.** With the counters on, the 20 s benchmark ride of 2.55 ended in the same place to the last digit, and
+took the same processor time within what the runs differ by among themselves: 4.25 to 4.88 s with counters against 4.30
+to 6.37 s without, seven runs of each, taken in turn on a busy computer. The busiest counter sees about 320,000
+converter measurements a second. Engine files were not changed. In Chrome the worker's time for a 20 ms step read 22.7
+to 23.8 ms with the counters and 22.1 to 23.4 ms without, panel closed, and the page drew 120 pictures a second with the
+panel open and closed; the computer was busy, and the ride ran at 0.74 to 0.86 of real time in both.
+
+**How it is checked.** `sim/web/test/architecture.test.js`: every box names files of the simulator that exist; every
+box inside the chip is a part of the engine's chip under that name, and every part of the engine's chip is drawn; every
+signal the drawing names is one the counters count; the packs are drawn on the lines the worker plugs them into; lines
+bend only at right angles, end on their boxes and cross no other box; names fit their boxes. `counters.test.js` uses
+each part of a real board by hand and checks each count. `activity.test.js` checks the light and the rates against
+values worked by hand. `worker.test.js` runs the page's worker whole with 2.55, in a thread: no samples while the panel
+is closed, a sample every 0.1 s when asked, the rates above, nothing heard on the phone's line, and Hall changes once
+the rider leans. It needs the controller files. How the panel looks was judged by eye in Chrome at one window size
+(1339 x 783) with 2.55: the drawing, the key, pointing and clicking, the keys for lean, lift and power, and no errors
+from the page in the console.
+
+**Not shown, or not checked**
+- The links inside the chip, between the program and each part: the frame stands for them. The clocks never light:
+  nothing is counted there.
+- The serial number and the first power-on that calibrates the motion sensor happen before the ride, on boards that are
+  not counted. Flash is only said to start from them.
+- The light strips' data from timer 8 and the sound of the beeper are not modelled, so they are not drawn as links.
+- A line that the program uses all the time, such as the converter inputs, is always lit. That is true, and tells little.
+- The beeper's line was not seen lit in Chrome: no beep came in the minute it was watched. The test of the counters
+  covers the count.
+- Not tried: Firefox, Safari, a phone, a narrow window, a touch screen. The words under the drawing were read on one
+  screen only. Nothing was tested on a wheel.
+
+**Found on the way** (2.55 and 2.37, run in the simulator): converter 2 measures input 0 sixteen times in every PWM
+period and the program does not read the result: see [Board wiring](controller/reference.md#board-wiring).
 
 ## Future
 Wanted, not built:

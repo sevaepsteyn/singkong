@@ -98,6 +98,7 @@ export function connect(rig, board, machine) {
 // A real display for a board that is in a rig already: the display program in `image` on a machine of its own, added to
 // the rig and joined to the board's wire. Returns what a page needs:
 //   machine, wire   the display's machine and the SPI wire
+//   heard           our display model (display.js), which only listens on the wire: it answers nothing
 //   status          what the controller last told the display, as our model reads the message (display.js): for words, not dots
 //   picture()       { supply, rows, strips }: whether the program holds the supply pin on; the 16 rows of 16 dots the LED
 //                   drivers show; the four strips' LEDs, 3 bytes each in the order green, red, blue. With the supply off
@@ -107,7 +108,7 @@ export function attach(rig, board, image) {
   wire.select = level => heard.select(level)
   wire.watch = out => { heard.exchange(out) }
   return {
-    machine, wire,
+    machine, wire, heard,
     get status() { return heard.status },
     picture() {
       const supply = machine.supply()
