@@ -1,6 +1,8 @@
 // Runs a controller program in the browser, off the page's own thread: the chip, the board, the motor, the battery, a
 // battery pack on each line, the display, the wheel, a rider and the suspension. The page sends the controller file once,
-// then the rider's lean, the buttons and the settings; this sends back the state of the ride. The rider's weight and
+// then the rider's lean, the buttons and the settings; this sends back the state of the ride. If the page also sends a
+// display file, KingSong's display program runs too, on a second simulated chip joined to the controller's by their wire
+// (engine/rig.js, engine/displaychip.js), in place of our small model of the display. The rider's weight and
 // height come with the controller file: the wheel and the suspension's load are made for that rider when a ride starts.
 // While the page's Architecture panel is open it also sends, ten times a second of the wheel's time, what passed between the parts.
 import { Board, factory } from '../engine/board.js'
@@ -11,10 +13,13 @@ import { ridden as carrying, RIDERS } from '../engine/rider.js'
 import { Display, connect as show } from '../engine/display.js'
 import { Pack, connect as plug } from '../engine/pack.js'
 import { Suspension, SPRUNG, ROADS } from '../engine/suspension.js'
+import { Rig } from '../engine/rig.js'
+import { attach } from '../engine/displaychip.js'
 import { soon } from './pace.js'
 import { Counters } from './counters.js'
 
 let board, wheel, drive, timer, display, motor, battery
+let rig = null, real = null                        // with a display file: the rig that runs both chips, and the real display on it
 let ridden = 0                                     // seconds the wheel has lived through, over every power-on
 let cost = 0                                       // milliseconds of this computer's time for 20 ms of the wheel's, smoothed
 let parts = {}                                     // what the battery and the display call themselves
@@ -30,27 +35,33 @@ const suspension = new Suspension(SPRUNG); suspension.settle()
 const state = () => ({ x: wheel.place[0], z: wheel.place[1], heading: wheel.heading, roll: wheel.roll, pitch: wheel.pitch, lean: wheel.lean,
   spin: wheel.position / wheel.radius, kmh: wheel.velocity * 3.6, torque: drive.torque, amps: drive.current, volts: drive.volts,
   driven: timer.drives(1) && timer.drives(2) && timer.drives(3), fallen: wheel.fallen, held: wheel.held, time: ridden, cost,
-  powered: board.powered, shown: board.powered ? display.status : null, headlight: board.powered ? board.headlight : 0, beeps,
+  powered: board.powered, shown: board.powered ? display.status : null, real: real && board.powered ? real.picture() : null, headlight: board.powered ? board.headlight : 0, beeps,
   ground: road(wheel.place[0]), rise: suspension.rise, used: suspension.used, hits: suspension.hits })
 
 // Power-on: a board with this flash, the display and a pack on each battery line, the motor between it and the wheel,
 // the light sensor at the page's daylight, and a count of the beeper's beeps
 function power(flash) {
   board = new Board(flash); timer = board.machine.parts.timer1
-  display = show(board, new Display(parts.display ? { version: parts.display } : {}))
+  // The display: KingSong's program on its own chip if the page gave a file, started together with the controller; else our
+  // model. With the program, `display` is our model all the same, only listening: it reads the controller's messages for the page's words
+  if (parts.displayFile) { rig = new Rig(); rig.add(board.machine); real = attach(rig, board, parts.displayFile); display = real.heard }
+  else { rig = real = null; display = show(board, new Display(parts.display ? { version: parts.display } : {})) }
   const packs = {}
   for (const line of [3, 4]) packs[line] = plug(board, line, new Pack(parts.pack ? { name: parts.pack } : {}))
   drive = new Drive(board, { motor, battery, load: wheel })
   board.daylight(daylight)
   board.machine.parts.pinsB.watch(8, level => { if (level === 1) { beeps++; counters.note('beeps') } })       // the beeper, on pin B8
-  counters.attach(board, { display, packs, drive, wheel, suspension })
-  postMessage({ made: { pack: packs[3].name, display: display.version } })       // what the models call themselves
+  counters.attach(board, { display, real, packs, drive, wheel, suspension })
+  postMessage({ made: { pack: packs[3].name, display: real ? null : display.version } })       // what the models call themselves; no display model answers when KingSong's program runs
 }
+
+// Let this many seconds of the wheel's time pass: on the controller's chip alone, or on both chips in step
+const run = seconds => { if (rig) rig.run(seconds); else board.run(seconds) }
 
 // 20 ms of the wheel's time: the chip and the wheel, then the suspension over the road covered in that time
 function step() {
   const began = performance.now(), from = wheel.place[0]
-  board.run(0.02); ridden += 0.02
+  run(0.02); ridden += 0.02
   for (let k = 1; k <= 20; k++) suspension.step(0.001, road(from + (wheel.place[0] - from) * k / 20))
   cost += (performance.now() - began - cost) * 0.1
   // switched off and at a standstill a hand takes the wheel, and lets go when the program balances again
@@ -93,7 +104,7 @@ self.onmessage = ({ data }) => {
     wheel = new Wheel(rider.wheel); motor = new Motor(S16.motor); battery = new Battery(S16.battery)
     Object.assign(suspension, data.suspension, { mass: rider.carried, hits: 0 }); suspension.settle()
     power(made.flash)
-    wheel.held = true; board.button(true); board.run(1.5); board.button(false); board.run(2.5); wheel.held = false; ridden = 4
+    wheel.held = true; board.button(true); run(1.5); board.button(false); run(2.5); wheel.held = false; ridden = 4
     ride()
   }
   if (data.watch !== undefined) watched = data.watch

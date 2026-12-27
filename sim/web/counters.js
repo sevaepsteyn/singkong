@@ -21,8 +21,14 @@ export const COUNTS = [
   'flashWrites', 'watchdogServed',
   'motionChanges', 'suspensionMoves',                // samples in which the motion sensor's readings, or the suspension, had changed
   'leanChanges', 'beeps',                            // noted by the worker itself: messages from the page that change the lean, and beeps
+  // only with KingSong's display program on its own chip (engine/displaychip.js); they stay 0 with our display model
+  'displaySteps',                                    // instructions of the display program that its core ran
+  'screenEdges',                                     // changes of the twelve pins that lead to the screen's LED drivers
+  'stripRounds',                                     // times one of the four strips took a whole round of colours
+  'micSamples',                                      // measurements of the microphone's input by the display chip's converter
+  'displayTransferInterrupts', 'displaySoundInterrupts', 'displayBeatInterrupts',     // handlers of the display program: transfers, timer 2, timer 6
 ]
-export const LEVELS = ['driven', 'torque', 'amps', 'volts', 'kmh', 'lean', 'powered', 'button', 'lifted', 'headlight', 'light']
+export const LEVELS = ['driven', 'torque', 'amps', 'volts', 'kmh', 'lean', 'powered', 'button', 'lifted', 'headlight', 'light', 'supply']       // supply: the display program's supply pin, 0 without that program
 
 // Converter inputs by what the simulator puts behind them (drive.js, board.js): the three phase currents; the battery's
 // current and voltage; the light sensor. The rest stay at fixed levels: 8, 10, 11, 13 and 16 at half, 17 at the reference.
@@ -39,6 +45,8 @@ const STILL = 2e-5                                   // metres: the suspension c
 // by the processor's own numbering, in which the chip's interrupts come after the processor's 16
 const HANDLERS = { timer1Interrupts: [25], converterInterrupts: [18], beatInterrupts: [50], transferInterrupts: [11, 12, 13, 14, 15, 16, 17, 56, 57, 58, 59] }
 const FIRST = 16
+// The same for the display program on its own chip (displaychip.js)
+const DISPLAY_HANDLERS = { displayTransferInterrupts: [11, 12, 13, 14, 15, 16, 17], displaySoundInterrupts: [28], displayBeatInterrupts: [54] }
 
 export class Counters {
   totals = Object.fromEntries(COUNTS.map(name => [name, 0]))
@@ -49,7 +57,9 @@ export class Counters {
   #measured = [new Float64Array(18), new Float64Array(18)]             // measurements of each input, by converter 1 and by converter 2
 
   // Put the counters on a board that has its display, its packs and its motor already: { display, packs: { 3, 4 }, drive,
-  // wheel, suspension }. A new board after a power-off goes on with the same totals
+  // wheel, suspension }. A new board after a power-off goes on with the same totals.
+  // With KingSong's display program on its own chip, `real` is what displaychip.js attach() gave, and `display` its
+  // listening model (real.heard): that one tells when the display is selected and what the controller's messages are
   attach(board, around) {
     if (this.#now) this.#gather()                    // what the old board did since the last sample
     this.#now = { board, ...around }; this.#read = {}
@@ -84,6 +94,12 @@ export class Counters {
       const input = converter.input, measured = this.#measured[k]
       converter.input = n => { measured[n]++; return input(n) }
     }
+    const real = around.real
+    if (real) {
+      const { screen } = real.machine, pin = screen.pin.bind(screen), converter = real.machine.parts.converter, input = converter.input, microphone = real.machine.microphone
+      screen.pin = (port, number, level) => { totals.screenEdges++; pin(port, number, level) }
+      converter.input = n => { if (n === microphone) totals.micSamples++; return input(n) }
+    }
     const hall = board.hall.bind(board)
     board.hall = (a, b, c) => { totals.hallEdges++; hall(a, b, c) }
     const program = parts.flash.program.bind(parts.flash)
@@ -107,11 +123,16 @@ export class Counters {
     for (const name of SAMPLES) this.totals[name] = 0
     for (const k of [0, 1]) for (let n = 0; n < 18; n++) this.totals[INPUTS[k][n]] += this.#measured[k][n]
     for (const [name, numbers] of Object.entries(HANDLERS)) this.#grown(name, numbers.reduce((sum, n) => sum + machine.taken[FIRST + n], 0))
+    const real = this.#now.real
+    if (!real) return
+    this.#grown('displaySteps', real.machine.core.steps)
+    this.#grown('stripRounds', real.machine.strips.reduce((sum, strip) => sum + strip.frames, 0))
+    for (const [name, numbers] of Object.entries(DISPLAY_HANDLERS)) this.#grown(name, numbers.reduce((sum, n) => sum + real.machine.taken[FIRST + n], 0))
   }
 
   // The totals and the levels now, at this time of the wheel [s]
   sample(time) {
-    const { board, drive, wheel, suspension } = this.#now, { parts } = board.machine, timer = parts.timer1
+    const { board, drive, wheel, suspension, real } = this.#now, { parts } = board.machine, timer = parts.timer1
     this.#gather()
     const motion = `${board.sensor.accel} ${board.sensor.gyro}`
     if (this.#seen.motion && motion !== this.#seen.motion) this.totals.motionChanges++
@@ -121,6 +142,6 @@ export class Counters {
     return { time, counts: { ...this.totals }, last: { ...this.last }, levels: {
       driven: timer.drives(1) && timer.drives(2) && timer.drives(3) ? 1 : 0, torque: drive.torque, amps: drive.current, volts: drive.volts,
       kmh: wheel.velocity * 3.6, lean: wheel.lean, powered: powered ? 1 : 0, button: parts.pinsC.level(13), lifted: parts.pinsA.level(11),
-      headlight: powered ? board.headlight : 0, light: board.analog[15] } }
+      headlight: powered ? board.headlight : 0, light: board.analog[15], supply: real && powered && real.machine.supply() ? 1 : 0 } }
   }
 }

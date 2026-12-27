@@ -3,7 +3,8 @@
 import { Scene } from './scene.js'
 import { gltf, read } from './gltf.js'
 import { riderParts } from './rider.js'
-import { available, bytes, parts } from './firmware.js'
+import { available, bytes, parts, displayFiles, displayBytes } from './firmware.js'
+import { sides, drawStrips } from './real.js'
 import { dots, lights } from './screen.js'
 import { sky } from './sky.js'
 import { Meter } from './meter.js'
@@ -112,11 +113,15 @@ function showPace() {
 const SCREENS = { 0: 'battery', 1: 'starting', 4: 'locked', 7: 'off', 9: 'switching off' }
 const css = colour => `rgb(${colour.map(v => Math.round(Math.min(1, v) * 255)).join()})`
 
-const freshDots = differs(), freshLeft = differs(), freshRight = differs()
+const freshDots = differs(), freshLeft = differs(), freshRight = differs(), freshLeds = differs(), freshKind = differs()
+const DRAWN = 'What the controller tells the display, drawn our way: not KingSong\'s font, effects or colours.'
+const REAL = 'KingSong\'s display program is running on its own simulated chip. The dots are what its LED driver chips were sent, and the four lines are its four light strips, LED by LED. Where each strip sits on the wheel is not known, so the wheel\'s strips show their average colour. Nothing was tried on a real display.'
 
 // Draw the dots and the strips in the Display panel, and say in words what the controller's message holds. The dots and
-// the strips are drawn again only when they change
-function showDisplay(shown, rows, strips) {
+// the strips are drawn again only when they change. real: what KingSong's display program shows, if it is running
+function showDisplay(shown, rows, strips, real) {
+  if (freshKind(Boolean(real))) { $('leds').hidden = !real; $('strips-drawn').hidden = Boolean(real); $('shown-how').textContent = real ? REAL : DRAWN }
+  if (real && freshLeds(real.strips.map(strip => strip.join()).join(';'))) drawStrips($('leds'), real.strips)
   if (freshDots(rows.join())) {
     const c = $('dots').getContext('2d'), step = 352 / 16
     c.clearRect(0, 0, 352, 352)
@@ -245,11 +250,20 @@ const banner = text => { $('banner').hidden = !text; $('banner').textContent = t
 
 function stopLive() { if (live) { live.worker.terminate(); live = null; banner(null); $('live-state').textContent = 'Stopped.' } }
 
-// What the chosen battery and display call themselves, for the worker
+// What the chosen battery and display call themselves, for the worker; and the display's own program, if that was chosen
 function chosenParts() {
   const pack = picked.get($('pack').value), screen = picked.get($('screen').value)
-  return { pack: pack && `${pack.name}-${pack.compiled}-${pack.version[0]}.${String(pack.version[1]).padStart(2, '0')}`, display: screen?.version }
+  return { pack: pack && `${pack.name}-${pack.compiled}-${pack.version[0]}.${String(pack.version[1]).padStart(2, '0')}`, display: screen?.version, displayFile: realDisplay }
 }
+let realDisplay = null                             // the bytes of the display program to run, or null for our model
+
+// The choice between our model of the display and KingSong's program: fetch the chosen file, and show the matching list
+async function chooseDisplay() {
+  const real = $('screen-kind').value === 'real'
+  $('screen-row').hidden = real; $('screen-file-row').hidden = !real
+  realDisplay = real && $('screen-file').value ? await displayBytes($('screen-file').value) : null
+}
+$('screen-kind').addEventListener('change', chooseDisplay); $('screen-file').addEventListener('change', chooseDisplay)
 const picked = new Map()
 let last = null                                    // the controller program of the last ride started: { name, firmware }
 
@@ -260,6 +274,10 @@ function startLive(name, firmware) {
   const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
   live = { worker, lean: 0, tip: 0 }; pace.clear(); history.clear(); activity.clear(); watching = false
   drawing.name('program', 2, name.length > 32 ? `${name.slice(0, 31)}…` : name)
+  // the Architecture panel draws the display as this ride has it: our model, or KingSong's program on its own chip
+  const parts = chosenParts()
+  drawing.show(parts.displayFile ? 'real' : 'model')
+  if (parts.displayFile) drawing.name('displayProgram', 2, $('screen-file').selectedOptions[0]?.textContent ?? '')
   for (const id of ['power', 'lift']) $(id).classList.remove('held')
   $('subtitle').textContent = `Live · ${name}`
   worker.onmessage = ({ data }) => {
@@ -267,7 +285,7 @@ function startLive(name, firmware) {
     if (data.activity) activity.take(data.activity, performance.now() / 1000)
     if (data.made) {                                 // what the models in this ride call themselves
       for (const id of ['pack3', 'pack4']) drawing.detail(id, `In this ride it reports as ${data.made.pack}.`)
-      drawing.detail('display', `In this ride it reports as version ${data.made.display[0]}.${String(data.made.display[1]).padStart(2, '0')}.`)
+      if (data.made.display) drawing.detail('display', `In this ride it reports as version ${data.made.display[0]}.${String(data.made.display[1]).padStart(2, '0')}.`)
     }
     if (data.state) {
       state = data.state
@@ -277,7 +295,7 @@ function startLive(name, firmware) {
     }
   }
   worker.onerror = error => { $('live-state').textContent = `It stopped: ${error.message}`; banner(null) }
-  worker.postMessage({ firmware, rider: { mass: rider.mass, height: rider.height }, parts: chosenParts(), suspension: Object.fromEntries(SETTINGS.map(([name]) => [name, sprung[name]])), road: $('road').value, daylight: daylight() })
+  worker.postMessage({ firmware, rider: { mass: rider.mass, height: rider.height }, parts, suspension: Object.fromEntries(SETTINGS.map(([name]) => [name, sprung[name]])), road: $('road').value, daylight: daylight() })
 }
 $('firmware').addEventListener('change', async e => { const file = e.target.files[0]; if (file) startLive(file.name, new Uint8Array(await file.arrayBuffer())) })
 $('ride').addEventListener('click', async () => { const option = $('version').selectedOptions[0]; if (option) startLive(option.textContent, await bytes(option.value)) })
@@ -285,7 +303,10 @@ $('ride').addEventListener('click', async () => { const option = $('version').se
 // Offer the controller files that this copy of the project holds, if the page is served from one, with the battery and
 // display programs it lists, and start a ride with the newest controller. Without them, say so and point at the file chooser
 async function offerLocal() {
-  const [files, packs, screens] = await Promise.all([available(), parts('bms'), parts('display')])
+  const [files, packs, screens, programs] = await Promise.all([available(), parts('bms'), parts('display'), displayFiles()])
+  // KingSong's display program can be chosen if this copy of the project holds display files
+  programs.forEach(item => { const option = document.createElement('option'); option.value = item.file; option.textContent = item.label; $('screen-file').append(option) })
+  if (programs.length) $('screen-kind').querySelector('[value=real]').disabled = false
   const fill = (id, list, key) => list.forEach((item, k) => { const option = document.createElement('option'); option.value = key(item, k); option.textContent = item.label; $(id).append(option) })
   fill('version', files, item => item.file)
   fill('pack', packs, (item, k) => { picked.set(`pack ${k}`, item); return `pack ${k}` })
@@ -346,14 +367,16 @@ function frame(now) {
   if (live) steer(seconds)
   frames.add(now / 1000, ++pictures)
   // the display and the lights follow the controller's last message, the headlight its timer output
-  const shown = live ? state.shown ?? null : null, rows = dots(shown, scene.time), strips = lights(shown, scene.time)
+  // with KingSong's display program running, the dots and the strips are what that program sends to its pins
+  const shown = live ? state.shown ?? null : null, real = live ? state.real ?? null : null
+  const rows = real ? real.rows : dots(shown, scene.time), strips = real ? sides(real.strips) : lights(shown, scene.time)
   scene.shown = rows; scene.lights = strips; scene.braking = Boolean(shown?.braking)
   scene.headlight = live ? state.headlight ?? 0 : 0
   showReadings(); showPace()
   if (!$('charts').hidden) drawChart()
   if (!$('speed').hidden) showSpeed()
   if (!$('springs').hidden) { showSprings(); showTravel() }
-  if (!$('shown').hidden) showDisplay(shown, rows, strips)
+  if (!$('shown').hidden) showDisplay(shown, rows, strips, real)
   showBuilt(now)
   scene.draw(state)
   // the wheel alone: the same ride and the same lights, drawn again without the rider

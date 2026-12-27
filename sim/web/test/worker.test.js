@@ -1,11 +1,13 @@
 // The page's worker, run whole with KingSong's controller program: what it tells the Architecture panel is counted in a
 // real ride. This is the check that the drawing can light for the reasons it gives: every signal the drawing names comes
 // in a sample, the lines that carry something count up, and the phone's line, with nothing connected, hears nothing.
-// Needs the controller files; takes about 15 s. Run: node --test sim/web/test/worker.test.js
+// A second ride has KingSong's display program on its own chip: its counts must come too, and the ride must be the
+// controller's own. Needs the controller files, and the display files for the second; takes about 15 s and 30 s. Run: node --test sim/web/test/worker.test.js
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Worker } from 'node:worker_threads'
 import { files, image } from '../../engine/test/versions.js'
+import { files as displays, image as displayImage } from '../../engine/test/display-jobs.js'
 import { SIGNALS } from '../architecture.js'
 import { COUNTS, LEVELS } from '../counters.js'
 
@@ -61,5 +63,40 @@ test('a ride in the worker: samples come only when asked for, and show what the 
     await Promise.race([failed, until(() => got.states > 0)]); const count = got.samples.length, states = got.states
     await Promise.race([failed, until(() => got.states >= states + 15)])
     assert.ok(got.samples.length <= count + 1, 'samples went on after the panel was closed')
+  } finally { await worker.terminate() }
+})
+
+test('a ride with KingSong\'s display program: its chip\'s counts come, the wire and the messages are counted as before', { skip: (!file || !displays.length) && 'needs a controller file and a display file', timeout: 300_000 }, async () => {
+  const worker = new Worker(new URL('./host.js', import.meta.url)), got = { states: [], samples: [], made: null }
+  let check = null
+  const until = met => new Promise(done => { check = () => { if (met()) { check = null; done() } }; check() })
+  worker.on('message', data => { if (data.state) got.states.push(data.state); if (data.activity) got.samples.push(data.activity); if (data.made) got.made = data.made; check?.() })
+  const failed = new Promise((_, fail) => worker.on('error', fail))
+  try {
+    worker.postMessage({ firmware: new Uint8Array(image(file)), rider: { mass: 80, height: 1.75 }, parts: { displayFile: new Uint8Array(displayImage(displays.at(-1))) } })
+    worker.postMessage({ watch: true })
+    await Promise.race([failed, until(() => got.samples.length >= 22)])
+    assert.deepEqual(got.made, { pack: 'KSS16+A-3062-2.19', display: null })        // no display model answers in this ride
+    const first = got.samples[1], last = got.samples[21], seconds = last.time - first.time, rate = name => (last.counts[name] - first.counts[name]) / seconds
+    assert.ok(Math.abs(seconds - 2) < 1e-6, `${seconds}`)
+    assert.deepEqual(Object.keys(last.counts).sort(), [...COUNTS].sort()); assert.deepEqual(Object.keys(last.levels).sort(), [...LEVELS].sort())
+    // the controller's side is as in the ride with our model
+    assert.equal(last.counts.steps - first.counts.steps, 72_000_000)
+    assert.ok(Math.abs(rate('displayBytes') - 1050) < 25, `${rate('displayBytes')}`)
+    assert.ok(Math.abs(rate('displayMessages') - 5) <= 1, `${rate('displayMessages')}`)
+    assert.equal(last.last.display, '01'); assert.equal(last.levels.driven, 1)
+    // the display's chip (1.13): 64 MHz at 2 cycles an instruction; timer 6 every 32,002 cycles and timer 2 every 6,402;
+    // a round of 2,121 periods of 89 counts to each of the four strips; a microphone reading every 1,512 cycles
+    assert.equal(last.counts.displaySteps - first.counts.displaySteps, 64_000_000)
+    assert.ok(Math.abs(rate('displayBeatInterrupts') - 64e6 / 32_002) < 2, `${rate('displayBeatInterrupts')}`)
+    assert.ok(Math.abs(rate('displaySoundInterrupts') - 64e6 / 6_402) < 5, `${rate('displaySoundInterrupts')}`)
+    assert.ok(Math.abs(rate('stripRounds') - 4 * 64e6 / (89 * 2121)) < 4, `${rate('stripRounds')}`)
+    assert.ok(Math.abs(rate('micSamples') - 64e6 / 1512) < 20, `${rate('micSamples')}`)
+    assert.ok(rate('screenEdges') > 1000 && rate('displayTransferInterrupts') > 100, `${rate('screenEdges')}, ${rate('displayTransferInterrupts')}`)
+    assert.equal(last.levels.supply, 1)
+    // the page is given the picture the LED drivers hold, and the controller's message in words from the model that listens
+    const state = got.states.at(-1)
+    assert.equal(state.real.supply, true); assert.equal(state.real.rows.length, 16); assert.ok(state.real.rows.some(row => row))
+    assert.equal(state.real.strips.length, 4); assert.equal(state.shown.screen !== undefined, true)
   } finally { await worker.terminate() }
 })

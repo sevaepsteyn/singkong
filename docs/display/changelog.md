@@ -13,6 +13,7 @@ How the display works is in [display/overview.md](overview.md).
 | Version | Not in KingSong's notes |
 |---|---|
 | 1.06 | A padlock screen when the wheel is locked |
+| 1.06 | The light-settings message `09` gets a reply of its own, and the screen stays dark until the controller's first message (both run in the simulator: [reference.md](reference.md#messages-data-byte-0-is-the-type)) |
 | 1.06 | On the error screen, the two battery bars swapped sides |
 | 1.08 | Moving road edges on the speed page |
 | 1.10 | A battery bar on the speed page |

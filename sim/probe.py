@@ -1,6 +1,7 @@
 """Boot probe: start a controller program from its reset address in an emulator and note every hardware register it uses.
 
 Usage: .venv/bin/python -m sim.probe [version, default 2.55] [steps, default 3,000,000]
+       .venv/bin/python -m sim.probe --part display [version, default 1.13] [steps]      the display program: see sim/display.py
 No hardware access. The chip's hardware is not modelled: a register just keeps what was written to it, unless sim/controller.py
 gives it a made-up answer or effect.
 The run stops when the program waits for hardware (it keeps reading one register) or reaches for an address with nothing behind
@@ -211,13 +212,28 @@ def controller_image(version):
     return files[0].read_bytes()
 
 
-if __name__ == '__main__':
-    version, steps = (sys.argv[1:] + ['2.55'])[0], int((sys.argv[2:] + [3_000_000])[0])
-    from sim.controller import ANSWERS, BASE, EFFECTS, START
-    p = Probe(controller_image(version), BASE, ANSWERS, EFFECTS, START); t = time.time(); r = p.run(steps); t = time.time() - t
+# Print what a run found
+def show(p, r, seconds):
     print(p.report())
     where = r.register if not isinstance(r.register, int) else name_of(r.register) if r.register >= 0x1000 else r.register
     print(f'\nstopped: {r.why} at {r.pc:08x}' + (f' ({where})' if r.register is not None else '')
-          + f' after {r.steps:,} instructions, {r.steps / max(t, 1e-9) / 1e6:.1f} million a second')
+          + f' after {r.steps:,} instructions, {r.steps / max(seconds, 1e-9) / 1e6:.1f} million a second')
     print(f'interrupts switched on: {", ".join(p.interrupts()) or "none"}')
     print(f'made-up answers used: {", ".join(sorted(name_of(a) for a in p.used)) or "none"}')
+
+
+if __name__ == '__main__':
+    args = sys.argv[1:]; part = 'controller'
+    if '--part' in args: i = args.index('--part'); part = args[i + 1]; del args[i:i + 2]
+    if part == 'display':
+        from sim.display import DisplayProbe, display_image, HZ
+        version, steps = (args + ['1.13'])[0], int((args[1:] + [72_000_000])[0])
+        p = DisplayProbe(display_image(version)); t = time.time(); r = p.run(steps); show(p, r, time.time() - t)
+        print(f'{p.cycles() / HZ:.2f} s of the display\'s time; messages given: {p.messages}, replies taken: {len(p.replies)}, '
+              f'strip rounds: {", ".join(f"channel {n}, {p.rounds[n]} of {len(v)} values" for n, v in sorted(p.pulses.items())) or "none"}; '
+              f'interrupts dropped because they were not switched on: {p.dropped}')
+    elif part == 'controller':
+        version, steps = (args + ['2.55'])[0], int((args[1:] + [3_000_000])[0])
+        from sim.controller import ANSWERS, BASE, EFFECTS, START
+        p = Probe(controller_image(version), BASE, ANSWERS, EFFECTS, START); t = time.time(); r = p.run(steps); show(p, r, time.time() - t)
+    else: raise SystemExit(f'no part called {part}: controller or display')

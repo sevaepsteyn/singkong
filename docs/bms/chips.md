@@ -7,7 +7,7 @@ Worked out from how the BMS firmware talks to its chips. No board was opened, so
 | Part | S16 Pro packs |
 |---|---|
 | Battery chip | Two hardware types: **DVC1124** (very strong match), or a set of four chained SPI chips (**not identified**) |
-| Microcontroller | CMSemicon BAT32 family (likely); BAT32G139 fits, exact part unconfirmed |
+| Microcontroller | CMSemicon **BAT32G157** (likely): its memory addresses and port registers fit; the BAT32G139 named here before does not |
 
 The battery chip measures cells and current and drives the charge and discharge switches.
 
@@ -87,8 +87,27 @@ Partly.
 
 ## Microcontroller
 Cortex-M0+ class, with BAT32-style peripheral addresses. The old family's initial stack pointer is about
-`0x20007938`, so it uses about 30 KB of RAM. BAT32G139 is listed with 256 KB flash and 32 KB RAM, which fits.
-BAT32G137 (12 KB) and BAT32G135 (8 KB) are too small. Other parts with 32 KB or more were not ruled out.
+`0x20007938`, so it uses about 30 KB of RAM. BAT32G137 (12 KB) and BAT32G135 (8 KB) are too small.
+
+**Likely a BAT32G157** (26 December 2026). No board was opened; this rests on the maker's own files compared with the firmware:
+
+| | Battery firmware | BAT32G157 | BAT32G139 |
+|---|---|---|---|
+| Program memory | From `0x08000000` (handlers point to `0x0800....`) | `0x08000000`, 256 KB | `0x00000000`, 256 KB |
+| Data memory | Settings at `0x08500200` | `0x08500200`, 2,560 bytes | `0x00500200` |
+| RAM | Up to about 30 KB | 32 KB | 32 KB |
+| Port registers named in 2.19 | `0x40040000`, `+0x40`, `+0x50`, `+0x60`, `+0x70`, `+0x80`, `+0x900`, `+0x920`, `+0x9E0` | All nine are registers: port A, its set, clear and read registers, pin function settings | Four of the nine |
+
+The memory addresses are from the pack description files the maker publishes for each chip; the registers from the register list in the
+BAT32G157 pack (0.12.0) and the BAT32G139 pack (0.13.0). The BAT32G179, BAT32A239 and BAT32A279 also start at `0x00000000`. The
+BAT32G157 datasheet (Rev 1.7) gives a 48-pin and a 64-pin package, a 64 MHz top speed, 32 interrupts and a watchdog on a 15 kHz
+oscillator. A debug tool maker's page gives the same addresses.
+
+What this does not show: which package, or whether it is the BAT32G157 or the "-S" kind (same addresses). Of 57 chip addresses
+named in 2.19, 23 are registers in that list; the rest were counted by pattern and many are bases, not registers, or data that looks
+like an address. `0x40082120` and its neighbours are not in the list and are not explained. The pin names on these pages, such as
+P3.4, are the firmware's numbers; the BAT32G157 calls its ports A to D and H. Matching them is still to do.
+The chip's user manual was not found; the pack has the register list, the header and the maker's driver code.
 
 ## Photo search (25 December 2026)
 No photo of an S16 or S16 Pro battery board with its chips visible was found. The chip identification above still
@@ -124,4 +143,5 @@ What each one was used for is in [sources.md](../sources.md#chip-documents).
   [Easypower](https://www.easypowerinc.com/col22/14)
 - [BAT32G139 on Keil](https://www.keil.arm.com/devices/cmsemicon-bat32g139gk80fa),
   [BAT32G137 on Keil](https://keil.arm.com/devices/cmsemicon-bat32g137-a)
+- CMSemicon's device packs, BAT32G157 datasheet Rev 1.7 and SEGGER's page: [60], [61], [62] in [sources.md](../sources.md#chip-documents)
 - [S16 battery video](https://www.youtube.com/watch?v=u5duw5mB9XY&t=1387s)
