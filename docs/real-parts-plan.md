@@ -1,6 +1,6 @@
 # Plan: run KingSong's battery and display programs in the simulator
 
-**The display half of this plan is built. Of the battery half, stages B0 to B2 are done: the battery program starts on a simulated chip of its own and answers the controller's four requests, but with nothing around the chip yet, neither battery chip nor cells: see [Where the work stands](#where-the-work-stands).**
+**The display half of this plan is built. Of the battery half, stages B0 to B4 are done: the battery program runs on a simulated chip of its own with a simulated battery chip and cells, on the controller's line. Two packs that feed the wheel, and the page's choice, are not: see [Where the work stands](#where-the-work-stands).**
 The owner has answered the [questions](#6-risks-questions-sizes). The [simulator](simulator.md) runs the controller's program,
 and can now run KingSong's display program beside it on a second simulated chip: at the display's box in the page's Architecture panel, the display can be
 set to "KingSong's program". The battery is still a small model of our own, `sim/engine/pack.js`, made to answer as battery
@@ -28,7 +28,9 @@ repository), **counted** (in the firmware file, on 26 December 2026, by pattern,
 | B0 (the probe run) | **Done.** `sim/battery.py`, `sim/tests/test_battery_probe.py`: 2.19 starts from power-on in the probe and answers the controller's four requests; 1.91 and the bootloader start. The wiring is in [bms/reference.md](bms/reference.md#chip-wiring). The controller's battery lines and the battery's unit 1 run at the same speed. **Worth going on:** the program needs few chip parts, and talks to the battery chip by moving two pins itself |
 | B1 | **Done.** `new Machine({ small: true })`: a Cortex-M0+, which refuses what that processor does not have (`sim/engine/small.js`). `fuzz.test.js`, `system.test.js`, `core.test.js`; the first 40 million instructions of 2.19 in lock-step with the probe. See [simulator.md](simulator.md#the-smaller-processor-of-the-batterys-chip) |
 | B2 | **Done.** `sim/engine/bat32-*.js` (interrupts, flash, pins, serial units, transfers, converter, timer, watchdog) and `batterychip.js`, which joins them. The times and rules are from the user manual of two sister chips [140], found on 27 December, so this was not guesswork; the few made-up places are listed in [simulator.md](simulator.md#the-batterys-chip). `bat32.test.js` (worked by hand), `batterychip.test.js` (2.19 and the bootloader against a recording of the probe, `python -m sim.battery_boot`; all 11 newer files start) |
-| B3 to B7 | Not started |
+| B3 | **Done.** `cells.js`, `i2c.js`, `dvc1124.js`; `dvc1124.test.js` by hand from the datasheet [17]. Which register holds what is not in the datasheet and was read in 2.19 ([bms/chips.md](bms/chips.md#dvc1124)) |
+| B4 | **Done.** `realpack.js`: 2.19 with those parts, on controller 2.55's line. `realpack.test.js`: its replies against our `Pack` and `pack-frames.json`, eight faults caused physically, balancing, the "in use" rule, the controller's reactions; all eight programs with DVC1124 code start. The idle loop is passed over in one go, so that a pack costs little. See [simulator.md](simulator.md#a-real-pack) |
+| B5 to B7 | Not started |
 
 **Broken on purpose.** After the stages the new code was changed in one place at a time, and the tests run: 19 places in the
 machine's sleeping and its helpers (`machine.js`, `system.js`, `core.js`, `translate.js`), 26 in `rig.js`, 23 in

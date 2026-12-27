@@ -643,8 +643,9 @@ in the same place to the last digit. With the real display the ride ends a littl
 the display's replies come at other moments than the model's.
 
 ## The battery's chip
-KingSong's battery program runs in the engine too, on a chip of its own, from power-on. Stage B2 of [the plan](real-parts-plan.md).
-**The page does not use it yet:** the packs there are still our small [`Pack`](#battery-packs-and-display). Around this chip there is nothing: no battery chip, no cells, no controller.
+KingSong's battery program runs in the engine too, on a chip of its own, from power-on. Stages B2 to B4 of [the plan](real-parts-plan.md).
+**The page does not use it yet:** the packs there are still our small [`Pack`](#battery-packs-and-display). This section is about the computer in the pack; what hangs on it is in
+[A real pack](#a-real-pack).
 Nothing was tested on a battery, and that the chip is a BAT32G157 is [likely, not certain](bms/chips.md#microcontroller).
 
 `batterychip.js`: `battery(image, { below, data })` gives a machine with a smaller processor at 48 MHz. `below` is the bootloader's file, whose option bytes the program and the
@@ -679,8 +680,38 @@ A setting that is not modelled stops the run with a message, and so does an addr
 **Two additions to the engine it shares with the other chips.** `machine.stall(cycles)`: the processor stands still while time goes on. `system.line`: a chip can say that an
 interrupt's line is still up. Neither is used by the controller's or the display's chip, and the 20 s benchmark ends at the same digits as before.
 
-**Speed:** 20 s of the battery's time took about 4 s in Node 26.15, 5 times real time, on a computer busy with other work. The program never sleeps when idle. On the same busy computer the controller
-alone ran at 1.7 times real time, so by these figures a ride with two such packs would only just keep up there. It was not tried.
+**The idle loop is passed over in one go** (`bat32-idle.js`). The program never waits for an interrupt: with no work it goes round a loop of 84 instructions that looks at a few flags and serves
+the watchdog. When a round is seen to change nothing (the same registers and flags, no other use of the chip, no transfer, all of RAM the same), the machine passes as many whole rounds as fit
+before the next clock event (`machine.spin(steps)`, a third addition to the shared engine). About 91 to 95% of the instructions are passed over. A test compares 1,500 states of a run with
+and without it: all the same. `idle.on = false` switches it off.
+
+### A real pack
+KingSong's battery program with the parts it measures and switches: `realpack.js`. `realPack(image, { below, cells })` gives a pack; `join(rig, board, line, pack)` puts it on one of the controller's two
+battery lines in a rig. The pack may have been on before the wheel is: the rig counts each machine's time from when it was added.
+
+| File | What it is | Rests on | Made up, or left out |
+|---|---|---|---|
+| `cells.js` | 20 groups of cells in a row, each with its own charge | The wheel's published size, half in each pack: 10 Ah | **Made up:** a straight line from 3.0 to 4.2 V, 0.012 ohm a cell, as in the small `Battery` of [motor.js](#motor-and-battery); 40 ohm to drain a cell |
+| `i2c.js` | A device on a two-wire bus whose master moves two pins by hand | The bus's rules as the DVC1124's datasheet [17] gives them | It never holds the clock back |
+| `dvc1124.js` | The battery chip: it measures cells, current and temperatures, holds the two switches, and cuts by itself at far too much current | Datasheet [17]: address, check bytes, scales, steps and ranges of the limits, what is cut. **Which register is which: from 2.19 itself** ([bms/chips.md](bms/chips.md#dvc1124)) | **Made up:** a 1 milliohm shunt (it fits), which current limit is for which direction (likely), 10 kilohm thermistors, readings without delay (the real chip's are up to 0.22 s old). Left out: its first-stage limits, its own cell voltage limits, timed waking |
+
+Because the registers' places come from the program, this model **cannot show a mistake of the program about them**. Not here either: the pack's button, the charger's and the load's inputs, the
+humidity sensor, the clock and the log memory, the slow line to a second pack. The current is set by hand (`chip.carry(amps)`); the wheel's motor does not draw it yet.
+
+**How it is checked**
+- `test/dvc1124.test.js`: cells, bus and chip alone, by hand from the datasheet's scales and steps.
+- `test/realpack.test.js`: 2.19 with these parts. Its measurements reply equals that of our small `Pack` with the same cells, within a few mV. Then each fault is caused in the cells, the current or the
+  temperatures, and must set the flag recorded for it from the single functions (`pack-frames.json`), after the time in [bms/overview.md](bms/overview.md#3-checks-and-faults), and switch the output
+  off or leave it on as that page says. Balancing drains the right cells.
+- The same file, on controller 2.55's own line 3, with our small pack on line 4: all four messages are asked for and answered, and the wheel stands ready with no warning. An empty cell makes the controller tilt
+  the pedals back after about 20 s; a hot pack makes it warn and leaves the pedals level, as in its [fault table](controller/reference.md#battery-faults).
+- All eight programs that know this battery chip (2.14, 2.17 to 2.19, 3.14, 3.16 to 3.18) read the cells and switch the output on. 2.03, 3.04 and `KSS16pA` run but have no code for it and report zeros.
+- The new code was broken on purpose in 62 places. The tests missed 21 at first; two of those were conditions that could never matter, and were taken out, and tests were added for the others.
+
+**Speed.** Two such packs cost about 1.2 to 2.4 s of processor time in a ride of 20 s, 3 to 6% of one processor core each: `node sim/bench.mjs 255 20 cpu none packs` against the same without `packs`,
+five times in turn on 27 December 2026 (load 15 to 220, so the times vary by more than two to one). Lowest of the five: 8.2 s without and 9.8 s with the packs; with the display program 1.13 too, 16.2 s
+and 18.6 s, 1.07 times real time. The display is the large part. Before the idle loop was passed over, a pack alone cost 8.5 to 10% of a core. Not measured: a quiet computer, a browser.
+With the packs the benchmark ride ends elsewhere, 3.879617 km/h and 35.938786 m, as their answers come at other moments; without them it ends at the same digits as before.
 
 ## Motor and battery
 Step 5 of the plan.

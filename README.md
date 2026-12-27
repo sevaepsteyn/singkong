@@ -81,6 +81,8 @@ This list covers problems found so far. Other builds have not been shown to be s
   and the hot-charging limit from 55 °C to 65 °C.
 - The newer program does not cut power for low voltage, and not for any fault while the controller reports the wheel in use. The rider must act on the
   warnings. The older 1.91 does ask for the output to be switched off when a cell is too low.
+- A cell that fails suddenly is reported after about 20 seconds, not 10, as the program smooths the cell voltages first (2.19, run in the simulator with
+  simulated cells): see [bms/overview.md](docs/bms/overview.md#3-checks-and-faults).
 - KingSong's notes for the battery are short and leave out changes to the protection limits.
 - A newer version may not change the limits: newer builds keep those already saved in the battery.
 - Packs come in two hardware types. One uses a DVC1124 battery chip (very strong match), the other four SPI chips not yet identified.

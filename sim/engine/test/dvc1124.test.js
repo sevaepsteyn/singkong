@@ -58,6 +58,22 @@ test('bus: a transfer that lasts longer than the limit is given up until the nex
   assert.deepEqual(seen, [1])
 })
 
+test('bus: a level told twice is no start or stop, nor is the master\'s move while the device holds the line down', () => {
+  const seen = [], wire = bus({ address: 0x40, begin() {}, take: byte => { seen.push(byte); return true }, give: () => 0x01 })
+  wire.start(); for (const b of [0, 1, 0, 0, 0, 0, 0, 0]) { wire.data(b); wire.scl(1); wire.data(b); wire.scl(0) }                      // 40, each level told again while the clock is high
+  wire.data(1); wire.scl(1); assert.equal(wire.line(), 0); wire.scl(0); assert.equal(wire.send(0x5A), true); wire.stop()
+  wire.start(); wire.send(0x41); wire.data(1); wire.scl(1); assert.equal(wire.line(), 0)                                                // it gives 01: it holds the line
+  wire.data(0); wire.data(1); wire.scl(0); for (let i = 1; i < 8; i++) { wire.scl(1); assert.equal(wire.line(), i < 7 ? 0 : 1, `bit ${i + 1}`); wire.scl(0) }
+  assert.deepEqual(seen, [0x5A])
+})
+
+test('bus: at the limit the device lets go of the line; without a limit it waits for ever', () => {
+  let now = 0; const part = () => ({ address: 0x40, begin() {}, take: () => true, give: () => 0 }), held = bus(part(), { now: () => now, limit: 64 }), patient = bus(part(), { now: () => now })
+  for (const wire of [held, patient]) { wire.start(); wire.send(0x41); wire.data(1); assert.equal(wire.line(), 0) }
+  now = 1000; for (const wire of [held, patient]) wire.scl(1)
+  assert.equal(held.line(), 1); assert.equal(patient.line(), 0)
+})
+
 // ---- the battery chip ----------------------------------------------------------------------------------------------------
 test('check byte: polynomial 07 from 0; "123456789" gives F4, the published value for it', () => {
   assert.equal([...'123456789'].reduce((crc, c) => check(c.charCodeAt(0), crc), 0), 0xF4)
@@ -147,4 +163,37 @@ test('asleep it keeps its switches and limits, shut down it forgets them; a call
   const c = chip(); c.write(0x51, 0x1F); c.write(0x67, 0, 0, 1); c.write(1, 0x0E); assert.deepEqual([c.part.sleeping, c.part.output, c.part.drain], [1, true, 0])
   assert.deepEqual(c.read(0x51), [0x1F]); assert.equal(c.part.sleeping, 0)
   c.write(1, 0x0F); assert.deepEqual([c.part.sleeping, c.part.output], [2, false]); assert.deepEqual(c.read(0x51), [0]); assert.equal(c.part.sleeping, 0)
+})
+
+test('charge is counted for the current that flowed, up to the moment it changes', () => {
+  const c = chip(); c.part.carry(10); c.clock.advance(360 * HZ); c.part.carry(0); c.clock.advance(3600 * HZ); c.part.settle(); close(c.cells.charge[0], 0.9, 1e-6)
+})
+
+test('limits: the delay begins anew when the flag is cleared, whatever the current did meanwhile', () => {
+  const c = chip(); c.write(0x51, 0x1F); c.write(0x5E, 0x40 + 24, 0, 19, 0); c.part.carry(101); c.clock.advance(76_000); assert.equal(c.part.output, false)     // 19 x 4 ms
+  c.part.carry(120); c.clock.advance(146_000); c.write(0, 0); assert.equal(c.part.output, true)
+  c.clock.advance(221_999); assert.equal(c.part.output, true); c.clock.advance(222_000); assert.equal(c.part.output, false)
+})
+
+test('asleep the chip still cuts at its limit, and that wakes it (datasheet, "second level overcurrent wake-up")', () => {
+  const c = chip(); c.write(0x51, 0x1F); c.write(0x5E, 0x40 + 24, 0, 19, 0); c.write(1, 0x0E); assert.equal(c.part.sleeping, 1)
+  c.part.carry(101); c.clock.advance(76_000); assert.deepEqual([c.part.sleeping, c.part.output, c.part.tripped], [0, false, 4])
+})
+
+test('the slow current reading in steps of 0.3125 mA; the voltages beyond the switches are there only when a switch lets them through', () => {
+  const c = chip(); c.part.carry(1.001); assert.deepEqual(c.read(4, 3), [0x00, 0xC8, 0x30])                                      // 1.001 mV / 0.3125 uV = 3,203 = C83
+  c.part.carry(0); const full = Math.round(84 / 0.0128), beyond = () => [c.word(9), c.word(11)]
+  assert.deepEqual(beyond(), [0, 0]); c.write(0x51, 0x03); assert.deepEqual(beyond(), [full, 0]); c.write(0x51, 0x0F); assert.deepEqual(beyond(), [full, full])
+})
+
+test('flags: only those written as 0 are cleared, one still set keeps the output cut, and none can be set', () => {
+  const c = chip(); c.write(0x51, 0x1F); c.write(0, 0xFF); assert.deepEqual(c.read(0), [0]); assert.equal(c.part.output, true)
+  c.write(0x5E, 0x40 + 24, 0, 1, 0); c.write(0x62, 0x40 + 19, 128); c.part.carry(300); c.clock.advance(5000); c.part.carry(0); assert.deepEqual(c.read(0), [5])
+  c.write(0, 0xFB); assert.deepEqual(c.read(0), [1]); assert.deepEqual([c.part.output, c.part.charge], [false, true]); c.write(0, 0xFE); assert.equal(c.part.output, true)
+})
+
+test('draining counts for the cell that was drained at the time, and stops at a shut-down', () => {
+  const c = chip(); c.write(0x67, 0, 0, 1); c.clock.advance(3600 * HZ); c.write(0x67, 0, 0, 2); const after = 1 - 4.2 / 40 / 10
+  close(c.cells.charge[0], after, 1e-4); close(c.cells.charge[1], 1); c.clock.advance(7200 * HZ); c.write(1, 0x0F); c.clock.advance(36_000 * HZ); c.part.settle()
+  close(c.cells.charge[0], after, 1e-4); close(c.cells.charge[1], after, 1e-4)
 })

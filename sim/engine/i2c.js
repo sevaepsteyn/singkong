@@ -46,7 +46,7 @@ export class I2cDevice {
       if (this.#theirs && this.#data) this.#state = 'idle'           // the master wants no more
       return
     }
-    if (this.#state !== 'give') this.#byte = this.#byte << 1 | (this.#data && !this.#pull ? 1 : 0)
+    if (this.#state !== 'give') this.#byte = this.#byte << 1 | this.#data
     this.#bits++
   }
 

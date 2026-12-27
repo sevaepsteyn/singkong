@@ -92,7 +92,7 @@ export class Dvc1124 {
     ]
     for (const [bit, passed, delay] of out) {
       const event = this.#waiting.get(bit)
-      if (passed && !event && !(this.tripped & bit) && this.sleeping < 2) this.#waiting.set(bit, this.clock.after(Math.max(1, Math.round(delay * this.hz)), () => { this.#waiting.delete(bit); this.#trip(bit) }))
+      if (passed && !event && !(this.tripped & bit)) this.#waiting.set(bit, this.clock.after(Math.max(1, Math.round(delay * this.hz)), () => { this.#waiting.delete(bit); this.#trip(bit) }))
       if (!passed && event) { this.clock.cancel(event); this.#waiting.delete(bit) }
     }
   }
