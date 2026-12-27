@@ -36,8 +36,7 @@ another branch does to put a control on a box.
 for now -- it will come bak later". No control, key, text or description in `sim/web/` mentions recorded rides; the
 code and the three rides stay. `docs/tools.md` and `docs/simulator.md` mark the recording command as set aside.
 
-**D. The stable default and a Changelog panel: half done, paused on 2026-12-26 at about 19:05 PST** (the owner is near
-a usage limit). The owner's words: "i think 2.55 firmware is labeled test, use the last stable by default, add viewable
+**D. The stable default and a Changelog panel: done** (paused once at about 19:05 PST, then resumed). The owner's words: "i think 2.55 firmware is labeled test, use the last stable by default, add viewable
 changelog (kingsong's and reverse egineered to the gui)".
 
 What was found about 2.55's status (read on disk only; no server was contacted):
@@ -53,22 +52,17 @@ from `release-notes.json` and the lists' intro column; a CSV reader), `markdown.
 HTML, escaped), `changes.js` (the Changelog panel), their tests `test/status.test.js`, `notes.test.js`,
 `markdown.test.js`; `firmware.js` gives each file its list's name; `index.html`, `style.css`, `app.js` wired.
 
-**Not done, not checked:**
-- **Never opened in a browser**: the new default, the tags in the selectors, the Changelog panel and its buttons.
-- `test/worker.test.js` failed once in the last run of `node --test sim/web/test/` (44 s, the computer was loaded);
-  not looked into. It may be a time limit, or it may be this work. The other 113 passed before the last small fix
-  to `test/real.test.js`, which was not run again.
-- No `verify.py` run since `bfa6112`. Nothing in `docs/` written for D.
+Since then: seen in Chrome on port 8141 (8137 is now the `suspension` worktree's server): the page starts with 2.54, the
+tags, the Changelog panel for the three parts, popped out, and without the local files. Written up in
+`docs/simulator.md` ("Which version the page starts with", "The Changelog panel") and `README.md`.
+`test/worker.test.js` failed because of the computer's load, not this work: it counted samples that were sent before
+its own messages arrived. It now counts from the sample that has the lean, and by the order of the messages.
 
-## Being done now (2026-12-26, resumed)
-- D resumed: the page tests, then the browser.
+## Being done now (2026-12-26 20:00 PST)
+- Merging main in, then `verify.py --changed` and the full run.
 
 ## Next
-1. Run `node --test sim/web/test/`; look into `worker.test.js` if it still fails.
-2. Open the page (`python3 -m http.server 8137 --bind 127.0.0.1`): it should start with 2.54; try the Changelog panel
-   from each box, with and without the local files, and in a window of its own.
-3. Write D up in `docs/simulator.md`, correct "rides the newest" there and in `README.md` (line 106), then
-   `verify.py --changed` and the full run.
+- Nothing planned. Merging into main is the coordinator's.
 
 ## Open or not checked
 - Pop-out windows were never seen, only read from the page (the testing tool cannot picture them). Seven of the eleven

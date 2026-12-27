@@ -19,12 +19,13 @@ export function changelog($) {
   let asked = 0
   // A line of plain words in an element
   const say = (element, words) => { const p = document.createElement('p'); p.className = 'quiet'; p.textContent = words; element.replaceChildren(p) }
-  // Mark the chosen version in both halves, and bring KingSong's note for it into view
+  // Show KingSong's notes for the chosen version, and mark its rows in our tables
   function point(version) {
     for (const marked of $('changes-body').querySelectorAll('.chosen')) marked.classList.remove('chosen')
+    // with a version chosen only its notes are shown, so that our part is close below; "All versions" shows every note
+    for (const note of $('changes-theirs').querySelectorAll('.note-of')) note.hidden = Boolean(version) && note.dataset.version !== version
+    $('changes-body').scrollTop = 0
     if (!version) return
-    const note = [...$('changes-theirs').children].find(item => item.dataset.version === version)
-    note?.classList.add('chosen'); note?.scrollIntoView({ block: 'nearest' })
     for (const cell of $('changes-ours').querySelectorAll('td:first-child')) if (cell.textContent.startsWith(version)) cell.parentNode.classList.add('chosen')
   }
   // Fill the panel for a part

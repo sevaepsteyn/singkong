@@ -18,7 +18,7 @@ test('a ride in the worker: samples come only when asked for, and show what the 
   // Wait until the messages so far satisfy a condition
   let check = null
   const until = met => new Promise(done => { check = () => { if (met()) { check = null; done() } }; check() })
-  worker.on('message', data => { if (data.state) got.states++; if (data.activity) got.samples.push(data.activity); if (data.made) got.made = data.made; check?.() })
+  worker.on('message', data => { if (data.state) { got.states++; got.ridden = data.state.time } if (data.activity) got.samples.push(data.activity); if (data.made) got.made = data.made; check?.() })
   const failed = new Promise((_, fail) => worker.on('error', fail))
   try {
     worker.postMessage({ firmware: new Uint8Array(image(file)), rider: { mass: 80, height: 1.75 } })
@@ -51,18 +51,19 @@ test('a ride in the worker: samples come only when asked for, and show what the 
     assert.equal(rate('hallEdges'), 0); assert.equal(last.counts.leanChanges, 0)
 
     // lean forward and lift the switch: the wheel rolls, the Hall pins change, the pin is high
-    const before = got.samples.length
+    // On a busy computer the worker can be many samples ahead of this thread, so count from the first sample that has the lean
     worker.postMessage({ lean: 0.05 }); worker.postMessage({ lifted: true })
-    await Promise.race([failed, until(() => got.samples.length >= before + 15)])
+    const leaning = () => got.samples.findIndex(sample => sample.levels.lean === 0.05)
+    await Promise.race([failed, until(() => leaning() >= 0 && got.samples.length >= leaning() + 15)])
     const now = got.samples.at(-1)
     assert.ok(now.counts.hallEdges > last.counts.hallEdges, 'no Hall change while rolling')
     assert.equal(now.counts.leanChanges, 1); assert.equal(now.levels.lifted, 1); assert.equal(now.levels.lean, 0.05)
     assert.ok(now.counts.motionChanges > last.counts.motionChanges)
 
     worker.postMessage({ watch: false })
-    await Promise.race([failed, until(() => got.states > 0)]); const count = got.samples.length, states = got.states
-    await Promise.race([failed, until(() => got.states >= states + 15)])
-    assert.ok(got.samples.length <= count + 1, 'samples went on after the panel was closed')
+    // Messages come in the order they were sent, so once the states are half a second of the wheel's time past the last
+    // sample, the samples have stopped. If they went on, this would wait until the test's time ran out
+    await Promise.race([failed, until(() => got.ridden - got.samples.at(-1).time > 0.5)])
   } finally { await worker.terminate() }
 })
 

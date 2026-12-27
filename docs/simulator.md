@@ -532,7 +532,7 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   battery, a battery pack on each line, the display, the wheel, a rider and the suspension. KingSong's programs are not in
   this repository. Served from the top folder of a copy that has fetched and decrypted them, the page lists the versions it
   finds in `firmware/controller/` (from `manifest-decrypted.csv`) at the controller program's box in the **Architecture**
-  panel and rides the newest. Otherwise it says that no controller program was found, opens that panel at that box and
+  panel and rides the newest on KingSong's main list (2.54; see [Which version the page starts with](#which-version-the-page-starts-with)). Otherwise it says that no controller program was found, opens that panel at that box and
   asks there for a decrypted controller file. The program stays in the
   browser. **Serve it only to your own computer** (`--bind 127.0.0.1`): the server gives out the whole folder, KingSong's
   files included.
@@ -803,6 +803,49 @@ from the page in the console.
 
 **Found on the way** (2.55 and 2.37, run in the simulator): converter 2 measures input 0 sixteen times in every PWM
 period and the program does not read the result: see [Board wiring](controller/reference.md#board-wiring).
+
+### Which version the page starts with
+The page used to start with the newest controller file, 2.55. It now starts with **the newest file on KingSong's main
+list, `KS-S16P`: 2.54** with all 20 files. If no file is on the main list, it starts with the newest of all.
+
+- **Nothing of KingSong's calls 2.55 a test version.** The saved answer of KingSong's server
+  (`firmware/controller/release-notes.json`) gives all 21 entries the same `status` 1 and `useRange` 1. What sets 2.53
+  and 2.55 apart is only their list's name, `KS-S16Pt`. That the `t` means "test" is this project's guess
+  ([versions.md](controller/versions.md#what-the-list-names-may-mean)); so is taking `KS-S16P` for the riders' main list.
+  One list has KingSong's word for it: the note of `KS-S16PB` 2.48 says "test".
+- **So each version in the selector says how its standing is known** (`sim/web/status.js`, `test/status.test.js`):
+  "stable (main list)" for `KS-S16P`, "test (guessed)" for `KS-S16Pt`, "test (KingSong's note)" for `KS-S16PB`,
+  "unknown (side list)" for `KS-S16Pdb` and `KS-S16Pdig`. The words under the selector say that KingSong calls no
+  version stable. A file chosen by hand has no standing.
+- **The display's files** follow the same rule: `KS-S16DIS` is the main list, `KS-S16DISdb` a side list; the page
+  starts with 1.13, as before. The battery's list is not tagged: its names are too many to sort by name alone.
+- The tests and benches that name 2.55 still use 2.55.
+
+Seen in Chrome (2026-12-26): the page started with "Live · 2.54 (KS-S16P)", with 2.55 first in the selector as "test (guessed)".
+
+### The Changelog panel
+The **Changelog** button, and a button of that name at each box's choice in the Architecture panel, opens a panel with
+two parts that are never mixed, for the controller, the display or the battery:
+
+- **KingSong's own notes** (orange bar): word for word as KingSong published them, mostly in Chinese for the controller,
+  with the list's name and the day of each note. The controller's come from `firmware/controller/release-notes.json`
+  (the note's own time on the server, as a day in UTC; it can differ from the upload day in the file's address), the
+  display's and the battery's from the `intro` and `created` columns of their `manifest.csv`. These files were already
+  part of the project; nothing more of KingSong's was copied.
+- **What this project found** (blue bar): the page `docs/<part>/changelog.md`, as it is, with its own words on how each
+  thing is known. Our translations of KingSong's notes are in its tables, so they are ours too.
+
+Opened from a box, the panel shows the version that box has: only that version's notes of KingSong's, and its rows
+marked in our tables. "All versions" shows every note. The page reads the files from the local server when the panel
+opens, as it reads the firmware lists. A small reader (`sim/web/markdown.js`) turns the pages' Markdown into HTML:
+headings, paragraphs, lists, tables, bold, slanted, code and links, with every character escaped first and links
+only to pages. `sim/web/notes.js` reads KingSong's notes; `sim/web/changes.js` is the panel. Tests:
+`test/markdown.test.js` (which also reads the three changelog pages whole), `test/notes.test.js`.
+**Without the local files** the panel says in plain words that they are not here.
+
+Seen in Chrome (2026-12-26): the three parts from their boxes at 2.54, 1.13 and 2.19; a link to a heading moved within
+the panel; "All versions"; the panel in a window of its own; and, served without the files, the plain note. Not
+tried: the links to other pages, which open the Markdown file itself in a new tab.
 
 ### Panels in windows of their own
 Every panel's heading has a small ↗ button beside the ×: it opens the panel in a browser window of its own, sized to
