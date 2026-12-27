@@ -32,7 +32,7 @@ All six steps are done and committed. Nothing is pushed or merged.
 | F | Documents | Done: `docs/simulator.md` ("Wheel and rider", "Recordings and the 3D view", "Future", "Not known"), `docs/sources.md` [54] to [56], README, `docs/tools.md` |
 
 ## Being done now
-**2026-12-26 18:45 Paused** at the coordinator's word (the owner is near a usage limit). Nothing is running.
+**2026-12-26 18:32 Paused** at the coordinator's word (the owner is near a usage limit). Nothing is running.
 
 **Where it stopped:** step 1 of the plan below is done, steps 2 to 8 are not started. **No value and no code is changed
 yet:** the wheel is still 30 kg, `RIDDEN` and `SPRUNG` are the old ones, every test is as it was at `3d640b5`. Nothing is
@@ -43,7 +43,7 @@ half-done in any file of the repository.
 `equipped` and `limited` with the four rides `voiced`, `beeping`, `low`, `dropped` of `limits.test.js` return on the 20
 versions, old values), written by `dump.mjs` beside it. The `region` ride was left out by mistake. If the file is gone,
 make it again before changing anything: a short script that calls `each(jobs, name, how)` from
-`sim/engine/test/versions.js` for each of those and writes the results as JSON. It takes about 12 minutes.
+`sim/engine/test/versions.js` for each of those and writes the results as JSON. It takes about 8 minutes.
 
 **The next three steps:**
 1. Add the `region` ride to the record of the old values (and make the record again if it is gone).
