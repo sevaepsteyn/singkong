@@ -9,7 +9,8 @@ import { BODY } from '../engine/rider.js'
 
 export const RADIUS = 0.229                          // the tyre's outside radius: the one KingSong's program works with
 // The shell is drawn where it sits with the suspension pushed right in, because that is where `rise` counts from.
-// REST: how far the suspension holds it above that with the default rider at rest (linkage.js: 88 mm less 25 mm of sag with the 33 kg wheel)
+// REST: how far the suspension holds it above that with the average male at rest (linkage.js: 88 mm less 24.6 mm of sag with
+// the 33 kg wheel). The average female, the page's default, stands 2 mm higher
 export const REST = 0.063
 export const PEDAL = BODY.pedal - REST               // the top of the pedals: at rest it is at the engine's height above the axle
 export const FOOT = 0.195                            // the pedals' middles, out from the middle of the wheel
@@ -20,12 +21,12 @@ export const SHOCK = { x: -0.25, low: 0.15, high: 0.37 - REST }
 const COLOURS = {
   tyre: [0.05, 0.05, 0.06], rim: [0.7, 0.71, 0.74], black: [0.06, 0.06, 0.075], panel: [0.11, 0.11, 0.13], cap: [0.58, 0.58, 0.56], frame: [0.95, 0.42, 0.08],
   pedal: [0.1, 0.1, 0.12], steel: [0.45, 0.46, 0.5], strip: [0.25, 0.35, 1], screen: [0.02, 0.02, 0.03],
-  light: [1, 0.95, 0.8], tail: [1, 0.15, 0.1], suit: [0.2, 0.42, 0.75], trousers: [0.16, 0.17, 0.25], skin: [0.87, 0.68, 0.55], helmet: [0.96, 0.96, 0.92], shoe: [0.1, 0.1, 0.12],
+  light: [1, 0.95, 0.8], tail: [1, 0.15, 0.1], suit: [0.2, 0.42, 0.75], trousers: [0.16, 0.17, 0.25], skin: [0.87, 0.68, 0.55], helmet: [0.96, 0.96, 0.92], shoe: [0.1, 0.1, 0.12], sole: [0.82, 0.82, 0.8],
 }
 
 // One part: a name, a shape, a colour, the group it moves with, and where it sits in that group. Groups: 'wheel' turns
 // with the tyre; 'fork' tilts with the pitch and stays on the axle; 'shell' also rides up and down on the suspension;
-// 'spring' is stretched between the fork and the shell; 'rider' also leans
+// 'spring' is stretched between the fork and the shell; 'feet' stand on the pedals and move with the shell; 'rider' also leans
 export const part = (name, group, shape, colour, place = identity(), glow = 0) => ({ name, group, shape, colour: COLOURS[colour], place, glow })
 
 // A limb from one point to another in the x-y plane, at a distance z from the middle
@@ -37,13 +38,14 @@ export function between(name, group, colour, radius, from, to, z) {
 // Where each group is for a state of the ride. state: x, z (place on the ground), heading (turned to the right of +x),
 // roll (leaning to the right), pitch (shell tilted forward), lean (the rider ahead of the shell), spin (the tyre's turning),
 // all angles in radians; ground (the road's height under the tyre) and rise (how far the suspension holds the shell above
-// its lowest place), in metres. Returns { wheel, fork, shell, spring, rider }: one matrix for each group. The spring's
+// its lowest place), in metres. Returns { wheel, fork, shell, spring, feet, rider }: one matrix for each group. The spring's
 // parts are drawn one unit long, and its matrix stretches them to the shock's length now
 export function pose({ x = 0, z = 0, heading = 0, roll = 0, pitch = 0, lean = 0, spin = 0, ground = 0, rise = 0 } = {}) {
   // the tyre touches the ground at (x, 0, z); leaning sideways turns everything about that point
   const axle = chain(translate(x, ground, z), turnY(-heading), turnX(roll), translate(0, RADIUS, 0))
   const fork = chain(axle, turnZ(-pitch)), shell = chain(fork, translate(0, rise, 0))
-  return { wheel: chain(axle, turnZ(-spin)), fork, shell, rider: chain(shell, translate(0, PEDAL, 0), turnZ(-lean)),
+  const feet = chain(shell, translate(0, PEDAL, 0))
+  return { wheel: chain(axle, turnZ(-spin)), fork, shell, feet, rider: chain(feet, turnZ(-lean)),
     spring: chain(fork, translate(SHOCK.x, SHOCK.low, 0), scale(1, SHOCK.high - SHOCK.low + rise, 1)) }
 }
 

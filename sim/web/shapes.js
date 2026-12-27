@@ -47,12 +47,37 @@ export function ring(radius, tube, around = 36, across = 12) {
   return turned(outline, 'z', around)
 }
 
-// A rod with round ends, standing along the y axis from y = 0 to y = length (a limb)
-export function limb(radius, length, around = 12, cap = 4) {
+// A rod with round ends, standing along the y axis from y = 0 to y = length (a limb). `end`: its radius at the top, if
+// it gets thinner or thicker on the way
+export function limb(radius, length, around = 12, cap = 4, end = radius) {
   const outline = []
   for (let k = 0; k <= cap; k++) { const a = -Math.PI / 2 + k / cap * Math.PI / 2; outline.push([radius * Math.cos(a), radius * Math.sin(a), Math.cos(a), Math.sin(a)]) }
-  for (let k = 0; k <= cap; k++) { const a = k / cap * Math.PI / 2; outline.push([radius * Math.cos(a), length + radius * Math.sin(a), Math.cos(a), Math.sin(a)]) }
+  for (let k = 0; k <= cap; k++) { const a = k / cap * Math.PI / 2; outline.push([end * Math.cos(a), length + end * Math.sin(a), Math.cos(a), Math.sin(a)]) }
   return turned(outline, 'y', around)
+}
+
+// A skin over ovals laid one above another (a chest, a head, a shoe), closed flat at both ends. rings: from the bottom up,
+// [height, half its size along x, half its size along z, how far its middle is moved along x]
+export function loft(rings, around = 20) {
+  const p = [], n = [], i = [], count = rings.length
+  rings.forEach(([y, deep, wide, x = 0], k) => {
+    // how the oval changes with the height here, from the rings on either side
+    const [y0, d0, w0, x0 = 0] = rings[Math.max(0, k - 1)], [y1, d1, w1, x1 = 0] = rings[Math.min(count - 1, k + 1)], up = y1 - y0
+    for (let s = 0; s <= around; s++) {
+      const a = s / around * 2 * Math.PI, c = Math.cos(a), t = Math.sin(a)
+      p.push(x + deep * c, y, wide * t)
+      // outward: across the way around the oval and the way up the skin
+      const out = [up * wide * c, -(wide * c * (x1 - x0 + (d1 - d0) * c) + deep * t * (w1 - w0) * t), up * deep * t], size = Math.hypot(...out)
+      n.push(...out.map(v => v / size))
+    }
+  })
+  for (let k = 0; k < count - 1; k++) for (let s = 0; s < around; s++) { const a = k * (around + 1) + s, b = a + around + 1; i.push(a, b, a + 1, b, b + 1, a + 1) }
+  for (const [ring, side] of [[rings[0], -1], [rings[count - 1], 1]]) {
+    const [y, deep, wide, x = 0] = ring, first = p.length / 3
+    for (let s = 0; s < around; s++) { const a = s / around * 2 * Math.PI; p.push(x + deep * Math.cos(a), y, wide * Math.sin(a)); n.push(0, side, 0) }
+    for (let s = 1; s < around - 1; s++) i.push(first, first + (side > 0 ? s + 1 : s), first + (side > 0 ? s : s + 1))
+  }
+  return shape(p, n, i)
 }
 
 // A ball about the origin

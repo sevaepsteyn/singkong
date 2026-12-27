@@ -677,9 +677,15 @@ Now the page's lean is how far the weight is ahead of the **vertical**. The equa
   leaning goes up and down between about 20 and 30 km/h on a new wheel (3° lean, 2.55), as the program raises and lowers the pedals.
 - **Upright at walking pace** (below 5 km/h) the rider leans a little against the roll until the wheel stands still.
 - **Asked to stop** (Space held) the rider leans up to 5° back until it stands still, and does not roll back.
-- **Upright at speed it only rolls out,** by drag and the made-up rolling resistance: about 0.3 km/h less each second at 10 km/h.
+- **Upright at speed it only rolls out,** by drag and the made-up rolling resistance: about 0.1 km/h less each second at 6 km/h, 0.2 at 14 and 0.7 at 40 (run, 2.55). To
+  stay exactly upright while slowing, the motor has to push a little, so it rolls out longer than the resistance alone would give.
 - **The swinging pedals of 2.37 to 2.53** (below) are still there from about 18 km/h on: 2.37, 2.46 and 2.50 were looked at.
 - The test rides, the benchmark, the rides without a rider and `sim/bluetooth/run.sh live` do not use this: there the lean is still counted from the shell.
+
+**How it is checked:** `web/test/riding.test.js`, `engine/test/wheel.test.js`; ridden in Chrome on 2026-12-26 with 2.55 and the 88.5 kg man, at about 0.7 of real speed, before
+the last merge of main: two short taps to 8.4 km/h, Space held to a stop, switched off onto the stand, switched on, ridden to
+10.5 km/h, stopped, parked with L, stood up, 47 km/h with tilt-back to 13°, stopped from there; and steering both ways and backwards; no errors. With main merged in and the average female: 19 km/h, a stop, switched off, on again, parked with L.
+In a hidden tab the keys do nothing until it is shown again, as a browser draws no frames there: a lean already given goes on.
 
 **Sideways** it is simpler and less of it is physics. While the rider balances, the lean to the side follows the angle
 the rider asks for, and the wheel turns at the rate of a banked turn: g × tan(lean) / speed, fading out below walking
@@ -713,31 +719,44 @@ its own.
 
 | Rider | Weight | Height | Mass that tilts | Centre above the axle | Inertia about it | Drag | Sag |
 |---|---|---|---|---|---|---|---|
-| Man, 6 ft 1 in, 195 lb: the page's default | 88.5 kg | 1.854 m | 113.5 kg | 0.793 m | 35.0 kg m² | 0.433 | 25.2 mm |
-| Average woman, 20–29 | 74.9 kg | 1.626 m | 99.9 kg | 0.670 m | 23.8 kg m² | 0.373 | 22.2 mm |
-| Average man, 20–29 | 85.5 kg | 1.758 m | 110.5 kg | 0.746 m | 30.6 kg m² | 0.414 | 24.6 mm |
+| Average female: the page's default | 74.9 kg | 1.626 m | 99.9 kg | 0.670 m | 23.8 kg m² | 0.373 | 22.2 mm |
+| Average male | 85.5 kg | 1.758 m | 110.5 kg | 0.746 m | 30.6 kg m² | 0.414 | 24.6 mm |
+| Custom, as an example 6 ft 1 in and 195 lb | 88.5 kg | 1.854 m | 113.5 kg | 0.793 m | 35.0 kg m² | 0.433 | 25.2 mm |
+| Custom, shortest and lightest | 30 kg | 1.20 m | 55 kg | 0.385 m | 7.0 kg m² | 0.203 | 12.2 mm |
+| Custom, shortest and heaviest | 180 kg | 1.20 m | 205 kg | 0.558 m | 22.8 kg m² | 0.497 | 45.6 mm |
+| Custom, tallest and lightest | 30 kg | 2.30 m | 55 kg | 0.721 m | 28.2 kg m² | 0.281 | 12.2 mm |
+| Custom, tallest and heaviest | 180 kg | 2.30 m | 205 kg | 1.099 m | 88.5 kg m² | 0.688 | 45.6 mm |
 | No rider: the wheel alone | none | none | 25 kg | 0.100 m | 0.6 kg m² | 0.100 | 5.6 mm |
 | The test rides' rider (`RIDDEN`, `SPRUNG`): 80 kg on a 30 kg wheel, set by hand | 80 kg | not given | 102 kg | 0.750 m | 12 kg m² | 0.400 | 22.7 mm |
 
-- **The default rider** is 73 in × 2.54 = 185.4 cm and 195 lb × 0.4536 = 88.5 kg: the owner's figures.
-- **The average woman** is the mean weight and height of women aged 20 to 29 in the United States, measured from 2015 to
-  2018: 74.9 kg and 162.6 cm, tables 3 and 9 of [55]. The owner said "average 20-29 female" and no country; the United
-  States was our choice, and **the owner has since said to keep it** (2026-12-26). One figure is drawn for every rider,
-  so hers is the same shape, smaller.
-- **The average man** is the same for men aged 20 to 29 in the same report: 85.5 kg and 175.8 cm, tables 5 and 11 of [55].
+- **The page's list,** in the owner's order (2026-12-26): average female, the default; average male; custom; no rider. Until
+  then the first and default rider was a man of 6 ft 1 in and 195 lb, the owner's figures. He can be entered as Custom. **Notes on
+  this page of tries made before that change, where they say "the default rider", mean him.**
+- **The two averages are the same kind of figure, from one report** [55]: the mean weight and height of women and of men aged 20 to 29 in the
+  United States, measured from 2015 to 2018. Women: 74.9 kg and 162.6 cm, tables 3 and 9. Men: 85.5 kg and 175.8 cm,
+  tables 5 and 11. The four tables were read again for this. One small difference: pregnant women are left out of the
+  weights. The owner asked for ages 20 to 29 and named no country; the United States was our choice, and **the owner has since
+  said to keep it** (2026-12-26). For all ages from 20 up the report gives higher weights: 77.5 kg and 90.6 kg.
+- **Custom** takes a height of 120 to 230 cm (4 ft to 7 ft 6 in) and a weight of 30 to 180 kg (67 to 396 lb). **The limits
+  are made up:** the owner asked for them a bit wider than the first 140 to 210 cm and 40 to 150 kg (2026-12-26). Over 120 kg the panel says that it is more than the load KingSong
+  gives [54]. It starts as the average female, until something else is entered.
+- **The formulas over that range.** The centre of the weight is always 0.56 of the height and the spread always a quarter of
+  it, whatever the weight or the build, so a heavy rider and a light one of one height differ by weight alone. Nothing turns over or
+  jumps: more weight or more height always gives more inertia, more drag and a higher shared centre. Real bodies differ more: where a heavy person carries the
+  weight, and that a woman's centre is likely a little lower than a man's, are left out.
 - **No rider** is the 33 kg wheel by itself: 8 kg turn, and only the 25 kg shell tilts and rides on the spring. Its drag,
   0.1, is **made up**, like the shell's other figures. The keys still move the weight ahead or to the side, as a push on
   the wheel would. **The sideways balance is not real here:** the model keeps the wheel up sideways as if a rider did it.
   A real wheel with nobody on it would likely fall over.
-- **What 2.55 does with them at low speed** (`test/rider.test.js`): let go, all three stand upright. Leaning 2° forward for
-  3 s, the default man reaches 3.5 km/h, the average man 3.4 and the woman 3.2; leaning 3° back for 3 s brings each to a stop; the
-  wheel never tilts more than 1.3°. With no rider it stays upright and in place when let go, and with the weight put the
+- **What 2.55 does with them at low speed** (`test/rider.test.js`): let go, all stand upright. Leaning 2° forward for
+  3 s, the average female reaches 3.2 km/h, the average male 3.4 and a man of 6 ft 1 in and 195 lb 3.5; the four riders at the ends of the limits
+  2.1 to 4.6. Leaning 3° back for 3 s brings each nearly to a stop (between 0.8 km/h backwards and 0.6 forwards); the wheel never tilts more than 1.9°. With no rider it stays upright and in place when let go, and with the weight put the
   same 2° ahead and 3° behind it creeps at 0.2 and -0.5 km/h and tilts 0.3° at most.
 - **On all 20 versions**, run once by hand in the simulator on 2026-12-26 and not a test: with no rider every version
   stayed upright, with no fault, and the average man rode on every one (2.9 to 3.4 km/h after 3 s on the 2° lean).
 
-**The test rides still have their own rider, and why.** The owner asked for the test rides to carry the default rider.
-It was tried on 2026-12-26 (`RIDDEN` and `SPRUNG` worked out by `ridden()` from the man above) and **held back, because
+**The test rides still have their own rider, and why.** The owner asked for the test rides to carry the page's default rider,
+then the man of 6 ft 1 in. It was tried on 2026-12-26 (`RIDDEN` and `SPRUNG` worked out by `ridden()` from him) and **held back, because
 the rides changed in kind, not only in their numbers.** Run in the simulator, all 20 versions, the rides of
 `test/findings.test.js` and `test/limits.test.js`:
 
@@ -761,13 +780,13 @@ the rides changed in kind, not only in their numbers.** Run in the simulator, al
   Nothing here says a real wheel does this. The findings in
   [docs/controller/reference.md](controller/reference.md#what-simulated-rides-showed) were made with the test rides'
   rider and stand as written.
-- **So the page's ride is not the tests' ride.** The page's three riders have 2.0 to 2.9 times the test rider's inertia, and
+- **So the page's ride is not the tests' ride.** The page's two averages have 2.0 and 2.5 times the test rider's inertia, a custom rider 1.0 to 5.4 times, and
   on the versions up to 2.53 the page's rides swing at speed as described. The suspension in the page carries the chosen
   rider; in the tests it carries 102 kg.
 
 **How it is checked**
 - `test/rider.test.js`: the figures in the table against sums worked by hand; the wheel's 33 kg; that `RIDDEN` and
-  `SPRUNG` are unchanged; and 2.55 carrying each of the three riders: upright when let go, forward on a 2° lean, slower on
+  `SPRUNG` are unchanged; the limits' four corners in proportion; and 2.55 carrying both averages, the man of 6 ft 1 in and the four corners: upright when let go, forward on a 2° lean, slower on
   a 3° lean back, never tilted more than 6°; and 2.55 balancing the wheel with no rider. **No test rides the other 19 versions with these riders.** The trial above
   was run once by hand and is not a test.
 - `test/wheel.test.js` and `test/sideways.test.js`, against results worked out by hand: a small tilt grows as
@@ -799,7 +818,7 @@ the ride do not feel it, and the road's bumps do not slow the wheel.
 | Leverage: the shock's movement for each mm at the wheel | 51 / 88 = 0.580, the same all the way | Worked out; that it is even is **made up** |
 | Spring as the wheel feels it | 131.3 × 0.580² = 44.1 N/mm | Worked out |
 | Preload | 0 mm of spring | **Made up**; whether the shock has a collar is not known |
-| Damping at the wheel | 1100 N·s/m going in, 2200 coming out | **Made up**: about a quarter and a half of the 4475 N·s/m at which the default rider would just not bounce |
+| Damping at the wheel | 1100 N·s/m going in, 2200 coming out | **Made up**: about a quarter and a half of the 4416 N·s/m at which the average male would just not bounce |
 | What rides on the spring | The rider and a 25 kg shell | The shell is **made up** |
 
 - **How the linkage works** (`Linkage`). With the wheel pushed in by `used`, the shock is pushed in by `shock(used)`, and
@@ -807,14 +826,14 @@ the ride do not feel it, and the road's bumps do not slow the wheel.
   the work at the wheel is the work at the shock. KingSong gives only the two ends, so the ratio is taken to change in a
   straight line about its average, by a `progression` that is 0 by default: above 0 the suspension gets stiffer as it
   goes in. The page has no slider for it.
-- **Sag.** The default rider (113.5 kg with the 25 kg shell) sinks 1113 N / 44.1 N/mm = 25.2 mm, 29 % of the travel; the
-  average woman (99.9 kg) 22.2 mm, 25 %, the average man (110.5 kg) 24.6 mm, 28 %, and the wheel with no rider (25 kg)
-  5.6 mm, 6 %. With the other reading of "750 lb", as the force with the shock pushed right in,
-  the default rider would sink 51 mm.
+- **Sag.** The average female, the default (99.9 kg with the 25 kg shell), sinks 980 N / 44.1 N/mm = 22.2 mm, 25 % of the
+  travel; the average male (110.5 kg) 24.6 mm, 28 %; the wheel with no rider (25 kg) 5.6 mm, 6 %; a custom rider from
+  12.2 mm (30 kg, 14 %) to 45.6 mm (180 kg, 52 %), so nobody who may be entered rests on the stop. With the other reading of "750 lb", as the force with the shock pushed right in,
+  the default rider would sink 45 mm.
 - **The test rides are not changed.** They and the benchmark keep `SPRUNG` (80 mm, 25 N/mm, 400 N of preload: all made
   up), and the suspension does not act on the ride in either.
 - **Checked:** `test/suspension.test.js` (the sag, the period of the bounce, the stops) and `test/linkage.test.js` against
-  results worked by hand: the pound an inch, the stiffness at the wheel, the preload, the sag of the default man and the average woman, that
+  results worked by hand: the pound an inch, the stiffness at the wheel, the preload, the sag of 113.5 kg and of the average female, that
   pushing the wheel through its travel puts the same energy into the spring whatever the leverage curve, the period of
   the bounce on the linkage (0.314 s), and a spring changed while riding. `web/test/worker.test.js` sends the page's
   settings to a running ride and checks where it comes to rest. The linkage code was broken on purpose in six places;
@@ -851,11 +870,21 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   when it found no firmware. The panel, the bar at the bottom and the playback are taken out. `sim/record.mjs`,
   `engine/recording.js`, their tests and the three files in `sim/web/rides/` stay; they were made with the test rides'
   rider. See [Future](#future).
-- **Rider:** the **Rider** panel has a choice of the man of 6 ft 1 in, first, the average woman, the average man and no rider, and shows what each makes of the wheel's values
-  ([above](#wheel-and-rider)). The choice changes the ride, not only the picture: the worker makes the wheel and the
-  suspension's load for that rider when a ride starts. With a ride running, the change waits for the next ride; the
-  panel's button starts one with the same controller program. The figure is drawn to the rider's height, and thicker for
-  more weight for each metre of height. The stance is fixed. With "No rider" no figure is drawn.
+- **Rider:** the **Rider** panel offers Average female, first, Average male, Custom and No rider, and shows what each makes of the
+  wheel's values ([above](#wheel-and-rider)). The choice changes the ride, not only the picture: the worker makes the wheel and the
+  suspension's load for that rider when a ride starts. With a ride running, a change waits for the next ride; the
+  panel's button starts one with the same controller program.
+  - **Custom** has a build, a height and a weight. Either centimetres or feet and inches may be typed, and either kilograms or
+    pounds: the other follows. A value outside the limits is refused in words, and the last good one is kept. The browser
+    remembers the custom rider's figures (not which rider was chosen: a visit starts with the average female).
+    It changes the ride only when a new one starts, like the other choices. `web/custom.js` has the limits, the units and the memory.
+  - **The figure** (`web/rider.js`) stands with its knees a little bent and its arms loose, in a helmet and dark glasses, feet flat on the
+    pedals. There are two builds, female and male: hers has narrower shoulders, wider hips and a narrower waist. The build changes the
+    picture only. Lengths go with the height; thicknesses with the square root of the weight for each metre of height; widths
+    halfway between, and a waist grows faster than a chest. **All the proportions are made up, judged by eye.** Against
+    sums over the shapes, the two averages take 71 and 86 litres for 74.9 and 85.5 kg, about what a body takes.
+    The feet are a group of their own, so they stay on the pedals while the rest leans about them; before, the toes went
+    through the pedals. With "No rider" no figure is drawn.
 - **After a fall** both views show the wheel lying on its side on the road, and the main view shows no rider. "Stand it up"
   or a new ride brings the wheel upright and the rider back. **This is a picture, not physics, and made up:** the engine
   stops the wheel where it touches down, tilted 45° forward or back or 80° to the side, and the readings keep those
@@ -946,8 +975,8 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   paste; the panel gives the steps. No phone has been tried with it: see
   [bluetooth-feasibility.md](bluetooth-feasibility.md#12-the-wheel-in-the-3d-page-behind-the-radio). With it off, the page opens no socket.
 - **The models.** The wheel and the rider are two lists of parts (`wheel.js`, `rider.js`); the view, the pose and the
-  saved file take either or both. Each part moves with one of five groups: the tyre's turning, the fork that stays on the
-  axle, the shell that rides on the suspension, the spring stretched between those two, and the rider.
+  saved file take either or both. Each part moves with one of six groups: the tyre's turning, the fork that stays on the
+  axle, the shell that rides on the suspension, the spring stretched between those two, the rider's feet on the pedals, and the rest of the rider.
   - **The wheel is our own drawing, made to look like the S16 Pro.** It was drawn from the six product pictures on
     KingSong's page and the figures given there: a 16 x 3.0 tyre, 88 mm of travel, a linkage and a spring [54]. It has the
     battery boxes beside the tyre with their grey caps and light strips, the orange frame with two lamps on each front leg,
@@ -977,12 +1006,16 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   again the same way: both views drawn by the renderer that hands a shape over once, both riders riding, the bar moving,
   no errors. Looked at again on 2026-12-26 with 2.54: all four choices of rider, a forward fall with the default and the average
   man and a sideways fall with no rider, and "Stand it up" after the default man's fall; no errors. The first look showed the
-  fallen wheel propped on its pedal in the air, so the pedal under it is now folded. Saving the glTF file from the page was not tried. **How good the likeness is, is for the owner to judge.**
+  fallen wheel propped on its pedal in the air, so the pedal under it is now folded. The riders drawn anew were looked at in Chrome the same day with 2.55: both
+  averages from several sides, one leaning 17° forward and one 17° back, both builds at the four corners of the limits, and in the page itself rides with both averages, a custom
+  man of 210 cm and 110 kg, a custom woman of 145 cm and 48 kg, and no rider; typing 6 ft 1 in and 195 lb gave 185.4 cm and 88.5 kg, 20 lb was refused, and the
+  figures were there again after loading the page anew. No limb was detached and no foot went through a pedal; the first look showed the arms standing off the shoulders, since corrected.
+  Saving the glTF file from the page was not tried. **How good the likeness is, is for the owner to judge.**
   Earlier, before these changes, the live mode was run in Chrome with 2.55: riding about 25 s after the file was chosen, the arrow keys leaned
   the rider and the wheel sped up, with no errors. **It ran in slow motion, at 0.2 to 0.4 of real speed;** the page now says so
   when it cannot keep up. A plain loop took 4.2 times as long in a worker of that Chrome window as in Node on the same
   computer, so the browser, not the page, was slow. The window was driven by a browser tool and may not have been in front;
-  whether a window in front is faster was not tried. It was not tried in Firefox or Safari, or on a phone.
+  a window in front is faster: see [In a Chrome window](#in-a-chrome-window). It was not tried in Firefox or Safari, or on a phone.
 
 **Broken on purpose.** The motor, drive, wheel, rider, recording and 3D-model code, and the faster interrupt bookkeeping, were
 broken in 43 places. Tests caught 37. Four of the six misses showed gaps: the ground under a wheel falling sideways, looking up a
@@ -1180,7 +1213,7 @@ back. The stand is not modelled: parked is taken as the wheel leaning back 45°.
 
 - **At the start** (opening the page, "Start a new ride", or another program chosen) the wheel rests 45° back with
   nobody on it, switched off. While the page says "Getting the wheel ready" it fetches the program, takes a new chip through the first power-on with its
-  calibration, and gives it a serial number. **Nothing of the program runs after that until the power button is pressed;** then it starts from
+  calibration, and gives it a serial number; after the first time it takes a [kept copy](#the-kept-chip) of that chip instead. **Nothing of the program runs after that until the power button is pressed;** then it starts from
   power-on, as a chip does, with no loading left to wait for. Keys pressed before the wheel is ready are ignored.
 - **That first calibration is done upright,** before the wheel is put on its stand: done on the stand, the
   program would take 45° for level ([reference](controller/reference.md#the-lift-switch-and-the-stand)).
@@ -1396,12 +1429,73 @@ ridden for 20 s with the rider leaning 3° forward and back. The ride ends in th
 The computer was an Apple M4 laptop (4 fast cores, 6 slow) on which other programs were working hard most of the time:
 its load average was between 8 and 250. So these numbers are rough, and the comparison side by side says more than
 any one of them. In Chrome it was the headless browser started from the command line, not a window with the 3D view;
-the page itself was not measured. Making the new chip takes 5 to 6 s in Node, about as before: translating pays only
+the page itself was measured later: see [below](#in-a-chrome-window). Making the new chip takes 5 to 6 s in Node, about as before: translating pays only
 after a few seconds.
 
 **What was tried and did not help:** translating an address the fourth time it is reached. The browser's own compiler
 then gets thousands of functions that are run only a few times each, and the whole ride ran five times slower than
 before. Processor time (`node sim/bench.mjs 255 20 cpu`) is a poor measure here: it counts the compiler's threads too.
+
+### In a Chrome window
+Looked at on 2026-12-26 with 2.55 and our display model, on the M4 laptop with a load of 4 to 12. The question was why the page
+took 21 to 27 ms for each 20 ms of a ride in a tab driven by a browser tool, when Node takes 6 to 8.
+
+**The answer: Chrome gives a page that is out of sight the computer's slow processors.** macOS runs such a page's process
+at background priority: `ps -axo pid,pri,%cpu,command` shows 4 for it, and 47 for a page in front. The tab of the browser tool was at
+4 too while it rode, though the page itself was told that it was visible and drew 110 to 120 frames a second. So the
+page cannot tell, and cannot ask for more. The older slow figures from such a tab (0.2 to 0.7 of real time) likely have the same cause.
+
+| Where | Work for 20 ms of the ride | Against the clock |
+|---|---|---|
+| Node, flat out (`sim/bench.mjs`; the page's worker) | 5.7 to 7.9 ms; 6.9 ms | 2.5 to 3.5 x if let run |
+| Node, the page's worker in step with the clock | 7.2 to 8.7 ms | 1.00 |
+| Chrome without a window, the whole page | 7.5 to 11.9 ms | 1.00 |
+| Chrome window in front, own fresh profile | 6.3 to 12.5 ms, one run 10 to 15 ms | 1.00 |
+| The same with drawing switched off | 6.3 to 8.6 ms; with drawing 7.6 to 8.7 ms in the same ride | 1.00 |
+| The same with a debugger attached to page and worker | 11 to 13.5 ms | 1.00 |
+| The page hidden behind another tab, no window | 21 to 26 ms | 0.93 falling to 0.76 |
+| The page hidden behind another tab, in a window | 25 to 44 ms | 0.75 to 0.47 |
+| The browser tool's tab in the owner's Chrome | 25 to 40 ms | 0.60 to 0.73 |
+
+- **What to expect:** in a window in front, real time with about half of the time to spare. A window wholly covered by another, or
+  a tab behind another, may run in slow motion, and nobody sees it.
+- **Not the cause:** the debugger, and the drawing (each a millisecond or two at most, within the noise). Code not yet translated or
+  compiled costs a little: 12 to 13 ms in a ride's first seconds after a new chip was made, 9 to 10 later in the same run; never slow motion in front.
+  In a profile of the worker the time was the chip itself; sending the state did not show.
+- **In step with the clock costs more than flat out,** by about a quarter in Node. Likely the processor slows down or
+  sleeps between the short pieces of work; not looked into.
+- **A fault of ours, mended:** the ride used to owe all the time it had lost. After 20 s out of sight it ran at 1.9 to 2.4 times
+  real time until it had caught up. The same would follow "Stand it up", which holds the worker up. Now at most a tenth of a second is made
+  up (`Beat` in `pace.js`), and after the same 20 s it ran at 1.11 in the first second and 1.00 after that. The page also forgets its
+  measured speed when it comes back into sight.
+
+How it was measured: a Chrome with a fresh profile, with and without a window, driven over its debugging port; the page's own
+`cost` and the wheel's time against the clock, averaged over 5 s pieces of a ride. Other programs were running, so
+differences of 1 or 2 ms mean nothing.
+
+### The kept chip
+A new chip's first power-on takes 12 s of the wheel's time: 3 to 5 s in Chrome in front, and about 9 to 12 s in the browser tool's tab.
+All that comes of it is the chip's flash. So the page's worker keeps that in the browser (`sim/web/chips.js`) and
+starts the next rides from a copy.
+
+| Until the wheel is ready, from the start of the worker | Before | After |
+|---|---|---|
+| Chrome without a window | 3.4 to 5.7 s, every time | the first time 3.2 s; then 0.04 s |
+| Chrome window in front | 4.0 to 5.6 s, every time | the first time 3.6 s; then 0.06 s |
+
+- **Where:** IndexedDB, database `simulator`, table `chips`, 256 KB for each chip. It holds KingSong's program with its saved
+  settings, so it stays in this browser on this computer, like the file itself; it now stays there after the page is closed.
+- **When it is made again:** for another controller file, another serial number, or a change to `chips.js`, `engine/board.js` or any file that
+  one imports. The page reads those files and hashes them, so no version number has to be raised by hand. The chips of
+  an older recipe are deleted when a new one is kept. A copy that does not match its own hash is made again.
+- **What is not kept:** anything saved during a ride. The page never kept settings between rides, and still does not: a new ride
+  starts with a new wheel, as the App settings panel says. Only switching off and on, or "Stand it up", in the same ride keeps them.
+- **To clear it:** "Forget the kept chips" in the Performance panel, which also says whether this ride's chip was kept or newly made.
+- **Without storage** (Node, a browser that refuses it, a page neither from this computer nor over https) the chip is made every time, as before.
+- **How it is checked:** `sim/web/test/chips.test.js`, with a storage in memory: made once, made again when it should be, a ride's changes do not
+  reach it, and a ride of 2.55 from a kept chip ends as one from a chip made afresh (speed, place, tilt, registers, flash, to the last
+  bit). In Chrome with the real storage: 10 s of the page's worker standing upright with a rider, 500 states, the same on a new and on a kept chip.
+- **Messages wait:** what the page sends while the wheel is made ready is kept and handled in order after that.
 
 ## Plan
 Each step starts with a failing test. Expected values come from a formula, a datasheet, or KingSong's own code as these pages describe it.
@@ -1420,10 +1514,9 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 | 9 | Turning and falling sideways | Done, with a simple model of turning |
 
 ## Not known
-- How fast a ride runs in a browser window with the 3D view, on a quiet computer. Headless Chrome ran the benchmark at
-  about three times real time, close to Node: see [Speed of a ride](#speed-of-a-ride). The one window tried earlier ran
-  at 0.2 to 0.4 of real time, and a plain loop ran four times slower there than in Node; why is not known. The owner saw
-  0.7 of real time in a Chrome window before this work, while the computer was busy with other programs.
+- How fast a ride runs in the owner's own Chrome window with their profile and extensions, in front. A Chrome with a fresh
+  profile keeps real time: see [In a Chrome window](#in-a-chrome-window). Why Chrome gives the browser tool's tab background priority
+  while telling it that it is visible was not looked into; nor were Firefox, Safari or battery power tried.
 - Why the same ride ends a little differently in Chrome than in Node: 3.902616 against 3.909044 km/h after the 20 s of the
   benchmark, before this work and after it. Each is the same every time. A likely cause is a mathematical function
   that the two give a last digit apart; it was not looked for.
@@ -1439,7 +1532,7 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 - The motor's and the current sensors' real values. Until they are measured, a simulated ride can show what the program does with
   made-up inputs, not what a wheel does.
 - What a rider's and the wheel's real figures are: where the weight's centre is, the inertia, the drag, the shell's weight
-  and where it sits. All are made up but the wheel's 33 kg, and the page's riders give 2.0 to 2.9 times the inertia of
+  and where it sits. All are made up but the wheel's 33 kg, and the page's two averages give 2.0 and 2.5 times the inertia of
   the test rides' rider.
 - The suspension's real parts: who makes the shock, whether it has a preload collar or damping knobs, how the linkage's
   leverage changes through the travel, the damping, and what "750 lb" measures. See the [plan](suspension-plan.md).
@@ -1464,6 +1557,6 @@ Our own code and runs. The chip parts follow ST's manual RM0008: [31] in [source
 choice of 2 cycles an instruction follow EUC Studio: [30] in [sources.md](sources.md#related-projects). Its documents were read; no code was copied.
 The second opinion on the interrupt rules is rp2040js: [33] in [sources.md](sources.md#tools). It was run, and what it did is saved; no code was copied.
 The other emulators are [34] to [38] in [sources.md](sources.md#related-projects).
-The wheel's look and KingSong's figures for it are from KingSong's product page [54]; the average woman's weight and height from the CDC's
+The wheel's look and KingSong's figures for it are from KingSong's product page [54]; the averages' weights and heights from the CDC's
 tables [55]; the S16's weight from a review [56]: all in [sources.md](sources.md#the-wheels-look-and-the-riders).
 The suspension's figures are from KingSong's pages for the S16 Pro [54] and the S16 [90], and a dealer's [91]: [sources.md](sources.md#the-suspension).

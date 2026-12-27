@@ -68,6 +68,13 @@ select.pill option { color: #15132f; }
 #speed-list, #spring-list { margin-top: 10px; }
 .row.sub { margin: -4px 0 8px; padding-left: 14px; font-size: 12px; }
 #rider-list { margin-top: 6px; }
+#rider-custom .units { display: flex; gap: 6px; align-items: center; }
+#rider-custom input { width: 52px; font: inherit; color: var(--ink); background: #15132f8c; border: 1px solid var(--line); border-radius: 8px; padding: 3px 6px; text-align: right; appearance: textfield; -moz-appearance: textfield; }
+#rider-custom input::-webkit-inner-spin-button { display: none; }
+#rider-custom #rider-feet, #rider-custom #rider-inches { width: 40px; }
+#rider-custom input.wrong { border-color: var(--accent); }
+#rider-refused { color: var(--accent); font-size: 13px; }
+#rider-refused:empty { display: none; }
 #remote-list details { border-top: 1px solid var(--line); padding: 6px 0; }
 #remote-list summary { cursor: pointer; padding: 2px 0; }
 #remote-list .word { margin: -4px 0 8px; font-size: 12px; }

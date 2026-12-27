@@ -18,3 +18,19 @@ export function differs() {
   let last = differs
   return value => value !== last && (last = value, true)
 }
+
+const OWED = 0.1                                     // the most a ride makes up after a stop, in seconds
+// Keeps the wheel's time in step with the clock on the wall. What a slow computer, a hidden page or a restart of the chip
+// cost beyond a tenth of a second is let go: made up, it would show as a ride in fast motion afterwards
+export class Beat {
+  // now: seconds on the clock; ridden: seconds of the ride at that moment
+  constructor(now, ridden) { this.ahead = now - ridden }
+
+  // Seconds until the ride is due to go on from here; 0 or less: it is due now
+  wait(now, ridden) {
+    const wait = ridden + this.ahead - now
+    if (wait >= -OWED) return wait
+    this.ahead = now - ridden - OWED
+    return -OWED
+  }
+}

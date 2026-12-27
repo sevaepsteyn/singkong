@@ -13,8 +13,10 @@ import { Meter } from './meter.js'
 import { History } from './history.js'
 import { spoken, Heard, Speaker, outputs } from './sound.js'
 import { differs } from './pace.js'
+import { storage } from './chips.js'
 import { suspended, POUND_INCH } from '../engine/linkage.js'
 import { ridden, RIDERS } from '../engine/rider.js'
+import { feet, metres, pounds, kilograms, number, refused, heavy, named, same, keep, found } from './custom.js'
 import { gauge } from './gauge.js'
 import { Drawing } from './drawing.js'
 import { Activity } from './activity.js'
@@ -116,8 +118,17 @@ const showSpeed = readout('speed-list', [
   ['Ride against the clock', () => !live ? 'no ride' : pace.rate === null ? 'measuring…' : `${pace.rate.toFixed(2)} × real time`, () => slow()],
   ['Frames a second', () => frames.rate === null ? '…' : frames.rate.toFixed(0), () => frames.rate !== null && frames.rate < 30],
   ['Work for 20 ms of the ride', s => live && s.cost !== undefined ? `${s.cost.toFixed(1)} ms` : 'none', s => live && s.cost > 20],
+  ['The chip in this ride', () => !live || live.kept === undefined ? 'none yet' : live.kept ? 'kept from before' : 'newly made'],
   ["The wheel's time", s => live && s.time !== undefined ? `${s.time.toFixed(1)} s` : 'no ride'],
 ])
+// Throw away the made chips that this browser keeps (chips.js): the next ride makes its own again
+$('forget').addEventListener('click', async () => {
+  let gone = true
+  try { await storage()?.clear() } catch { gone = false }
+  $('forget-say').textContent = gone ? 'Forgotten. The next ride makes a new one.' : 'This browser did not allow it.'
+})
+// A browser gives a page that is out of sight little of the computer's time: what was measured then says nothing about now
+document.addEventListener('visibilitychange', () => { pace.clear(); frames.clear() })
 // Whether a live ride runs slower than the clock on the wall
 const slow = () => Boolean(live) && pace.rate !== null && pace.rate < 0.9
 
@@ -125,7 +136,7 @@ function showPace() {
   $('slow').hidden = !slow()
   if (slow()) $('slow').textContent = `Slow motion: ${pace.rate.toFixed(2)} × real time`
   $('speed-say').textContent = !live ? 'No ride is running.'
-    : pace.rate === null ? '' : slow() ? 'This computer cannot keep up, so the ride is shown in slow motion. What the wheel does is the same; only the watching is slow.'
+    : pace.rate === null ? '' : slow() ? 'The browser does not get enough of the computer\'s time, so the ride is shown in slow motion. What the wheel does is the same; only the watching is slow.'
     : 'The ride runs in real time.'
 }
 
@@ -199,7 +210,10 @@ function showTravel() {
 // ---- the rider -------------------------------------------------------------------------------------------------------------
 
 RIDERS.forEach((r, k) => { const option = document.createElement('option'); option.value = k; option.textContent = r.name; $('rider').append(option) })
-const chosen = () => RIDERS[$('rider').value]
+let store = null
+try { store = localStorage } catch { /* a browser that keeps nothing for this page: the custom rider is not remembered */ }
+let custom = found(store)                          // the rider somebody entered as Custom, the last one that may be used
+const chosen = () => { const pick = RIDERS[$('rider').value]; return pick.custom ? custom : pick }
 // Put a rider on the wheel: the load on the page's copy of the suspension. The figure follows with the next picture (dress)
 function mount(who) {
   rider = who; sprung.mass = ridden(rider).carried
@@ -221,8 +235,32 @@ const showRider = readout('rider-list', [
   ['Drag', () => `${ridden(chosen()).wheel.drag.toFixed(3)} kg/m`],
 ])
 // The rider is changed between rides: with no ride running at once, otherwise when the next one starts
-const sayRider = () => { $('rider-say').textContent = chosen() === rider ? (rider.mass ? 'This rider is on the wheel.' : 'Nobody is on the wheel.') : `On the wheel now: ${rider.name}. The change is made when a new ride starts.` }
-$('rider').addEventListener('change', () => { if (!live) mount(chosen()); showRider(); sayRider() })
+const sayRider = () => { $('rider-say').textContent = same(chosen(), rider) ? (rider.mass ? 'This rider is on the wheel.' : 'Nobody is on the wheel.') : `On the wheel now: ${named(rider)}. The change is made when a new ride starts.` }
+const changeRider = () => { if (!live) mount(chosen()); showRider(); sayRider() }
+$('rider').addEventListener('change', () => { $('rider-custom').hidden = !chosen().custom; changeRider() })
+// The custom rider's fields: either kind of unit may be typed in, and the other follows. Each quantity: its fields, how the
+// value is read from the kind that was typed in, and how the value is written in each kind
+const tidy = (value, places) => String(Number(value.toFixed(places)))
+const FIELDS = {
+  height: [[['rider-cm'], cm => cm / 100, m => [tidy(m * 100, 1)]], [['rider-feet', 'rider-inches'], metres, m => { const { feet: ft, inches } = feet(m); return [String(ft), String(inches)] }]],
+  mass: [[['rider-kg'], kg => kg, kg => [tidy(kg, 1)]], [['rider-pounds'], kilograms, kg => [tidy(pounds(kg), 1)]]],
+}
+// Write a quantity into its fields, all but the ones being typed in
+const fill = (name, value, but) => { for (const [ids, , write] of FIELDS[name]) if (ids !== but) write(value).forEach((text, k) => { $(ids[k]).value = text }) }
+const wrong = {}                                   // what is wrong with a height or a weight as it is typed now; the rider keeps the last good one
+const sayCustom = () => { $('rider-refused').textContent = [wrong.height, wrong.mass].filter(Boolean).join(' ') || heavy(custom) || '' }
+for (const [name, kinds] of Object.entries(FIELDS)) for (const [ids, value] of kinds) for (const id of ids) {
+  $(id).addEventListener('input', () => {
+    const typed = value(...ids.map(id => number($(id).value)))
+    wrong[name] = refused(name, typed)
+    for (const [all] of kinds) for (const other of all) $(other).classList.toggle('wrong', Boolean(wrong[name]) && all === ids)
+    if (!wrong[name]) { custom = { ...custom, [name]: typed }; fill(name, typed, ids); keep(store, custom); changeRider() }
+    sayCustom()
+  })
+  $(id).addEventListener('keydown', e => { if (e.key === 'Enter') $(id).blur() })      // and the keys ride again
+}
+$('rider-build').value = custom.build; fill('height', custom.height); fill('mass', custom.mass); sayCustom()
+$('rider-build').addEventListener('change', () => { custom = { ...custom, build: $('rider-build').value }; keep(store, custom); changeRider() })
 $('rider-ride').addEventListener('click', () => { if (last) startLive(last.name, last.firmware); else { mount(chosen()); sayRider() } })
 mount(rider); showRider(); sayRider()
 
@@ -406,6 +444,7 @@ function startLive(name, firmware) {
     if (data.settings !== undefined) { remote.has(data.settings); layout = data.version }
     if (data.activity) activity.take(data.activity, performance.now() / 1000)
     if (data.radio) radio.take(data.radio)
+    if (data.chip) { live.kept = data.chip.kept; $('forget-say').textContent = '' }
     if (data.made) {                                 // what the models in this ride call themselves
       for (const id of ['pack3', 'pack4']) drawing.detail(id, `In this ride it reports as ${data.made.pack}.`)
       if (data.made.display) drawing.detail('display', `In this ride it reports as version ${data.made.display[0]}.${String(data.made.display[1]).padStart(2, '0')}.`)

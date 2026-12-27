@@ -1,4 +1,5 @@
-// What a rider at the keyboard can count on, ridden through the page's worker with KingSong's program and the page's default rider:
+// What a rider at the keyboard can count on, ridden through the page's worker with KingSong's program and a heavy rider,
+// 88.5 kg and 1.854 m, the hardest to carry that was tried; 2.55 also with the page's default rider:
 // upright means that the wheel gains no more speed, and comes to rest; tilt-back at speed slows the ride and does not throw
 // it into reverse; and one can ride, stop, park with the lift switch, stand the wheel up and ride again.
 // Needs a controller file. Run: node --test sim/web/test/riding.test.js
@@ -15,7 +16,7 @@ const tried = ['_v237', '_v250', '_v254', '_v255'].map(v => files.find(f => f.in
 
 // A ride for `body` to steer with the page's own keys: hold({ ahead: 1 }, seconds), then the lean stays, as on the page;
 // each returns the states of that time. send(message) for the buttons, until(what holds) to wait
-async function ride(file, body) {
+async function ride(file, rider, body) {
   const worker = new Worker(new URL('./host.js', import.meta.url), { workerData: { hurry: 50 } }), states = []
   let at = { lean: 0, tip: 0 }, keys = STILL, check = null, fail
   const failed = new Promise((_, no) => { fail = no; worker.on('error', no) }); failed.catch(() => {})
@@ -32,17 +33,18 @@ async function ride(file, body) {
   const pass = async seconds => { const from = states.length, to = last().time + seconds; await until(s => s.time >= to, seconds + 1); return states.slice(from) }
   const hold = async (held, seconds) => { keys = { ...STILL, ...held }; const seen = await pass(seconds); keys = STILL; return seen }
   try {
-    send({ on: true, firmware: new Uint8Array(image(file)), rider: RIDERS[0] })
+    send({ on: true, firmware: new Uint8Array(image(file)), rider })
     await until(s => s.driven); await pass(1)
     await body({ send, until, pass, hold, last, states })
   } finally { await worker.terminate() }
 }
 const tilt = seen => Math.max(...seen.map(s => Math.abs(s.pitch))) * DEGREES
 
-for (const file of tried) {
-  const name = file.match(/v(\d)(\d+)/).slice(1).join('.'), more = { timeout: 400_000 }
+const HEAVY = { mass: 88.5, height: 1.854 }
+for (const [file, rider] of [...tried.map(f => [f, HEAVY]), ...tried.slice(-1).map(f => [f, RIDERS[0]])]) {
+  const name = `${file.match(/v(\d)(\d+)/).slice(1).join('.')}, ${rider.mass} kg`, more = { timeout: 400_000 }
 
-  test(`${name}: two taps forward speed it up evenly; upright, it gains no more speed; braked and upright, it comes to rest`, more, () => ride(file, async ({ until, pass, hold, last }) => {
+  test(`${name}: two taps forward speed it up evenly; upright, it gains no more speed; braked and upright, it comes to rest`, more, () => ride(file, rider, async ({ until, pass, hold, last }) => {
     await hold({ ahead: 1 }, 0.12); await pass(0.2); await hold({ ahead: 1 }, 0.12)
     const speeds = []; for (let i = 0; i < 6; i++) { await pass(1); speeds.push(last().kmh) }
     // the lean is 2.88 degrees: g m l sin(lean) over (torque arm and moving mass) gives each second about the same gain
@@ -53,13 +55,13 @@ for (const file of tried) {
     const after = await pass(4)
     assert.ok(after.every(s => s.kmh < from + 0.1), `from ${from} up to ${Math.max(...after.map(s => s.kmh))} km/h`)
     assert.ok(last().kmh < from - 0.2, `${from} to ${last().kmh} km/h`)
-    // from here it only rolls out: a rolling resistance of 0.01 takes about 0.3 km/h off each second. A short brake, then upright again
+    // from here it only rolls out: that takes about 0.1 km/h off each second at 6 km/h, seen with 2.55. A short brake, then upright again
     await hold({ ahead: -1 }, 0.3); await until(s => s.kmh < 4); await hold({ upright: true }, 0.4)
     await until(s => Math.abs(s.kmh) < 0.3, 15); const rest = await pass(5)
     assert.ok(rest.every(s => Math.abs(s.kmh) < 0.3), 'it stays'); assert.ok(tilt(rest) < 1, `tilted ${tilt(rest)}`)
   }))
 
-  test(`${name}: tilt-back slows a rider who goes on leaning, and upright again the ride slows on and never goes into reverse`, more, () => ride(file, async ({ until, pass, hold, last, states }) => {
+  test(`${name}: tilt-back slows a rider who goes on leaning, and upright again the ride slows on and never goes into reverse`, more, () => ride(file, rider, async ({ until, pass, hold, last, states }) => {
     // a new wheel's limit is 20 km/h and the pedals come back from 24 (docs/controller/tilt-back.md)
     await hold({ ahead: 1 }, 0.45); await until(s => s.pitch * DEGREES < -5, 40)
     assert.ok(last().kmh > 24, `${last().kmh} km/h`)
@@ -72,7 +74,7 @@ for (const file of tried) {
     assert.ok(states.every(s => s.driven))
   }))
 
-  test(`${name}: ride, then hold Space: it stops in a few seconds, never rolls back, and can be parked or switched off at once`, more, () => ride(file, async ({ send, until, pass, hold, last, states }) => {
+  test(`${name}: ride, then hold Space: it stops in a few seconds, never rolls back, and can be parked or switched off at once`, more, () => ride(file, rider, async ({ send, until, pass, hold, last, states }) => {
     await hold({ ahead: 1 }, 0.4); await until(s => s.kmh > 14)
     send({ stopping: true }); const seen = await hold({ upright: true }, 10); send({ stopping: false })
     assert.ok(Math.abs(last().kmh) < 0.2, `${last().kmh} km/h`); assert.ok(seen.every(s => s.kmh > -0.5))
@@ -80,7 +82,7 @@ for (const file of tried) {
     assert.ok(states.every(s => !s.fallen)); assert.equal(last().aboard, false)
   }))
 
-  test(`${name}: ride, brake, stand still, park, stand it up, ride again`, more, () => ride(file, async ({ send, until, pass, hold, last, states }) => {
+  test(`${name}: ride, brake, stand still, park, stand it up, ride again`, more, () => ride(file, rider, async ({ send, until, pass, hold, last, states }) => {
     for (const round of [1, 2]) {
       await hold({ ahead: 1 }, 0.4); await until(s => s.kmh > 12)
       await hold({ ahead: -1 }, 0.8); await until(s => s.kmh < 3, 15)
