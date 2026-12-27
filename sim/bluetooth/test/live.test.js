@@ -38,7 +38,7 @@ test('a phone on the pipe gets the model, the serial number and the status messa
   assert.deepEqual(writes.map(l => [l.command, l.bridge, l.phone]), [['9B', 'passed', 1], ['63', 'passed', 1], ['70', 'held', 1]])
   assert.deepEqual(writes.map(l => Array.isArray(l.answer) ? l.answer.map(a => a.kind) : l.answer), [['BB'], ['B3'], 'not passed on'])
   assert.ok(writes[0].wheel > 3 && writes[0].wheel < 6, `the wheel's time of the write: ${writes[0].wheel}`)
-  assert.match(writes[1].answer[0].bytes, /^aa 55 4b 53 53 45 36 31/, 'the answer is in the log, byte for byte')
+  assert.match(writes[1].answer[0].bytes, /^aa 55 4b 53 53 45 36 33/, 'the answer is in the log, byte for byte')
 })
 
 test('--keep carries the chip\'s flash to the next run, and --fresh starts from a new wheel again', { skip }, () => {
