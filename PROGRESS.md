@@ -13,11 +13,15 @@ like "our model, from ST's manual" should be something like "emulated STXXX"".
 2. **Names:** "emulated <part>", with the part only as sure as `docs/` is. What is made up by us does not say "emulated".
 3. **Docs:** `docs/simulator.md`, "The Architecture panel".
 
-## Being done now (2026-12-26, started)
-- Step 1: the tests.
+## Done
+- Arrows (`flow` on 36 links) and their tests; every arrow broken or turned on purpose was caught.
+- Names, the light sensor's box ("from the Scene", asked by the owner while this went on), and `docs/simulator.md`.
+
+## Being done now (2026-12-26)
+- A look in Chrome.
 
 ## Next
-- Steps 2 and 3, a look in Chrome, merge main again, one full `verify.py --jobs 8`.
+- Merge main again (it brings the Scene's time following the clock), one full `verify.py --jobs 8`.
 
 ## Open or not checked
 - The phone box and serial line 1 are being changed on `app-settings`: only the `flow` field is added there.

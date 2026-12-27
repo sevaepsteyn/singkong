@@ -1,12 +1,12 @@
 // Puts the Architecture panel's drawing on the page: the boxes and lines of architecture.js as SVG, lit from an Activity,
 // with the words for the part or line that is pointed at. The page calls light() for each picture while the panel is
 // open; an element is written only when its light has changed by a step, so a quiet drawing costs nothing.
-import { KINDS, PARTS, LINKS, VIEWS, shows, route, trace, facts, as } from './architecture.js'
+import { KINDS, PARTS, LINKS, VIEWS, shows, drawn, heads, trace, facts, as } from './architecture.js'
 
 const SVG = 'http://www.w3.org/2000/svg'
 const STEPS = 10                                     // a light has this many steps between dark and full
 const CORNER = { kingsong: 9, model: 9, input: 24, absent: 9, outside: 24 }       // an input's box is rounded like a pill
-const HELP = 'Point at a part or a line, or click one to keep it. A box marked ▾ carries a choice: click it to change the program or the model there. A line lights when something passes along it in the running simulator, a box when that part is at work; both fade in under a second.'
+const HELP = 'Point at a part or a line, or click one to keep it. A box marked ▾ carries a choice: click it to change the program or the model there. A line lights when something passes along it in the running simulator, a box when that part is at work; both fade in under a second. An arrowhead shows where things arrive; a line with one at each end passes something each way.'
 
 // A new SVG element with these attributes, inside a parent
 function make(parent, name, attributes = {}, text) {
@@ -33,9 +33,10 @@ export class Drawing {
   constructor(svg, words, legend, choices = null) {
     this.#svg = svg; this.#choices = choices
     for (const link of LINKS) {
-      const group = make(svg, 'g', { class: 'link' }), path = trace(route(link))
-      make(group, 'path', { class: 'wire', d: path })
-      const glow = make(group, 'path', { class: 'glow', d: path })
+      const group = make(svg, 'g', { class: 'link' }), path = trace(drawn(link)), tips = heads(link).map(head => `${trace(head)}Z`).join('')
+      make(group, 'path', { class: 'wire', d: path }); make(group, 'path', { class: 'tip', d: tips })
+      const glow = make(group, 'g', { class: 'glow' })                // the line and its arrowheads light as one
+      make(glow, 'path', { class: 'run', d: path }); make(glow, 'path', { class: 'tips', d: tips })
       make(group, 'path', { class: 'hit', d: path })
       if (link.label) { const [x, y, text, at] = link.label; make(group, 'text', { class: 'tag', x, y, 'text-anchor': at }, text) }
       this.#listen(group, link); this.#lights.push({ glow, item: link, names: link.signals ?? [], step: 0 })
@@ -55,6 +56,7 @@ export class Drawing {
     }
     for (const [kind, text] of Object.entries(KINDS)) { const item = legend.appendChild(document.createElement('span')); item.className = `key ${kind}`; item.textContent = text }
     const lit = legend.appendChild(document.createElement('span')); lit.className = 'key lit'; lit.textContent = 'Lit: active now'
+    const arrow = legend.appendChild(document.createElement('span')); arrow.className = 'key arrow'; arrow.textContent = 'Arrowhead: where it arrives'
     this.#title = words.appendChild(document.createElement('b')); this.#kind = words.appendChild(document.createElement('span'))
     this.#about = words.appendChild(document.createElement('p')); this.#facts = words.appendChild(document.createElement('p'))
     this.#kind.className = 'kind'; this.#facts.className = 'facts'
@@ -62,7 +64,7 @@ export class Drawing {
     this.show('model')
   }
 
-  // Draw the display as a ride has it: 'model' for our model, 'real' for KingSong's program on its own chip. The parts
+  // Draw the display as a ride has it: 'model' for the small emulated display, 'real' for KingSong's program on its own chip. The parts
   // and links of the other way are taken out of the picture, and the picture takes the room its parts need
   show(variant) {
     if (variant === this.#variant) return
@@ -128,7 +130,7 @@ export class Drawing {
     if (said === this.#said) return
     this.#said = said
     this.#title.textContent = item ? item.title : 'How the simulator is put together'
-    this.#kind.textContent = item?.kind ? KINDS[item.kind] : item ? 'A link' : ''
+    this.#kind.textContent = item?.kind ? KINDS[item.kind] : item ? `A link, ${item.flow === 'both' ? 'both ways' : 'one way'}` : ''
     this.#kind.className = `kind ${item?.kind ?? ''}`
     this.#about.textContent = item ? [item.about, this.#details.get(item.id)].filter(Boolean).join(' ') : HELP
     this.#facts.textContent = lines.join(' · ')
