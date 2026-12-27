@@ -24,27 +24,33 @@ program does with up-and-down, seven stages, six questions for the owner.
 - Docs: a "Suspension" section in `docs/simulator.md`, the wheel's weight corrected there, two "Not known" entries.
 - Main merged in at `ba040ff` (the panels that pop out). The Road choice had not moved on main yet.
 
-## Being done now (2026-12-26 19:54 PST)
-`verify.py --changed` after the merge, waiting its turn behind other branches' runs (the computer's load is about 100).
-Then the page in Chrome, the benchmark, the full verify. The Road choice (`<select id="road">`) is left alone: the
-coordinator moves it to the Scene panel on main.
+- Main merged in twice, last at `9f39c91` (the Road choice now in the Scene panel; this branch's own Road row was dropped).
+- **Stage 1 is finished and checked.** The full `verify.py --jobs 8` on `7484839`: all 86 checks passed on 2026-12-26
+  (26 run, 60 passed before with the same files), after 22 minutes' wait for other branches' runs.
+
+## Being done now (2026-12-26 20:32 PST)
+Nothing is running. Stage 1 was reported to the coordinator. Stage 2 has a draft that is not on the branch: see below.
 
 ## Next three steps
-1. Finish the checks above; merge main again if the Road choice has moved; report stage 1.
-2. Stage 2: two weights (the tyre as a spring, the weight below the suspension), a bump stop and top-out that push
-   back, rail friction, damping at the shock for slow and fast movement. Tests first, in a new `sim/engine/test/` file.
-3. Stage 3: the display of travel over time and force against travel, in its own module under `sim/web/`.
+1. **Stage 2, two weights.** A draft of the engine and its tests is in `scratch/stage2-draft/` (ignored by git, so on
+   this computer only): `chassis.js` (`Chassis`, `Damper`, `chassis(mass)`: the wheel on its tyre below the suspension,
+   bumpers at both ends, dry friction, a damper at the shock with a knee) and `chassis.test.js`, 12 tests with hand-worked
+   values, all passing in a scratch copy; broken on purpose in 11 places, all caught after two tests were added. To go
+   on: copy them to `sim/engine/chassis.js` and `sim/engine/test/chassis.test.js`, run `verify.py --changed`, then put
+   the page's worker on `chassis()` (it has `used`, `rise`, `hits`, `sag`, `settle()`, `step()` as `Suspension` has, and
+   `axle`, `squash`, `load`, `airborne` besides), draw the wheel at `axle`, and write it up in `docs/simulator.md`.
+   Everything in it but KingSong's three figures is made up: the tyre (180 N/mm), 8 kg below the spring, the bumpers,
+   30 N of friction, the damper's knee.
+2. Stage 3: the display of travel over time and force against travel, in its own module under `sim/web/`.
+3. Stage 5, roads (a kerb, a speed bump, washboard), which needs no answer from the owner either.
 
 ## Open or not checked
-- **No `verify.py` run has finished on stage 1 yet.** Run by hand and passing: `linkage.test.js`, `suspension.test.js`,
-  `rider.test.js`, and the page's `model`, `view`, `architecture` and `scene` tests. The bench was not run again.
-- **In Chrome** the panel was seen with its new sliders and readouts, and they follow the sliders (550 lb/in and 4 mm
-  gave 32.4 N/mm and 27 mm of sag, as worked by hand). **A ride was not seen there:** with the computer's load above 100
-  Chrome gave the page's worker a twenty-seventh of the page's own speed, and the new chip was still being made after
-  eight minutes. The same start in Node rode, resting at 24.57 mm.
 - The 51 mm of shock travel is from KingSong's page for the S16, not the Pro. The unit of "750 lb" is likely lb/in, not known.
 - No public page we opened names an adjuster on the shock. A manual was not found.
 - The controller's code was read in 2.55 only, not run.
+- In Chrome the page was looked at before the second merge of main: the panel, a ride over the bumps, the drawing fully
+  out. Not looked at since the Road choice moved to the Scene panel, and not with a popped-out panel.
+- The drawn spring still changes length by the wheel's whole movement, not the shock's 51 mm (stage 7).
 - Nothing was tested on a wheel.
 
 ## Questions for the owner
