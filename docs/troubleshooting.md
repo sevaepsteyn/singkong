@@ -161,7 +161,8 @@ If the battery's own fault light can be seen, it blinks a code every 6 seconds:
 
 ### 27: a battery does not answer
 **Means:** the controller has asked a battery many times and got no reply for about half a minute.\
-**The wheel:** the same sounds as 26. The other battery may have to do all the work.\
+**The wheel:** the same sounds as 26. The other battery may have to do all the work, and the controller neither slows you down nor tilts back for it (run on the simulator,
+all 20 versions). The warning stays on even if the battery answers again (2.55, watched for 100 s).\
 **Could be:** a loose or damaged battery cable, a battery that switched itself off, or a battery stuck after an interrupted update.\
 **Try:** restart, and connect the charger for a moment: that can wake a battery and clears old faults. In the app, see which battery has no values. If it began after a battery update, repeat the
 update with **exactly** the right file: see [updates.md](updates.md#battery-update). Otherwise have the cables checked.

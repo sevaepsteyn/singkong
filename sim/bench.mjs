@@ -19,5 +19,5 @@ const cpu = process.argv[4] === 'cpu', used = () => { const { user, system } = p
 if (cpu) console.log('times are processor time used, not the wall clock')
 const shown = process.argv[5] !== 'none' && process.argv[5], shows = shown && displays.find(f => f.includes(`_v${process.argv[5]}_`))
 if (shown && !shows) { console.error(`no display file for version ${process.argv[5]}`); process.exit(1) }
-const bms = name => readFileSync(new URL(`../firmware/bms/${name}`, import.meta.url)), packs = real ? { image: bms('KSS16+A_v219_id1049.bin'), below: bms('KSS16+Boot_v28_id763.bin') } : null
+const bms = name => readFileSync(new URL(`../firmware/bms/${name}`, import.meta.url)), packs = real ? { image: bms('KSS16+A_v219_id1049.bin'), below: bms('KSS16+Boot_v28_id763.bin'), beat: Number(process.env.BEAT) || undefined } : null
 for (const line of report(bench(image(file), seconds, cpu ? used : undefined, shows ? displayImage(shows) : null, process.argv[6] === 'slow' ? { quick: false } : undefined, packs))) console.log(line)

@@ -36,6 +36,7 @@ test('times and figures in words', () => {
   assert.deepEqual(CHARGERS.map(gives), ['84 V, up to 5 A', '84 V, 2 × 5 A = 10 A', '84 V, up to 10 A', '84 V, up to 15 A'])
   assert.equal(remaining({ ...PARKED, level: 1 }, kindOf('stock')), 'full')
   assert.match(remaining(PARKED, kindOf('stock')), /^about 2 h \d\d min$/)       // half of 20 Ah at 5 A is 2 h, and the end is slower
+  assert.match(remaining({ ...PARKED, batteries: [{ fitted: true }, { fitted: false }] }, kindOf('stock')), /^about 1 h \d\d min$/)       // one battery: half of that
   assert.equal(remaining({ ...PARKED, plugged: true }, kindOf('strong')), 'not charging')
   assert.ok(rows(() => CHARGERS[0]).every(([name, text]) => name && typeof text(PARKED) === 'string'))
 })

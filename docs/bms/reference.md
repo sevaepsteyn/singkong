@@ -146,9 +146,9 @@ chip itself was not seen. The devices on the pins were all silent in this run.
 | `PB05` | open-drain out | Yes | No | Not traced |
 | `PC03` | out | Yes | No | Serial unit 1, send (pin function 5) |
 | `PC04` | in | No | No | Serial unit 1, receive (input choice 2 at `0x400409A4`) |
-| `PC05` | in | No | Yes | Not traced |
+| `PC05` | in | No | Yes | High while a charger is there (run) |
 | `PC06` | out | Yes | No | Not traced |
-| `PC07` | in | No | Yes | Not traced |
+| `PC07` | in | No | Yes | Likely the load: going high after a cut brings the output back (run) |
 | `PC08` | out | Yes | No | Not traced |
 | `PC09` | out | Yes | No | Not traced |
 | `PC10` | in | No | Yes | Not traced |
@@ -190,12 +190,16 @@ written from the sister chips' manual; 2.19 unless named; `sim/engine/test/batte
 - **Which programs start.** The eleven files 2.03, 2.14, 2.17, 2.18, `KSS16pA`, 2.19, 3.04, 3.14, 3.16, 3.17 and 3.18 start and give their name when asked (`C1`). The older
   nine use parts that 2.19 does not: 1.72, 1.90, 1.91, 1.92, 2.88, 2.89, 2.90 and 2.92 the edges of outside pins (`INTM`, `0x40045B38`), and KSFL6 1.16 timer unit 0 (`TM40`, `0x40041D80`).
 - **Two packs on one line (read, 2.19).** Pack 1 passes a frame for pack 2 on to its slow line with `A5` before it (`0x08004B50`). An answer that comes back there, with `AA` before `~`,
-  goes on to the fast line (`0x080094E4`, `0x08004C10`). So the slow line likely joins the two packs. Not run with two packs.
+  goes on to the fast line (`0x080094E4`, `0x08004C10`). So the slow line likely joins the two packs. Run with two packs of 2.19 joined there in the simulator: a `42` request for pack 2 on pack 1's fast line
+  goes over with `A5`, and the second pack's own cell voltages come back (`sim/engine/test/realpack.test.js`).
 
 **What a whole pack showed** (27 December 2026: 2.19 from power-on on the simulator's chip with a simulated battery chip and cells, [simulator.md](../simulator.md#a-real-pack);
 `sim/engine/test/realpack.test.js`)
 - **Byte 37 of the status data** tells how pins and switches stand (read, `0x080045D4`, from `0x20001817`): bit 1 charging on, bit 2 output on, bit 5 the charger's input (PC05), bit 7 pin PC07
   turned round, likely the load's input. Bit 7 is the "one flag more" of a pack with silent devices.
+- **Byte 39 of the status data:** bit 0 the charge switch and bit 1 the output switch do not do as told; bit 3 the electronics' supply (read, `0x08011148`, `0x20001819`; bits 0 and 1 also run). The voltages are
+  converter input 0 × 16/54 (charge, `0x2000182D`) and input 26 × 16/50 (output, `0x2000182F`) in 10 mV (`0x08009958`): likely the drive of the switches' gates.
+- **Pin PC05 is the charger's input: high while one is there.** Charging goes on 0.6 to 0.8 s later, and was still on 12 s after the charger was gone.
 - **The status request carries "at rest".** Controller 2.55 sends `~25014644C0040100FCCE` while it is in use and `~25014644C0040101FCCD` at rest: the second data byte. With 00, or without the byte, the pack takes the wheel to be
   in use for the next 1,000 passes, about 250 s (`0x20001832`).
 - **The current in the `42` reply** is in hundredths of an ampere, negative while current flows out.
@@ -206,6 +210,6 @@ written from the sister chips' manual; 2.19 unless named; `sim/engine/test/batte
 ## Open questions
 - Exact microcontroller and SPI battery chip (candidates in [bms/chips.md](chips.md)).
 - Full decode of commands `90`-`E7`. Which ones a phone can send is in [controller/reference.md](../controller/reference.md#commands-passed-on-to-the-battery).
-- What is on pins PA03, PA04, PB04, PB05, PC05 to PC10 and PD07 to PD11 of 2.19 ([Chip wiring](#chip-wiring)), and which converter input measures what.
-- Whether serial unit 0 (9,600 baud, frames with `A5` or `AA` before them, pack number 2) joins the two packs on a wheel, as the code suggests.
+- What is on pins PA03, PA04, PB04, PB05, PC06, PC08 to PC10 and PD07 to PD11 of 2.19 ([Chip wiring](#chip-wiring)), and what converter inputs 1 and 2 measure (likely two thermistors).
+- Whether serial unit 0 (9,600 baud) joins the two packs on a wheel. Two simulated packs work that way.
 - What the last field of the `42` reply is, and what 2.19 keeps at `0x0803C800` and `0x0803CC00`, which it writes again at every start.

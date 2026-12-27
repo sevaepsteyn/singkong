@@ -119,6 +119,8 @@ Readings between the limit and the recovery value change nothing: the count is k
 
 - The charging temperature limits apply when more than 0.2 A has flowed in for a few seconds and the wheel is not in use.
 - The charge current check is skipped while the wheel is in use, so strong braking is not treated as a charging fault.
+- **Each switch is checked by a voltage** (read, 2.19 at `08011148`, DVC1124 packs only): above 8 V while the switch is on and below 6 V while it is off, or a fault is reported after 25 s.
+  Controller 2.55 then warns (run). 2.90's note "Cancel MOS fault alarm" is about such a check.
 - A difference of more than 0.5 V between cells, or very damp air for a long time, sets a warning only.
 
 The fault light repeats a blink code every 6 seconds:
@@ -160,11 +162,22 @@ With the controller's "in use" the 45 A are reported and the output stays on; wh
 150 A are cut by the battery chip itself, in less than 0.1 s, also in use: that limit does not ask the program (the chip there is a model from its datasheet and this program).
 With a healthy pack the output goes on by itself 12.9 s after power-on. Charging stays off without a charger.
 
+**A rider who stands still counts as "at rest".** Run on the simulator with controller 2.55, a rider and two packs with 2.19, both packs at 68 °C (`sim/engine/test/supply.test.js`):
+- **Riding:** the packs report the fault, the controller warns, and the power stays on.
+- **Standing still, balanced on the wheel:** within 20 s both packs switch their output off. The wheel then has no power and nothing holds the rider up. The controller only warned before; it did not tilt the pedals back.
+- **After riding and slowing to a stop** the controller told both packs "at rest" within 5 s of the speed falling below 1 km/h (one run by hand).
+- **Too much current while riding:** a hard ride with one battery taken out drew 40 to 60 A from the other. Its pack reported the fault after about 3 s above 40 A and the controller warned; the output stayed on.
+  With both batteries in, the same ride is 20 to 30 A for each pack, and nothing was reported.
+- **One pack hot, the other healthy:** only the hot one goes off, and the other carries the wheel alone.
+
+So with a battery warning, step off; do not wait on the wheel. How a real wheel is wired, and whether it has another source of power for that moment, is not known.
+
 If the messages stop, for example because a wire breaks, the last "in use" stays valid for about 4 minutes. Controller 2.55 reports idle when the
 wheel is slow with little current for a while, when the motor is off, or in stop mode.
 
 After switching off, the BMS tries to switch on again after about a minute, when an input that likely detects a connected load changes. It does this at
-most 10 times.
+most 10 times. Run in the simulator, 2.19: after a cut, pin PC07 went from low to high 70 s later and the output came on after 7 s; with the pin left alone, or going from high to low, it stayed off.
+Putting a charger in also brought it back.
 
 **One command ignores all of this.** Serial command `9B` asks for the output to be switched off at once, without checking whether the wheel is in use.
 No login check was found for it in the BMS. A phone cannot send it through controller 2.55: every Bluetooth command was tried in the emulator. See

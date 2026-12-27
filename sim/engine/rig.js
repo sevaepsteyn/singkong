@@ -77,6 +77,9 @@ export class Rig {
   // Run every machine for this many seconds
   run(seconds) { this.to(this.now + Math.round(seconds * this.unit)) }
 
+  // The units in a beat; 0 until the rig starts
+  get beat() { return this.#beat }
+
   // The rig's time in seconds
   get seconds() { return this.now / this.unit }
 }
@@ -132,17 +135,20 @@ export class SerialWire {
   garbled = [0, 0]               // bytes not handed over because the speeds differ
   watch = null                   // called with (direction 0 or 1, byte) when a byte is handed over
 
-  constructor(rig, a, b) {
+  // steady: each byte is handed on exactly one beat after it was sent, so that bytes keep their distance whatever the beat's length. A receiver
+  // that takes a gap for a message's end needs this once a beat is longer than a byte. Without it a byte comes at the beat itself
+  constructor(rig, a, b, { steady = false } = {}) {
     for (const end of [a, b]) if (rig.order(end.machine) < 0) throw new Error('both machines must be added to the rig first')
     rig.beats = true
     const join = (from, to, direction) => {
-      from.serial.sent = byte => rig.post(() => {
+      from.serial.sent = byte => { const at = rig.time(from.machine); rig.post(() => {
         const sent = from.serial.byteTime / from.machine.hz, heard = to.serial.byteTime / to.machine.hz
         if (!(Math.abs(sent - heard) <= TOLERANCE * sent)) { this.garbled[direction]++; return }
         this.passed[direction]++
-        to.serial.feed([byte])
+        const wait = steady ? Math.round((at + rig.beat - rig.now) / rig.unit * to.machine.hz) : 0
+        if (wait > 0) to.machine.clock.after(wait, () => to.serial.feed([byte])); else to.serial.feed([byte])
         this.watch?.(direction, byte)
-      })
+      }) }
     }
     join(a, b, 0); join(b, a, 1)
   }

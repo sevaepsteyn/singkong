@@ -3,7 +3,7 @@
 // (sim/bench.mjs) and in a browser's worker (sim/web/bench.html). The ride is always the same, so the state at its end
 // must not change when the simulator is made faster.
 import { Board, factory } from './engine/board.js'
-import { Motor, Battery, S16 } from './engine/motor.js'
+import { Motor, S16 } from './engine/motor.js'
 import { Drive } from './engine/drive.js'
 import { Wheel, RIDDEN } from './engine/wheel.js'
 import { Display, connect as show } from './engine/display.js'
@@ -11,7 +11,8 @@ import { Pack, connect as plug } from './engine/pack.js'
 import { Suspension, SPRUNG, ROADS } from './engine/suspension.js'
 import { Rig } from './engine/rig.js'
 import { attach } from './engine/displaychip.js'
-import { realPack, join } from './engine/realpack.js'
+import { realPack, join, pair, BEAT } from './engine/realpack.js'
+import { Supply, halves } from './engine/supply.js'
 
 // Seconds on the wall clock
 const wall = () => performance.now() / 1000
@@ -19,8 +20,9 @@ const wall = () => performance.now() / 1000
 // Make a new chip from a controller file, switch it on and ride for this many seconds. Returns the times and the end state.
 // now: gives the time in seconds; the wall clock unless another is given, such as the processor time this program used.
 // shows: a display file. With it KingSong's display program runs too, on its own chip in a rig, in place of our display model.
-// packs: { image, below }, a battery file and the bootloader. With them KingSong's battery program runs in both packs, each on its own chip,
-// in place of our small packs; they have been on for 15 s when the wheel is switched on, and no current flows in them
+// packs: { image, below, beat }, a battery file and the bootloader. With them KingSong's battery program runs in both packs, each on its own chip,
+// in place of our small packs; they have been on for 15 s when the wheel is switched on, and the motor's current comes from them.
+// beat: how long the chips run before they hand over what they sent each other [s]
 // options: for the display chip, as displaychip.js takes them: { quick: false } gives its strip timers an event for each period
 export function bench(image, seconds = 20, now = wall, shows = null, options = undefined, packs = null) {
   // Time one call
@@ -32,7 +34,7 @@ export function bench(image, seconds = 20, now = wall, shows = null, options = u
 
   // Power-on with the display, the packs, the motor, the wheel and the suspension
   const board = new Board(made.flash), wheel = new Wheel(RIDDEN), suspension = new Suspension(SPRUNG), road = ROADS.smooth
-  const rig = shows || packs ? new Rig() : null
+  const rig = shows || packs ? new Rig(packs ? { quantum: packs.beat ?? BEAT } : {}) : null
   if (rig) rig.add(board.machine)
   const real = shows && attach(rig, board, shows, options)
   if (!real) show(board, new Display({}))
@@ -43,7 +45,8 @@ export function bench(image, seconds = 20, now = wall, shows = null, options = u
     const pack = realPack(packs.image, { below: packs.below }); pack.machine.run(15 * pack.machine.hz / pack.machine.cycles)
     join(rig, board, line, pack); batteries.push(pack)
   }
-  new Drive(board, { motor: new Motor(S16.motor), battery: new Battery(S16.battery), load: wheel })
+  if (packs) pair(rig, ...batteries)
+  new Drive(board, { motor: new Motor(S16.motor), battery: new Supply(packs ? batteries : halves(), rig), load: wheel })
   suspension.settle()
   wheel.held = true; board.button(true); run(1.5); board.button(false); run(2.5); wheel.held = false
 
