@@ -19,9 +19,10 @@ program does with up-and-down, seven stages, six questions for the owner.
   expected values worked by hand; the existing `suspension.test.js` and `rider.test.js` pass. Broken on purpose in six
   places, each caught. `SPRUNG` and `RIDDEN` are not changed, so the test rides are not either.
 
-## Paused (2026-12-26 18:30 PST), by the coordinator's word: the owner is near a usage limit
-Stopped after the engine half of stage 1. **Nothing is half-edited:** the page (`sim/web/`) is untouched and still uses
-`SPRUNG` (80 mm, 25 N/mm, made up). Nothing uses `linkage.js` yet except its test.
+## Being done now (2026-12-26 19:40 PST)
+Resumed by the owner's word. Stage 1's page half: the page's suspension made with `suspended(mass)`, sliders in lb/in and
+mm of spring, the readouts, the words in the panel and the Architecture panel, `REST` in `sim/web/model.js`. The Road
+choice is being moved to the Scene panel on main by the coordinator: not touched here; main is merged in before the full verify.
 
 ## Next three steps
 1. **The page on the new model.** `sim/web/worker.js` and `sim/web/app.js`: make the suspension with `suspended(mass)`
