@@ -833,58 +833,73 @@ it rides on: up to 3.2 m either side of the middle line the paved road, with the
 right the dirt; everything else is level grass, with no kerb. Grass and dirt roll as easily as the paved road here, which is made up. Until this
 change the paved road's bumps went on for ever to both sides, without being drawn there; now they end with the road.
 
-**The series.** Six sizes, 6, 10, 14, 18, 22 and 26 cm. Of each size first a bump, then a jump, one every 20 m from 50 m
+**The series.** Six sizes, 10, 22, 34, 46, 58 and 70 cm. Of each size first a bump, then a jump, one every 20 m from 50 m
 ahead of the start; after the last one 60 m, and the next series. A sign beside each gives the height: yellow for a bump, orange for a jump. The shapes are **made up**:
 
-- a bump is a rounded hump, ten times as long as it is high;
-- a jump is a ramp that curves up and ends 1 in 4 (14°) at a lip, with a face of 45° behind it.
+- a bump is a rounded hump, 1 m long and four times its height more;
+- a jump is a ramp that curves up and ends 1 in 3 (18°) at a lip, with a face of 45° behind it.
 
-**How "too big" was found.** It is the first size at which the suspension reaches its bottom stop, for 2.55 with the average
-female and the suspension as the page starts it, ridden at about 15 km/h. Run in the simulator, one series in one ride:
+**The rider's knees** (`engine/knees.js`, the owner's wish of 2026-12-26). On the dirt road the rider is a weight of their own above the shell, on a spring
+and a damper with a limited travel. All of it scales with the rider, and **all the figures are made up**: standing, the knees give 3 % of the height (4.9 cm for
+the average female, so her spring is 15.1 kN/m); they bend by 10 % of it at most (16.3 cm); the damping is half of what would just stop a bounce. In the air the legs straighten and the
+feet stay on the pedals. On the paved road the rider is one stiff weight, as before.
 
-| | Speed onto it | In the air | Comes down at | Travel used, of 88 mm |
-|---|---|---|---|---|
-| Bump, jump of 6 cm | 17.0, 14.9 km/h | 0.18, 0.19 s | 1.0, 1.0 m/s | 56, 53 mm |
-| 10 cm | 15.0, 15.4 | 0.26, 0.28 | 1.5, 1.6 | 67, 69 |
-| 14 cm | 15.4, 15.6 | 0.31, 0.32 | 1.8, 1.9 | 78, 79 |
-| 18 cm | 15.6, 15.6 | 0.34, 0.34 | 2.1, 2.1 | 84, 86 |
-| **22 cm: too big** | 15.7, 15.6 | 0.35, 0.35 | 2.2, 2.3 | 88, 88: hits the stop |
-| 26 cm: one size past it | 14.9, 14.9 | 0.34, 0.35 | 2.1, 2.4 | 88, 88: hits the stop |
+**Thrown off.** A landing that bends the knees right through throws the rider off: nobody is on the wheel, it lies on its side, and "Stand it up" goes on from there. **This
+rule is made up.** With the average female it comes at about 3.4 m/s, a fall of 0.6 m, when the suspension is nearly or quite on its stop too. A wheel whose pedals tilt 45° is down as well, as on the paved road.
 
-Sizes tried between them, one at a time: jumps first hit at 20 cm, bumps at 22 cm. It depends on the speed. At 10 km/h only a
-jump of 24 cm hit, of the sizes tried up to there; at 20 km/h a jump of 16 cm and a bump of 20 cm; at about 25 km/h 16 cm of either. **The wheel never went down** on
-any of them, up to 40 cm at 15 km/h and 24 cm at 10, 20 and 25 km/h. So "too big" is the suspension's limit, not the balance's. That says little about a
-real wheel: the rider here cannot be thrown off.
+**How "too big" was found.** It is the first size that throws the rider off, for 2.55 with the average
+female and the suspension as the page starts it, ridden at about 15 km/h. Run in the simulator, one series:
 
-**What is physics.** On the dirt road the wheel (8 kg) and the shell with the rider move up and down each on its own, with the
-suspension between them, in steps of one PWM period.
-- *On a slope* gravity slows and speeds the ride, and the shell's rising and falling makes the body heavier and lighter as it balances. The motion sensor feels both.
+| | Speed onto it | In the air | Comes down at | Suspension used, of 88 mm | Knees bent, of 163 mm |
+|---|---|---|---|---|---|
+| Bump, jump of 10 cm | 17.0, 14.4 km/h | 0.17, 0.17 s | 1.0, 0.9 m/s | 42, 46 mm | 82, 88 mm |
+| 22 cm | 15.0, 15.5 | 0.34, 0.37 | 2.1, 2.2 | 59, 60 | 116, 118 |
+| 34 cm | 15.0, 15.8 | 0.45, 0.47 | 2.8, 2.8 | 73, 74 | 141, 143 |
+| 46 cm | 15.5, 14.5 | 0.52, 0.47 | 3.3, 3.2 | 83, 80 | 159, 155 |
+| **58 cm: too big** | 16.2, 18.4 | 0.57, 0.61 | 3.7, 3.8 | 88, 88 | right through: thrown off |
+| 70 cm: one size past it | 17.8, 18.7 | bump: tipped over on its face; jump 0.63 | jump 4.1 | jump 88 | jump: thrown off |
+
+(After each fall the ride began again behind the obstacle, which made the next speeds higher. One at a time and closer to 15 km/h, a bump of 52 cm threw the rider off, a jump of 52 cm
+did not, and both of 58 cm did, the jump at 13.9 km/h.) It depends on the speed and the rider. At 10 km/h nothing up to 58 cm threw her off; at 20 km/h 46 cm did, both of them. The average male, with longer legs and
+more weight, stayed on over 58 cm at 13 to 14 km/h.
+
+**What is physics.** On the dirt road the wheel (8 kg), the shell (25 kg) and the rider move up and down each on its own, with the
+suspension and the knees between them, in steps of one PWM period.
+- *On a slope* gravity slows and speeds the ride, and the rider's rising and falling makes the body heavier and lighter as it balances. The motion sensor feels the shell's.
 - *Leaving the ground.* The ground can only push. When it falls away faster than the weight and the suspension bring the wheel down, the wheel is in the
   air. The suspension pushes it down until it hangs at the end of its travel.
-- *In the air* everything falls together. Nothing holds the tyre, so the motor spins the wheel freely and tips the body the other way.
-- *Landing.* The wheel's own fall ends at once; the shell's goes into the spring and the damper, and what is left over goes into the stop.
+- *In the air* everything falls together, and gravity turns nothing. Nothing holds the tyre, so the motor spins the wheel freely and tips the body the other way.
+- *Landing.* The wheel's own fall ends at once; the rest goes into the suspension and the knees.
 - The wheel is round: it rolls over a lip and does not reach into a corner.
 
-**What is made up.** The tyre does not give, and grips at once at any speed: a wheel that lands spinning too fast gives the ride a push, it does not skid. The rider is one
-stiff weight on the shell; **real knees would take much of a landing**, so a real rider would likely manage more than 22 cm before
-the stop is reached. No landing counts as a fall by itself: the wheel is down only if its pedals tilt 45° or it goes over sideways, as on the paved road.
-In the air it keeps its direction and its lean to the side goes on. A jolt is felt by the sensor and the balance over 5 ms.
+**What is made up,** besides the knees and the rule above. The tyre does not give, and grips at once at any speed: a wheel that lands spinning too fast gives the ride a push, it does not skid. Backwards and forwards the rider still tilts
+with the shell as one stiff piece, and bending the knees does not bring the weight nearer to the axle.
+In the air the wheel keeps its direction and its lean to the side goes on. A jolt is felt by the sensor and the balance over 5 ms.
 
-**What 2.55 does in the air** (run in the simulator; its code was not read for this). It sees the pedals tilt and drives on. With nothing under the tyre
-the wheel races: off a 12 cm bump at 15 km/h it spun as fast as at 62 km/h, and at 20 km/h as fast as at 80. The pedals tipped back by up to 11° at 15 km/h and 15° at 20 to 25 km/h, and the ride
-came out several km/h slower. Once, landing off a 24 cm bump at 25 km/h, they dipped 25° forward. It never cut the motor in a way that put the wheel down. The other versions were not tried.
+**Off a kerb nothing happens, as riders know.** A plain drop of 12 cm from level ground at 15 km/h, 2.55 with the average female (run in the
+simulator): 0.11 s in the air, the wheel's speed changes by 0.2 km/h, and the pedals move by 0.2°. The owner has ridden such drops many times without any tilt-back.
+Tried with the stiff rider: leaning 2° to 4° forward, so that the motor pulls as the wheel leaves the edge, the free wheel gained 3 to 6 km/h and the pedals stayed within a degree.
+
+**A steep face taken at speed is another matter.** The bumps and ramps are not drops. Followed in steps of 5 ms on a 12 cm bump with the stiff rider: the face pushed up with 3 g, and backwards
+with it, which threw the body forward over the wheel, 3° and 40° a second. The program answered with about 125 N·m. That is in proportion on the ground, but when the wheel left the top
+some of it was still there, and a free wheel of 0.2 kg m² (made up) raced on it, to the speed of 62 km/h at the most. An earlier text here gave that number as what happens on a 12 cm bump without saying why; it says nothing about a 12 cm drop.
+The knees soften the push, and with it the racing, but do not end it: at 15 km/h the wheel still spun as fast as at 20 to 70 km/h in the air, and the pedals tipped back by up to 14° and forward by up to 21°, on the sizes of 22 to 58 cm.
+**Whether a real wheel does this is not known; likely it does it less:** a real rider's ankles and body give backwards and forwards too, and here they do not. It is what the model gives, not a warning for riders. The other versions were not tried.
 
 **In the page.** The Suspension panel's last rows give the last obstacle: its kind, size and the speed onto it; the longest time in the air there and how far
-that went; how fast the wheel came down on the ground; and the most travel used, with a warning if it hit the stop. "Hit the stop" above them counts all of them in the ride.
+that went; how fast the wheel came down on the ground; the most travel used, with a warning if it hit the stop; how far the knees bent; and whether the rider stayed on or was thrown off, and why. The drawn rider's knees
+bend and straighten with the model's (`web/crouch.js`). "Hit the stop" above them counts all of them in the ride.
 The wheel's soft shadow is not drawn on the obstacles.
 
 **Checked:** `test/dirt.test.js` against sums worked by hand: the flight off a lip 0.4 m high going up at 1 m/s (0.398 s, 1.59 m, down at
 2.91 m/s); energy kept over a long hill; how far a fall pushes an undamped spring in, and that it reaches the stop from 1.30 m/s
 on; the wheel's spin and the body's turning in the air, and how spin and speed meet on landing; level dirt rides as the paved road does; and off the dirt every number is the
-same to the last bit. `test/dirtride.test.js` is the ride of the table, about a minute: the sizes must first hit the stop one before the last. `web/test/obstacle.test.js`
+same to the last bit; gravity turns nothing in the air; how far a landing bends the knees, the three weights' common movement in the air, and that a hard one throws the rider off. `test/dirtride.test.js` has the 12 cm kerb,
+and the ride of the table, about a minute: the rider must first be thrown off one size before the last. `web/test/obstacle.test.js`
 steers from the paved road over the grass to the first bump and back in the page's worker. `web/test/scene.test.js` checks that what is drawn has the shape that is ridden.
-**Looked at in Chrome** on 2026-12-26: from the stand to the dirt road and over a whole series at about 15 km/h, by the arrow keys (pressed by a script). The hits came at
-both obstacles of 22 cm and of 26 cm and at none before, and the wheel stayed up. No picture was caught with the wheel high in the air.
+**Looked at in Chrome** on 2026-12-26 with 2.55, the page's keys pressed by a script, at a tenth to a third of real time: the rider stayed on
+over the bumps and jumps of 10 to 46 cm and was thrown off at the 58 cm bump (16.2 km/h, 0.58 s in the air, down at 3.7 m/s). The Suspension panel said why, the wheel lay
+on its side without a rider, and "Stand it up" put both back, riding. The drawn knees bent on landing and were almost straight in the air. No errors came from the page.
 
 ## Recordings and the 3D view
 Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
@@ -1644,8 +1659,8 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 - What a rider's and the wheel's real figures are: where the weight's centre is, the inertia, the drag, the shell's weight
   and where it sits. All are made up but the wheel's 33 kg, and the page's two averages give 2.0 and 2.5 times the inertia of
   the test rides' rider.
-- What a real wheel does off the ground: nothing of the [dirt road](#the-dirt-road) was compared with one. Also open: how the
-  versions before 2.55 take the jumps, and other riders than the average female there.
+- What a real wheel does off the ground: nothing of the [dirt road](#the-dirt-road) was compared with one. Also open: how much a real rider
+  takes off a steep face, and so whether the wheel races behind one; how the versions before 2.55 take the jumps, and other riders than the average female there.
 - The suspension's real parts: who makes the shock, whether it has a preload collar or damping knobs, how the linkage's
   leverage changes through the travel, the damping, and what "750 lb" measures. See the [plan](suspension-plan.md).
 - Why KingSong gives 230 mm for the pedals' height when our drawing, judged from its pictures, has them 179 mm above the road.

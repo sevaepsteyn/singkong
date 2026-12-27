@@ -22,6 +22,7 @@ import { ridden, RIDERS } from '../engine/rider.js'
 import { feet, metres, pounds, kilograms, number, refused, heavy, named, same, keep, found } from './custom.js'
 import { gauge } from './gauge.js'
 import { obstacleRows } from './obstacle.js'
+import { crouch } from './crouch.js'
 import { Drawing } from './drawing.js'
 import { Activity } from './activity.js'
 import { thresholds } from './architecture.js'
@@ -660,7 +661,7 @@ function frame(now) {
   showBuilt(now); showRemote(); showCharger()
   // a fallen wheel is drawn lying on its side, with nobody on it
   const picture = lying(state, wheelModel)
-  dress(); scene.draw(picture)
+  dress(); if (figure) crouch(scene.parts, figure, state.knees ?? 0); scene.draw(picture)
   // the wheel alone: the same ride and the same lights, drawn again without the rider
   if (!$('alone').hidden) { Object.assign(alone, { time: scene.time, hour: scene.hour, bumps: scene.bumps, shown: rows, lights: strips, braking: scene.braking, headlight: scene.headlight }); alone.draw(picture) }
   requestAnimationFrame(frame)

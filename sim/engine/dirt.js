@@ -17,8 +17,11 @@
 // It lands when the wheel's lowest point meets the ground. The wheel's own fall ends there at once; the shell's goes into the suspension.
 //
 // Made up: the tyre does not give and grips at once at any speed (its spin and the ride's speed meet as in a clutch that shuts, so the
-// spin is not lost); the rider is a stiff weight, with no knees to take the landing; in the air
+// spin is not lost); the rider's knees (knees.js) give up and down, but the body tilts with the shell as one stiff piece; in the air
 // the wheel keeps its direction and its lean to the side goes on as it was. The shell's tilt does not move its weight up or down.
+// A landing that bends the knees right through throws the rider off: the wheel is down, as after any other fall. That rule is made up too.
+
+import { Knees } from './knees.js'
 
 const SPREAD = 0.005                                 // seconds over which a jolt is felt by the tilting body and the motion sensor: a hard stop has no length here, a real one has. Made up
 
@@ -26,6 +29,10 @@ export class Dirt {
   air = 0                        // seconds since the wheel left the ground; 0 while it is on it
   time = 0                       // seconds that this has moved the suspension by: the page's worker moves it for the rest
   last = null                    // the last obstacle ridden over: see #note
+  rider = null                   // who stands on the wheel, { mass, height }; null, or a mass of 0: nobody, or one stiff weight
+  thrown = false                 // the last fall was a rider thrown off by a landing; until the wheel rides here again
+  #who = null                    // whose knees the suspension carries now
+  #tilting = 0                   // gravity and the rider's own way up and down together, as the tilting body feels it [m/s^2]
   #on = false                    // this had the wheel in the last step
   #carried = 0                   // V: what the ground carried in the last step [N]
   #climb = 0                     // how fast the wheel went up in the last step [m/s]
@@ -45,12 +52,12 @@ export class Dirt {
 
   // Take the wheel over, on the ground and as it rides
   #enter(wheel) {
-    this.#on = true; this.air = 0; this.#climb = 0; this.#bend = 0
-    this.#slope = this.#along(wheel)[1]; this.#carried = wheel.weight; wheel.felt = wheel.gravity
+    this.#on = true; this.thrown = false; this.air = 0; this.#climb = 0; this.#bend = 0
+    this.#slope = this.#along(wheel)[1]; this.#carried = wheel.weight; wheel.felt = this.#tilting = wheel.gravity
   }
 
   // Give the wheel back: it stands, has fallen, or is on other ground
-  leave(wheel) { this.#on = false; this.air = 0; wheel.felt = wheel.spun = null }
+  leave(wheel) { this.#on = false; this.air = 0; wheel.felt = wheel.spun = this.#who = null; this.suspension.stand(null) }
 
   // The ground under the wheel: its height, and its slope along the way the wheel faces
   #along(wheel) {
@@ -62,7 +69,7 @@ export class Dirt {
   roll(wheel, dt, torque) {
     const { arm, about, radius } = wheel, turning = wheel.wheelInertia / radius ** 2, mass = wheel.along - turning
     const a = wheel.pitch + (wheel.loose ? -wheel.rear : wheel.lean), c = arm * Math.cos(a), swing = arm * Math.sin(a) * wheel.rate ** 2
-    const turn = arm * wheel.felt * Math.sin(a) - torque, u = wheel.velocity
+    const turn = arm * this.#tilting * Math.sin(a) - torque, u = wheel.velocity
     let along = mass, push = swing - wheel.drag * u * Math.abs(u)
     if (!this.air) {
       const k = 1 + this.#slope ** 2
@@ -85,13 +92,14 @@ export class Dirt {
   follow(wheel, dt) {
     const { suspension } = this, [high, slope] = this.#along(wheel), climb = slope * wheel.velocity, own = wheel.wheelMass
     this.time += dt
+    if (this.rider !== this.#who) { this.#who = this.rider; suspension.stand(this.rider?.mass ? new Knees(this.rider) : null) }
     this.#note(wheel)
     if (!this.air) {
       const rising = (climb - this.#climb) / dt
       if (suspension.pushes(climb) + own * (wheel.gravity + rising) < 0 || suspension.leaves(climb)) { suspension.set(suspension.bottom, this.#climb); this.#from = [...wheel.place] }
       else {
         suspension.step(dt, high)
-        this.#carried = suspension.mass * suspension.felt + own * (wheel.gravity + rising)
+        this.#carried = suspension.load + own * (wheel.gravity + rising)
         this.#bend = (slope - this.#slope) / dt; this.#slope = slope; this.#climb = climb
         this.#feel(wheel, dt); return
       }
@@ -117,15 +125,22 @@ export class Dirt {
     wheel.spun = this.#rolling(wheel)
   }
 
-  // What the shell feels of up and down, for the tilting body and the motion sensor
-  #feel(wheel, dt) { wheel.felt += (this.suspension.felt - wheel.felt) * Math.min(1, dt / SPREAD) }
+  // What is felt of up and down: by the motion sensor, in the shell, and by the tilting body, nearly all of which is the rider above the knees.
+  // Knees bent right through throw the rider off
+  #feel(wheel, dt) {
+    const { suspension } = this, { knees } = suspension, part = Math.min(1, dt / SPREAD)
+    wheel.felt += (suspension.felt - wheel.felt) * part; this.#tilting += ((knees ?? suspension).felt - this.#tilting) * part
+    if (this.last && knees) this.last.knees = Math.max(this.last.knees, knees.bent)
+    if (knees?.hits) { wheel.fallen = this.thrown = true; if (this.last) this.last.thrown = true }
+  }
 
   // Keep what the last obstacle did: { kind, size [m], start, kmh: the speed onto it, air [s] and far [m]: the longest flight,
-  // down [m/s]: the fastest landing, used [m]: the most the suspension was pushed in, hits: how often it reached the stop }
+  // down [m/s]: the fastest landing, used [m]: the most the suspension was pushed in, hits: how often it reached the stop,
+  // knees [m]: the most the knees were bent; thrown: the rider was thrown off }
   #note(wheel) {
     const over = this.track.over(wheel.place[0]), { suspension } = this
     if (over && over.start !== this.last?.start) {
-      this.last = { kind: over.kind, size: over.size, start: over.start, kmh: wheel.velocity * 3.6, air: 0, far: 0, down: 0, used: 0, hits: 0 }
+      this.last = { kind: over.kind, size: over.size, start: over.start, kmh: wheel.velocity * 3.6, air: 0, far: 0, down: 0, used: 0, hits: 0, knees: 0, thrown: false }
       this.#hits = suspension.hits
     }
     if (!this.last) return
