@@ -3,7 +3,8 @@
 **Goal.** The rider's own balance, stopping and switching off are in main. What is left: two things the coordinator saw in Chrome.
 
 ## Being done now (2026-12-27)
-The tests of this batch, then `verify.py --changed`.
+Nothing in hand: ready to merge. `verify.py --changed` passed with main at `f4207db` merged in (53 checks, newest versions; the riding
+test also by hand with 2.37, 2.50 and 2.54). Both changes seen in Chrome with 2.55 and the average female.
 
 ## Done
 - One press of the forward key no longer carries the wheel up and down through tilt-back: a lean that is only kept gives way (`heed` in `POISE`). The key held leans on.
