@@ -285,7 +285,7 @@ function take(data) {
   }
   if (data.charger !== undefined) supply(data.charger)
   if (data.level !== undefined && !data.firmware) battery.charge = data.level     // the battery's level set by hand: nothing a wheel can do
-  if (data.stand) { if (wheel.parked || wheel.loose || (picked && wheel.held)) upright(); else stand() }
+  if (data.stand) { if (wheel.parked || wheel.loose || (picked && wheel.held)) upright(); else if (wheel.fallen || board.machine.stopped) stand() }       // riding as it should: nothing to stand up, and no restart
   if (!asleep) for (const bytes of data.commands ?? []) { inbox.put(bytes); counters.note('settingsSent', bytes.length) }
   if (data.suspension) Object.assign(suspension, data.suspension)
   if (data.spring) Object.assign(suspension.spring, data.spring)

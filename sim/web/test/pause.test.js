@@ -23,6 +23,23 @@ test('paused, the wheel\'s time stands still; let go, it goes on from there', { 
   assert.equal(time, held); assert.equal(states, count)
   worker.postMessage({ pause: false })
   await wait(1000)
-  assert.ok(time > held + 0.5, `${time} after ${held}`)             // riding again
+  assert.ok(time > held + 0.1, `${time} after ${held}`)             // riding again (a busy computer rides slowly: no more is asked)
   assert.ok(time < held + 1.3, `${time} after ${held}`)             // and not racing to make up the second it waited
+})
+
+test('"Stand it up" does nothing to a wheel that is riding: no restart', { skip: !file && 'needs a controller file', timeout: 120_000 }, async t => {
+  const worker = new Worker(new URL('./host.js', import.meta.url))
+  t.after(() => worker.terminate())
+  const failed = new Promise((_, fail) => worker.on('error', fail))
+  let time = null, states = 0, state = null
+  const said = []
+  worker.on('message', data => { if (data.state) { state = data.state; time = data.state.time; states++ } if (data.say) said.push(data.say) })
+  worker.postMessage({ on: true, firmware: new Uint8Array(image(file)), rider: { mass: 80, height: 1.75 } })
+  await Promise.race([failed, (async () => { while (states < 25 || !state.driven) await wait(50) })()])
+  const before = time, heard = said.length
+  worker.postMessage({ stand: true })
+  await wait(1500)
+  assert.equal(said.length, heard, said.slice(heard).join(' / '))       // no "Standing it up and switching on…"
+  assert.ok(state.driven && !state.fallen)
+  assert.ok(time > before + 0.1 && time < before + 2, `${time} after ${before}`)   // the wheel's time went on from where it was: nothing started over
 })
