@@ -11,7 +11,7 @@ import { Pack, connect as plug } from './engine/pack.js'
 import { Suspension, SPRUNG, ROADS } from './engine/suspension.js'
 import { Rig } from './engine/rig.js'
 import { attach } from './engine/displaychip.js'
-import { realPack, join, pair, BEAT } from './engine/realpack.js'
+import { realPack, join, pair, settle, BEAT } from './engine/realpack.js'
 import { Supply, halves } from './engine/supply.js'
 
 // Seconds on the wall clock
@@ -42,7 +42,7 @@ export function bench(image, seconds = 20, now = wall, shows = null, options = u
   const batteries = []
   for (const line of [3, 4]) {
     if (!packs) { plug(board, line, new Pack({})); continue }
-    const pack = realPack(packs.image, { below: packs.below }); pack.machine.run(15 * pack.machine.hz / pack.machine.cycles)
+    const pack = realPack(packs.image, { below: packs.below }); settle([pack])
     join(rig, board, line, pack); batteries.push(pack)
   }
   if (packs) pair(rig, ...batteries)

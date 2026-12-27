@@ -54,9 +54,20 @@ export function programs(manifest) {
 
 // The display programs this copy of the project really holds (firmware/display/), in the manifest's order. KingSong's
 // programs are not part of the project: [] unless they were fetched
-export async function displayFiles() {
+export const displayFiles = () => held('display')
+
+// The battery programs that the simulator's battery chip can run: the eight that know the DVC1124 (docs/bms/chips.md), 2.19 first; and the bootloader
+// that each starts in
+const RUNS = ['KSS16+A_v219_id1049', 'KSS16+A_v218_id1032', 'KSS16+A_v217_id1012', 'KSS16+A_afe_v214_id945', 'KSS16+B_Temp1_2_v318_id1041', 'KSS16+B_Temp2_v317_id1025', 'KSS16+B_Temp4_v316_id997', 'KSS16BA_Working_powe_v314_id970'].map(name => `${name}.bin`)
+export const BOOTLOADER = 'KSS16+Boot_v28_id763.bin'
+// Those of a list of files that can be run, in that order; none without the bootloader
+export const runnable = files => files.some(f => f.file === BOOTLOADER) ? RUNS.flatMap(name => files.find(f => f.file === name) ?? []) : []
+export const batteryFiles = async () => runnable(await held('bms'))
+
+// The program files of one part that this copy holds
+async function held(kind) {
   try {
-    const folder = new URL('../display/', FOLDER), answer = await fetch(new URL('manifest.csv', folder))
+    const folder = new URL(`../${kind}/`, FOLDER), answer = await fetch(new URL('manifest.csv', folder))
     if (!answer.ok) return []
     const files = programs(await answer.text())
     const there = await Promise.all(files.map(f => fetch(new URL(f.file, folder), { method: 'HEAD' }).then(r => r.ok, () => false)))
@@ -64,8 +75,10 @@ export async function displayFiles() {
   } catch { return [] }
 }
 
-// One display file's bytes
-export async function displayBytes(file) { return new Uint8Array(await (await fetch(new URL(`../display/${file}`, FOLDER))).arrayBuffer()) }
+// One display file's bytes, and one battery file's
+export const displayBytes = file => read('display', file)
+export const batteryBytes = file => read('bms', file)
+const read = async (kind, file) => new Uint8Array(await (await fetch(new URL(`../${kind}/${file}`, FOLDER))).arrayBuffer())
 
 // The list for one part, 'bms' or 'display'. Gives [] when the page is not served from a copy of the project
 export async function parts(kind) {

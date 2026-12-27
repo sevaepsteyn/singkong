@@ -100,7 +100,7 @@
   <p class="quiet" id="plug-source"></p>
   <p class="quiet">A charger goes in only while the wheel is parked on its stand, and must come out before the wheel is stood
   up. That is this page's rule. The current near full and the time to full come from our made-up battery model. The program stops the
-  current above 12 A, above 86 V or at your charge limit; a real battery pack has limits of its own, which are not simulated.
+  current above 12 A, above 86 V or at your charge limit; a real battery pack has limits of its own, which only the choice "Battery firmware" at the packs in the Architecture panel simulates.
   Nothing here was tried on a real wheel or charger.</p>
 </section>
 
@@ -201,12 +201,14 @@
       twice the computer's time.</span>
     </div>
     <div class="choice" data-choice="pack" hidden>
-      <label class="row">Both battery packs <select data-list aria-label="Both battery packs" id="pack-kind" class="pill small"><option value="model">Emulated pack 2.19</option><option value="real" disabled>Battery firmware (not built yet)</option></select></label>
-      <label class="row">report as <select data-list aria-label="Both packs report as" id="pack" class="pill small"></select></label>
+      <label class="row">Both battery packs <select data-list aria-label="Both battery packs" id="pack-kind" class="pill small"><option value="model">Emulated pack 2.19</option><option value="real" disabled>Battery firmware</option></select></label>
+      <label class="row" id="pack-row">report as <select data-list aria-label="Both packs report as" id="pack" class="pill small"></select></label>
+      <label class="row" id="pack-file-row" hidden>file <select data-list aria-label="Battery firmware" id="pack-file" class="pill small"></select></label>
       <button class="pill small" data-changes="bms">Changelog</button>
       <span class="note" id="note-pack"></span>
       <span class="quiet more">The emulated packs answer as battery program 2.19 does; the version chosen is only what both packs report to
-      the controller. Running KingSong's battery program is not built yet.</span>
+      the controller. "Battery firmware" runs KingSong's battery program in both packs, on two more simulated chips that switch
+      the batteries on and off. Each new ride with it first takes a second or more to let the packs start.</span>
     </div>
     <!-- The microphone of KingSong's display program (microphone.js fills the element; it takes effect at once) -->
     <div class="choice" data-choice="microphone" hidden>

@@ -1,5 +1,5 @@
 // The choices that sit on the boxes of the Architecture drawing: which program the controller runs, what the display
-// is, what the battery packs report as; and two controls that work at once: the charger's plug and the battery model's level. A box of architecture.js names its choice (`choice`) and the line of its name
+// is, what the battery packs are or report as; and two controls that work at once: the charger's plug and the battery model's level. A box of architecture.js names its choice (`choice`) and the line of its name
 // that shows it (`line`), which drawing.js makes a button. The controls themselves are in index.html, in the Architecture panel: one
 // `<div class="choice" data-choice="…">` for each choice, shown in the card at the box when the box or its button is clicked.
 //
@@ -12,7 +12,7 @@ import { PARTS } from './architecture.js'
 export const CHOICES = {
   controller: { controls: ['version', 'firmware'] },
   display: { controls: ['screen-kind', 'screen', 'screen-file'] },
-  pack: { controls: ['pack-kind', 'pack'] },
+  pack: { controls: ['pack-kind', 'pack', 'pack-file'] },
   microphone: { controls: ['microphone'] },         // one element, filled by microphone.js; it takes effect at once, not at the next ride
   charger: { controls: ['charger-kind', 'charger'] },   // works at once, in the ride that is running; the Charger panel has the same two
   battery: { controls: ['level'] },               // the same

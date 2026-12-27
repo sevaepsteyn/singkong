@@ -36,6 +36,11 @@ export function realPack(image, { below, data = null, cells = new Cells(), type 
   return { machine, cells, chip, wire, plug, fitted: true }
 }
 
+// Let packs run by themselves for this many seconds, before they join a wheel: a pack that was just given its cells needs about 15 s until its
+// output is on for good and its first checks are done
+export const SETTLE = 15
+export const settle = (packs, seconds = SETTLE) => { for (const { machine } of packs) machine.run(Math.round(seconds * machine.hz / machine.cycles)) }
+
 // Put a real pack on one of the board's two battery lines (3 or 4), in a rig that has the board already. Its fast serial line is the
 // controller's: both run at 115,200 baud. Returns the wire
 export function join(rig, board, line, pack) {

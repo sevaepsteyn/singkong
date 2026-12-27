@@ -83,6 +83,15 @@ export class Counters {
     for (const line of [3, 4]) {
       const pack = around.packs?.[line]
       if (!pack) continue
+      // KingSong's battery program on its own chip (engine/realpack.js): its answers are read off the line
+      if (pack.machine) {
+        const serial = parts[`serial${line}`], feed = serial.feed, name = `pack${line}`; let text = ''
+        serial.feed = bytes => {
+          for (const byte of bytes) if (byte === 0x7E) text = '~'; else if (byte !== 13) { if (text.length < 9) text += String.fromCharCode(byte) } else if (text.length === 9) { totals[`${name}Requests`]++; this.last[name] = text.slice(7); text = '' }
+          feed(bytes)
+        }
+        continue
+      }
       const receive = pack.receive.bind(pack), name = `pack${line}`
       // an answer starts "~", version, number, 46, and then the command as two characters
       pack.receive = byte => { const answer = receive(byte); if (answer) { totals[`${name}Requests`]++; this.last[name] = String.fromCharCode(answer[7], answer[8]) } return answer }

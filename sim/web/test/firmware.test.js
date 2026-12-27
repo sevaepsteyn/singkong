@@ -2,7 +2,7 @@
 // Run: node --test sim/web/test/
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { listed, released } from '../firmware.js'
+import { listed, released, runnable, BOOTLOADER } from '../firmware.js'
 
 const MANIFEST = `file,bytes,sha256,source_file,source_sha256,checksum
 KS-S16PB_v248-decrypted.bin,93184,46b3,KS-S16PB_v248.bin,4165,not filled in
@@ -36,4 +36,10 @@ bms,KSS16+B_Temp1_2,318,1041,KS-S16PRO,3062,2026-11-09 13:45:51,Temp1_2,KSS16+B_
   ])
   assert.deepEqual(released('kind,name,version,id,model,compiled\ndisplay,KS-S16DIS,113,41,KS-S16PRO,,2025-08-19\n'), [{ name: 'KS-S16DIS', version: [1, 13], compiled: '', label: '1.13 (KS-S16DIS)', name: 'KS-S16DIS' }])
   assert.deepEqual(released(''), [])
+})
+
+test('of the battery files, only those that the simulated battery chip can run are offered, 2.19 first, and none without the bootloader', () => {
+  const file = name => ({ file: `${name}.bin` }), held = ['KSS16+B_Temp1_2_v318_id1041', 'KSS16pA_v218_id865', 'KSS16+A_v218_id1032', 'KSS16+A_v191_id853', 'KSS16+A_v219_id1049'].map(file)
+  assert.deepEqual(runnable([...held, { file: BOOTLOADER }]).map(f => f.file), ['KSS16+A_v219_id1049.bin', 'KSS16+A_v218_id1032.bin', 'KSS16+B_Temp1_2_v318_id1041.bin'])
+  assert.deepEqual(runnable(held), []); assert.deepEqual(runnable([]), [])
 })
