@@ -11,6 +11,9 @@ const BANDS = [[0x42000000, 0x40000000], [0x22000000, 0x20000000]], BAND_SIZE = 
 const h = a => a.toString(16).padStart(8, '0')
 
 export class Bus {
+  // A quick way for words written to parts for which the time does not matter and which cannot ask for anything, such as the
+  // display's pins: { first, size, write(offset, value) }. The clock is left where it is. write() says false for a register it leaves to the part
+  still = null
   before = null                // called ahead of every use: the machine brings the clock up to date there
   memory = null                // where RAM is, for bit-band: something with read32(address) and write32(address, value)
   #parts = []                  // { first, end, part }
@@ -63,6 +66,7 @@ export class Bus {
 
   // For a bit-band address: the word it stands for and the bit's number. Otherwise null
   static #bit(address) {
+    if (address >>> 25 !== 0x21 && address >>> 25 !== 0x11) return null          // most addresses, told at once
     for (const [alias, target] of BANDS) {
       const o = address - alias
       if (o >= 0 && o < BAND_SIZE) return [target + (o >>> 5 & ~3), o >>> 2 & 31]
@@ -80,6 +84,10 @@ export class Bus {
 
   write(address, size, value) {
     address >>>= 0
+    if (this.still !== null && size === 4) {
+      const o = address - this.still.first
+      if (o >= 0 && o < this.still.size && this.still.write(o, value)) return
+    }
     this.before?.()
     const bit = this.bands ? Bus.#bit(address) : null
     if (!bit) return this.#owner(address).write(address, size, value)

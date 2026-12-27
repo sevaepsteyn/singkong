@@ -46,6 +46,7 @@ export class Timer extends Part {
   #live = [0, 0, 0, 0]           // the compare values in effect: a buffered one waits here for the next update
   #phase = 0                     // where the count is in its cycle, at time #since
   #since = 0
+  #simple = false                // the timer only counts and asks for its interrupt: see #turn
   #left = 0                      // turn-rounds still to pass before the next update
   #event = null
   #watched = new Map()           // output number -> { run, event }: someone wants to know when that output rises
@@ -54,6 +55,12 @@ export class Timer extends Part {
   // than 2 for none. clear() ends that care. plain() serves periods whose transfers only bring a byte each.
   // While periods are worked out late, `updated` is called for each as ever, but must not look at the transfer channel
   coast = null
+  // batch(values, first, bytes, at, each, periods): if set, called once in place of `updated` for many plain periods in a
+  // row. In the first of them the compare values in use are values[0..3]; in each one after it, `each` of them, from place
+  // `first` (0 to 3) on, are the next bytes from bytes[at] on. moved(): if set, called before anything else can change the
+  // timer's settings or its outputs, for a batch that is only noted
+  batch = null
+  moved = null
   coasted = 0                    // periods worked out late, for those who measure
   #coasting = false              // #event is for a period further on, and the periods from #next on are still to be worked out
   #within = false                // those periods are being worked out now: a write here is one of their transfers
@@ -63,6 +70,7 @@ export class Timer extends Part {
   // update: the number of the update interrupt. plain: a timer without the main-output switch (all but timers 1 and 8)
   constructor({ clock, system, update, plain = false }) {
     super()
+    this.#since = this.#next = 0.5; this.#since = this.#next = 0      // see clock.js, made()
     this.clock = clock; this.system = system; this.update = update; this.plain = plain
     this.#r[ARR >> 2] = 0xFFFF
   }
@@ -105,9 +113,23 @@ export class Timer extends Part {
 
   // The turn-round: the count is back at 0, or at the top when counting both ways
   #turn = () => {
+    if (this.#simple) {
+      const r = this.#r, live = this.#live, event = this.#event, { clock } = this
+      live[0] = r[CCR1 >> 2]; live[1] = r[(CCR1 >> 2) + 1]; live[2] = r[(CCR1 >> 2) + 2]; live[3] = r[(CCR1 >> 2) + 3]
+      this.#phase = 0; this.#since = clock.now
+      r[SR >> 2] |= 1
+      if (r[DIER >> 2] & 1) this.system.request(this.update)
+      this.#event = clock.again(event, clock.now + (r[ARR >> 2] + 1) * (r[PSC >> 2] + 1))
+      return
+    }
     this.#event = null
     if (this.#left === 0) this.#update(); else this.#left--
     this.#plan(true)                                         // the count is 0 now: a compare value of 0 matches, after the update
+    // From here on, until something is changed, does the timer only count up and ask for its interrupt? Then the next
+    // turn-rounds are the short way above. The display's timers 2 and 6 are so, 11,000 times a second
+    const r = this.#r
+    this.#simple = this.coast === null && this.updated === null && this.#event !== null && this.#left === 0 && (r[RCR >> 2] & 0xFF) === 0 && this.#watched.size === 0 && this.#asking === null &&
+      (r[CR1 >> 2] & 0x60) === 0 && (r[DIER >> 2] & 0x1F00) === 0 && (r[CR2 >> 2] & 8) === 0 && (r[CR2 >> 2] >> 4 & 7) !== 2
   }
 
   // Is the timer in the steady state that can be worked out late? See the top of this file
@@ -154,6 +176,15 @@ export class Timer extends Part {
           const bytes = coast.bytes, mask = coast.mask, each = coast.each, into = coast.offset === DMAR ? r[DCR >> 2] & 31 : coast.offset >> 2
           let at = coast.at, loose = 0                       // loose: the compare values that are in use as soon as written
           for (let i = 0; i < each; i++) { const n = into + i - first + 1; if (!(r[(n < 3 ? CCMR1 : CCMR2) >> 2] >> (n & 1 ? 3 : 11) & 1)) loose |= 1 << i }
+          if (this.batch !== null && loose === 0 && (mask & 0xFFFF) === 0xFFFF && plain > 1) {
+            live[0] = r[first]; live[1] = r[first + 1]; live[2] = r[first + 2]; live[3] = r[first + 3]
+            this.batch(live, into - first, bytes, at, each, plain)
+            at += (plain - 2) * each                        // the last period but one brought what is in use in the last
+            for (let i = 0; i < each; i++) { live[into - first + i] = bytes[at + i]; r[into + i] = bytes[at + each + i] }
+            r[SR >> 2] |= 3
+            left -= plain; next += plain * period
+            continue
+          }
           for (let j = 0; j < plain; j++) {
             live[0] = r[first]; live[1] = r[first + 1]; live[2] = r[first + 2]; live[3] = r[first + 3]
             r[SR >> 2] |= 1
@@ -203,6 +234,9 @@ export class Timer extends Part {
   // For coast's owner: work out the periods up to this time now, because what they read is about to change
   catchUp(time) { if (this.#coasting && !this.#within) this.#catch(time) }
 
+  // For coast's owner: how many periods up to this time are not worked out yet
+  owed(time) { return this.#coasting && !this.#within && time >= this.#next ? Math.floor((time - this.#next) / this.#period) + 1 : 0 }
+
   // For coast's owner: what ahead() answered may no longer hold, so ask again
   recoast() { if (this.coast !== null && !this.#within) { this.#land(); this.#glide() } }
 
@@ -241,7 +275,7 @@ export class Timer extends Part {
   }
 
   // Call run() each time output n (1 to 4) rises: the wiring to a part that is triggered by it
-  watch(n, run) { this.#land(); this.#watched.set(n, { run, event: null }); this.#planEdge(n) }
+  watch(n, run) { this.#simple = false; this.#land(); this.#watched.set(n, { run, event: null }); this.#planEdge(n) }
 
   // The place in the cycle where output n rises, or -1 if it never does. In PWM mode 1 it is high while the count is below
   // the compare value; in mode 2 while the count is at or above it
@@ -267,6 +301,7 @@ export class Timer extends Part {
   // the timer is set to restart on its trigger (mode 4) with the combined, both-edges input as the trigger (source 4)
   edge() {
     const r = this.#r
+    this.#simple = false
     this.#land()
     if ((r[SMCR >> 2] & 0x77) !== 0x44) return
     if ((r[CCMR1 >> 2] & 3) === 3 && r[CCER >> 2] & 1) {     // channel 1 keeps the count
@@ -307,6 +342,10 @@ export class Timer extends Part {
     return this.#r[CCER >> 2] >> (4 * (n - 1) + 1) & 1 ? 1 - active : active          // the polarity bit turns it over
   }
 
+  // The top value and the divider as numbers: for those who read the outputs, without looking at the timer through its registers
+  get top() { return this.#top() }
+  get divider() { return this.#tick() }
+
   // Does output n drive its pin?
   drives(n) { return (this.#r[CCER >> 2] >> 4 * (n - 1) & 1) === 1 && (this.plain || (this.#r[BDTR >> 2] & 0x8000) !== 0) }
 
@@ -319,6 +358,7 @@ export class Timer extends Part {
 
   set(offset, value, mask) {
     if (this.coast === null) return this.#write(offset, value, mask)
+    if (!this.#within && this.moved !== null) { this.#land(); this.moved() }
     if (this.#within) return this.#take(offset, value, mask)
     this.#land(); this.#write(offset, value, mask); this.#glide()
   }
@@ -328,6 +368,7 @@ export class Timer extends Part {
     const r = this.#r, i = offset >> 2
     if (i >= r.length) return
     if (offset === SR) { r[i] &= value | ~mask; return }    // a flag is cleared by writing 0 to it
+    this.#simple = false
     if (offset === EGR) {
       if (value & 1) { this.#phase = 0; this.#since = this.clock.now; this.#update(); this.#plan() }
       return

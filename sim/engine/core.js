@@ -15,11 +15,15 @@
 // Speed: step() runs one instruction and is the description of the processor. run() does the same work faster where it can:
 // code in flash that has been run a few times is turned into JavaScript functions, each for a run of instructions
 // (translate.js), and those are called instead. Both ways give the same result; `translating = false` leaves only step().
+// With `regions` a function takes in whole loops and the functions they call (region.js): the display's chip has that.
 
-import { translate, FENCE } from './translate.js'
+import { translate, idle } from './translate.js'
+import { region } from './region.js'
+import { loop, quick } from './strips.js'
 import { small as known } from './small.js'
 
 const FLASH = 0x08000000, FLASH_SIZE = 0x80000, RAM = 0x20000000, RAM_SIZE = 0x20000
+const FENCE = 6                                      // a fence over RAM is in pieces of 64 bytes, as in translate.js: an imported number would be looked up at every use
 const HALVES = FLASH_SIZE >> 1                       // places in flash where an instruction can start
 const HOT = 3000                                        // an address is translated when run() comes to it this many times
 const NEVER = 65535                                    // the count of an address whose instruction is left to step()
@@ -51,22 +55,32 @@ export class Core {
   watch = null                   // told when a handler starts and ends: watch.entered(number) and watch.returned(number)
   wait = null                    // if set, called at a "wait for interrupt" instruction: the machine may put the processor to sleep
   // A fence over RAM, for a part that works ahead of the clock on what it will read from RAM (feed.js): one byte for each
-  // 64 bytes of RAM, not 0 where a write must first be told to fenced(). Every write to RAM is looked at, the translated
+  // 64 bytes of RAM, not 0 where a write must first be told to fenced(offset in RAM, bytes). Every write to RAM is looked at, the translated
   // ones too. It must be set before the program runs, and the array must stay the same one. null: no fence, as on the controller
   fence = null
   fenced = null
+  // free(offset, bytes, steps): may all these bytes be written, by instructions up to the one numbered `steps`, without telling fenced()?
+  free = null
+  // The same for reads, for a part that puts off a write into RAM until somebody looks: a read of a marked piece first calls looked(offset, bytes)
+  glass = null
+  looked = null
   masked = null                  // asked when the program has changed an interrupt mask: true if run() must stop for it. Not set: it must
   #marked = -1                   // address marked by an exclusive load, or -1: an exclusive store works only on a marked address
   translating = true             // run() may use translated functions; false makes it use step() only
+  regions = false                // translate whole regions (region.js) and not only straight runs
+  remade = 0                     // how often every translation was forgotten because flash changed
   hot = HOT                      // run() must come to an address this many times before it is translated
   translated = 0                 // how many functions were made or found for this core's program
   #blocks = new Array(HALVES).fill(null)             // the function that starts at each place in flash
   #sizes = new Uint8Array(HALVES)                    // the fewest instructions that function must be allowed; 0 where there is none
   #heat = new Uint16Array(HALVES)                     // how often run() came to each place that has no function yet
+  #inside = new Uint8Array(HALVES)                   // 1 for each place in the middle of a region: step() goes on from there to the next place to enter
   #covered = new Uint8Array(FLASH_SIZE >> 8)         // 256-byte pieces of flash that a function or a refusal was made from
 
   // small: a Cortex-M0+ and not a Cortex-M3
   constructor(bus, { small = false } = {}) {
+    this.steps = 0.5; this.steps = 0                 // a hint for the browser's compiler: this number grows past 32 bits (clock.js)
+
     this.bus = bus; this.small = small
     this.flash = new DataView(new ArrayBuffer(FLASH_SIZE)); this.ram = new DataView(new ArrayBuffer(RAM_SIZE))
     new Uint8Array(this.flash.buffer).fill(0xFF)
@@ -106,7 +120,7 @@ export class Core {
 
   read8(a) {
     a >>>= 0
-    let o = (a - RAM) >>> 0; if (o < RAM_SIZE) return this.ram.getUint8(o)
+    let o = (a - RAM) >>> 0; if (o < RAM_SIZE) { if (this.glass !== null && this.glass[o >>> FENCE] !== 0) this.looked(o, 1); return this.ram.getUint8(o) }
     o = (a - FLASH) >>> 0; if (o < FLASH_SIZE) return this.flash.getUint8(o)
     return this.bus.read(a, 1) & 0xFF
   }
@@ -114,7 +128,7 @@ export class Core {
   read16(a) {
     a >>>= 0
     if (a & 1 && this.small) this.unaligned(a, 2)
-    let o = (a - RAM) >>> 0; if (o < RAM_SIZE - 1) return this.ram.getUint16(o, true)
+    let o = (a - RAM) >>> 0; if (o < RAM_SIZE - 1) { if (this.glass !== null && (this.glass[o >>> FENCE] | this.glass[(o + 1) >>> FENCE]) !== 0) this.looked(o, 2); return this.ram.getUint16(o, true) }
     o = (a - FLASH) >>> 0; if (o < FLASH_SIZE - 1) return this.flash.getUint16(o, true)
     return this.bus.read(a, 2) & 0xFFFF
   }
@@ -122,14 +136,14 @@ export class Core {
   read32(a) {
     a >>>= 0
     if (a & 3 && this.small) this.unaligned(a, 4)
-    let o = (a - RAM) >>> 0; if (o < RAM_SIZE - 3) return this.ram.getUint32(o, true)
+    let o = (a - RAM) >>> 0; if (o < RAM_SIZE - 3) { if (this.glass !== null && (this.glass[o >>> FENCE] | this.glass[(o + 3) >>> FENCE]) !== 0) this.looked(o, 4); return this.ram.getUint32(o, true) }
     o = (a - FLASH) >>> 0; if (o < FLASH_SIZE - 3) return this.flash.getUint32(o, true)
     return this.bus.read(a, 4) >>> 0
   }
 
   write8(a, v) {
     a >>>= 0
-    let o = (a - RAM) >>> 0; if (o < RAM_SIZE) { if (this.fence !== null && this.fence[o >>> FENCE] !== 0) this.fenced(); return this.ram.setUint8(o, v) }
+    let o = (a - RAM) >>> 0; if (o < RAM_SIZE) { if (this.fence !== null && this.fence[o >>> FENCE] !== 0) this.fenced(o, 1); return this.ram.setUint8(o, v) }
     o = (a - FLASH) >>> 0
     if (o < FLASH_SIZE) { if (this.flashGuard) return this.flashGuard(a, 1, v & 0xFF); this.flash.setUint8(o, v); return this.#changed(o, o) }
     this.bus.write(a, 1, v & 0xFF)
@@ -138,7 +152,7 @@ export class Core {
   write16(a, v) {
     a >>>= 0
     if (a & 1 && this.small) this.unaligned(a, 2)
-    let o = (a - RAM) >>> 0; if (o < RAM_SIZE - 1) { if (this.fence !== null && (this.fence[o >>> FENCE] | this.fence[(o + 1) >>> FENCE]) !== 0) this.fenced(); return this.ram.setUint16(o, v, true) }
+    let o = (a - RAM) >>> 0; if (o < RAM_SIZE - 1) { if (this.fence !== null && (this.fence[o >>> FENCE] | this.fence[(o + 1) >>> FENCE]) !== 0) this.fenced(o, 2); return this.ram.setUint16(o, v, true) }
     o = (a - FLASH) >>> 0
     if (o < FLASH_SIZE - 1) { if (this.flashGuard) return this.flashGuard(a, 2, v & 0xFFFF); this.flash.setUint16(o, v, true); return this.#changed(o, o + 1) }
     this.bus.write(a, 2, v & 0xFFFF)
@@ -147,7 +161,7 @@ export class Core {
   write32(a, v) {
     a >>>= 0
     if (a & 3 && this.small) this.unaligned(a, 4)
-    let o = (a - RAM) >>> 0; if (o < RAM_SIZE - 3) { if (this.fence !== null && (this.fence[o >>> FENCE] | this.fence[(o + 3) >>> FENCE]) !== 0) this.fenced(); return this.ram.setUint32(o, v, true) }
+    let o = (a - RAM) >>> 0; if (o < RAM_SIZE - 3) { if (this.fence !== null && (this.fence[o >>> FENCE] | this.fence[(o + 3) >>> FENCE]) !== 0) this.fenced(o, 4); return this.ram.setUint32(o, v, true) }
     o = (a - FLASH) >>> 0
     if (o < FLASH_SIZE - 3) { if (this.flashGuard) return this.flashGuard(a, 4, v >>> 0); this.flash.setUint32(o, v, true); return this.#changed(o, o + 3) }
     this.bus.write(a, 4, v >>> 0)
@@ -159,7 +173,8 @@ export class Core {
   // Flash was written from offset `first` to `last`: if anything was translated from there, forget every translation
   #changed(first, last) {
     if (!this.#covered[first >>> 8] && !this.#covered[last >>> 8]) return
-    this.#sizes.fill(0); this.#heat.fill(0); this.#covered.fill(0); this.#blocks.fill(null)
+    this.remade++
+    this.#sizes.fill(0); this.#heat.fill(0); this.#covered.fill(0); this.#inside.fill(0); this.#blocks.fill(null)
   }
 
   // ---- status, stacks, interrupts -----------------------------------------------------------------------------------
@@ -188,12 +203,18 @@ export class Core {
   // Start a handler now, between two instructions: save eight registers on the stack in use, switch to the main stack, and jump
   // to the handler's address from the table. The handler returns by jumping to the special value left in the link register
   enter(number) {
-    const r = this.r
+    const r = this.r, ram = this.ram
     let sp = r[13], flags = this.xpsr
     if (sp & 4) { sp -= 4; flags |= 1 << 9 }        // keep the stack on a multiple of 8, and say so in the saved flags
     sp -= 32
-    for (let i = 0; i < 4; i++) this.write32(sp + 4 * i, r[i])
-    this.write32(sp + 16, r[12]); this.write32(sp + 20, r[14]); this.write32(sp + 24, r[15]); this.write32(sp + 28, flags)
+    const o = sp - RAM
+    if (o >= 0 && o <= RAM_SIZE - 32 && (this.fence === null || (this.fence[o >>> FENCE] | this.fence[o + 31 >>> FENCE]) === 0)) {      // the usual case: plain RAM
+      ram.setUint32(o, r[0], true); ram.setUint32(o + 4, r[1], true); ram.setUint32(o + 8, r[2], true); ram.setUint32(o + 12, r[3], true)
+      ram.setUint32(o + 16, r[12], true); ram.setUint32(o + 20, r[14], true); ram.setUint32(o + 24, r[15], true); ram.setUint32(o + 28, flags, true)
+    } else {
+      for (let i = 0; i < 4; i++) this.write32(sp + 4 * i, r[i])
+      this.write32(sp + 16, r[12]); this.write32(sp + 20, r[14]); this.write32(sp + 24, r[15]); this.write32(sp + 28, flags)
+    }
     r[13] = sp
     r[14] = this.ipsr ? 0xFFFFFFF1 : this.control & 2 ? 0xFFFFFFFD : 0xFFFFFFF9
     this.#useProcessStack(0)
@@ -207,9 +228,17 @@ export class Core {
     const r = this.r, number = this.ipsr
     this.#useProcessStack(value & 4 ? 1 : 0)
     const sp = r[13]
-    for (let i = 0; i < 4; i++) r[i] = this.read32(sp + 4 * i)
-    r[12] = this.read32(sp + 16); r[14] = this.read32(sp + 20); r[15] = this.read32(sp + 24) & ~1
-    const flags = this.read32(sp + 28)
+    const o = sp - RAM, ram = this.ram
+    let flags
+    if (o >= 0 && o <= RAM_SIZE - 32 && (o & 3) === 0 && (this.glass === null || (this.glass[o >>> FENCE] | this.glass[o + 31 >>> FENCE]) === 0)) {
+      r[0] = ram.getUint32(o, true); r[1] = ram.getUint32(o + 4, true); r[2] = ram.getUint32(o + 8, true); r[3] = ram.getUint32(o + 12, true)
+      r[12] = ram.getUint32(o + 16, true); r[14] = ram.getUint32(o + 20, true); r[15] = ram.getUint32(o + 24, true) & ~1
+      flags = ram.getUint32(o + 28, true)
+    } else {
+      for (let i = 0; i < 4; i++) r[i] = this.read32(sp + 4 * i)
+      r[12] = this.read32(sp + 16); r[14] = this.read32(sp + 20); r[15] = this.read32(sp + 24) & ~1
+      flags = this.read32(sp + 28)
+    }
     r[13] = sp + 32 + (flags >>> 9 & 1) * 4
     this.xpsr = flags
     this.watch?.returned(number)
@@ -379,11 +408,34 @@ export class Core {
     const heat = this.#heat[place]
     if (heat === NEVER) return false
     if (heat + 1 < this.hot) { this.#heat[place] = heat + 1; return false }
-    const found = translate(this.flash, FLASH + place * 2, undefined, this.small, this.fence !== null), built = found && build(found.source)
+    if (this.#inside[place] !== 0) { this.#heat[place] = NEVER; return false }
+    if (this.regions && !this.small && this.#region(place)) return true
+    const found = translate(this.flash, FLASH + place * 2, undefined, this.small, this.fence !== null, this.regions || this.fence === null, this.glass !== null), built = found && build(found.source)
     this.#covered[place >>> 7] = 1; this.#covered[(place * 2 + 3) >>> 8] = 1
     if (!built) { this.#heat[place] = NEVER; return false }
     for (const address of found.used) { this.#covered[(address - FLASH) >>> 8] = 1; this.#covered[(address - FLASH + 3) >>> 8] = 1 }
     this.#blocks[place] = built; this.#sizes[place] = found.fits; this.translated++
+    return true
+  }
+
+  // Did run() come to this address often, seen from the times it takes for a translation? For region.js
+  #known = address => { const at = (address - FLASH) >>> 1; return this.#sizes[at] !== 0 || this.#inside[at] !== 0 || this.#heat[at] >= this.hot >> 5 }
+
+  // Make the function for the whole region around a place, and note every place where it can be entered. Returns false if there is none
+  #region(place) {
+    const start = FLASH + place * 2
+    if (idle(this.flash, start)) return false                // the idle loop has a quicker function of its own (translate.js)
+    const found = region(this.flash, start, { fenced: this.fence !== null, glass: this.glass !== null, warm: this.#known }), built = found && build(found.source)
+    if (!built) return false
+    for (const address of found.used) { this.#covered[(address - FLASH) >>> 8] = 1; this.#covered[(address - FLASH + 3) >>> 8] = 1 }
+    for (const address of found.inside) this.#inside[(address - FLASH) >>> 1] = 1
+    for (const [address, fits] of found.entries) {
+      const at = (address - FLASH) >>> 1
+      if (this.#sizes[at] === 0 || at === place) { this.#blocks[at] = built; this.#sizes[at] = fits }
+    }
+    const strips = loop(this.flash, start)
+    if (strips) this.#blocks[place] = quick(strips, this.flash, start, built)
+    this.translated++
     return true
   }
 
