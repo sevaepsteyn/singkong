@@ -48,7 +48,7 @@ Two things for KingSong's display program on its own simulated chip (`sim/engine
   `remote.set('music', ...)`, the App settings panel's own "Music spectrum", so it has no message or bytes of its own.
 
 ## Being done now
-- 2026-12-26 21:30: nothing. Ready to merge: main (`8d07a16`) is in. `verify.py --changed` was not run to its end (the checking rules
+- 2026-12-26 21:30: nothing. Ready to merge: main (`f937100`) is in. `verify.py --changed` was not run to its end (the checking rules
   changed); it is for whoever merges. The two questions below wait for the owner.
 
 ## Measurements (20 s of riding; the computer was busy with other agents throughout)

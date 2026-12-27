@@ -16,6 +16,7 @@ export const CHOICES = {
   microphone: { controls: ['microphone'] },         // one element, filled by microphone.js; it takes effect at once, not at the next ride
   charger: { controls: ['charger'] },             // works at once, in the ride that is running
   battery: { controls: ['level'] },               // the same
+  sound: { controls: ['sound-on', 'speaker'] },   // the same: the page's sound, and the speaker its beeps go to
 }
 
 // The boxes that carry a choice
@@ -33,6 +34,9 @@ export function label(choice, pick) {
 
 // The charger's plug in words, for its box
 export const plug = plugged => ({ short: plugged ? 'plugged in' : 'not plugged in', long: plugged ? 'plugged in' : 'not plugged in' })
+
+// The page's sound in words, for the beeper's box: its beeps are played here, or only counted
+export const played = on => ({ short: on ? 'played here' : 'counted', long: on ? 'played here' : 'counted' })
 
 // What a choice's boxes show, and the note under the drawing. running: the label of what the ride has, or null with no
 // ride. picked: the label of what is chosen now, or null. text null: the box keeps its own words

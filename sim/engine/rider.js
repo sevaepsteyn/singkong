@@ -10,8 +10,11 @@
 //
 // The rider's own figures are simple and made up: the centre of the weight 0.56 of the height above the soles, the weight
 // spread as if a quarter of the height from that centre (inertia = mass x (height / 4)^2), and a front that grows with
-// height and girth. Only the two riders' weights and heights, the wheel's radius and its weight come from somewhere: see
+// height and girth. Only the riders' weights and heights, the wheel's radius and its weight come from somewhere: see
 // RIDERS and BODY. One figure is drawn for every rider, so a woman's and a man's differ in size only.
+//
+// With no rider only the shell tilts. The sideways balance of wheel.js stays as it is, though it stands for what a rider
+// does: a real wheel with nobody on it would likely fall over sideways.
 //
 // RIDDEN (wheel.js) and SPRUNG (suspension.js) are not made here: the test rides on the 20 controller versions keep
 // their own rider of 80 kg on a 30 kg wheel. Putting the first rider here in their place was tried and held back: see
@@ -24,9 +27,10 @@ import { S16 } from './motor.js'
 // is what turns (motor, rim, tyre) and wheelInertia [kg m^2] its inertia; shell [kg] is the rest, which tilts and rides
 // on the suspension without a rider; shellHeight [m]: its centre above the axle; shellInertia [kg m^2] about that centre;
 // pedal [m]: the pedals' top above the axle; drag: a standing rider's of 80 kg and 1.75 m; rolling: a soft tyre's
-// resistance; ground: the pedal touches the road at about 45 degrees. All of those are made up
+// resistance; ground: the pedal touches the road at about 45 degrees; shellDrag: the drag of the wheel with nobody on
+// it. All of those are made up
 export const BODY = { radius: S16.radius, wheelMass: 8, wheelInertia: 0.2, drag: 0.4, rolling: 0.01, ground: Math.PI / 4,
-                      shell: 25, shellHeight: 0.1, shellInertia: 0.6, pedal: -0.05 }
+                      shell: 25, shellHeight: 0.1, shellInertia: 0.6, shellDrag: 0.1, pedal: -0.05 }
 
 const CENTRE = 0.56                                  // the centre of a standing rider's weight, as a part of the height above the soles
 const SPREAD = 0.25                                  // the rider's weight sits as if this part of the height from that centre
@@ -34,21 +38,26 @@ const REFERENCE = { mass: 80, height: 1.75 }         // the rider whose drag is 
 
 // The riders the page offers, the first by default: mass [kg], height [m].
 // The first: 6 ft 1 in = 73 in x 0.0254 = 1.854 m; 195 lb x 0.4536 = 88.5 kg.
-// The second: the mean weight and height of women aged 20 to 29 in the United States, measured 2015 to 2018 (CDC, Vital
-// and Health Statistics 3(46), tables 3 and 9: 74.9 kg, 162.6 cm). Which country's average is meant was our choice
+// The second and third: the mean weight and height of women and of men aged 20 to 29 in the United States, measured
+// 2015 to 2018 (CDC, Vital and Health Statistics 3(46): tables 3 and 9, 74.9 kg and 162.6 cm; tables 5 and 11, 85.5 kg
+// and 175.8 cm). The country was our choice, kept by the owner.
+// The last: nobody on the wheel. A mass of 0 means no rider, here and in the page
 export const RIDERS = [
   { name: 'Man, 6 ft 1 in, 195 lb', mass: 88.5, height: 1.854 },
   { name: 'Average woman, 20–29', mass: 74.9, height: 1.626 },
+  { name: 'Average man, 20–29', mass: 85.5, height: 1.758 },
+  { name: 'No rider', mass: 0, height: 0 },
 ]
 
-// What a rider makes of the ride. Returns { wheel: the values Wheel takes, carried: the mass on the suspension [kg] }
+// What a rider makes of the ride. Returns { wheel: the values Wheel takes, carried: the mass on the suspension [kg] }.
+// With no rider (mass 0) it is the shell alone, with the shell's own drag
 export function ridden(rider, body = BODY) {
   const up = body.pedal + CENTRE * rider.height                   // the rider's centre above the axle
   const mass = body.shell + rider.mass
   const height = (body.shell * body.shellHeight + rider.mass * up) / mass
   const inertia = body.shellInertia + body.shell * (body.shellHeight - height) ** 2
     + rider.mass * (SPREAD * rider.height) ** 2 + rider.mass * (up - height) ** 2
-  const drag = body.drag * Math.sqrt(rider.mass * rider.height / (REFERENCE.mass * REFERENCE.height))
+  const drag = rider.mass ? body.drag * Math.sqrt(rider.mass * rider.height / (REFERENCE.mass * REFERENCE.height)) : body.shellDrag
   const { radius, wheelMass, wheelInertia, rolling, ground } = body
   return { wheel: { radius, wheelMass, wheelInertia, bodyMass: mass, height, bodyInertia: inertia, drag, rolling, ground }, carried: mass }
 }

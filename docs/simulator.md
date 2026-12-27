@@ -631,16 +631,26 @@ its own.
 |---|---|---|---|---|---|---|---|
 | Man, 6 ft 1 in, 195 lb: the page's default | 88.5 kg | 1.854 m | 113.5 kg | 0.793 m | 35.0 kg m² | 0.433 | 25.2 mm |
 | Average woman, 20–29 | 74.9 kg | 1.626 m | 99.9 kg | 0.670 m | 23.8 kg m² | 0.373 | 22.2 mm |
+| Average man, 20–29 | 85.5 kg | 1.758 m | 110.5 kg | 0.746 m | 30.6 kg m² | 0.414 | 24.6 mm |
+| No rider: the wheel alone | none | none | 25 kg | 0.100 m | 0.6 kg m² | 0.100 | 5.6 mm |
 | The test rides' rider (`RIDDEN`, `SPRUNG`): 80 kg on a 30 kg wheel, set by hand | 80 kg | not given | 102 kg | 0.750 m | 12 kg m² | 0.400 | 22.7 mm |
 
 - **The default rider** is 73 in × 2.54 = 185.4 cm and 195 lb × 0.4536 = 88.5 kg: the owner's figures.
 - **The average woman** is the mean weight and height of women aged 20 to 29 in the United States, measured from 2015 to
   2018: 74.9 kg and 162.6 cm, tables 3 and 9 of [55]. The owner said "average 20-29 female" and no country; the United
-  States was our choice, and **the owner has since said to keep it** (2026-12-26). One figure is drawn for both riders,
+  States was our choice, and **the owner has since said to keep it** (2026-12-26). One figure is drawn for every rider,
   so hers is the same shape, smaller.
-- **What 2.55 does with them at low speed** (`test/rider.test.js`): let go, both stand upright. Leaning 2° forward for
-  3 s, the man reaches 3.5 km/h and the woman 3.2 km/h; leaning 3° back for 3 s brings both to a stop; the wheel never
-  tilts more than 1.2°.
+- **The average man** is the same for men aged 20 to 29 in the same report: 85.5 kg and 175.8 cm, tables 5 and 11 of [55].
+- **No rider** is the 33 kg wheel by itself: 8 kg turn, and only the 25 kg shell tilts and rides on the spring. Its drag,
+  0.1, is **made up**, like the shell's other figures. The keys still move the weight ahead or to the side, as a push on
+  the wheel would. **The sideways balance is not real here:** the model keeps the wheel up sideways as if a rider did it.
+  A real wheel with nobody on it would likely fall over.
+- **What 2.55 does with them at low speed** (`test/rider.test.js`): let go, all three stand upright. Leaning 2° forward for
+  3 s, the default man reaches 3.5 km/h, the average man 3.4 and the woman 3.2; leaning 3° back for 3 s brings each to a stop; the
+  wheel never tilts more than 1.3°. With no rider it stays upright and in place when let go, and with the weight put the
+  same 2° ahead and 3° behind it creeps at 0.2 and -0.5 km/h and tilts 0.3° at most.
+- **On all 20 versions**, run once by hand in the simulator on 2026-12-26 and not a test: with no rider every version
+  stayed upright, with no fault, and the average man rode on every one (2.9 to 3.4 km/h after 3 s on the 2° lean).
 
 **The test rides still have their own rider, and why.** The owner asked for the test rides to carry the default rider.
 It was tried on 2026-12-26 (`RIDDEN` and `SPRUNG` worked out by `ridden()` from the man above) and **held back, because
@@ -667,14 +677,14 @@ the rides changed in kind, not only in their numbers.** Run in the simulator, al
   Nothing here says a real wheel does this. The findings in
   [docs/controller/reference.md](controller/reference.md#what-simulated-rides-showed) were made with the test rides'
   rider and stand as written.
-- **So the page's ride is not the tests' ride.** The page's riders have 2.9 and 2.0 times the test rider's inertia, and
+- **So the page's ride is not the tests' ride.** The page's three riders have 2.0 to 2.9 times the test rider's inertia, and
   on the versions up to 2.53 the page's rides swing at speed as described. The suspension in the page carries the chosen
   rider; in the tests it carries 102 kg.
 
 **How it is checked**
 - `test/rider.test.js`: the figures in the table against sums worked by hand; the wheel's 33 kg; that `RIDDEN` and
-  `SPRUNG` are unchanged; and 2.55 carrying each of the two riders: upright when let go, forward on a 2° lean, slower on
-  a 3° lean back, never tilted more than 6°. **No test rides the other 19 versions with these riders.** The trial above
+  `SPRUNG` are unchanged; and 2.55 carrying each of the three riders: upright when let go, forward on a 2° lean, slower on
+  a 3° lean back, never tilted more than 6°; and 2.55 balancing the wheel with no rider. **No test rides the other 19 versions with these riders.** The trial above
   was run once by hand and is not a test.
 - `test/wheel.test.js` and `test/sideways.test.js`, against results worked out by hand: a small tilt grows as
   cosh(t × √(m g l M / (M J − (m l)²))); energy is kept while falling; at the right angle for a torque the wheel holds the
@@ -705,8 +715,8 @@ the ride do not feel it, and the road's bumps do not slow the wheel.
 | Leverage: the shock's movement for each mm at the wheel | 51 / 88 = 0.580, the same all the way | Worked out; that it is even is **made up** |
 | Spring as the wheel feels it | 131.3 × 0.580² = 44.1 N/mm | Worked out |
 | Preload | 0 mm of spring | **Made up**; whether the shock has a collar is not known |
-| Damping at the wheel | 1100 N·s/m going in, 2200 coming out | **Made up**: a quarter and a half of the 4416 N·s/m at which the default rider would just not bounce |
-| What rides on the spring | The rider and a 22 kg shell | The shell is **made up** |
+| Damping at the wheel | 1100 N·s/m going in, 2200 coming out | **Made up**: about a quarter and a half of the 4475 N·s/m at which the default rider would just not bounce |
+| What rides on the spring | The rider and a 25 kg shell | The shell is **made up** |
 
 - **How the linkage works** (`Linkage`). With the wheel pushed in by `used`, the shock is pushed in by `shock(used)`, and
   `ratio(used)` is how fast the one moves with the other. The spring's push at the wheel is its force × the ratio, because
@@ -714,12 +724,13 @@ the ride do not feel it, and the road's bumps do not slow the wheel.
   straight line about its average, by a `progression` that is 0 by default: above 0 the suspension gets stiffer as it
   goes in. The page has no slider for it.
 - **Sag.** The default rider (113.5 kg with the 25 kg shell) sinks 1113 N / 44.1 N/mm = 25.2 mm, 29 % of the travel; the
-  second rider (99.9 kg) 22.2 mm, 25 %. With the other reading of "750 lb", as the force with the shock pushed right in,
+  average woman (99.9 kg) 22.2 mm, 25 %, the average man (110.5 kg) 24.6 mm, 28 %, and the wheel with no rider (25 kg)
+  5.6 mm, 6 %. With the other reading of "750 lb", as the force with the shock pushed right in,
   the default rider would sink 51 mm.
 - **The test rides are not changed.** They and the benchmark keep `SPRUNG` (80 mm, 25 N/mm, 400 N of preload: all made
   up), and the suspension does not act on the ride in either.
 - **Checked:** `test/suspension.test.js` (the sag, the period of the bounce, the stops) and `test/linkage.test.js` against
-  results worked by hand: the pound an inch, the stiffness at the wheel, the preload, the sag of both riders, that
+  results worked by hand: the pound an inch, the stiffness at the wheel, the preload, the sag of the default man and the average woman, that
   pushing the wheel through its travel puts the same energy into the spring whatever the leverage curve, the period of
   the bounce on the linkage (0.314 s), and a spring changed while riding. `web/test/worker.test.js` sends the page's
   settings to a running ride and checks where it comes to rest. The linkage code was broken on purpose in six places;
@@ -735,8 +746,8 @@ the ride do not feel it, and the road's bumps do not slow the wheel.
 ## Recordings and the 3D view
 Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
 
-    python3 -m http.server 8000 --bind 127.0.0.1     # in the top folder of the repository
-    # then open http://localhost:8000/sim/web/
+    python3 tools/serve.py     # in the top folder of the repository
+    # then open http://localhost:8000/
 
 - **What it shows:** the wheel and a rider on a road, with readings, charts, and a camera to drag around. Our own small
   WebGL renderer, no library. The wheel is our own drawing made to look like the S16 Pro; see "The models" below.
@@ -749,17 +760,24 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   `tools/decrypt_controller.py`, and does not ask which: `sim/web/image.js` undoes the cipher in the browser
   ([encryption.md](controller/encryption.md)), checked against the Python tool's output for 2.55. The page's words do not
   mention the cipher. The program stays in the
-  browser. **Serve it only to your own computer** (`--bind 127.0.0.1`): the server gives out the whole folder, KingSong's
+  browser. **Serve it only to your own computer** (`tools/serve.py` listens on 127.0.0.1 only, and tells the browser to keep no
+  copy of the files, so that a changed page is never mixed with old scripts): the server gives out the whole folder, KingSong's
   files included.
 - **Recorded rides are set aside for now, and will come back.** It used to play three recorded rides of 2.55 and showed them
   when it found no firmware. The panel, the bar at the bottom and the playback are taken out. `sim/record.mjs`,
   `engine/recording.js`, their tests and the three files in `sim/web/rides/` stay; they were made with the test rides'
   rider. See [Future](#future).
-- **Rider:** the **Rider** panel has a choice of two riders, the man of 6 ft 1 in first, and shows what each makes of the wheel's values
+- **Rider:** the **Rider** panel has a choice of the man of 6 ft 1 in, first, the average woman, the average man and no rider, and shows what each makes of the wheel's values
   ([above](#wheel-and-rider)). The choice changes the ride, not only the picture: the worker makes the wheel and the
   suspension's load for that rider when a ride starts. With a ride running, the change waits for the next ride; the
   panel's button starts one with the same controller program. The figure is drawn to the rider's height, and thicker for
-  more weight for each metre of height. The stance is fixed.
+  more weight for each metre of height. The stance is fixed. With "No rider" no figure is drawn.
+- **After a fall** both views show the wheel lying on its side on the road, and the main view shows no rider. "Stand it up"
+  or a new ride brings the wheel upright and the rider back. **This is a picture, not physics, and made up:** the engine
+  stops the wheel where it touches down, tilted 45° forward or back or 80° to the side, and the readings keep those
+  values. The picture (`lying` and `toppled` in `web/model.js`) lays it nearly flat (86°) on the side it leaned to, on the
+  right if it went straight over, with its lowest point on the road and the pedal under it folded up. Where the rider goes
+  is not shown, and the wheel does not slide or tumble.
 - **The wheel alone:** the **Wheel** panel is a second, small view of the same ride without the rider, from nearer and
   lower, with its own camera to drag. It is a second copy of the renderer on its own canvas, drawn only while the panel is
   open. A switch to hide the rider in the main view would have been less code; a second view was chosen because the owner
@@ -784,7 +802,11 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   steps through on, half, off. The light sensor follows the time of day with two made-up levels, dark and bright, so in
   the automatic mode the light comes on at night.
 - **Chart:** the last minute of the ride, from the same readings.
-- **Sound:** off until the Sound button is pressed. A beep for each time the beeper's pin goes high, and the browser's own
+- **Sound:** off until the speaker in the page's bottom left corner is pressed; pressing it again turns it off. The same
+  switch is at the Beeper's box in the Architecture panel, with a choice of speaker for the beeps (Chrome and Edge only; the
+  browser lists other speakers only after it has been allowed a microphone: "List my speakers" asks, listens to nothing and
+  lets the microphone go at once). The voice always uses the computer's usual speaker.
+  Seen in Chrome: the switch in both places. Not tried: a second speaker. A beep for each time the beeper's pin goes high, and the browser's own
   voice for a voice message. Both are stand-ins: the beeper's pitch is not known, and the wheel's speech is not in
   KingSong's programs, so the voice says the message's number and what it is for.
 - **Suspension:** the **Suspension** panel has the spring in pounds an inch, its preload in millimetres of spring, and
@@ -850,14 +872,16 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
 - **The look** follows a page the project's owner liked, [40] in [sources.md](sources.md#related-projects): a dusk sky,
   glass buttons and floating panels. Only its style sheet was looked at; no code or pictures were copied.
 - **How it is checked:** `sim/web/test/` checks the matrices, the shapes (every face looks outward; volumes against sums
-  worked by hand), the poses, the spring's ends, the rider's height, the glTF file written and read back, the model file
+  worked by hand), the poses, the spring's ends, the rider's height, how a fallen wheel lies and that nobody is on it, the glTF file written and read back, the model file
   against the drawing, the display's picture and lights, the sky, the rate meter, the suspension's bar, the lists of
   programs, the renderer's calls (against a stand-in for WebGL) and the helpers of `pace.js` without a browser. On
   2026-12-26 the page with the new models was looked at in Chrome with 2.55: the wheel
   in the Wheel panel from four sides and in the main view, both riders riding, the bar moving over the bumps, and the
   page with no firmware in reach, with no errors in the console. After the faster engine and the page's saved work were merged in, it was looked at
   again the same way: both views drawn by the renderer that hands a shape over once, both riders riding, the bar moving,
-  no errors. Saving the glTF file from the page was not tried. **How good the likeness is, is for the owner to judge.**
+  no errors. Looked at again on 2026-12-26 with 2.54: all four choices of rider, a forward fall with the default and the average
+  man and a sideways fall with no rider, and "Stand it up" after the default man's fall; no errors. The first look showed the
+  fallen wheel propped on its pedal in the air, so the pedal under it is now folded. Saving the glTF file from the page was not tried. **How good the likeness is, is for the owner to judge.**
   Earlier, before these changes, the live mode was run in Chrome with 2.55: riding about 25 s after the file was chosen, the arrow keys leaned
   the rider and the wheel sped up, with no errors. **It ran in slow motion, at 0.2 to 0.4 of real speed;** the page now says so
   when it cannot keep up. A plain loop took 4.2 times as long in a worker of that Chrome window as in Node on the same
@@ -1167,7 +1191,7 @@ Wanted, not built:
 - **Recorded rides in the page again:** playing a recording, with its bar. They were switched off on 2026-12-26 to be
   come back to. The recordings hold only the motion, and were made with the test rides' rider; with riders to choose
   from, a recording would need to say which rider it had.
-- **More riders,** or a rider of any height and weight. `ridden()` and `riderParts()` already take any.
+- **A rider of any height and weight.** `ridden()` and `riderParts()` already take any.
 
 ## Speed of a ride
 A live ride must run at least as fast as the wheel: 36 million instructions a second, with over 30,000 interrupts a
@@ -1259,12 +1283,12 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 - The motor's and the current sensors' real values. Until they are measured, a simulated ride can show what the program does with
   made-up inputs, not what a wheel does.
 - What a rider's and the wheel's real figures are: where the weight's centre is, the inertia, the drag, the shell's weight
-  and where it sits. All are made up but the wheel's 33 kg, and the page's riders give 2.0 and 2.9 times the inertia of
+  and where it sits. All are made up but the wheel's 33 kg, and the page's riders give 2.0 to 2.9 times the inertia of
   the test rides' rider.
 - The suspension's real parts: who makes the shock, whether it has a preload collar or damping knobs, how the linkage's
   leverage changes through the travel, the damping, and what "750 lb" measures. See the [plan](suspension-plan.md).
 - Why KingSong gives 230 mm for the pedals' height when our drawing, judged from its pictures, has them 179 mm above the road.
-- Whether the swinging of the pedals at speed with a rider of 24 or 35 kg m² (2.37 to 2.53, see
+- Whether the swinging of the pedals at speed with a rider of 24 to 35 kg m² (2.37 to 2.53, see
   [Wheel and rider](#wheel-and-rider)) is something a wheel does, or comes from the rider being one stiff piece.
 - Why KingSong's page calls the screen 32 × 32 [54] when the display program keeps 16 x 16 dots. The page may count
   something else, or the program may drive more than we read.

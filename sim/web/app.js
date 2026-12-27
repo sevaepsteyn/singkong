@@ -2,14 +2,15 @@
 // Recorded rides are switched off here for now (docs/simulator.md, "Future"); sim/record.mjs still makes them.
 import { Scene } from './scene.js'
 import { gltf, read } from './gltf.js'
-import { riderParts } from './rider.js'
+import { riderParts, aboard } from './rider.js'
+import { lying, toppled } from './model.js'
 import { available, bytes, parts, displayFiles, displayBytes } from './firmware.js'
 import { sides, drawStrips } from './real.js'
 import { dots, lights } from './screen.js'
 import { sky } from './sky.js'
 import { Meter } from './meter.js'
 import { History } from './history.js'
-import { spoken, Heard, Speaker } from './sound.js'
+import { spoken, Heard, Speaker, outputs } from './sound.js'
 import { differs } from './pace.js'
 import { suspended, POUND_INCH } from '../engine/linkage.js'
 import { ridden, RIDERS } from '../engine/rider.js'
@@ -19,7 +20,7 @@ import { Activity } from './activity.js'
 import { thresholds } from './architecture.js'
 import { tag, preferred, WORDS } from './status.js'
 import { changelog } from './changes.js'
-import { CHOICES, carriers, label, plug, told as says, fit } from './choices.js'
+import { CHOICES, carriers, label, plug, played, told as says, fit } from './choices.js'
 import { popouts } from './windows.js'
 import { MicrophoneControl } from './microphone.js'
 import { Radio } from './radio.js'
@@ -34,8 +35,8 @@ const scene = new Scene($('view'))
 const wheelModel = read(await (await fetch(new URL('./models/s16-pro.gltf', import.meta.url))).json())
 // The wheel alone, in its own small view: a second picture of the same ride, looked at from nearer and lower
 const alone = Object.assign(new Scene($('wheel-view')), { aim: 0.32, distance: 1.7, around: 2.3, above: 0.3 })
-alone.show(wheelModel)
 let rider = RIDERS[0]                              // the rider on the wheel now
+let figure, down                                   // what the main view has: the rider's figure (null for nobody), and the side a fallen wheel lies on (0: up)
 const DEGREES = 180 / Math.PI
 
 let live = null                  // the worker that runs a controller program, and its latest state
@@ -191,21 +192,28 @@ function showTravel() {
 
 RIDERS.forEach((r, k) => { const option = document.createElement('option'); option.value = k; option.textContent = r.name; $('rider').append(option) })
 const chosen = () => RIDERS[$('rider').value]
-// Put a rider on the wheel: the figure in the picture and the load on the page's copy of the suspension
+// Put a rider on the wheel: the load on the page's copy of the suspension. The figure follows with the next picture (dress)
 function mount(who) {
   rider = who; sprung.mass = ridden(rider).carried
-  scene.show([...wheelModel, ...riderParts(rider)])
   if (!live) state = { ...STANDING, rise: sprung.travel - sprung.sag }
 }
+// Give the views the parts that belong in them now: after a fall the wheel with a pedal folded under it and no figure, and
+// no figure with no rider. Only on a change
+function dress() {
+  const who = aboard(state, rider), side = !state.fallen ? 0 : state.roll < 0 ? -1 : 1
+  if (who === figure && side === down) return
+  const parts = toppled(state, wheelModel)
+  figure = who; down = side; alone.show(parts); scene.show([...parts, ...(who ? riderParts(who) : [])])
+}
 const showRider = readout('rider-list', [
-  ['Weight', () => `${chosen().mass.toFixed(1)} kg`], ['Height', () => `${(chosen().height * 100).toFixed(1)} cm`],
+  ['Weight', () => chosen().mass ? `${chosen().mass.toFixed(1)} kg` : 'none'], ['Height', () => chosen().mass ? `${(chosen().height * 100).toFixed(1)} cm` : 'none'],
   ['With the wheel\'s shell', () => `${ridden(chosen()).wheel.bodyMass.toFixed(1)} kg`],
   ['Its centre above the axle', () => `${(ridden(chosen()).wheel.height * 100).toFixed(1)} cm`],
   ['Inertia about that centre', () => `${ridden(chosen()).wheel.bodyInertia.toFixed(1)} kg·m²`],
   ['Drag', () => `${ridden(chosen()).wheel.drag.toFixed(3)} kg/m`],
 ])
 // The rider is changed between rides: with no ride running at once, otherwise when the next one starts
-const sayRider = () => { $('rider-say').textContent = chosen() === rider ? 'This rider is on the wheel.' : `On the wheel now: ${rider.name}. The change is made when a new ride starts.` }
+const sayRider = () => { $('rider-say').textContent = chosen() === rider ? (rider.mass ? 'This rider is on the wheel.' : 'Nobody is on the wheel.') : `On the wheel now: ${rider.name}. The change is made when a new ride starts.` }
 $('rider').addEventListener('change', () => { if (!live) mount(chosen()); showRider(); sayRider() })
 $('rider-ride').addEventListener('click', () => { if (last) startLive(last.name, last.firmware); else { mount(chosen()); sayRider() } })
 mount(rider); showRider(); sayRider()
@@ -319,6 +327,7 @@ function picks() {
     pack: label('pack', { kind: 'model', version: picked.get($('pack').value)?.version }),
     microphone: { short: microphone.state.box, long: microphone.state.box },
     charger: plug($('charger').classList.contains('on')),
+    sound: played($('sound').classList.contains('on')),
   }
 }
 // The microphone of KingSong's display program: its own control, in its own element (microphone.js). Its switch for the music
@@ -329,8 +338,8 @@ let running = {}                                   // the same for the ride that
 function showChoices() {
   const now = picks()
   for (const choice of Object.keys(CHOICES)) {
-    // the microphone's sound and the charger's plug take effect at once: the ride has what is picked
-    const { text, note } = says(choice, { running: ['microphone', 'charger'].includes(choice) ? now[choice] : running[choice] ?? null, picked: now[choice] ?? null })
+    // the microphone, the charger's plug and the page's sound work at once: the ride has what is picked
+    const { text, note } = says(choice, { running: ['microphone', 'charger', 'sound'].includes(choice) ? now[choice] : running[choice] ?? null, picked: now[choice] ?? null })
     if (text !== null) for (const part of carriers(choice)) drawing.name(part.id, part.line, fit(text, part.box[2]))
     $(`note-${choice}`).textContent = note
   }
@@ -432,10 +441,38 @@ $('charger').addEventListener('click', () => { if (live) { const plugged = !$('c
 $('level').addEventListener('input', () => { $('level-say').textContent = `${$('level').value} %`; live?.worker.postMessage({ level: $('level').value / 100 }) })
 $('stand').addEventListener('click', () => { if (live) { live.lean = 0; live.tip = 0; live.worker.postMessage({ stand: true }) } })
 
-// Sound: off until the button is pressed, as browsers ask. Beeps for the beeper's pin, the browser's voice for the messages
+// Sound: off until the speaker in the bottom left corner is pressed, as browsers ask. Beeps for the beeper's pin, the browser's voice for the messages
 let speaker = null
 const heard = new Heard()
-$('sound').addEventListener('click', () => { if (speaker) { speaker.close(); speaker = null } else { speaker = new Speaker(); speaker.beep() } $('sound').classList.toggle('on', Boolean(speaker)) })
+// Sound on or off, from the speaker in the corner or from the beeper's box in the Architecture panel: both show the same
+function setSound(on) {
+  if (on && !speaker) { speaker = new Speaker($('speaker').value); speaker.beep(); speaker.routed.then(ok => { if (!ok) lostSpeaker() }); listSpeakers() }
+  if (!on && speaker) { speaker.close(); speaker = null }
+  $('sound').classList.toggle('on', on); $('sound').setAttribute('aria-pressed', on); $('sound').title = on ? 'Sound: on' : 'Sound: off'
+  $('sound-on').checked = on; showChoices()
+}
+// The speakers this browser offers for the beeps. Their names come only once the browser has been allowed a microphone
+async function listSpeakers() {
+  const can = 'setSinkId' in (globalThis.AudioContext?.prototype ?? {}), before = $('speaker').value
+  const found = outputs(can ? await navigator.mediaDevices?.enumerateDevices().catch(() => []) ?? [] : [])
+  $('speaker').replaceChildren(...found.map(({ id, name }) => { const option = document.createElement('option'); option.value = id; option.textContent = name; return option }))
+  if (found.some(f => f.id === before)) $('speaker').value = before
+  $('speaker').disabled = found.length < 2
+  const unnamed = found.length < 2 || found.some(f => /^Speaker \d+$/.test(f.name))
+  $('speaker-ask').hidden = !can || !unnamed || !navigator.mediaDevices?.getUserMedia
+  $('speaker-say').textContent = !can ? 'This browser cannot send sound to a chosen speaker.' : found.length < 2 ? 'The browser lists no other speaker yet.' : ''
+}
+// The chosen speaker could not be used: back to the usual one, and say so
+function lostSpeaker() { $('speaker').value = ''; speaker?.route(''); $('speaker-say').textContent = 'That speaker could not be used: the beeps go to this computer\'s usual speaker.' }
+$('sound').addEventListener('click', () => setSound(!speaker))
+$('sound-on').addEventListener('change', () => setSound($('sound-on').checked))
+$('speaker').addEventListener('change', async () => { if (speaker && !await speaker.route($('speaker').value)) lostSpeaker(); else if (speaker) speaker.beep() })
+// A browser names the other speakers only once it may use a microphone: ask, let the microphone go at once, and list again
+$('speaker-ask').addEventListener('click', async () => {
+  try { const stream = await navigator.mediaDevices.getUserMedia({ audio: true }); for (const track of stream.getTracks()) track.stop(); await listSpeakers() }
+  catch { $('speaker-say').textContent = 'Not allowed, so the browser lists no other speaker.' }
+})
+navigator.mediaDevices?.addEventListener?.('devicechange', listSpeakers); listSpeakers()
 
 addEventListener('keydown', e => {
   if (!live || e.target.closest?.('input, select')) return
@@ -480,9 +517,11 @@ function frame(now) {
   if (!$('springs').hidden) { showSprings(); showTravel() }
   if (!$('shown').hidden) showDisplay(shown, rows, strips, real)
   showBuilt(now); showRemote()
-  scene.draw(state)
+  // a fallen wheel is drawn lying on its side, with nobody on it
+  const picture = lying(state, wheelModel)
+  dress(); scene.draw(picture)
   // the wheel alone: the same ride and the same lights, drawn again without the rider
-  if (!$('alone').hidden) { Object.assign(alone, { time: scene.time, hour: scene.hour, bumps: scene.bumps, shown: rows, lights: strips, braking: scene.braking, headlight: scene.headlight }); alone.draw(state) }
+  if (!$('alone').hidden) { Object.assign(alone, { time: scene.time, hour: scene.hour, bumps: scene.bumps, shown: rows, lights: strips, braking: scene.braking, headlight: scene.headlight }); alone.draw(picture) }
   requestAnimationFrame(frame)
 }
 

@@ -107,13 +107,13 @@ The documentation and the decompiled code of the battery and display can be read
 ## Try the simulator
 After the commands above, in the top folder:
 
-    python3 -m http.server 8000 --bind 127.0.0.1
-    # then open http://localhost:8000/sim/web/
+    python3 tools/serve.py
+    # then open http://localhost:8000/
 
 The page starts a ride with the newest controller program on KingSong's main list that it finds: 2.54, not 2.55, which
 is on a side list that is likely for tests (a guess). A Changelog panel shows KingSong's notes and, apart from them, what the code shows. Lean with the arrow keys; hold `P` for the power
 button. Panels show the display, the suspension, a choice of rider, the wheel alone, the time of day and how fast the
-ride runs. Keep `--bind 127.0.0.1`: the server gives out the whole folder, KingSong's files included. Without the
+ride runs. `tools/serve.py` listens on this computer only (127.0.0.1); keep it so: the server gives out the whole folder, KingSong's files included. Without the
 firmware the page asks for a decrypted controller file. Details and limits: [simulator.md](docs/simulator.md#recordings-and-the-3d-view).
 
 ## Documentation

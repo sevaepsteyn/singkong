@@ -167,3 +167,11 @@ body.popped #built:has(#arch-choices:not([hidden])) #arch { max-height: calc(100
 #radio input[type=text] { flex: 1; min-width: 0; font: 12px ui-monospace, monospace; padding: 3px 8px; border-radius: 10px; border: 1px solid #ffffff40; background: #15132f8c; color: var(--ink); }
 #radio p { margin: 6px 0 0; color: var(--quiet); }
 #radio p.live { color: var(--ink); }
+/* Sound: a speaker in the bottom left corner, crossed out while off */
+#sound { position: fixed; left: 18px; bottom: 18px; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: #15132fa8;
+  color: #ffffffb0; display: grid; place-items: center; cursor: pointer; backdrop-filter: blur(10px); }
+#sound:hover { color: #fff; }
+#sound .waves { display: none; }
+#sound.on { color: #ff7a3d; }
+#sound.on .waves { display: inline; }
+#sound.on .mute { display: none; }

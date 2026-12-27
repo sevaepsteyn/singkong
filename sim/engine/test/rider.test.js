@@ -10,8 +10,9 @@ import { files, each } from './versions.js'
 
 const near = (a, b, by) => assert.ok(Math.abs(a - b) <= by, `${a}, expected ${b}`)
 
-test('the two riders: 6 ft 1 in and 195 lb in metres and kilograms, and the mean woman of 20 to 29 in the CDC tables', () => {
-  assert.deepEqual(RIDERS.map(r => [r.mass, r.height]), [[88.5, 1.854], [74.9, 1.626]])
+test('the riders: 6 ft 1 in and 195 lb in metres and kilograms, the mean woman and the mean man of 20 to 29 in the CDC tables, and no rider', () => {
+  assert.deepEqual(RIDERS.map(r => [r.mass, r.height]), [[88.5, 1.854], [74.9, 1.626], [85.5, 1.758], [0, 0]])
+  assert.match(RIDERS[2].name, /Average man/); assert.equal(RIDERS[3].name, 'No rider')
   near(RIDERS[0].height, (6 * 12 + 1) * 0.0254, 0.0005); near(RIDERS[0].mass, 195 * 0.45359237, 0.05)
   assert.match(RIDERS[0].name, /6 ft 1 in/); assert.match(RIDERS[1].name, /woman/)
 })
@@ -48,6 +49,22 @@ test('the man of 6 ft 1 in: 113.5 kg, centre 0.7926 m up; the average woman: 99.
   near(woman.wheel.bodyInertia, 23.8190, 2e-3); near(woman.wheel.drag, 0.37308, 1e-5)
 })
 
+test('the average man of 20 to 29: 110.5 kg, centre 0.7457 m up, 30.59 kg m^2, drag 0.4145', () => {
+  // the rider's centre -0.05 + 0.56 x 1.758 = 0.93448; (2.5 + 85.5 x 0.93448) / 110.5 = 82.39804 / 110.5 = 0.74568
+  //   inertia 0.6 + 25 x 0.64568^2 + 85.5 x 0.4395^2 + 85.5 x 0.18880^2 = 0.6 + 10.4227 + 16.5152 + 3.0476 = 30.5855
+  //   drag 0.4 x sqrt(85.5 x 1.758 / 140) = 0.4 x sqrt(1.07364) = 0.41447
+  const { wheel, carried } = ridden(RIDERS[2])
+  assert.equal(wheel.bodyMass, 110.5); assert.equal(carried, 110.5); near(wheel.height, 0.74568, 1e-5)
+  near(wheel.bodyInertia, 30.5855, 2e-3); near(wheel.drag, 0.41447, 1e-5)
+})
+
+test('no rider: only the 25 kg shell tilts, about its own centre 0.1 m up, with its own 0.6 kg m^2 and its own small drag', () => {
+  const { wheel, carried } = ridden(RIDERS[3])
+  assert.equal(wheel.bodyMass, 25); assert.equal(carried, 25); assert.equal(wheel.height, 0.1); assert.equal(wheel.bodyInertia, 0.6)
+  assert.equal(wheel.drag, BODY.shellDrag); assert.ok(BODY.shellDrag > 0 && BODY.shellDrag < 0.2)
+  for (const name of ['radius', 'wheelMass', 'wheelInertia', 'rolling', 'ground']) assert.equal(wheel[name], BODY[name], name)
+})
+
 test('a heavier rider sinks the suspension further: 113.5 kg sits (113.5 x 9.81 - 400) / 25000 = 28.54 mm in, 99.9 kg 23.20 mm', () => {
   const sag = rider => new Suspension({ ...SPRUNG, mass: ridden(rider).carried }).sag
   near(sag(RIDERS[0]), 0.028537, 1e-6); near(sag(RIDERS[1]), 0.023201, 1e-6)
@@ -58,9 +75,9 @@ test('another shell changes the result, and the one given is not changed', () =>
   assert.equal(light.wheel.bodyMass, 98.5); assert.ok(light.wheel.height > ridden(RIDERS[0]).wheel.height); assert.equal(JSON.stringify(BODY), before)
 })
 
-test('KingSong\'s program (the last file by name) carries each of the two riders: upright when let go, forward on a lean, slower on a lean back', { skip: !files.length && 'needs a controller file' }, async () => {
+test('KingSong\'s program (the last file by name) carries each rider: upright when let go, forward on a lean, slower on a lean back', { skip: !files.length && 'needs a controller file' }, async () => {
   const [plain] = await each(new URL('./jobs.js', import.meta.url), 'ridden', null, files.slice(-1))
-  for (const rider of RIDERS) {
+  for (const rider of RIDERS.filter(r => r.mass)) {
     const [r] = await each(new URL('./jobs.js', import.meta.url), 'ridden', ridden(rider).wheel, files.slice(-1))
     console.log(`${rider.name}: standing ${r.standing.pitch.toFixed(2)} deg; 2 deg forward for 3 s: ${r.forward.kmh.toFixed(2)} km/h, ${r.forward.torque.toFixed(1)} N m, ${r.forward.amps.toFixed(1)} A; 3 deg back for 3 s: ${r.slowed.kmh.toFixed(2)} km/h; worst tilt ${r.slowed.worst.toFixed(2)} deg`)
     const text = `${rider.name}: ${JSON.stringify(r, (k, x) => typeof x === 'number' ? Math.round(x * 100) / 100 : x)}`
@@ -69,4 +86,12 @@ test('KingSong\'s program (the last file by name) carries each of the two riders
     assert.ok(!r.forward.fallen && r.forward.kmh > 2 && r.forward.kmh < 15, text)
     assert.ok(!r.slowed.fallen && r.slowed.kmh < r.forward.kmh - 1.5 && r.slowed.worst < 6, text)
   }
+})
+
+test('KingSong\'s program (the last file by name) balances the wheel with no rider: let go, it stays upright and in place, and holds a small push', { skip: !files.length && 'needs a controller file' }, async () => {
+  const [r] = await each(new URL('./jobs.js', import.meta.url), 'ridden', ridden(RIDERS[3]).wheel, files.slice(-1))
+  const text = JSON.stringify(r, (k, x) => typeof x === 'number' ? Math.round(x * 100) / 100 : x)
+  console.log(`No rider: ${text}`)
+  assert.ok(!r.standing.fallen && r.standing.motionstep === 4 && Math.abs(r.standing.pitch) < 0.5 && Math.abs(r.standing.metres) < 0.05, text)  // the job then puts the weight 2 degrees ahead and 3 degrees behind: a push, which the program holds
+  assert.ok(!r.slowed.fallen && r.slowed.motionstep === 4 && r.slowed.worst < 1 && Math.abs(r.forward.kmh) < 1 && Math.abs(r.slowed.kmh) < 1, text)
 })

@@ -478,7 +478,7 @@ The phone app can talk to the same wheel that the [3D page](simulator.md) shows 
 `run.sh live`.
 
 ### Steps for the owner
-1. Serve the page as usual, to this computer only: `python3 -m http.server 8000 --bind 127.0.0.1` in the top folder.
+1. Serve the page as usual, to this computer only: `python3 tools/serve.py` in the top folder.
 2. In another terminal: `sim/bluetooth/run.sh page`. It builds and starts the radio, and prints an address like
    `http://localhost:8000/sim/web/#radio=8377.` followed by 32 letters and digits. `--page URL` if the page is served elsewhere,
    `--port N` for another port than 8377.
