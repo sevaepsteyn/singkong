@@ -3,8 +3,8 @@
 **Goal.** Bring our 3D model of the wheel closer to the drawings in KingSong's S16 Pro manual (six pictures the owner supplied; only looked at,
 not copied, not in the repository). The earlier work of this branch (riding with the keys, stopping, switching off) is in main.
 
-## Being done now (2026-12-27, 02:40)
-`verify.py --changed` with main merged in; then ready to merge.
+## Being done now (2026-12-27)
+Nothing in hand: ready to merge. `verify.py --changed` passed with main merged in (17 checks).
 
 ## Done
 - The new drawing (`sim/web/wheel.js`, 66 parts, was 46), the slanted shock and the pedals folded on the stand (`sim/web/model.js`), two shape helpers.

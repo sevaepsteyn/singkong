@@ -1541,7 +1541,7 @@ back. In the simulated physics there is no stand: parked is taken as the wheel l
 
 **KingSong's manual draws it further over** [160]: the parked wheel leans back about 64° (measured on the picture: the box's front edge runs
 26° above level), resting on the foot of the stand, with the tyre on the ground line too. We kept 45° until the owner decides. So that our stand's foot reaches
-the road at 45°, it is drawn about 5 cm longer and lower than in the manual.
+the road at 45°, it is drawn about 6 cm further out (3 cm back, 5 cm down) than in the manual.
 
 - **At the start** (opening the page, "Start a new ride", or another program chosen) the wheel rests 45° back with
   nobody on it, switched off. While the page says "Getting the wheel ready" it fetches the program, takes a new chip through the first power-on with its
