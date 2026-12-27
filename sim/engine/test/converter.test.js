@@ -12,9 +12,9 @@ const BASE = 0x40012400, ON = 1, CONTINUOUS = 2, DMA = 0x100, LEFT = 0x800, SOFT
 const SHORT = 14 * 6, LONG = 252 * 6                        // cycles for the shortest (1.5 + 12.5) and the longest (239.5 + 12.5) conversion
 
 // A converter on a clock. Input n reads n/20 of full scale, unless the test changes volts
-function setup() {
+function setup(quick = true) {
   const clock = new Clock(), asked = [], moved = [], volts = Array.from({ length: 18 }, (_, n) => n / 20)
-  const adc = new Converter({ clock, system: { request: n => asked.push([clock.now, n]) }, irq: 18, input: n => volts[n], period: 6 })
+  const adc = new Converter({ clock, system: { request: n => asked.push([clock.now, n]) }, irq: 18, input: n => volts[n], period: 6, quick })
   adc.base = BASE
   const set = (offset, value) => adc.write(BASE + offset, 4, value), get = offset => adc.read(BASE + offset, 4)
   adc.transfer = () => moved.push([clock.now, get(DR)])
@@ -138,7 +138,7 @@ test('the second list breaks into the first, which then starts its conversion ag
 // every PWM period the timer's handler writes the trigger choice again (080087a8). By the manual (11.3.1, 11.12.3) a write
 // that leaves "on" set and changes no other bit starts the first list; one that changes a bit does not
 test('KingSong\'s converter 2: a write that changes nothing runs a list of 16 measurements of input 0; a write that changes a bit runs none', () => {
-  const t = setup()
+  const t = setup(false)                                    // one event for each measurement, so that they can be counted
   let measured = []
   const input = t.adc.input; t.adc.input = n => { measured.push(n); return input(n) }
   t.set(CR2, ON); t.set(CR1, 0x100); t.set(CR2, ON | LEFT | 0xE0000); t.set(SQR1, 0xFF00000)
@@ -160,4 +160,68 @@ test('calibration is over as soon as it is asked for, and "start" reads back as 
   t.set(CR2, ON); t.set(CR2, ON | 8); assert.equal(t.get(CR2), ON)
   t.set(CR2, ON | 4); assert.equal(t.get(CR2), ON)
   t.set(CR2, ON | SOFTWARE | START); assert.equal(t.get(CR2), ON | SOFTWARE)
+})
+
+// ---- one clock event for a list whose results go nowhere ----
+
+test('KingSong\'s list of 16 takes one clock event, and leaves the same result and flags as 16 events do', () => {
+  const ends = [true, false].map(quick => {
+    const t = setup(quick); let events = 0
+    const at = t.clock.at.bind(t.clock); t.clock.at = (time, run) => at(time, () => { events++; run() })
+    t.set(CR1, 0x100); t.set(SQR1, 0xFF00000); t.set(SQR3, 4); t.set(CR2, ON); t.volts[0] = 0.25
+    t.set(CR2, ON); t.clock.advance(16 * SHORT - 1); t.volts[0] = 0.75; t.clock.advance(16 * SHORT)
+    return { events, flags: t.get(SR), result: t.get(DR) }
+  })
+  assert.deepEqual(ends[0], { events: 1, flags: 18, result: 3072 })
+  assert.deepEqual(ends[1], { events: 16, flags: 18, result: 3072 })
+})
+
+test('a result read in the middle of such a list is the last one done, and from then on each conversion has its event', () => {
+  const t = setup()
+  t.set(CR1, 0x100); t.set(SQR1, 3 << 20); t.set(SQR3, 1 | 2 << 5 | 3 << 10 | 4 << 15); t.set(CR2, ON); t.set(CR2, ON)
+  t.clock.advance(SHORT - 1); assert.equal(t.get(SR), 16)   // begun, nothing done
+  t.clock.advance(2 * SHORT); assert.equal(t.get(DR), level(2)); assert.equal(t.get(SR), 16)
+  t.clock.advance(3 * SHORT); assert.equal(t.get(SR), 18); t.volts[3] = 0; assert.equal(t.get(DR), level(3))    // measured when it ended
+  t.clock.advance(4 * SHORT); assert.equal(t.get(DR), level(4))
+  t.clock.advance(9 * SHORT); assert.equal(t.get(SR), 16)
+})
+
+// A made-up program that does anything to a converter at any time, once with an event for each conversion and once
+// without. Each input keeps its level, so a result says which conversion it is from. The random numbers are always the same
+test('any use of the converter gives the same with one event for a list as with one for each conversion', () => {
+  let seed = 1
+  const random = n => { seed = Math.imul(seed, 1664525) + 1013904223 >>> 0; return Math.floor(seed / 2 ** 32 * n) }
+  let read = 0, saved = 0
+  for (let round = 0; round < 3000; round++) {
+    const pair = [setup(true), setup(false)], events = [0, 0], reads = round % 3 === 0              // two thirds never read a result
+    const planned = new Set()                                 // the times at which the slow converter has a conversion end
+    pair.forEach((t, i) => { const at = t.clock.at.bind(t.clock); t.clock.at = (time, run) => { if (i) planned.add(time); return at(time, () => { events[i]++; run() }) } })
+    const both = run => { const [a, b] = pair.map(run); assert.deepEqual(a, b, `round ${round}, at ${pair[0].clock.now}`) }
+    const write = (offset, value) => both(t => t.set(offset, value))
+    const control = () => ON | (random(4) ? 0 : CONTINUOUS) | (random(12) ? 0 : DMA) | (random(3) ? 0 : LEFT) | 0x1E0000 | (random(2) ? 0x8000 : 0)
+    let kept = control()
+    write(CR1, (random(8) ? 0x100 : 0) | (random(2) ? 0x80 : 0) | (random(12) ? 0 : 0x20))
+    write(SQR1, random(16) << 20 | random(18)); write(SQR3, random(2 ** 29)); write(0x30, random(2 ** 29)); write(SMPR2, random(3) ? 0 : random(2 ** 29))
+    write(JSQR, random(4) << 20 | 3 << 10 | 2 << 15); write(CR2, ON); write(CR2, kept)
+    for (let step = 0; step < 30; step++) {
+      const to = pair[0].clock.now + random(random(4) ? 400 : 4000)
+      both(t => t.clock.advance(to))
+      switch (random(12)) {
+        case 0: case 1: case 2: write(CR2, kept); break                                             // changes nothing: starts the list
+        case 3: kept ^= 0x8000; write(CR2, kept); break                                             // the trigger on or off, as KingSong does
+        case 4: kept = control(); write(CR2, kept | (random(2) ? START : 0)); break
+        // a trigger that no conversion's end falls together with: see the top of converter.js
+        case 5: case 6: if (!planned.has(to)) both(t => t.adc.external(0)); break
+        case 7: write(SR, random(32)); break
+        case 8: both(t => t.get(SR)); break
+        case 9: if (reads) { both(t => t.get(DR)); read++ } break
+        case 10: if (!random(4)) write([SQR1, SQR3, SMPR2, CR1][random(4)], random(2 ** 24)); break
+        case 11: if (!random(6)) { write(CR2, 0); write(CR2, ON); write(CR2, kept) } else both(t => t.get(JDR1)); break
+      }
+      both(t => [t.asked, t.moved])
+    }
+    both(t => t.get(SR)); both(t => t.get(DR)); both(t => t.clock.now)
+    assert.ok(events[0] <= events[1]); saved += events[1] - events[0]
+  }
+  assert.ok(read > 2000 && saved > 10_000, `${read} reads, ${saved} events saved`)
 })

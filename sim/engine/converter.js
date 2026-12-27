@@ -9,23 +9,41 @@
 // An input is a number from 0 (0 V) to 1 (the reference voltage), given by input(n) at the end of the conversion.
 // Not here: two converters working as a pair, the watchdog on a level, discontinuous lists, and every trigger but the
 // program's own for the first list. Calibration takes no time. The interrupt is asked for once when a list ends.
+//
+// Speed: KingSong's controller has converter 2 measure one input sixteen times in every PWM period, 256,000 times a second,
+// and never looks at a result (docs/controller/reference.md, "Board wiring"). So while the first list asks for no transfer and
+// no interrupt, it gets one clock event, at its end, and not one for each conversion. When something looks at the converter
+// or changes it before that, the conversions done by then are worked out from the time (#land), and if the change matters to
+// the list it goes on with one event for each conversion (#part). What the program can see is the same, with one exception:
+// if it reads a result in the middle of such a list, the input is measured at that moment, less than one conversion later
+// than it should be. That can happen once: after a first read of the result register every conversion has its event again.
+// One case is decided here and not by the order of events: a trigger in the very cycle in which a conversion ends comes
+// before that end, because it was planned earlier. `quick: false` leaves all of this out; test/converter.test.js compares.
 
 import { Part } from './bus.js'
 
 const SR = 0x00, CR1 = 0x04, CR2 = 0x08, SMPR1 = 0x0C, SMPR2 = 0x10, JOFR1 = 0x14, SQR1 = 0x2C, SQR2 = 0x30, SQR3 = 0x34, JSQR = 0x38, JDR1 = 0x3C, DR = 0x4C
 const EOC = 2, JEOC = 4, JSTRT = 8, STRT = 16
 const ADON = 1, CONT = 2, CAL = 4, RSTCAL = 8, DMA = 0x100, ALIGN = 0x800, JEXTTRIG = 0x8000, EXTTRIG = 0x100000, JSWSTART = 0x200000, SWSTART = 0x400000
+const MATTERS = ADON | CONT | DMA | ALIGN              // the bits of control register 2 that a running first list depends on
 const SAMPLE = [3, 15, 27, 57, 83, 111, 143, 479]           // sample times in half periods: 1.5, 7.5, 13.5, 28.5, 41.5, 55.5, 71.5, 239.5
 
 export class Converter extends Part {
   transfer = null                // called after each result of the first list, if the program asked for transfers
   #r = new Uint32Array(0x50 >> 2)
-  #first = { at: 0, event: null, waiting: false }           // the first list: place in it, the conversion under way
+  // The first list: the place in it, the event for the end of the conversion under way, and whether that is still to be done.
+  // With one event for all of the list: when that began, when each conversion from place `at` on ends, counted from there
+  // (null otherwise), and how many of them have been noticed as done
+  #first = { at: 0, event: null, waiting: false, from: 0, ends: null, seen: 0 }
+  #whole = null                  // `ends` of the whole list, while its settings stay as they are
+  #read = false                  // someone has read the result register: the first list's results matter
   #second = { at: 0, event: null, raw: [0, 0, 0, 0] }
 
   // irq: the converter's interrupt number. input(n): the level of input n. period: processor cycles in one period of the converter's clock
-  constructor({ clock, system, irq, input, period }) {
+  // quick: a list whose results go nowhere has one clock event (see the top)
+  constructor({ clock, system, irq, input, period, quick = true }) {
     super()
+    this.quick = quick
     this.clock = clock; this.system = system; this.irq = irq; this.input = input; this.period = period
   }
 
@@ -38,31 +56,95 @@ export class Converter extends Part {
   // The input at this place (from 0) in the first list: five bits each, six to a register
   #listed(k) { return this.#r[(k < 6 ? SQR3 : k < 12 ? SQR2 : SQR1) >> 2] >>> 5 * (k % 6) & 31 }
 
+  // The last place of the first list that is measured: without "scan", only the first
+  #last() { return this.#r[CR1 >> 2] & 0x100 ? this.#r[SQR1 >> 2] >>> 20 & 15 : 0 }
+
   // Start the first list from its beginning
   #begin() {
     const first = this.#first
     if (first.event) this.clock.cancel(first.event)
-    first.at = 0; this.#r[SR >> 2] |= STRT
+    first.at = 0; first.ends = null; this.#r[SR >> 2] |= STRT
     this.#convert()
   }
 
   // Convert the input at the present place of the first list, unless the second list is running: it starts this again when done
   #convert() {
-    const first = this.#first, r = this.#r, input = this.#listed(first.at)
+    const first = this.#first, r = this.#r
     first.event = null; first.waiting = true
     if (this.#second.event) return
-    first.event = this.clock.after(this.#time(input), () => {
+    if (this.quick && !this.#read && !(r[CR1 >> 2] & 0x20) && !(r[CR2 >> 2] & DMA) && first.at < this.#last()) return this.#rest()
+    const input = this.#listed(first.at)
+    this.#single(input, this.clock.now + this.#time(input))
+  }
+
+  // The event for the end of one conversion of the first list
+  #single(input, time) {
+    const first = this.#first, r = this.#r
+    first.event = this.clock.at(time, () => {
       first.event = null; first.waiting = false
-      r[DR >> 2] = this.#measure(input) << (r[CR2 >> 2] & ALIGN ? 4 : 0)
-      r[SR >> 2] |= EOC
+      this.#result(input)
       if (r[CR1 >> 2] & 0x20) this.system.request(this.irq)
       if (r[CR2 >> 2] & DMA) this.transfer?.()
-      const last = r[CR1 >> 2] & 0x100 ? r[SQR1 >> 2] >>> 20 & 15 : 0                  // without "scan", only the first of the list
-      if (first.at < last) first.at++
-      else if (r[CR2 >> 2] & CONT) first.at = 0
-      else return
-      this.#convert()
+      this.#next()
     })
+  }
+
+  // The result of a conversion of the first list
+  #result(input) {
+    const r = this.#r
+    r[DR >> 2] = this.#measure(input) << (r[CR2 >> 2] & ALIGN ? 4 : 0)
+    r[SR >> 2] |= EOC
+  }
+
+  // After a conversion of the first list: the next place, or the first again if the list runs over and over
+  #next() {
+    const first = this.#first
+    if (first.at < this.#last()) first.at++
+    else if (this.#r[CR2 >> 2] & CONT) first.at = 0
+    else return
+    this.#convert()
+  }
+
+  // One event for the rest of the first list
+  #rest() {
+    const first = this.#first, last = this.#last()
+    let ends = first.at === 0 ? this.#whole : null
+    if (ends === null) {
+      let end = 0
+      ends = []
+      for (let k = first.at; k <= last; k++) { end += this.#time(this.#listed(k)); ends.push(end) }
+      if (first.at === 0) this.#whole = ends
+    }
+    first.from = this.clock.now; first.ends = ends; first.seen = 0
+    first.event = this.clock.at(first.from + ends[ends.length - 1], this.#finish)
+  }
+
+  // The end of a list with one event: its last result is measured now, on time
+  #finish = () => {
+    const first = this.#first
+    first.event = null; first.waiting = false; first.ends = null
+    first.at = this.#last()
+    this.#result(this.#listed(first.at))
+    this.#next()
+  }
+
+  // A list with one event: work out what it has done up to this cycle, or with `before` up to the cycle before it.
+  // Its last conversion is left to its event
+  #land(before = false) {
+    const first = this.#first, passed = this.clock.now - first.from - (before ? 1 : 0)
+    let done = first.seen
+    while (done < first.ends.length - 1 && first.ends[done] <= passed) done++
+    if (done === first.seen) return
+    first.seen = done
+    this.#result(this.#listed(first.at + done - 1))
+  }
+
+  // Give a list with one event, worked out up to now, an event for each conversion again
+  #part() {
+    const first = this.#first, end = first.from + first.ends[first.seen]
+    this.clock.cancel(first.event)
+    first.at += first.seen; first.ends = null
+    this.#single(this.#listed(first.at), end)
   }
 
   // A trigger from outside for the second list. source is the number the program chooses it by: 0 is timer 1's trigger output
@@ -75,6 +157,7 @@ export class Converter extends Part {
   #inject() {
     const second = this.#second, first = this.#first, r = this.#r
     if (second.event) return
+    if (first.ends !== null) { this.#land(true); first.at += first.seen; first.ends = null }
     if (first.event) { this.clock.cancel(first.event); first.event = null }
     const count = (r[JSQR >> 2] >>> 20 & 3) + 1
     second.at = 0; r[SR >> 2] |= JSTRT
@@ -93,8 +176,14 @@ export class Converter extends Part {
   }
 
   get(offset) {
-    const r = this.#r
-    if (offset === DR) { r[SR >> 2] &= ~EOC; return r[DR >> 2] }
+    const r = this.#r, first = this.#first
+    if (first.ends !== null && (offset === SR || offset === DR)) this.#land()
+    if (offset === DR) {
+      this.#read = true
+      if (first.ends !== null) this.#part()
+      r[SR >> 2] &= ~EOC                                     // reading the result clears "done"
+      return r[DR >> 2]
+    }
     if (offset >= JDR1 && offset < JDR1 + 16) {             // a result of the second list: less its offset, as a signed 16-bit number
       const k = offset - JDR1 >> 2, value = this.#second.raw[k] - (r[(JOFR1 >> 2) + k] & 0xFFF)
       return (r[CR2 >> 2] & ALIGN ? value << 3 : value) & 0xFFFF
@@ -103,8 +192,15 @@ export class Converter extends Part {
   }
 
   set(offset, value, mask) {
-    const r = this.#r, i = offset >> 2
+    const r = this.#r, i = offset >> 2, first = this.#first
     if (i >= r.length || offset >= JDR1) return
+    const shapes = offset === CR1 || offset === SMPR1 || offset === SMPR2 || (offset >= SQR1 && offset <= SQR3)      // sets which inputs, how many, how long
+    if (first.ends !== null) {                               // a list with one event: does this write matter to it?
+      this.#land()
+      const changed = (r[i] ^ value) & mask
+      if (offset === CR2 ? changed & MATTERS : shapes) this.#part()
+    }
+    if (shapes) this.#whole = null
     if (offset === SR) { r[i] &= value | ~mask; return }    // a flag is cleared by writing 0 to it
     const before = r[i]
     r[i] = (before & ~mask | value) >>> 0
