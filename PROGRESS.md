@@ -5,7 +5,7 @@ Branch `battery-firmware`, worktree `worktrees/battery-firmware`, made from main
 **Goal:** run KingSong's battery program (2.19 first) in the JavaScript simulator on its own emulated chip, so that in the
 end the page can offer "Battery firmware" in place of the small emulated pack. Plan: [docs/real-parts-plan.md](docs/real-parts-plan.md), stages B2 to B7.
 
-## State (2026-12-27 01:55)
+## State (2026-12-27 01:29)
 - **Found:** the maker's user manual for the sister chips BAT32A239/A279 (Rev 1.00, 1,149 pages). The parts battery 2.19 uses
   sit at the same addresses with the same names as in the BAT32G157's register list, and the manual gives times. So B2 need not be guesswork.
 - Being done: B2, the chip's parts: interrupts, flash, watchdog, pins, serial units, transfers, converter, timer.
