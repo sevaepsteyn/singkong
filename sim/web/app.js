@@ -21,6 +21,7 @@ import { suspended, POUND_INCH } from '../engine/linkage.js'
 import { ridden, RIDERS } from '../engine/rider.js'
 import { feet, metres, pounds, kilograms, number, refused, heavy, named, same, keep, found } from './custom.js'
 import { gauge } from './gauge.js'
+import { obstacleRows } from './obstacle.js'
 import { Drawing } from './drawing.js'
 import { Activity } from './activity.js'
 import { thresholds } from './architecture.js'
@@ -206,6 +207,8 @@ const showSprings = readout('spring-list', [
   ['Pushed in now', s => mm(s.used ?? sprung.sag), s => s.used >= sprung.travel],
   ['Shock pushed in now', s => `${mm(sprung.spring.shock(s.used ?? sprung.sag))} of ${mm(sprung.spring.stroke)}`],
   ['Hit the stop', s => live ? `${s.hits ?? 0} times` : 'no ride', s => live && s.hits > 0],
+  // the dirt road: what the last bump or jump did (engine/dirt.js)
+  ...obstacleRows(sprung.travel),
 ])
 // The bar under them: how far it is pushed in between fully out and the stop, with a mark where it rests. Written only on a change
 let drawn = ''

@@ -4,7 +4,7 @@
 // The real font, pictures, moving effects and colours are not copied here, and music mode is left out.
 // A status is what engine/display.js gives: Display.status.
 
-const SIGNS = {
+export const SIGNS = {
   0: '.##. #..# #..# #..# #..# #..# .##.', 1: '..#. .##. ..#. ..#. ..#. ..#. .###', 2: '.##. #..# ...# ..#. .#.. #... ####',
   3: '###. ...# ...# .##. ...# ...# ###.', 4: '#..# #..# #..# #### ...# ...# ...#', 5: '#### #... ###. ...# ...# #..# .##.',
   6: '.##. #... #... ###. #..# #..# .##.', 7: '#### ...# ...# ..#. ..#. .#.. .#..', 8: '.##. #..# #..# .##. #..# #..# .##.',

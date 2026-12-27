@@ -36,6 +36,7 @@
   <p><button class="pill small" id="power">Power button</button> <button class="pill small" id="lift">Lift switch</button>
   <button class="pill small" id="stand">Stand it up</button></p>
   <p class="quiet">Lean with <kbd>↑</kbd> <kbd>↓</kbd> or <kbd>W</kbd> <kbd>S</kbd>, steer with <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd>.
+  To the right, across the grass, is a dirt road with bumps and jumps.
   The lean forward or back stays when the key is let go. <kbd>Space</kbd> stands the rider upright at once, and brings a wheel that rests on its stand upright. The lift switch, held at a
   standstill, makes the program stop the motor: the rider steps off and the wheel leans back onto its stand. With no rider the same keys push the wheel. Hold <kbd>P</kbd> or the button for the power button, and <kbd>L</kbd> or
   its button for the switch under the handle. A short press of the power button changes the headlight.</p>
@@ -112,8 +113,10 @@
   <div class="travel-ends quiet"><span>fully out</span><span>on the stop</span></div>
   <p class="quiet">KingSong's figures: 88 mm of travel, a 750 lb spring, and a shock that moves 51 mm (given for the
   S16). The pounds are taken as pounds an inch: likely, not known. Ours and made up: an even linkage, the damping, the
-  sliders and their ranges; which adjusters the real shock has is not known. Not measured on a wheel. The controller's
-  program does not feel it here: it changes the picture, not the ride.</p>
+  sliders and their ranges; which adjusters the real shock has is not known. Not measured on a wheel. On the paved road the
+  controller's program does not feel it: it changes the picture, not the ride. On the dirt road it acts on the ride.</p>
+  <p class="quiet">The last rows are for the dirt road: the last bump or jump, how long and how far the wheel was off the
+  ground, how fast it came down on the ground, and how much of the travel that took. The rider here is a stiff weight: real knees would take much of a landing.</p>
 </section>
 
 <section class="panel" id="remote" style="left:380px; top:132px; width:340px" hidden>
@@ -130,6 +133,9 @@
   <label class="row">Time of day <output id="hour-value"></output><input type="range" id="hour" min="0" max="24" step="any" value="17.5"></label>
   <p class="row"><span class="quiet" id="hour-say"></span> <button class="pill small" id="hour-now" hidden>Follow the clock</button></p>
   <label class="row">Road <select id="road" class="pill small"><option value="smooth">Smooth</option><option value="bumps">A bump every 20 m</option><option value="rough">Rough</option></select></label>
+  <p class="quiet">The road choice is for the paved road. Beside it, 8 m to the right across the grass, runs a dirt road: steer over to it.
+  On it is a bump and then a jump of each size, 6 to 26 cm high, every 20 m; the sign beside each gives the height. At 15 km/h, with the average female and
+  the suspension as it starts, 22 cm is too big: the suspension hits its stop. After one size more the series starts again.</p>
   <p class="quiet">The headlight is the controller's own doing in a live ride: a short press of the power button steps
   through its modes. The light sensor it reads follows the time of day set here: dark at night, bright by day (the two levels are made up).</p>
 </section>
