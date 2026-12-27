@@ -266,6 +266,15 @@ manual was opened later, for the parts the simulator models; read every "use" be
   axis and roll from its y axis, each as the angle of that axis above level, 4096 for 1°. With the sensor held still the
   programs read a little low: 9.93° for 10°, 19.76° for 20°, 29.28° for 30° (2.55). Both kinds of sensor give the same
   values. How the sensor is mounted in the wheel is not known, and a real sensor adds noise and offsets.
+- **The sensor's upright axis is not part of the angle.** Read in the code of 2.55, not run. The upright reading (`mpu_accz`,
+  `acce_z`; 4096 for 1 g) is used in two functions only. The sensor function (`0800e5d0`) averages it during calibration, filters
+  it if a flag is set, limits it to ±4096 and keeps it; the pitch's slow correction comes from the forward axis alone, through an
+  arcsine table (`08008f84`, which takes one value). The riding-state function (`0800c580`) lets the motor start only while the
+  upright reading is above 1024 (0.25 g); below −1024 it sets `20003336` to 500 and the start waits until that is 0 again (where it
+  is counted down was not read); its calibration step waits for five readings above 2048. So a push straight up or down, as from a
+  bump, does not change the angle the program works out, except through the forward axis when the wheel is tilted. In each of
+  the other 19 versions the reading is likewise used by two functions only (`tools/xref.py`); their code was not read. Written
+  for the [suspension plan](../suspension-plan.md#what-the-controllers-program-does-with-up-and-down).
 - **With no motion sensor the program still starts.** It sets the sensor up twice, then keeps reading it anyway,
   and sets one more bit (6) in its warning word `allwarnbit`. Run on the simulator's machine, 2.55. An earlier version of this page
   said the chip restarts every few seconds in this case. That was wrong: the wait seen then was for the slow crystal, next.

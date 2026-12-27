@@ -11,7 +11,7 @@ import { Meter } from './meter.js'
 import { History } from './history.js'
 import { spoken, Heard, Speaker } from './sound.js'
 import { differs } from './pace.js'
-import { Suspension, SPRUNG } from '../engine/suspension.js'
+import { suspended, POUND_INCH } from '../engine/linkage.js'
 import { ridden, RIDERS } from '../engine/rider.js'
 import { gauge } from './gauge.js'
 import { Drawing } from './drawing.js'
@@ -149,18 +149,27 @@ function showDisplay(shown, rows, strips, real) {
 
 // ---- the suspension --------------------------------------------------------------------------------------------------------
 
-// The page's own copy of the suspension: for the settings and the resting height, with the chosen rider's load
-const sprung = new Suspension(SPRUNG)
-const SETTINGS = [['stiffness', 1000, v => `${v} N/mm`], ['preload', 1, v => `${v} N`], ['compression', 1, v => `${v} N·s/m`], ['rebound', 1, v => `${v} N·s/m`]]
-for (const [name, factor, text] of SETTINGS) {
-  const set = () => { sprung[name] = $(name).value * factor; $(`${name}-value`).textContent = text($(name).value); live?.worker.postMessage({ suspension: { [name]: sprung[name] } }) }
+// The page's own copy of the suspension: for the settings and the resting height, with the chosen rider's load. It is
+// KingSong's travel, shock travel and spring behind an even linkage (engine/linkage.js); the load is set in mount()
+const sprung = suspended(0)
+// Each slider: its name, whether it belongs to the spring behind the linkage or to the suspension itself, what one step
+// of the slider is in the engine's units, and how it is shown. The spring in pounds an inch, the preload in mm of spring
+const SETTINGS = [['rate', 'spring', POUND_INCH, v => `${v} lb/in`], ['preload', 'spring', 0.001, v => `${v} mm`],
+  ['compression', 'suspension', 1, v => `${v} N·s/m`], ['rebound', 'suspension', 1, v => `${v} N·s/m`]]
+const holder = where => where === 'spring' ? sprung.spring : sprung
+// What the worker is told of the settings: { spring: { rate, preload }, suspension: { compression, rebound } }
+const settings = () => { const all = { spring: {}, suspension: {} }; for (const [name, where] of SETTINGS) all[where][name] = holder(where)[name]; return all }
+for (const [name, where, factor, text] of SETTINGS) {
+  const set = () => { holder(where)[name] = $(name).value * factor; $(`${name}-value`).textContent = text($(name).value); live?.worker.postMessage({ [where]: { [name]: holder(where)[name] } }) }
   $(name).addEventListener('input', set); set()
 }
 $('road').addEventListener('change', () => { scene.bumps = $('road').value === 'bumps'; live?.worker.postMessage({ road: $('road').value }) })
 const mm = metres => `${(metres * 1000).toFixed(0)} mm`
 const showSprings = readout('spring-list', [
+  ['Spring, felt at the wheel', () => `${(sprung.spring.stiffness(sprung.sag) / 1000).toFixed(1)} N/mm`],
   ['Sag at rest', () => `${mm(sprung.sag)}, ${(sprung.sag / sprung.travel * 100).toFixed(0)} % of ${mm(sprung.travel)}`, () => sprung.sag <= 0 || sprung.sag >= sprung.travel],
   ['Pushed in now', s => mm(s.used ?? sprung.sag), s => s.used >= sprung.travel],
+  ['Shock pushed in now', s => `${mm(sprung.spring.shock(s.used ?? sprung.sag))} of ${mm(sprung.spring.stroke)}`],
   ['Hit the stop', s => live ? `${s.hits ?? 0} times` : 'no ride', s => live && s.hits > 0],
 ])
 // The bar under them: how far it is pushed in between fully out and the stop, with a mark where it rests. Written only on a change
@@ -324,7 +333,7 @@ function startLive(name, firmware) {
     }
   }
   worker.onerror = error => { $('live-state').textContent = `It stopped: ${error.message}`; banner(null) }
-  worker.postMessage({ firmware, level: $('level').value / 100, rider: { mass: rider.mass, height: rider.height }, parts, suspension: Object.fromEntries(SETTINGS.map(([name]) => [name, sprung[name]])), road: $('road').value, daylight: daylight() })
+  worker.postMessage({ firmware, level: $('level').value / 100, rider: { mass: rider.mass, height: rider.height }, parts, ...settings(), road: $('road').value, daylight: daylight() })
 }
 $('firmware').addEventListener('change', async e => { const file = e.target.files[0]; if (file) startLive(file.name, new Uint8Array(await file.arrayBuffer())) })
 $('ride').addEventListener('click', async () => { const option = $('version').selectedOptions[0]; if (option) startLive(option.textContent, await bytes(option.value)) })

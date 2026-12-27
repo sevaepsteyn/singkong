@@ -5,6 +5,7 @@
 // (engine/rig.js, engine/displaychip.js), in place of our small model of the display. The rider's weight and
 // height come with the controller file, and the battery's level; a charger can be plugged in and out (engine/charger.js),
 // and the two packs report the battery model's state. The rider's weight and height: the wheel and the suspension's load are made for that rider when a ride starts.
+// The suspension's settings come as { suspension: its damping } and { spring: the rate and preload of the spring behind the linkage }.
 // While the page's Architecture panel is open it also sends, ten times a second of the wheel's time, what passed between the parts.
 import { Board, factory } from '../engine/board.js'
 import { Motor, Battery, S16 } from '../engine/motor.js'
@@ -13,7 +14,8 @@ import { Wheel } from '../engine/wheel.js'
 import { ridden as carrying, RIDERS } from '../engine/rider.js'
 import { Display, connect as show } from '../engine/display.js'
 import { Pack, connect as plug } from '../engine/pack.js'
-import { Suspension, SPRUNG, ROADS } from '../engine/suspension.js'
+import { ROADS } from '../engine/suspension.js'
+import { suspended } from '../engine/linkage.js'
 import { Rig } from '../engine/rig.js'
 import { Charger } from '../engine/charger.js'
 import { attach } from '../engine/displaychip.js'
@@ -32,7 +34,7 @@ let beeps = 0                                      // how many times the beeper'
 const counters = new Counters()                    // what passes between the parts, for the Architecture panel
 let watched = false, since = 0                     // whether that panel is open, and steps since the last sample was sent
 const SAMPLE = 5                                   // a sample every so many steps: ten a second
-const suspension = new Suspension(SPRUNG); suspension.settle()
+const suspension = suspended(0)                    // KingSong's travel and spring behind an even linkage; the load comes with the rider
 
 // The state the 3D view draws
 const state = () => ({ x: wheel.place[0], z: wheel.place[1], heading: wheel.heading, roll: wheel.roll, pitch: wheel.pitch, lean: wheel.lean,
@@ -123,7 +125,7 @@ self.onmessage = ({ data }) => {
     wheel = new Wheel(rider.wheel); motor = new Motor(S16.motor); battery = new Battery(S16.battery)
     if (data.level !== undefined) battery.charge = data.level
     charger.plugged = false
-    Object.assign(suspension, data.suspension, { mass: rider.carried, hits: 0 }); suspension.settle()
+    Object.assign(suspension, data.suspension, { mass: rider.carried, hits: 0 }); Object.assign(suspension.spring, data.spring); suspension.settle()
     power(made.flash)
     wheel.held = true; board.button(true); run(1.5); board.button(false); run(2.5); wheel.held = false; ridden = 4
     ride()
@@ -145,6 +147,7 @@ self.onmessage = ({ data }) => {
   if (data.level !== undefined && !data.firmware) battery.charge = data.level     // the battery's level set by hand: nothing a wheel can do
   if (data.stand) stand()
   if (data.suspension) Object.assign(suspension, data.suspension)
+  if (data.spring) Object.assign(suspension.spring, data.spring)
   if (data.daylight !== undefined) { daylight = data.daylight; board?.daylight(daylight) }
   if (data.road) road = ROADS[data.road] ?? ROADS.smooth
 }
