@@ -150,11 +150,15 @@ Controller 2.55, handler `08010350`. "Run" means run in the simulator, where all
   in every message (`lightCirclerOnOffRead`), and gets no answer (run). The check is the same in all 20 versions (read). Switching them, `6C`, works.
 - **Light mode (`50` with byte 3 = 0, `0x20003234`) and spectrum mode (`97`, `0x20003268`) are stored and used nowhere else** (read).
 - **The headlight's mode and its flashing are not kept** when the wheel is switched off; all other settings in the panel are (run).
+- **A change is saved a moment later, and only when stopped.** The command sets a flag (`0x200031A9`), and the program's slow task writes all
+  settings to flash when the wheel is stopped (`0x200031AB`, read). At a standstill a change was lost if the power went 0.1 s after it, and
+  kept after 0.3 s (run). So a light changed while riding is saved at the next stop.
 - **Two colours can be missed by the display.** After `59` the program sends it colours 3 and 4 first, then 1 and 2. A style command that comes
   right behind takes their place in the queue (`0x2000311D`), and colours 3 and 4 are then not sent until the next power-on. Seen in one run; it
   depends on the moment.
 - **Level calibration (`89`, run):** the program restarts its chip and the wheel switches off. The next press of the button calibrates and switches off
-  about 9 s after the press began. The press after that rides.
+  about 9 s after the press began. The press after that rides. While the button is still held the program lets go of the power pin (PA12) about 2 s
+  into that press and takes it back when the button comes up; the calibration finishes all the same.
 
 ### Commands passed on to the battery
 All 65,536 combinations of command and sub-command were run through 2.55's own Bluetooth code

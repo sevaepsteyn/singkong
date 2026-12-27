@@ -814,7 +814,7 @@ so and puts the control back.
 - **Many settings are taken only at a standstill,** as on the program's own terms: see
   [Settings from the app](controller/reference.md#settings-from-the-app). Tilt the pedals with an upright rider and the wheel rolls
   away: after that, it takes no more of these until it is stopped.
-- **The settings are kept** in the simulated wheel's flash when it is switched off and on during a ride. A new ride starts with a new wheel.
+- **The settings are kept** in the simulated wheel's flash when it is switched off and on during a ride, except the headlight's mode and flashing. A new ride starts with a new wheel.
 - **The level calibration** restarts the controller's chip. The page restarts it when the program asks, and a hand holds the wheel.
   Then hold the power button: the program calibrates and switches off after about 9 s. Hold it once more to ride. With KingSong's
   display program running, the display is restarted too: a simplification.
@@ -832,6 +832,16 @@ taken), `remotepanel.js` (the controls), `phone.js` (the phone's end of the line
 26 settings to 2.55, reads them back, looks in the program's own memory, and does it again after a power cycle.
 `phone-display.test.js` checks what the program then tells the display. `worker-phone.test.js` takes the level calibration the whole way
 in the page's worker. `remote.test.js` covers the panel's state.
+
+**Found on the way:** in Node, a ride that was behind the clock kept messages to the worker waiting, once for 58 s of the wheel's time, so
+the worker's tests failed on a busy computer. The worker's "go on at once" (`soon` in `pace.js`) now uses Node's own call there.
+In Chrome, messages came through at a tenth of real time as it was.
+
+Seen in Chrome (2026-12-26, with 2.55, the computer very busy, so the ride ran at about a tenth of real time): the panel filled in; the third
+alarm, a colour, the headlight, the pedal angle and the side angle were changed and shown back; the headlight lit and the pedals tilted;
+the pedal angle was refused at 4 km/h, and the panel said so. **Not checked:** the panel in a window of its own, the calibration button
+pressed in the page (its steps are tested in the worker), Firefox, Safari and a phone. The light strips drawn for our own display model do
+not use the chosen colours; KingSong's display program does get them, but the strips were not looked at with it.
 
 ### Panels in windows of their own
 Every panel's heading has a small ↗ button beside the ×: it opens the panel in a browser window of its own, sized to
