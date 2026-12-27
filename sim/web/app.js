@@ -10,7 +10,7 @@ import { dots, lights } from './screen.js'
 import { sky } from './sky.js'
 import { Meter } from './meter.js'
 import { History } from './history.js'
-import { spoken, Heard, Speaker } from './sound.js'
+import { spoken, Heard, Speaker, outputs } from './sound.js'
 import { differs } from './pace.js'
 import { suspended, POUND_INCH } from '../engine/linkage.js'
 import { ridden, RIDERS } from '../engine/rider.js'
@@ -20,7 +20,7 @@ import { Activity } from './activity.js'
 import { thresholds } from './architecture.js'
 import { tag, preferred, WORDS } from './status.js'
 import { changelog } from './changes.js'
-import { CHOICES, carriers, label, plug, told as says, fit } from './choices.js'
+import { CHOICES, carriers, label, plug, played, told as says, fit } from './choices.js'
 import { popouts } from './windows.js'
 import { Radio } from './radio.js'
 import { plain } from './image.js'
@@ -325,6 +325,7 @@ function picks() {
     display: label('display', real ? { kind: 'real', file: $('screen-file').selectedOptions[0]?.dataset.label } : { kind: 'model', version: picked.get($('screen').value)?.version }),
     pack: label('pack', { kind: 'model', version: picked.get($('pack').value)?.version }),
     charger: plug($('charger').classList.contains('on')),
+    sound: played($('sound').classList.contains('on')),
   }
 }
 let running = {}                                   // the same for the ride that is running: what it was started with
@@ -332,8 +333,8 @@ let running = {}                                   // the same for the ride that
 function showChoices() {
   const now = picks()
   for (const choice of Object.keys(CHOICES)) {
-    // the charger's plug works at once: the ride has what is picked
-    const { text, note } = says(choice, { running: choice === 'charger' ? now.charger : running[choice] ?? null, picked: now[choice] ?? null })
+    // the charger's plug and the sound work at once: the ride has what is picked
+    const { text, note } = says(choice, { running: choice === 'charger' || choice === 'sound' ? now[choice] : running[choice] ?? null, picked: now[choice] ?? null })
     if (text !== null) for (const part of carriers(choice)) drawing.name(part.id, part.line, fit(text, part.box[2]))
     $(`note-${choice}`).textContent = note
   }
@@ -436,7 +437,35 @@ $('stand').addEventListener('click', () => { if (live) { live.lean = 0; live.tip
 // Sound: off until the speaker in the bottom left corner is pressed, as browsers ask. Beeps for the beeper's pin, the browser's voice for the messages
 let speaker = null
 const heard = new Heard()
-$('sound').addEventListener('click', () => { if (speaker) { speaker.close(); speaker = null } else { speaker = new Speaker(); speaker.beep() } $('sound').classList.toggle('on', Boolean(speaker)); $('sound').setAttribute('aria-pressed', Boolean(speaker)); $('sound').title = speaker ? 'Sound: on' : 'Sound: off' })
+// Sound on or off, from the speaker in the corner or from the beeper's box in the Architecture panel: both show the same
+function setSound(on) {
+  if (on && !speaker) { speaker = new Speaker($('speaker').value); speaker.beep(); speaker.routed.then(ok => { if (!ok) lostSpeaker() }); listSpeakers() }
+  if (!on && speaker) { speaker.close(); speaker = null }
+  $('sound').classList.toggle('on', on); $('sound').setAttribute('aria-pressed', on); $('sound').title = on ? 'Sound: on' : 'Sound: off'
+  $('sound-on').checked = on; showChoices()
+}
+// The speakers this browser offers for the beeps. Their names come only once the browser has been allowed a microphone
+async function listSpeakers() {
+  const can = 'setSinkId' in (globalThis.AudioContext?.prototype ?? {}), before = $('speaker').value
+  const found = outputs(can ? await navigator.mediaDevices?.enumerateDevices().catch(() => []) ?? [] : [])
+  $('speaker').replaceChildren(...found.map(({ id, name }) => { const option = document.createElement('option'); option.value = id; option.textContent = name; return option }))
+  if (found.some(f => f.id === before)) $('speaker').value = before
+  $('speaker').disabled = found.length < 2
+  const unnamed = found.length < 2 || found.some(f => /^Speaker \d+$/.test(f.name))
+  $('speaker-ask').hidden = !can || !unnamed || !navigator.mediaDevices?.getUserMedia
+  $('speaker-say').textContent = !can ? 'This browser cannot send sound to a chosen speaker.' : found.length < 2 ? 'The browser lists no other speaker yet.' : ''
+}
+// The chosen speaker could not be used: back to the usual one, and say so
+function lostSpeaker() { $('speaker').value = ''; speaker?.route(''); $('speaker-say').textContent = 'That speaker could not be used: the beeps go to this computer\'s usual speaker.' }
+$('sound').addEventListener('click', () => setSound(!speaker))
+$('sound-on').addEventListener('change', () => setSound($('sound-on').checked))
+$('speaker').addEventListener('change', async () => { if (speaker && !await speaker.route($('speaker').value)) lostSpeaker(); else if (speaker) speaker.beep() })
+// A browser names the other speakers only once it may use a microphone: ask, let the microphone go at once, and list again
+$('speaker-ask').addEventListener('click', async () => {
+  try { const stream = await navigator.mediaDevices.getUserMedia({ audio: true }); for (const track of stream.getTracks()) track.stop(); await listSpeakers() }
+  catch { $('speaker-say').textContent = 'Not allowed, so the browser lists no other speaker.' }
+})
+navigator.mediaDevices?.addEventListener?.('devicechange', listSpeakers); listSpeakers()
 
 addEventListener('keydown', e => {
   if (!live || e.target.closest?.('input, select')) return
