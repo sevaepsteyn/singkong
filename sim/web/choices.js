@@ -1,7 +1,7 @@
 // The choices that sit on the boxes of the Architecture drawing: which program the controller runs, what the display
 // is, what the battery packs report as; and two controls that work at once: the charger's plug and the battery model's level. A box of architecture.js names its choice (`choice`) and the line of its name
-// that shows it (`line`). The controls themselves are in index.html, in the Architecture panel: one
-// `<div class="choice" data-choice="…">` for each choice, shown when a box that carries it is clicked.
+// that shows it (`line`), which drawing.js makes a button. The controls themselves are in index.html, in the Architecture panel: one
+// `<div class="choice" data-choice="…">` for each choice, shown in the card at the box when the box or its button is clicked.
 //
 // To put one more control on a box: add it inside that box's div in index.html. For a new choice: give the box
 // `choice` and `line` in architecture.js, add a div with that name and a `<span id="note-…">` for its note, list it
@@ -38,7 +38,10 @@ export const plug = (plugged, kind) => { const words = plugged ? `${kind.short}:
 // The page's sound in words, for the beeper's box: its beeps are played here, or only counted
 export const played = on => ({ short: on ? 'played here' : 'counted', long: on ? 'played here' : 'counted' })
 
-// What a choice's boxes show, and the note under the drawing. running: the label of what the ride has, or null with no
+// The battery model's level in words, for its box: from 0 to 1, as it is now
+export const charged = level => { const words = `level ${Math.round(level * 100)} %`; return { short: words, long: words } }
+
+// What a choice's boxes show, and the note in the card. running: the label of what the ride has, or null with no
 // ride. picked: the label of what is chosen now, or null. text null: the box keeps its own words
 export function told(choice, { running, picked }) {
   if (running && picked && picked.long !== running.long) return { text: running.short, note: `Chosen: ${picked.long}. It applies from the next new ride.` }
@@ -52,4 +55,26 @@ export function told(choice, { running, picked }) {
 export function fit(text, width) {
   const room = Math.floor((width - 6) / 5.9)
   return text.length <= room ? text : `${text.slice(0, room - 1)}…`
+}
+
+// A list of the page (a select marked `data-list`) written out as buttons, so that all it offers is seen at once: pressing one
+// picks it in the select, whose own `change` does the rest. The select stays the place where the choice is kept
+export function spread(select) {
+  const now = JSON.stringify([...select.options].map(option => [option.value, option.textContent, option.disabled]))
+  const press = () => [...list.children].forEach((button, k) => button.setAttribute('aria-pressed', select.options[k].selected))
+  const list = select.nextElementSibling?.classList.contains('list') ? select.nextElementSibling : select.ownerDocument.createElement('div')
+  if (list.dataset.has === now) { press(); return }                 // the same list: its buttons, and the keyboard on one of them, stay
+  list.dataset.has = now; list.className = 'list'; list.setAttribute('role', 'group'); list.setAttribute('aria-label', select.getAttribute('aria-label') ?? '')
+  const buttons = [...select.options].map(option => {
+    const button = select.ownerDocument.createElement('button')
+    button.type = 'button'; button.textContent = option.textContent; button.disabled = option.disabled
+    button.addEventListener('click', () => {
+      if (option.selected) return
+      select.value = option.value; press()
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    return button
+  })
+  list.replaceChildren(...buttons); press()
+  if (!list.parentNode) select.after(list)
 }

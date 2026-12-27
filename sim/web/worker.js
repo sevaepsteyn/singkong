@@ -10,6 +10,8 @@
 // With KingSong's display program, the page may also choose the sound on the display chip's microphone input: a test tone, a sweep, or
 // samples from the computer's microphone, which the page sends as they come (engine/microphone.js). They are kept for a
 // quarter of a second at most, and go nowhere but to the simulated chip.
+// Beside the paved road runs a dirt road with bumps and jumps (engine/track.js, engine/dirt.js): there the state also says how long the wheel
+// has been in the air and what the last obstacle did.
 // A ride starts with the wheel on its stand and switched off: the chip is made ready, but runs nothing until the power button is
 // pressed. With { on: true } it starts switched on, upright and balancing with its rider: the tests that are about riding start so.
 // The rider steps off when the program has stopped the motor for the lift switch, or because the wheel is switched off: with nobody on it the wheel tips back onto its stand
@@ -32,6 +34,8 @@ import { Display, connect as show } from '../engine/display.js'
 import { Pack, connect as plug } from '../engine/pack.js'
 import { ROADS } from '../engine/suspension.js'
 import { suspended } from '../engine/linkage.js'
+import { Dirt } from '../engine/dirt.js'
+import { track, height } from '../engine/track.js'
 import { Rig } from '../engine/rig.js'
 import { Charger, CHARGERS } from '../engine/charger.js'
 import { attach } from '../engine/displaychip.js'
@@ -71,6 +75,7 @@ const SAMPLE = 5                                   // a sample every so many ste
 const suspension = suspended(0)                    // KingSong's travel and spring behind an even linkage; the load comes with the rider
 const chips = new Chips({ store: storage(), make: factory, recipe: globalThis.indexedDB ? recipe() : null })       // made chips, kept by this browser
 const SERIAL = 'KSSE61SIMULATED00'                 // the wheel's serial number: plainly made up, in case a phone app passes it on
+const dirt = new Dirt(suspension, track)           // the dirt road beside the paved one: on it the ground and the suspension act on the ride, and the wheel can leave the ground
 // The link to a phone, through the radio that run.sh page starts. Off until the page asks; then the page is told how it stands
 const link = new Link({ open: url => new WebSocket(url), tell: status => postMessage({ radio: status }), inbox, note: (name, by) => counters.note(name, by), about: { serial: SERIAL } })
 
@@ -79,7 +84,7 @@ const state = () => ({ x: wheel.place[0], z: wheel.place[1], heading: wheel.head
   spin: wheel.position / wheel.radius, kmh: wheel.velocity * 3.6, torque: drive.torque, amps: drive.current, volts: asleep ? battery.volts(0) : drive.volts,
   driven: timer.drives(1) && timer.drives(2) && timer.drives(3), fallen: wheel.fallen, parked: wheel.parked, aboard, held: wheel.held, time: ridden, cost,
   powered: board.powered, shown: board.powered ? display.status : null, real: real && board.powered ? real.picture() : null, headlight: board.powered ? board.headlight : 0, beeps,
-  ground: road(wheel.place[0]), rise: suspension.rise, used: suspension.used, hits: suspension.hits,
+  ground: dirt.air ? suspension.bottom : height(...wheel.place, road), air: dirt.air, obstacle: dirt.last, rise: suspension.rise, used: suspension.used, hits: suspension.hits,
   plugged: charger.plugged, charging: drive.charging, stopped: !board.charging, fault, level: battery.charge })
 
 // Power-on: a board with this flash, the display and a pack on each battery line, the motor between it and the wheel,
@@ -185,14 +190,15 @@ const run = seconds => { if (asleep) still(seconds); else if (rig) rig.run(secon
 
 // 20 ms of the wheel's time: the chip and the wheel, then the suspension over the road covered in that time
 function step() {
-  const began = performance.now(), from = wheel.place[0]
-  run(0.02); ridden += 0.02
+  const began = performance.now(), from = wheel.place
+  dirt.time = 0; run(0.02); ridden += 0.02
   // the two packs report the battery model: its voltage, half of its current each, and its level
   for (const line of [3, 4]) packs[line].reads(drive.volts, (drive.current - drive.charging) / 2, battery.charge)
   // The program asked for a restart of its chip, as it does for the level calibration, and then switches off. That calibration must not
   // happen on the stand, where it would take 45 degrees for level: a hand holds the wheel upright from here until it balances again
   if (board.machine.system.resetAsked) { power(board.flash()); if (!wheel.parked && !wheel.loose && !wheel.fallen) { wheel.raise(); picked = true } }
-  for (let k = 1; k <= 20; k++) suspension.step(0.001, road(from + (wheel.place[0] - from) * k / 20))
+  // (on the dirt road the wheel has moved the suspension itself: only what is left of the 20 ms)
+  for (let k = 1 + Math.round(dirt.time * 1000); k <= 20; k++) suspension.step(0.001, height(from[0] + (wheel.place[0] - from[0]) * k / 20, from[1] + (wheel.place[1] - from[1]) * k / 20, road))
   link.step(ridden); if (!asleep) inbox.step()                    // the link first: its answer to the program's question for the module's name goes ahead
   cost += (performance.now() - began - cost) * 0.1
   handle()
@@ -261,7 +267,7 @@ async function begin(data) {
   link.about.controller = data.name ?? null; store = new Store(data.firmware)
   who = data.rider ?? RIDERS[0]; aboard = who.mass > 0; lift = picked = false
   const rider = carrying(who)
-  wheel = new Wheel(rider.wheel); wheel.poise = aboard ? POISE : null; motor = new Motor(S16.motor); battery = new Battery(S16.battery)
+  wheel = new Wheel(rider.wheel); wheel.poise = aboard ? POISE : null; wheel.terrain = dirt; dirt.last = null; motor = new Motor(S16.motor); battery = new Battery(S16.battery)
   if (data.level !== undefined) battery.charge = data.level
   charger.plugged = false
   Object.assign(suspension, data.suspension, { mass: rider.carried, hits: 0 }); Object.assign(suspension.spring, data.spring); suspension.settle()

@@ -542,6 +542,42 @@ hear. What the program does with it is in [display/reference.md](display/referen
   computer's microphone is chosen; a refusal leaves the fixed level and says so; Stop lets the microphone go.
 - **Not checked:** a real microphone. In the tests the browser's microphone and audio are stand-ins, and in Chrome only
   the tone and the sweep were tried: the permission question is the owner's to answer.
+- **"This tab's own sound"** is the fifth choice, made for [the Music panel](#the-music-panel).
+
+### The Music panel
+The round play button beside the speaker, in the page's bottom left corner, opens the **Music** panel (`sim/web/music.js`).
+It plays one track, [Transformation](https://soundcloud.com/tycho/transformation-burning-man) by Tycho, and can let the wheel's
+display draw its bars to it.
+
+- **The player is SoundCloud's own,** a frame from `w.soundcloud.com` [110]. Play and pause in it. The music
+  streams from SoundCloud. The project holds none of it, and the page cannot read it or tell whether it plays.
+- **What the browser contacts.** Until the Music panel is opened, the page asks only its own server for files. When the panel is
+  opened, the browser loads SoundCloud's frame, also if play is never pressed. SoundCloud then sees the visit as on any page with its
+  player, and its frame may load from other companies. **Nothing of SoundCloud's runs in our page:** the frame is another site to the browser, so it
+  cannot read this page or the files that `tools/serve.py` gives out. Their script for steering the player from outside [110] would run in our page, so it is not used.
+- **How the sound gets to the wheel.** Another site's frame gives a page no sound. So "Share this tab's sound" makes the browser
+  ask what to share (`getDisplayMedia` [113, 114]). Choose this tab and leave "Also share tab audio" on. The tab's sound then goes the way the
+  computer's microphone does: down to 10,000 samples a second, to the simulated chip, a quarter of a second kept at most. It is
+  not recorded, stored or sent. The browser gives a picture with it, which is switched off and never looked at. The page's own beeps are
+  heard too. The question comes every time: a browser does not remember this permission.
+- **Chrome and Edge on a computer only.** In other browsers no sound comes with a shared tab, and the panel says so. There,
+  **Use the microphone instead** lets this computer's microphone hear the speakers, and everything else in the room.
+- **What the bars need** is listed in the panel, with a button for each thing missing: KingSong's display program (the small emulated
+  display has no bars; changing it starts a new ride), the wheel switched on (the button holds the power button until it is), "Music spectrum" on, and
+  the sound. Without a display file in this copy of the project the bars cannot be had, and the panel says so.
+- **Closing the panel** does not stop the music: open it again to pause. After a click in the player the ride's keys work again at once. Moving the panel to a window of its own, or back, loads
+  the player afresh: the music stops, and the sound must be shared again.
+- **SoundCloud's terms** [111], last amended 1 December 2026, allow its player on other sites, but not as a music service, on a page about one
+  artist or genre, or in a way that suggests that the artist supports the page. The same terms say: "You must not copy, rip or
+  capture" its content. The page keeps no copy, but whether sound that is only listened to counts as "capture" is not clear, and SoundCloud was not
+  asked. So nothing is shared unless you press the button. The terms for SoundCloud's developer interface [112] forbid tools that make lasting copies, and the use of its content in
+  a "game"; they do not mention the player.
+- **Checked:** `test/music.test.js`: what is missing in each state, that nothing is loaded before the panel is opened, and that only the frame is loaded then. `test/microphone.test.js`:
+  sharing, sharing without sound, "Stop sharing" in the browser, and an answer that comes too late. In Chrome, with controller 2.55:
+  nothing from another site before the panel was opened; the track played and paused; each button did its work; and with a made-up 1 kHz tone in place of the
+  shared tab, KingSong's display drew its bars at the right place. The panel was also moved to its own window and back.
+- **Not checked:** the browser's real question, the real sound of the track on the display, and the microphone hearing the speakers. All
+  need a person to allow them. If the ride runs in slow motion the display hears the sound with gaps.
 
 **Speed, measured before that** on the same laptop as below, load average 3 to 5, with `node sim/bench.mjs 255 20 wall 113` and
 `bench.html?version=255&seconds=20&display=113`:
@@ -696,7 +732,7 @@ a banked turn no pull to the side.
 **Made up:** the test rides' rider (80 kg on a wheel of about 30 kg, the weight 0.75 m above the axle, 12 kg m²), the drag, the rolling
 resistance, how fast the rider changes lean, and the speed below which leaning stops turning the wheel. The rider does
 not react to anything: no bent knees, no stepping off, no correcting when the pedals move. Turning does not change the
-forwards-and-backwards equations. The tyre never slips and the road is flat.
+forwards-and-backwards equations. The tyre never slips and the road is flat; only the page's [dirt road](#the-dirt-road) is not.
 
 **Riders with a weight and a height** are in `rider.js`, for the page. `ridden(rider)` puts the rider on the wheel's
 shell and gives the values `Wheel` takes, and the mass the suspension carries:
@@ -806,8 +842,8 @@ What these runs showed about the programs is in [controller/reference.md](contro
 `engine/suspension.js` is one weight (the shell, the pedals and the rider) on a spring and a damper, above a wheel that
 follows the road exactly, with hard stops. `engine/linkage.js` puts the shock behind a linkage, with the figures KingSong
 publishes. The plan for more, and what the sources say, is in [suspension-plan.md](suspension-plan.md).
-**Nothing here was measured on a wheel, and it moves the picture only:** the controller's program, the motion sensor and
-the ride do not feel it, and the road's bumps do not slow the wheel.
+**Nothing here was measured on a wheel, and on the paved road it moves the picture only:** the controller's program, the motion sensor and
+the ride do not feel it, and that road's bumps do not slow the wheel. On the [dirt road](#the-dirt-road) it acts on the ride.
 
 | | Value | From |
 |---|---|---|
@@ -844,6 +880,68 @@ the ride do not feel it, and the road's bumps do not slow the wheel.
 - **The ride is not slowed.** `node sim/bench.mjs 255 20 cpu` ends as before, `3.909044 km/h, 35.984297 m, pitch -0.013232633`,
   in 12.2 ms of processor time for 20 ms of ride (15.1 ms before the change, on a busier computer). The benchmark's own
   suspension is `SPRUNG`, so this shows only that the changed `step` costs nothing that can be seen.
+
+### The dirt road
+The owner's wish (2026-12-26): a dirt road parallel to the paved one, with bumps and jumps that grow until they are too big, and
+then the same again. `engine/track.js` is its shape, `engine/dirt.js` what happens on it, `web/dirtroad.js` what is drawn.
+
+**Where.** Its middle is 8 m to the right of the paved road's, and it is 4 m wide. Where the wheel is across the scene says what
+it rides on: up to 3.2 m either side of the middle line the paved road, with the Scene panel's choice of bumps; from 6 to 10 m to the
+right the dirt; everything else is level grass, with no kerb. Grass and dirt roll as easily as the paved road here, which is made up. Until this
+change the paved road's bumps went on for ever to both sides, without being drawn there; now they end with the road.
+
+**The series.** Six sizes, 6, 10, 14, 18, 22 and 26 cm. Of each size first a bump, then a jump, one every 20 m from 50 m
+ahead of the start; after the last one 60 m, and the next series. A sign beside each gives the height: yellow for a bump, orange for a jump. The shapes are **made up**:
+
+- a bump is a rounded hump, ten times as long as it is high;
+- a jump is a ramp that curves up and ends 1 in 4 (14°) at a lip, with a face of 45° behind it.
+
+**How "too big" was found.** It is the first size at which the suspension reaches its bottom stop, for 2.55 with the average
+female and the suspension as the page starts it, ridden at about 15 km/h. Run in the simulator, one series in one ride:
+
+| | Speed onto it | In the air | Comes down at | Travel used, of 88 mm |
+|---|---|---|---|---|
+| Bump, jump of 6 cm | 17.0, 14.9 km/h | 0.18, 0.19 s | 1.0, 1.0 m/s | 56, 53 mm |
+| 10 cm | 15.0, 15.4 | 0.26, 0.28 | 1.5, 1.6 | 67, 69 |
+| 14 cm | 15.4, 15.6 | 0.31, 0.32 | 1.8, 1.9 | 78, 79 |
+| 18 cm | 15.6, 15.6 | 0.34, 0.34 | 2.1, 2.1 | 84, 86 |
+| **22 cm: too big** | 15.7, 15.6 | 0.35, 0.35 | 2.2, 2.3 | 88, 88: hits the stop |
+| 26 cm: one size past it | 14.9, 14.9 | 0.34, 0.35 | 2.1, 2.4 | 88, 88: hits the stop |
+
+Sizes tried between them, one at a time: jumps first hit at 20 cm, bumps at 22 cm. It depends on the speed. At 10 km/h only a
+jump of 24 cm hit, of the sizes tried up to there; at 20 km/h a jump of 16 cm and a bump of 20 cm; at about 25 km/h 16 cm of either. **The wheel never went down** on
+any of them, up to 40 cm at 15 km/h and 24 cm at 10, 20 and 25 km/h. So "too big" is the suspension's limit, not the balance's. That says little about a
+real wheel: the rider here cannot be thrown off.
+
+**What is physics.** On the dirt road the wheel (8 kg) and the shell with the rider move up and down each on its own, with the
+suspension between them, in steps of one PWM period.
+- *On a slope* gravity slows and speeds the ride, and the shell's rising and falling makes the body heavier and lighter as it balances. The motion sensor feels both.
+- *Leaving the ground.* The ground can only push. When it falls away faster than the weight and the suspension bring the wheel down, the wheel is in the
+  air. The suspension pushes it down until it hangs at the end of its travel.
+- *In the air* everything falls together. Nothing holds the tyre, so the motor spins the wheel freely and tips the body the other way.
+- *Landing.* The wheel's own fall ends at once; the shell's goes into the spring and the damper, and what is left over goes into the stop.
+- The wheel is round: it rolls over a lip and does not reach into a corner.
+
+**What is made up.** The tyre does not give, and grips at once at any speed: a wheel that lands spinning too fast gives the ride a push, it does not skid. The rider is one
+stiff weight on the shell; **real knees would take much of a landing**, so a real rider would likely manage more than 22 cm before
+the stop is reached. No landing counts as a fall by itself: the wheel is down only if its pedals tilt 45° or it goes over sideways, as on the paved road.
+In the air it keeps its direction and its lean to the side goes on. A jolt is felt by the sensor and the balance over 5 ms.
+
+**What 2.55 does in the air** (run in the simulator; its code was not read for this). It sees the pedals tilt and drives on. With nothing under the tyre
+the wheel races: off a 12 cm bump at 15 km/h it spun as fast as at 62 km/h, and at 20 km/h as fast as at 80. The pedals tipped back by up to 11° at 15 km/h and 15° at 20 to 25 km/h, and the ride
+came out several km/h slower. Once, landing off a 24 cm bump at 25 km/h, they dipped 25° forward. It never cut the motor in a way that put the wheel down. The other versions were not tried.
+
+**In the page.** The Suspension panel's last rows give the last obstacle: its kind, size and the speed onto it; the longest time in the air there and how far
+that went; how fast the wheel came down on the ground; and the most travel used, with a warning if it hit the stop. "Hit the stop" above them counts all of them in the ride.
+The wheel's soft shadow is not drawn on the obstacles.
+
+**Checked:** `test/dirt.test.js` against sums worked by hand: the flight off a lip 0.4 m high going up at 1 m/s (0.398 s, 1.59 m, down at
+2.91 m/s); energy kept over a long hill; how far a fall pushes an undamped spring in, and that it reaches the stop from 1.30 m/s
+on; the wheel's spin and the body's turning in the air, and how spin and speed meet on landing; level dirt rides as the paved road does; and off the dirt every number is the
+same to the last bit. `test/dirtride.test.js` is the ride of the table, about a minute: the sizes must first hit the stop one before the last. `web/test/obstacle.test.js`
+steers from the paved road over the grass to the first bump and back in the page's worker. `web/test/scene.test.js` checks that what is drawn has the shape that is ridden.
+**Looked at in Chrome** on 2026-12-26: from the stand to the dirt road and over a whole series at about 15 km/h, by the arrow keys (pressed by a script). The hits came at
+both obstacles of 22 cm and of 26 cm and at none before, and the wheel stayed up. No picture was caught with the wheel high in the air.
 
 ## Recordings and the 3D view
 Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
@@ -945,8 +1043,8 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
 - **Suspension:** the **Suspension** panel has the spring in pounds an inch, its preload in millimetres of spring, and
   the damping going in and coming out; it shows the spring as the wheel feels it, the sag in mm and percent, how far the
   wheel and the shock are pushed in, and how often it hit the stop. A bar shows where it is between fully out and the
-  stop, with a mark where it rests (`gauge.js`). It starts on KingSong's figures: see [Suspension](#suspension). The road, smooth, bumpy
-  or rough, is chosen in the Scene panel. It moves the picture only. In the picture the shell, the pedals and the rider ride up and down on it, and the spring at the back
+  stop, with a mark where it rests (`gauge.js`). Under the list are the rows for the [dirt road](#the-dirt-road). It starts on KingSong's figures: see [Suspension](#suspension). The road, smooth, bumpy
+  or rough, is chosen in the Scene panel, for the paved road. There it moves the picture only. In the picture the shell, the pedals and the rider ride up and down on it, and the spring at the back
   gets longer and shorter by the wheel's whole movement: the drawing has no linkage yet, so the drawn spring moves more
   than the model's shock does.
 - **Time of day:** a slider for the sky and the light (`sky.js`): sunrise at 6, noon overhead, sunset at 18. It starts at this
@@ -1045,23 +1143,25 @@ The **Architecture** button opens a drawing of the simulator as the page runs it
 
 **The display is drawn as the ride has it.** With "Emulated display 1.13" chosen at the display's box, which is the default, the
 drawing is as described below. With "KingSong's program" it changes from the next new ride: 51 boxes and 34 lines, with a
-second chip drawn above the first. See [With KingSong's display program](#with-kingsongs-display-program).
+second chip drawn beside the first. See [With KingSong's display program](#with-kingsongs-display-program).
 
 **The firmware choices are on the drawing,** at the part each one changes. There is no Firmware panel any more. A box
-marked ▾ carries a choice and shows what the ride has now; a click on it shows the choice under the drawing's key.
+that carries a choice has a button marked ▾ with what the ride has now. The button, or a click on the box, opens a card beside
+the box with the choice: the lists of programs are written out, so a second click picks one.
 
 | Box | Shows | Choice |
 |---|---|---|
 | KingSong's own controller program | The version riding, such as "2.55 (KS-S16Pt)" | The version, from the files found; or a controller file chosen by hand, which starts a ride at once and then is an entry of the same list, "your file": every new ride has it until another is chosen (`sim/web/programs.js`) |
 | The emulated display, or KingSong's display program when that rides | "emulated, as 1.13", or the program's version | The emulated display or KingSong's program; what the emulated display reports as; for KingSong's program, which file |
 | Each battery pack | "emulated, as 2.19" | What both packs report as. KingSong's battery program is listed but cannot be chosen: it is not built |
+| The battery, the charger, the beeper | "level 60 %", "not plugged in", "counted" | The battery model's level, the charger, the page's sound. They work at once |
 | The microphone, only with KingSong's display program | "a fixed level", "a test tone", "a test sweep" or "yours: listening" | [The sound the display hears](#the-microphone), and the wheel's music light. Works at once, in the ride that is running |
 
 A program or a model chosen here takes effect at once: a new ride starts with it, the box shows the new choice, and the
-drawing changes to the matching view. The **Start a new ride** button beside it starts the same choices again. If the page finds no controller
+drawing changes to the matching view. The **Start a new ride** button in the card starts the same choices again. If the page finds no controller
 file, the Architecture panel opens with the controller program's box chosen, the box says "no file yet: click here",
-and the file chooser is under the drawing. "Start a new ride" with no program to start says the same again. A file that is not a
-controller program is refused at that box and, for ten seconds, in the bar at the top; the ride that runs goes on, and its own words
+and the file chooser is in its card. "Start a new ride" with no program to start says the same again. A file that is not a
+controller program is refused at that box and, for ten seconds, in the bar at the bottom; the ride that runs goes on, and its own words
 come back in the bar afterwards (`sim/web/banner.js`).
 
 The selects are the Firmware panel's own, moved with their ids; the code that reads them is unchanged. Which box
@@ -1080,7 +1180,14 @@ file with the browser's own chooser, which needs a person. On 2026-12-26 a scrip
 through a change of the packs, of the display and "Start a new ride", with and without a list; a file of zeros was
 refused in both places.
 
-**Four kinds of box,** told apart by colour and by outline, with a key under the drawing:
+**Using it.** The drawing fills the panel and keeps its size whatever is clicked. Scroll over it, or press + and −, to come
+nearer or go back; drag to move it once it is nearer; **Whole** shows all of it. Pointing at a box or a line says its name and numbers in the panel's
+heading. A click opens a card beside it with what it is, its numbers and its choice; a second click, the card's × or Esc
+closes it. With the keyboard, Tab goes through the ▾ buttons and then the boxes, and Enter opens the card. Space does not: it
+belongs to the ride. The lines cannot be reached with the keyboard. Which part of the drawing is in sight and where the card goes is in `sim/web/viewport.js`
+(tests: `test/viewport.test.js`).
+
+**Kinds of box,** told apart by colour and by outline, with a key under the drawing:
 
 | Kind | Looks like | Which |
 |---|---|---|
@@ -1098,8 +1205,8 @@ document. It does not mean that the wheel has that part:
 
 | Name in the drawing | What is known of the wheel |
 |---|---|
-| Emulated STM32F103 (controller) | Likely this, or a GD32F30x |
-| Emulated STM32F103 (display) | Likely this, or a compatible chip |
+| STM32F103, "likely, or a GD32F30x", "emulated here" (controller) | Likely this, or a GD32F30x |
+| STM32F103, "likely, or one like it; emulated here" (display) | Likely this, or a compatible chip |
 | Emulated ICM-42688-P | The motion sensor is likely this or one of the MPU-6000/6500 kind; which is not known |
 | Emulated TM1629A | Likely, from the signals; the chips' marking is not known |
 | Emulated WS2812B-style | The signals are like a WS2812B's; the LED type is not known |
@@ -1107,19 +1214,40 @@ document. It does not mean that the wheel has that part:
 
 What we made ourselves is not called emulated: "our physics" (motor, wheel and rider, suspension) and "made-up model" (battery).
 
+**A chip is drawn as a package:** an outline with pins on its edges, a dot at pin 1, the part's number as a marking with "likely"
+under it, and a dim die behind. The die is our own drawing, of no chip in particular; there is no photo. Each part inside lies near
+the pins it uses.
+- **The named pins are from the docs:** [the controller's](controller/reference.md#board-wiring) and [the display's](display/reference.md#chip-wiring).
+  Each stands where its line leaves the chip. A test compares them with those pages.
+- **The pins without a name, their number and their order are made up.** The package of the wheel's chips is not known.
+- Two lines leave a chip without a pin of their own: the look into the memory, which is no wire, and the listening display,
+  which hears the controller's pin PB5. That PB5 carries the data out is from general knowledge of the STM32F103.
+- Of the five fixed converter inputs, PB0 and PC3 are named at the line. The third is PC1, named at the charger's port; the other two are inside the chip.
+
+**Numbers on the drawing,** written up to four times a second: volts and amps on the battery's box, the amps on its line to the motor,
+torque on the line from motor to wheel, speed and lean on the wheel's box, the lean on the rider's line, the charger's amps,
+the headlight's brightness, bytes a second on serial lines 1, 3 and 4 (each way by itself, with an arrow) and on the SPI
+buses to the motion sensor and the display, and "high" or "low" for the power button (PC13), the lift switch (PA11), the power hold (PA12) and the charger's port (PB12, PC1).
+
+**Light runs the way things pass.** A line that is lit has dashes moving along it. A line with an arrowhead at each end has two
+rows of dashes, and each lights by itself with its own arrowhead: the pack's answer apart from the program's question, current from the battery apart from current given back.
+The two rows of an SPI bus always light together, as each byte out brings one back. The dashes run faster for more: with the
+logarithm of the count a second, or of the size of a current, a torque or a speed. Something that is only on or off runs at one slow pace. The paces
+are picked for the eye and are not the speed of anything. With "reduce motion" set in the system the dashes stand still.
+
 **An arrowhead shows which way things pass:** it lies at the end that receives. A line with one at each end passes something
 each way: serial lines 3 and 4, serial line 1 while the phone link is on (otherwise nothing answers there), the SPI buses to the motion sensor and the display, the charger's port (B12 in, C1 out), the
 current between battery and motor (braking gives it back), and the motor and the wheel (torque out, speed back). All others
-go one way. The bus to the memory chip does too, because nothing is there to answer; on a wheel the chip would. The arrowheads light with their
-line. Each link in `architecture.js` says it with `flow: 'one'` (from its first box to its second) or `flow: 'both'`.
+go one way. The bus to the memory chip does too, because nothing is there to answer; on a wheel the chip would. Each arrowhead lights with its
+own way. Each link in `architecture.js` says it with `flow: 'one'` (from its first box to its second) or `flow: 'both'`.
 
 **The lines** are named for what they are: serial lines 1, 3 and 4; SPI bus 1 with its select pin A4, SPI bus 3 with D2
 for the display and A15 for the memory chip; PWM to the motor; the Hall signals back; the phase currents, the battery's
 voltage and current, the charger's current, the light level and the five fixed levels into the converters; the pins of the button (C13), the
 lift switch (A11), the power hold (A12), the charger's port (B12 in, C1 out), the beeper (B8) and the headlight (B9); and, between our own models, the current,
 the torque, what the motion sensor feels, the lean, the wheel's place on the road, the charger's current into the
-battery model, and what the two packs report of that model. The words under the drawing say
-of each box what it leaves out, in the words of this page: for one, that the two packs only report what the battery model has,
+battery model, and what the two packs report of that model. The card
+says of each box what it leaves out, in the words of this page: for one, that the two packs only report what the battery model has,
 and protect nothing.
 
 **What lights a line or a box is counted in the running simulator,** not scripted. The worker puts counters on the
@@ -1143,9 +1271,9 @@ worker posts the totals after every fifth step: ten samples in a second of the w
 posts none. The page (`sim/web/activity.js`) lights a line when its count has grown since the sample before, keeps it
 lit for 0.15 s, so that a steady flow does not flicker, and then lets it fade to 1/e in each 0.4 s. A level, such as a
 held button or the motor outputs, lights for as long as it is on; current, torque and speed count as on above 0.05 A,
-0.05 N·m and 0.05 km/h. Pointing at a box or a line, or a click to keep it, shows its description and its numbers: so
-many a second of the wheel's time over the last second, or the level now. The drawing is SVG (`sim/web/drawing.js`),
-lit only while the panel is open, and an element is written only when its light changes by a tenth.
+0.05 N·m and 0.05 km/h. Pointing at a box or a line shows its numbers, and a click its description too: so
+many a second of the wheel's time over the last second, or the level now. The boxes and lines are SVG (`sim/web/drawing.js`),
+written only when a light changes by a tenth or a number changes. The moving light is on a canvas over them, drawn 30 times a second. Nothing is drawn while the panel is closed.
 
 #### With KingSong's display program
 When a ride runs [the display's own program](#the-display-on-its-own-chip), the box "Display: emulated" and its line
@@ -1209,7 +1337,18 @@ the rider leans. It needs the controller files. How the panel looks was judged b
 from the page in the console. The arrowheads and the new names were looked at there too, with 2.54 (1339 x 732), in both ways the
 display is drawn. In a window of its own the panel's lines and heads were read from the page, lit; the window itself was not seen.
 
+**Looked at in Chrome after the owner's review** (2026-12-26, 2.55, display 1.13, some with 2.54): page sizes 1239 x 704, 1363 x 732 and
+1920 x 1080 (the last two in a frame inside a page, scaled down), parked and riding, with our display and with KingSong's program;
+420 x 704, parked; zoom, drag, the keyboard, the charger, the level, the sound, a change of version. Before, at 1363 x 783, the drawing went from 484 to 384 points high on
+a click, the × was 61 points above the panel after scrolling, and the ▾ was 5 points wide. Now the drawing keeps its size, the button is at least
+19 points high, and at 1363 x 732 with KingSong's display program the box names are about 9 points (7.3 before, as the owner measured).
+In a window of its own the sizes were read from the page and a version was changed there; the window itself was not seen.
+**Cost:** one computer, very busy, wheel switched on: 74 to 96 pictures a second with the panel open and 87 to 92 closed; before the change 75 to 80 and 80 to 86,
+with the wheel off. That is within what the runs differ by. With main's single sheet of glass merged in (a less busy moment, wheel on its stand): 98 to 120 open, 82 to 120 closed. The panel's own code took 9.7 ms of each second, against 3.5 ms before.
+
 **Not shown, or not checked**
+- At a phone's width the whole drawing is too small to read, and the ▾ buttons cover their boxes: zoom in. With the header
+  taking more than half of a small window, panels lie over its last rows.
 - The links inside the chip, between the program and each part: the frame stands for them. The clocks never light:
   nothing is counted there.
 - The serial number and the first power-on that calibrates the motion sensor happen before the ride, on boards that are
@@ -1218,8 +1357,7 @@ display is drawn. In a window of its own the panel's lines and heads were read f
 - A line that the program uses all the time, such as the converter inputs, is always lit. That is true, and tells little.
 - The beeper's line was not seen lit in Chrome: no beep came in the minute it was watched. The test of the counters
   covers the count.
-- Not tried: Firefox, Safari, a phone, a narrow window, a touch screen. The words under the drawing were read on one
-  screen only. Nothing was tested on a wheel.
+- Not tried: Firefox, Safari, a phone, a touch screen (two fingers do not zoom; the buttons do), a screen reader. Nothing was tested on a wheel.
 
 **Found on the way** (2.55 and 2.37, run in the simulator): converter 2 measures input 0 sixteen times in every PWM
 period and the program does not read the result. KingSong's code was read for it since: the program does start that
@@ -1366,6 +1504,13 @@ a 2.54 file changed in one byte the panel said that it does not know where the s
 the module that is not connected. **Not checked:** a real phone beside the panel, the panel in a window of its own, the calibration button
 pressed in the page (its steps are tested in the worker), Firefox and Safari. The light strips drawn for our own display model do
 not use the chosen colours; KingSong's display program does get them, but the strips were not looked at with it.
+
+### Where panels lie
+Every panel is a heading and a body, and only the body scrolls, so the × and the ↗ stay in sight. `sim/web/panels.js` puts a panel
+below the header as high as that is now, moves it up if it is too tall for its place, and cuts it to the room there is. A panel can be
+dragged by its heading, but its whole heading stays in the window. When the window or the header changes, the panels
+follow. The panel opened or touched last lies over the others. Notices are in a strip at the bottom of the page, beside the wheel's own buttons; panels leave the strip free. Tests: `test/panels.test.js`. In Chrome all 14 panels were opened at 1239 x 704 and their bodies
+scrolled to the end: both buttons were in sight and on top in each.
 
 ### Panels in windows of their own
 Every panel's heading has a small ↗ button beside the ×: it opens the panel in a browser window of its own, sized to
@@ -1521,7 +1666,8 @@ the page as it was, in pictures a second (three tries of 2.2 s each, with the wh
 - **The script:** 1.1 to 1.5 ms a picture with eight panels, about a third of it the charts.
 
 **What was changed:**
-- One sheet lies under all the panels, cut to their shapes, and has the page's only blur (`sim/web/glass.js`). It is cut again only when a panel
+- **Later the owner chose no blur at all:** the panels are solid and nothing on the page is blurred. The sheet described next, `glass.js` and its test are gone.
+- (As first mended) One sheet lay under all the panels, cut to their shapes, and had the page's only blur (`sim/web/glass.js`). It was cut again only when a panel
   opens, closes, moves or changes size. With no panel open there is no blur.
 - The buttons and the speaker have no blur. They are a little darker instead.
 - The sheet cannot blur one panel behind another. A panel that lies over another is nearly solid while it does, so that its words can be read.
@@ -1611,6 +1757,8 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 - What a rider's and the wheel's real figures are: where the weight's centre is, the inertia, the drag, the shell's weight
   and where it sits. All are made up but the wheel's 33 kg, and the page's two averages give 2.0 and 2.5 times the inertia of
   the test rides' rider.
+- What a real wheel does off the ground: nothing of the [dirt road](#the-dirt-road) was compared with one. Also open: how the
+  versions before 2.55 take the jumps, and other riders than the average female there.
 - The suspension's real parts: who makes the shock, whether it has a preload collar or damping knobs, how the linkage's
   leverage changes through the travel, the damping, and what "750 lb" measures. See the [plan](suspension-plan.md).
 - Why KingSong gives 230 mm for the pedals' height when our drawing, judged from its pictures, has them 179 mm above the road.

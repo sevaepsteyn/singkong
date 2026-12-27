@@ -62,6 +62,9 @@ export class Wheel {
   yawRate = 0                    // radians a second, to the right
   place = [0, 0]                 // metres on the ground: ahead of the start, and to its right
   quickness = 4                  // how fast the rider brings the lean to `tip` [1/s]: critically damped
+  terrain = null                 // ground that is not level, with a way of its own to move the wheel on (dirt.js); null: level everywhere
+  spun = null                    // radians a second: what the wheel spins at there, on a slope or in the air; null: as it rolls on the level
+  felt = null                    // metres a second squared: gravity and the shell's own way up and down together, there; null: gravity
   slow = 1.5                     // metres a second: below about this speed leaning turns the wheel less and less
 
   // radius [m]; wheelMass [kg], wheelInertia [kg m^2] of what turns; bodyMass [kg], height [m] of its centre of mass
@@ -74,6 +77,7 @@ export class Wheel {
   // Take on the weights of this shape, as when a rider steps on or off. Where the wheel is and how it moves stay
   carry({ radius, wheelMass, wheelInertia, bodyMass, height, bodyInertia, drag = 0, rolling = 0, ground = Math.PI / 2, side = 1.4, gravity = 9.81, stand = Math.PI / 4, rear = Math.PI / 90 }) {
     Object.assign(this, { radius, drag, rolling, ground, side, gravity, stand, rear })
+    Object.assign(this, { wheelMass, wheelInertia })
     this.along = bodyMass + wheelMass + wheelInertia / radius ** 2
     this.about = bodyInertia + bodyMass * height ** 2
     this.arm = bodyMass * height
@@ -87,15 +91,15 @@ export class Wheel {
   raise(rate = Math.PI / 4) { this.held = true; this.parked = false; this.raising = rate }
 
   // What the motor turns at [rad/s]: the wheel's turning as seen from the shell
-  get speed() { return this.held || this.fallen || this.parked ? 0 : this.velocity / this.radius - this.rate }
+  get speed() { return this.held || this.fallen || this.parked ? 0 : (this.spun ?? this.velocity / this.radius) - this.rate }
 
   // The force that holds it back at this speed [N], against the direction of travel
-  #resistance(velocity) { return this.drag * velocity * Math.abs(velocity) + this.rolling * this.weight * Math.tanh(velocity / 0.01) }
+  resistance(velocity) { return this.drag * velocity * Math.abs(velocity) + this.rolling * this.weight * Math.tanh(velocity / 0.01) }
 
   // The two accelerations [x'', p''] in this state with this motor torque
   #accelerations(velocity, pitch, rate, torque) {
     const a = pitch + (this.loose ? -this.rear : this.lean), c = this.arm * Math.cos(a)
-    const push = torque / this.radius - this.#resistance(velocity) + this.arm * Math.sin(a) * rate * rate
+    const push = torque / this.radius - this.resistance(velocity) + this.arm * Math.sin(a) * rate * rate
     const turn = this.arm * this.gravity * Math.sin(a) - torque
     const d = this.along * this.about - c * c
     return [(push * this.about - c * turn) / d, (this.along * turn - c * push) / d]
@@ -106,9 +110,15 @@ export class Wheel {
     if (this.held || this.fallen || this.parked) {
       this.velocity = 0; this.rate = 0; this.acceleration = 0; this.rollRate = 0; this.yawRate = 0
       if (this.held && this.raising) this.#raised(dt)
+      if (this.terrain) this.terrain.leave(this)
       return
     }
     if (this.poise && !this.loose) this.#balance(dt)
+    if (this.terrain?.takes(this)) {                 // on the dirt road: it moves the wheel in its own way, and the rest goes on as here
+      const moved = this.terrain.roll(this, dt, torque)
+      if (this.terrain.air) this.#adrift(dt, moved); else this.#sideways(dt, moved)
+      this.terrain.follow(this, dt); this.#down(); return
+    }
     const f = (v, p, w) => { const [dv, dw] = this.#accelerations(v, p, w, torque); return [v, dv, w, dw] }
     const { position: x, velocity: v, pitch: p, rate: w } = this
     const k1 = f(v, p, w)
@@ -119,6 +129,11 @@ export class Wheel {
     this.position = x + sum(0); this.velocity = v + sum(1); this.pitch = p + sum(2); this.rate = w + sum(3)
     this.acceleration = this.#accelerations(this.velocity, this.pitch, this.rate, torque)[0]
     this.#sideways(dt, this.position - x)
+    this.#down()
+  }
+
+  // Whether it has come to rest on its stand or gone over, after a step
+  #down() {
     if (this.loose && this.pitch <= -this.stand) { this.parked = true; this.pitch = -this.stand }
     else if (Math.abs(this.pitch) >= this.ground) { this.fallen = true; this.pitch = Math.sign(this.pitch) * this.ground }
     if (Math.abs(this.roll) >= this.side) { this.fallen = true; this.roll = Math.sign(this.roll) * this.side }
@@ -160,6 +175,12 @@ export class Wheel {
     this.heading += this.yawRate * dt
   }
 
+  // The same in the air: nothing pushes sideways there, so it goes straight on and its lean goes on as it was
+  #adrift(dt, moved) {
+    this.roll += this.rollRate * dt; this.yawRate = 0
+    this.place = [this.place[0] + moved * Math.cos(this.heading), this.place[1] + moved * Math.sin(this.heading)]
+  }
+
   // Energy of motion and of height together [J]
   energy() {
     const a = this.pitch + this.lean
@@ -172,8 +193,8 @@ export class Wheel {
   sensor() {
     const g = this.gravity, sp = Math.sin(this.pitch), cp = Math.cos(this.pitch), sr = Math.sin(this.roll), cr = Math.cos(this.roll)
     const ahead = this.acceleration, across = this.velocity * this.yawRate           // speeding up, and the pull towards the middle of a turn
-    const down = g * cr + across * sr                                                // what presses the rider into the pedals
-    const accel = [(down * sp - ahead * cp) / g || 0, (across * cr - g * sr) / g || 0, (down * cp + ahead * sp) / g]
+    const down = (this.felt ?? g) * cr + across * sr                                                // what presses the rider into the pedals
+    const accel = [(down * sp - ahead * cp) / g || 0, (across * cr - (this.felt ?? g) * sr) / g || 0, (down * cp + ahead * sp) / g]
     const gyro = [-(this.rollRate * cp + this.yawRate * cr * sp) * DEGREES || 0, (this.yawRate * sr - this.rate) * DEGREES || 0, (this.rollRate * sp - this.yawRate * cr * cp) * DEGREES || 0]
     return { accel, gyro }
   }

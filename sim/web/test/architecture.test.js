@@ -9,7 +9,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { KINDS, PARTS, LINKS, SIGNALS, VIEWS, shows, anchor, route, drawn, heads, HEAD, trace, facts, shown, thresholds, as } from '../architecture.js'
+import { KINDS, PARTS, LINKS, SIGNALS, VIEWS, shows, anchor, route, drawn, heads, HEAD, trace, facts, shown, thresholds, as, ways, aside, pace, crossing, pinsOf, plainPins, reading, PITCH } from '../architecture.js'
 import { COUNTS, LEVELS } from '../counters.js'
 import { Activity } from '../activity.js'
 import { Board } from '../../engine/board.js'
@@ -111,8 +111,127 @@ test('the drawing: boxes are inside the view and do not overlap, except the part
 test('the drawing: each name fits its box at the size it is drawn', () => {
   for (const p of PARTS) if (!p.frame) {
     for (const line of p.name) assert.ok(line.length * 5.9 <= p.box[2] - 6, `${p.id}: "${line}" is too long for ${p.box[2]}`)
-    assert.ok(p.name.length * 13 <= p.box[3] - 6, `${p.id}: too many lines`)
+    assert.ok((p.name.length + (p.readings?.length ?? 0)) * 13 <= p.box[3] - 4, `${p.id}: too many lines`)
   }
+})
+
+// ---- the chips as packages ----
+const doc = name => readFileSync(new URL(`../../../docs/${name}`, import.meta.url), 'utf8')
+
+test('honest: every line between the inside of a chip and the outside leaves by pins, and those that do not are no wires of the wheel', () => {
+  const none = []
+  for (const way of WAYS) for (const chip of frames) if (shows(chip, way)) for (const l of links(way)) {
+    const at = crossing(l, chip)
+    if (!at) { assert.equal(l.pins?.[chip.id], undefined, `${l.id} has pins on a chip it does not leave`); continue }
+    if (!l.pins?.[chip.id]) none.push(l.id)
+  }
+  // the look into the memory is not a wire; the listening model hears the pin that is drawn for the display's bus
+  assert.deepEqual([...new Set(none)].sort(), ['remembered', 'tap'])
+  assert.match(link('remembered').about, /Not a wire of the wheel/)
+  const tap = crossing(link('tap'), part('chip')), heard = pinsOf(part('chip'), 'real').filter(pin => pin.link === link('tap').shares)
+  assert.ok(heard.some(pin => pin.name === 'PB5' && Math.abs(pin.x - tap.x) < 0.5 && pin.y === tap.y))
+})
+
+test('honest: every pin named on a chip is one that the docs give for that part, and is named once', () => {
+  const board = doc('controller/reference.md').split('## Board wiring')[1].split('\n## ')[0], shown = doc('display/reference.md')
+  // the names in a text, with ranges such as PA9-PA11 written out
+  const names = text => new Set([...text.matchAll(/P([A-D])(\d+)(?:-P\1(\d+))?/g)].flatMap(([, port, from, to = from]) => Array.from({ length: to - from + 1 }, (_, k) => `P${port}${Number(from) + k}`)))
+  for (const way of WAYS) for (const [chip, known] of [[part('chip'), names(board)], [part('displayChip'), names(shown)]]) {
+    if (!shows(chip, way)) continue
+    const pins = pinsOf(chip, way).map(pin => pin.name)
+    assert.equal(new Set(pins).size, pins.length, `${chip.id}, ${way}`)
+    for (const pin of pins) assert.ok(known.has(pin), `${chip.id}: the docs do not name ${pin}`)
+  }
+  // the rows of the docs' table, against the lines: the same pins for the same use
+  const row = (start, at = 2) => names(board.split('\n').find(line => line.startsWith(start)).split('|')[at])
+  const has = (id, set, chip = 'chip') => assert.deepEqual([...link(id).pins[chip]].sort(), [...set].sort(), id)
+  has('pwm', row('| Timer 1 ')); has('hall', row('| Timer 3 ')); has('sensorBus', row('| SPI 1 ')); has('displayBus', row('| SPI 3 ')); has('displayWire', row('| SPI 3 '))
+  has('line3', row('| Serial 3 ')); has('line4', row('| Serial 4 ')); assert.deepEqual([link('line1').pins.chip, link('commands').pins.chip], [['PB6'], ['PB7']]); assert.match(link('line1').about, /B6 out, B7 in/)
+  has('phases', ['PA1', 'PA2', 'PA3']); has('pressed', ['PC13']); has('lifting', ['PA11']); has('holding', ['PA12']); has('beeping', ['PB8']); has('lamp', ['PB9'])
+  const corners = shown.split('\n').filter(line => /^\| (Top|Bottom) (left|right) \|/.test(line)).slice(0, 4).join()
+  has('dots', names(corners), 'displayChip'); has('pulses', ['PB0', 'PA9', 'PA10', 'PA11'], 'displayChip'); has('sound', ['PA3'], 'displayChip'); has('displayWire', ['PB12', 'PB13', 'PB14', 'PB15'], 'displayChip')
+})
+
+test('the chips: pins lie on the edges and clear of each other, and the ones without a name between them', () => {
+  for (const way of WAYS) for (const chip of frames) if (shows(chip, way)) {
+    const [left, top, wide, high] = chip.box, all = [...pinsOf(chip, way), ...plainPins(chip, way)]
+    assert.ok(plainPins(chip, way).length > 20)
+    for (const pin of all) {
+      const at = { left: pin.x === left, right: pin.x === left + wide, top: pin.y === top, bottom: pin.y === top + high }[pin.side]
+      assert.ok(at && pin.x >= left && pin.x <= left + wide && pin.y >= top && pin.y <= top + high, `${chip.id} ${pin.name}`)
+    }
+    for (const a of all) for (const b of all) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= PITCH * 0.7, `${chip.id}: ${a.name} and ${b.name} at ${a.x},${a.y}`)
+  }
+  // that the package is only drawn, not known, is said where the chip is explained
+  for (const chip of frames) assert.match(chip.about, /package, .*not known/)
+})
+
+// ---- what is written on the drawing ----
+// Where a text lies, at the sizes style.css gives; wide: the most it may have to say
+const lies = ([x, y, at], text, each = 5.4) => { const wide = text.length * each; return [at === 'end' ? x - wide : at === 'middle' ? x - wide / 2 : x, y - 8, wide, 10] }
+const WIDEST = { serial1Out: '1,050 B/s', serial3Out: '240 B/s', serial3In: '240 B/s', serial4Out: '240 B/s', serial4In: '240 B/s', imuBytes: '30,000 B/s', displayBytes: '1,050 B/s', amps: '-100.0 A', chargeAmps: '15.0 A', torque: '-99.9 N·m', lean: 'lean -10.0°', headlight: '100 %' }
+test('the drawing: labels and live numbers lie clear of the boxes and of each other', () => {
+  const apart = (a, b) => a[0] + a[2] <= b[0] || b[0] + b[2] <= a[0] || a[1] + a[3] <= b[1] || b[1] + b[3] <= a[1]
+  for (const way of WAYS) {
+    const texts = links(way).flatMap(l => [...l.label ? [[`${l.id} label`, lies([l.label[0], l.label[1], l.label[3]], l.label[2])]] : [], ...(l.readings ?? []).map(r => [`${l.id} ${r.of}`, lies(r.at, (r.before ?? '') + (WIDEST[r.of[0]] ?? 'high'))])])
+    const view = VIEWS[way]
+    for (const [name, at] of texts) {
+      assert.ok(at[0] >= view[0] && at[0] + at[2] <= view[0] + view[2], `${name} leaves the picture`)
+      for (const p of parts(way)) assert.ok(p.frame ? apart(at, p.box) : apart(at, p.box), `${name} lies on ${p.id}, ${way}`)
+      for (const [other, there] of texts) if (other !== name) assert.ok(apart(at, there), `${name} lies on ${other}, ${way}`)
+    }
+  }
+})
+
+test('the live numbers: the ones asked for are on their boxes and lines, in units', () => {
+  const activity = new Activity({ thresholds: thresholds() })
+  assert.equal(reading(part('battery').readings[0], activity), '')      // nothing is said before there is something to say
+  const levels = { torque: -2.24, amps: -0.04, volts: 83.63, kmh: 9.53, headlight: 0.5, button: 0, lifted: 1, powered: 1, lean: 0.0524, chargeAmps: 4.21, plugged: 1, chargeStopped: 0 }
+  activity.take({ time: 1, counts: { serial3Out: 0, serial3In: 0 }, levels, last: {} }, 0); activity.take({ time: 1.5, counts: { serial3Out: 24, serial3In: 120 }, levels, last: {} }, 0.5)
+  const said = id => [...PARTS, ...LINKS].find(item => item.id === id).readings.map(r => reading(r, activity))
+  assert.deepEqual(said('battery'), ['83.6 V · 0.0 A']); assert.deepEqual(said('wheel'), ['9.5 km/h · lean 3.0°']); assert.deepEqual(said('torque'), ['-2.2 N·m'])
+  assert.deepEqual(said('current'), ['0.0 A']); assert.deepEqual(said('charge'), ['4.2 A']); assert.deepEqual(said('lamp'), ['50 %'])
+  assert.deepEqual(said('line3'), ['← 48 B/s', '→ 240 B/s'])            // the pack is on the left of the chip
+  assert.deepEqual([said('pressed'), said('lifting'), said('holding'), said('port')].flat(), ['PC13 low', 'PA11 high', 'PA12 high', 'PB12 high', 'PC1 low'])
+  for (const item of [...PARTS, ...LINKS]) for (const r of item.readings ?? []) for (const name of r.of) assert.ok([...item.signals ?? [], ...item.also ?? []].includes(name), `${item.id}: ${name} is on the drawing but not in its words`)
+})
+
+// ---- light, each way by itself ----
+test('ways, honest: a link both ways is lit each way by what passes that way', () => {
+  for (const item of [...LINKS, as(link('line1'), true)]) {
+    const all = ways(item)
+    assert.equal(all.length, item.flow === 'both' ? 2 : 1, item.id)
+    assert.deepEqual(new Set(all.flatMap(w => w.names.map(n => n.replace(/[+-]$/, '')))), new Set(item.signals), item.id)
+    if (item.flow === 'one') continue
+    const chip = onChip(item.from[0]) ? 'from' : onChip(item.to[0]) ? 'to' : null
+    if (!chip) continue
+    for (const [k, names] of [item.out, item.back].entries()) for (const name of names) assert.ok(['both', (k === 0) === (chip === 'from') ? 'out' : 'in'].includes(PASSES[name]), `${item.id}: ${name} lights the wrong way`)
+  }
+  // between the models: current drawn from the battery is above zero, given back below (the bench above); torque goes to the wheel and speed comes back
+  assert.deepEqual([link('current').from[0], link('current').out, link('current').back], ['battery', ['amps+'], ['amps-']])
+  assert.deepEqual([link('torque').from[0], link('torque').out, link('torque').back], ['motor', ['torque'], ['kmh']])
+  const activity = new Activity({ thresholds: thresholds() })
+  activity.take({ time: 0, counts: {}, levels: { amps: -3 }, last: {} }, 0)
+  assert.deepEqual(ways(link('current')).map(w => activity.glow(w.names, 0)), [0, 1]); assert.equal(activity.glow(['amps'], 0), 1)
+  activity.take({ time: 0.1, counts: {}, levels: { amps: 0.01 }, last: {} }, 0.1)
+  assert.equal(activity.glow(['amps-'], 5), 0); assert.equal(activity.glow(['amps+'], 5), 0)
+})
+
+test('ways: the two lie beside the line, on either side, and each ends at its own arrowhead', () => {
+  assert.deepEqual(aside([[0, 0], [10, 0], [10, 20]], 2), [[0, -2], [12, -2], [12, 20]])        // right, then down: to the left of the way
+  assert.deepEqual(aside([[0, 0], [10, 0], [20, 0]], 2), [[0, -2], [10, -2], [20, -2]])
+  const [out, back] = ways(link('line3')), [from, to] = route(link('line3'))
+  assert.ok(out.points[0][0] > out.points.at(-1)[0] && back.points[0][0] < back.points.at(-1)[0])
+  assert.ok((out.points[0][1] - from[1]) * (back.points[0][1] - from[1]) < 0); assert.deepEqual([out.head[0], back.head[0]], [to, from])
+})
+
+test('pace: dashes run faster for more, never backwards, and within what the eye follows', () => {
+  const activity = new Activity({ thresholds: thresholds() }), take = (time, serial3Out, amps) => activity.take({ time, counts: { serial3Out, phaseSamples: serial3Out * 1000 }, levels: { amps, driven: 1 }, last: {} }, time)
+  take(0, 0, -3); take(1, 48, -3)
+  const slow = pace(['serial3Out'], activity), fast = pace(['phaseSamples'], activity)
+  assert.ok(Math.abs(slow - (12 + 14 * Math.log10(49))) < 1e-9); assert.ok(fast > slow && fast <= 90)
+  const three = pace(['amps-'], activity); take(2, 48, -30); assert.ok(pace(['amps-'], activity) > three)
+  assert.equal(pace(['driven'], activity), 12 + 14 * Math.log10(2)); assert.equal(pace([], activity), 12)
 })
 
 test('anchor gives a point on the named side of a box', () => {
@@ -200,7 +319,7 @@ test('arrows, honest: pins that the board drives point into the chip, pins that 
   assert.deepEqual([...read].filter(pin => !outside.has(pin)).sort(), ['A12', 'B8', 'C1'])
   for (const l of LINKS) {
     if (![l.from[0], l.to[0]].includes('pins')) continue
-    const pins = l.label[2].split(', '), goesIn = pins.some(p => outside.has(p)), goesOut = pins.some(p => read.has(p) && !outside.has(p))
+    const pins = l.pins.chip.map(pin => pin.slice(1)), goesIn = pins.some(p => outside.has(p)), goesOut = pins.some(p => read.has(p) && !outside.has(p))
     assert.ok(goesIn || goesOut, l.id)
     assert.equal(l.flow, goesIn && goesOut ? 'both' : 'one', l.id)
     if (l.flow === 'one') assert.equal(l.to[0] === 'pins', goesIn, l.id)
