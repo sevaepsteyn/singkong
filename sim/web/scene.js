@@ -37,7 +37,7 @@ void main() {
 // the sand's own hills use these, so that the two look alike and meet without a line
 const LAND = `
 precision highp float;
-uniform vec3 eye, haze; uniform vec4 shadow, beam; uniform float ground, lamp;
+uniform vec3 eye, haze; uniform vec4 shadow, beam; uniform vec2 other; uniform float ground, lamp;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 // soft spots: the same between the corners of a square metre as at them
 float spots(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y); }
@@ -62,7 +62,7 @@ vec3 land(vec2 p, float fine) {
 }
 vec3 lit(vec3 c, vec3 p) {
   vec2 from = (p.xz - shadow.xy) / shadow.zw;
-  c *= ground * (1.0 - 0.55 * smoothstep(1.0, 0.2, length(from)));
+  c *= ground * (1.0 - 0.55 * smoothstep(1.0, 0.2, min(length(from), length((p.xz - other) / vec2(0.85, 0.85)))));
   // the headlight's pool of light on the ground ahead of the wheel
   vec2 out2 = p.xz - beam.xy; float along = dot(out2, beam.zw), across = abs(dot(out2, vec2(-beam.w, beam.z)));
   float pool = lamp * smoothstep(0.2, 1.2, along) * smoothstep(0.3 + 0.4 * along, 0.0, across) * exp(-along / 6.0);
@@ -156,7 +156,7 @@ export class Scene {
     this.canvas = canvas
     this.solid = program(gl, SOLID_VERTEX, SOLID_FRAGMENT, ['model', 'camera', 'colour', 'eye', 'glow', 'sun', 'sunLight', 'low', 'high', 'haze'], ['position', 'normal'])
     this.world = program(gl, WORLD_VERTEX, DERIVATIVES + LAND + WORLD_FRAGMENT, ['eye', 'right', 'up', 'ahead', 'lens', 'shadow', 'time', 'sun', 'sunLight', 'haze', 'mid', 'zenith', 'stars', 'ground', 'lamp', 'beam'], ['corner'])
-    this.land = program(gl, LAND_VERTEX, DERIVATIVES + LAND + LAND_FRAGMENT, ['camera', 'eye', 'sun', 'haze', 'shadow', 'beam', 'ground', 'lamp', 'tint'], ['position', 'normal'])
+    this.land = program(gl, LAND_VERTEX, DERIVATIVES + LAND + LAND_FRAGMENT, ['camera', 'eye', 'sun', 'haze', 'shadow', 'beam', 'other', 'ground', 'lamp', 'tint'], ['position', 'normal'])
     this.sheet = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.sheet); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
     this.parts = []
     this.post = { colour: [0.98, 0.45, 0.2], ...this.#load(box(0.06, 0.9, 0.06)) }
@@ -187,13 +187,13 @@ export class Scene {
   }
 
   // Draw them: the sand's hills over the painted sheet, then what is strewn about
-  #ground(state, camera, eye, light) {
-    const gl = this.gl, { at } = this.land, { x = 0, z = 0, heading = 0 } = state
+  #ground({ x, z, heading }, [shade, other], camera, eye, light) {
+    const gl = this.gl, { at } = this.land
     this.#lay(x, z)
     if (!this.lying.some(part => part.item)) return
     gl.useProgram(this.land.p); gl.uniformMatrix4fv(at.camera, false, camera)
     gl.uniform3fv(at.eye, eye); gl.uniform3fv(at.sun, light.sun); gl.uniform3fv(at.haze, light.haze); gl.uniform1f(at.ground, light.ground); gl.uniform1f(at.lamp, this.headlight)
-    gl.uniform4f(at.beam, x, z, Math.cos(heading), Math.sin(heading)); gl.uniform4f(at.shadow, ...shadow(state), 0.75, 0.45)
+    gl.uniform4f(at.beam, x, z, Math.cos(heading), Math.sin(heading)); gl.uniform4f(at.shadow, ...shade, 0.75, 0.45); gl.uniform2f(at.other, ...other)
     for (const { item, tint } of this.lying) {
       if (!item) continue
       gl.uniform4f(at.tint, ...tint)
@@ -225,17 +225,18 @@ export class Scene {
     gl.drawElements(gl.TRIANGLES, item.count, gl.UNSIGNED_SHORT, 0)
   }
 
-  // Draw one picture of the ride in this state (see model.js for the state)
+  // Draw one picture of the ride in this state (see model.js for the state). In a crash the page also gives (fallen.js) `groups`: where the parts
+  // are; `view`: what the camera looks at; and `shades`: where the shadows of the wheel and the rider are
   draw(state) {
     const gl = this.gl, canvas = this.canvas
     const wide = Math.round(canvas.clientWidth * devicePixelRatio), high = Math.round(canvas.clientHeight * devicePixelRatio)
     if (canvas.width !== wide || canvas.height !== high) { canvas.width = wide; canvas.height = high }
     gl.viewport(0, 0, wide, high)
-    const { x = 0, z = 0, heading = 0 } = state, light = sky(this.hour)
+    const { x = 0, z = 0, heading = 0, further = 0, lower = 0 } = state.view ?? state, aim = this.aim - lower, distance = this.distance + further, light = sky(this.hour)
     // the camera circles the wheel, measured from the way the wheel is going
-    const angle = this.around + heading, level = Math.cos(this.above) * this.distance
+    const angle = this.around + heading, level = Math.cos(this.above) * distance
     const base = z > EDGE ? desert(x, z, 2)[0] : 0                            // it goes up and down with the dunes, not with every bump
-    const target = [x, base + this.aim, z], eye = [x - Math.cos(angle) * level, base + this.aim + Math.sin(this.above) * this.distance, z - Math.sin(angle) * level]
+    const target = [x, base + aim, z], eye = [x - Math.cos(angle) * level, base + aim + Math.sin(this.above) * distance, z - Math.sin(angle) * level]
     eye[1] = Math.max(eye[1], 0.15 + (eye[2] > EDGE ? desert(eye[0], eye[2])[0] : 0))
     const fov = 0.8, aspect = wide / high, view = lookAt(eye, target), camera = multiply(perspective(fov, aspect, 0.1, 400), view)
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE)
@@ -247,16 +248,17 @@ export class Scene {
     for (const name of ['sun', 'sunLight', 'haze', 'mid', 'zenith']) gl.uniform3fv(w[name], light[name])
     gl.uniform1f(w.stars, light.stars); gl.uniform1f(w.ground, light.ground); gl.uniform1f(w.lamp, this.headlight)
     gl.uniform4f(w.beam, x, z, Math.cos(heading), Math.sin(heading))
-    gl.uniform4f(w.shadow, ...shadow(state), 0.75, 0.45)
+    const [shade, second] = state.shades ?? [shadow(state)], other = second ?? [0, 1e4]
+    gl.uniform4f(w.shadow, ...shade, 0.75, 0.45); gl.uniform2f(w.other, ...other)
     gl.bindBuffer(gl.ARRAY_BUFFER, this.sheet); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.disableVertexAttribArray(1)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     // solid things
     gl.enable(gl.DEPTH_TEST); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1)
-    this.#ground(state, camera, eye, light)
+    this.#ground({ x, z, heading }, [shade, other], camera, eye, light)
     gl.enable(gl.CULL_FACE); gl.useProgram(this.solid.p); this.#last = {}
     gl.uniformMatrix4fv(this.solid.at.camera, false, camera); gl.uniform3fv(this.solid.at.eye, eye)
     for (const name of ['sun', 'sunLight', 'low', 'high', 'haze']) gl.uniform3fv(this.solid.at[name], light[name])
-    const groups = pose(state)
+    const groups = state.groups ?? pose(state)
     const lit = colour => colour && colour.some(v => v > 0.02)
     for (const part of this.parts) {
       const at = multiply(groups[part.group], part.place)

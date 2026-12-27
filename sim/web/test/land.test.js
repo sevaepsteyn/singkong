@@ -61,3 +61,11 @@ test('in the page\'s worker: from the paved road over grass and dirt onto the sa
   assert.equal(last().obstacle, null)
   await go(0, s => Math.abs(s.z) < 2); assert.equal(last().ground, 0)
 }))
+
+test('a fall on the sand: wheel and rider come to rest on the ground that is there', more, () => ride(RIDERS[0], async ({ send, until, last }) => {
+  // steered onto the sand as above, then a turn far beyond what the wheel can lean
+  const end = last().time + 60; while (last().z < 22) { const s = last(), t = s.time; assert.ok(t < end && !s.fallen); const want = Math.max(-0.5, Math.min(0.5, (30 - s.z) * 0.2)); send({ lean: (15 - s.kmh) / 3.6 * 0.04 + 0.02, tip: Math.max(-0.25, Math.min(0.25, (want - s.heading) * 0.5)) }); await until(s => s.time > t + 0.09) }
+  send({ lean: 0, tip: 1.2 }); await until(s => s.fallen, 10); send({ tip: 0 }); await until(s => s.crash?.done ?? s.crash?.settled ?? s.time > end, 40)
+  const { axle, rider } = last().crash, high = ([x, , z]) => track.ground(x, z)[0]
+  assert.ok(axle[2] > 12 && axle[1] - high(axle) > 0.02 && axle[1] - high(axle) < 0.4, `${axle} over ${high(axle)}`); if (rider) assert.ok(rider.place[1] - high(rider.place) > 0 && rider.place[1] - high(rider.place) < 1.2)
+}))

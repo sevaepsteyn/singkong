@@ -95,10 +95,10 @@ test('what the worker itself sees is noted by name; an unknown name is a mistake
 test('levels are read from the board and the models at the moment of the sample', () => {
   const m = made(), c = new Counters(); c.attach(m.board, m)
   m.board.button(true); m.board.lifted(true); m.board.daylight(0.05)
-  Object.assign(m.drive, { torque: 12, current: 3.5, volts: 80.5 }); m.wheel.velocity = 5; m.wheel.asked = 0.1
+  Object.assign(m.drive, { torque: 12, current: 3.5, volts: 80.5 }); m.wheel.velocity = 5; m.wheel.asked = 0.1; m.wheel.tip = -0.2
   const { levels } = c.sample(0)
   assert.equal(levels.button, 1); assert.equal(levels.lifted, 1); assert.equal(levels.light, 0.05)
-  assert.equal(levels.torque, 12); assert.equal(levels.amps, 3.5); assert.equal(levels.volts, 80.5); assert.equal(levels.kmh, 18); assert.equal(levels.lean, 0.1)
+  assert.equal(levels.torque, 12); assert.equal(levels.amps, 3.5); assert.equal(levels.volts, 80.5); assert.equal(levels.kmh, 18); assert.equal(levels.lean, 0.1); assert.equal(levels.tip, -0.2)
   assert.equal(levels.driven, 0); assert.equal(levels.powered, 0); assert.equal(levels.headlight, 0)
 })
 
@@ -140,8 +140,9 @@ test('with the display\'s own chip: its instructions, handlers, strip rounds, pi
   assert.deepEqual(chip.screen.rows(), before)
   chip.analog[chip.microphone] = 0.75
   assert.equal(chip.parts.converter.input(chip.microphone), 0.75); chip.parts.converter.input(chip.microphone); chip.parts.converter.input(5)
+  chip.parts.flash.program(0x0803D000, 2, 0xAA55)
   const s = c.sample(0.1)
-  assert.equal(s.counts.displaySteps, 640); assert.equal(s.counts.stripRounds, 3); assert.equal(s.counts.screenEdges, 2); assert.equal(s.counts.micSamples, 2)
+  assert.equal(s.counts.displaySteps, 640); assert.equal(s.counts.displayFlashWrites, 1); assert.equal(s.counts.stripRounds, 3); assert.equal(s.counts.screenEdges, 2); assert.equal(s.counts.micSamples, 2)
   assert.equal(s.counts.displayTransferInterrupts, 7); assert.equal(s.counts.displaySoundInterrupts, 5); assert.equal(s.counts.displayBeatInterrupts, 6)
   assert.equal(s.counts.steps, 0); assert.equal(s.counts.transferInterrupts, 0)       // the controller's own counts are not touched
   assert.equal(s.levels.supply, 0)
@@ -161,7 +162,7 @@ test('with the display\'s own chip: the bytes on the wire and the controller\'s 
 test('without the display\'s own chip its counts stay at nothing and its supply level is 0', () => {
   const m = made(), c = new Counters(); c.attach(m.board, m)
   const s = c.sample(0)
-  for (const name of ['displaySteps', 'screenEdges', 'stripRounds', 'micSamples', 'displayTransferInterrupts', 'displaySoundInterrupts', 'displayBeatInterrupts']) assert.equal(s.counts[name], 0, name)
+  for (const name of ['displaySteps', 'displayFlashWrites', 'screenEdges', 'stripRounds', 'micSamples', 'displayTransferInterrupts', 'displaySoundInterrupts', 'displayBeatInterrupts']) assert.equal(s.counts[name], 0, name)
   assert.equal(s.levels.supply, 0)
 })
 

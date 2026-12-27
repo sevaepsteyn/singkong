@@ -1,4 +1,4 @@
-// What lies in the memory of an emulated chip, for the memory cards of the Architecture panel: its flash page by page and its RAM.
+// What lies in the memory of an emulated chip, for the Flash and RAM cards of the Architecture panel: its flash page by page and its RAM.
 // It only looks. The worker reads it while such a card is open; memoryview.js draws it.
 //
 // The places in flash are those of docs/controller/reference.md ("Where the settings are kept", "The odometer", "Chip") and
@@ -100,7 +100,7 @@ class Watch {
 
   // Look at this machine from now on. The flash controller does its finished work through its `memory`: that is where it is counted
   attach(machine, now) {
-    this.core = machine.core; this.stale = new Set(this.used.keys()); this.before = null
+    this.machine = machine; this.core = machine.core; this.stale = new Set(this.used.keys()); this.before = null
     const { flash } = machine.parts, { memory } = flash
     flash.memory = { read16: address => memory.read16(address), load: (address, bytes) => {
       memory.load(address, bytes)
@@ -124,7 +124,7 @@ class Watch {
     this.before = now
     // four counters whose places are known in every version, read as they are (docs/controller/reference.md, "The odometer")
     const at = block - SPOT, named = block && core.read16(block) === 0x5465 ? [['Odometer', at + 4, 'm'], ['Trip', at + 8, 'm'], ['Switched on for', at + 0xC, 's'], ['Switched on in all', at + 0x14, 's']].map(([name, address, unit]) => [name, address, `${(core.read32(address) >>> 0).toLocaleString('en-US')} ${unit}`]) : []
-    return { kind: this.kind, time, length: this.length, map: this.map.map(part => ({ ...part, now: holds(part.id, part.first, core) })),
+    return { kind: this.kind, time, power: this.machine.off ? 'off' : core.steps ? 'on' : 'never', length: this.length, map: this.map.map(part => ({ ...part, now: holds(part.id, part.first, core) })),
       used: [...this.used], writes: [...this.writes], erases: [...this.erases], last: [...this.last], byPage: [...this.byPage],
       ram: { values, cleared, top, start, cells: cells.join(''), stack: depth(core, top), block, named } }
   }

@@ -8,7 +8,7 @@
 import { KINDS, PARTS, LINKS, VIEWS, shows, drawn, heads, trace, as, ways, pace, reading, pinsOf, plainPins } from './architecture.js'
 import { whole, nearer, shifted, spot } from './viewport.js'
 import { Cards, words } from './cards.js'
-import { MemoryView } from './memoryview.js'
+import { FlashView, RamView } from './memoryview.js'
 
 const SVG = 'http://www.w3.org/2000/svg'
 const STEPS = 10                                     // a box's light has this many steps between dark and full
@@ -46,7 +46,7 @@ export class Drawing {
   #blocked = []                  // where the names of pins lie: the light does not run over them
   #pointed = null
   #cards                         // the cards that were opened
-  #memories = new Map(); #seen = []; #kept = ''      // 'controller' or 'display' -> what draws that chip's memory in its card; the newest figures; a sentence on the kept chip
+  #memories = new Map(); #seen = []; #kept = ''      // a part's id -> { memory: its chip, view: what fills its card }; the newest figures; a sentence on the kept chip
   #activity = null; #riding = false                  // what light() was last given
   #parts                         // the elements of the panel, by their short names
   #variant = null; #size = { width: 0, height: 0 }; #view = null; #moved = false
@@ -59,7 +59,7 @@ export class Drawing {
     this.#parts = { svg, ...Object.fromEntries(names.map(name => [name, $(`arch-${name}`)])) }
     this.#cards = new Cards({
       home: svg.ownerDocument, windows: $, say: item => this.#about(item), choice: name => $('arch-choices').querySelector(`[data-choice="${name}"]`),
-      more: item => { if (!item.memory) return null; const view = new MemoryView(svg.ownerDocument); this.#memories.set(item.memory, view); this.#remember(); return view.element },
+      more: item => { if (!item.memory) return null; const view = new (item.store === 'ram' ? RamView : FlashView)(svg.ownerDocument); this.#memories.set(item.id, { memory: item.memory, view }); this.#remember(); return view.element },
       changed: () => this.#mark(), ride: () => $('ride').click(), ready: () => !$('local').hidden,
     })
     for (const link of LINKS) {
@@ -242,13 +242,13 @@ export class Drawing {
   // Whether any card is open, in the page or in a window: it is kept up to date then, also with the panel closed
   get open() { return this.#cards.items.length > 0 }
 
-  // Whether a card with a chip's memory is open
+  // Whether a card with a chip's flash or RAM is open
   get remembers() { return this.#cards.items.some(item => item.memory) }
 
   // What lies in the chips' memory now, from the worker (memory.js), and a sentence on the chip that this browser keeps
   memory(chips) { this.#seen = chips; this.#remember() }
   kept(text) { this.#kept = text; this.#remember() }
-  #remember() { for (const data of this.#seen) this.#memories.get(data.kind)?.show(data, data.kind === 'controller' ? this.#kept : '') }
+  #remember() { for (const { memory, view } of this.#memories.values()) { const data = this.#seen.find(chip => chip.kind === memory); if (data) view.show(data, this.#kept) } }
 
   // Light the outlines of the parts whose cards are open
   #mark() { for (const item of [...PARTS, ...LINKS]) { const on = this.#cards.shows(item); this.#groups.get(item.id).classList.toggle('chosen', on); this.#marks.get(item.id)?.setAttribute('aria-expanded', on) } }

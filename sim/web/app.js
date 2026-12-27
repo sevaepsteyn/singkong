@@ -8,6 +8,7 @@ import { Programs, OWN } from './programs.js'
 import { Banner } from './banner.js'
 import { gltf, read } from './gltf.js'
 import { riderParts, aboard } from './rider.js'
+import { groups, arrange, restored, watched, shadows } from './fallen.js'
 import { lying, toppled } from './model.js'
 import { available, bytes, parts, displayFiles, displayBytes } from './firmware.js'
 import { sides, drawStrips } from './real.js'
@@ -91,7 +92,7 @@ look($('view'), scene, 1.6, 30); look($('wheel-view'), alone, 0.8, 6, () => look
 const READINGS = [
   ['Speed', s => `${s.kmh.toFixed(1)} km/h`],
   ['Pedals tilted', s => `${(s.pitch * DEGREES).toFixed(1)}°`],
-  ['Rider leaning', s => s.aboard === false && rider.mass ? 'off the wheel' : `${((s.ahead ?? s.pitch + s.lean) * DEGREES).toFixed(1)}°`],
+  ['Rider leaning', s => (s.aboard === false || s.fallen) && rider.mass ? 'off the wheel' : `${((s.ahead ?? s.pitch + s.lean) * DEGREES).toFixed(1)}°`],
   ['Lean to the side', s => `${(s.roll * DEGREES).toFixed(1)}°`],
   ['Motor torque', s => `${s.torque.toFixed(0)} N·m`],
   ['Battery current', s => `${(s.amps - (s.charging ?? 0)).toFixed(1)} A`],
@@ -229,12 +230,12 @@ function mount(who) {
   rider = who; sprung.mass = ridden(rider).carried
   if (!live) state = { ...RESTING }
 }
-// Give the views the parts that belong in them now: after a fall the wheel with a pedal folded under it and no figure, and
-// no figure with no rider. Only on a change
+// Give the views the parts that belong in them now: no figure with no rider, and in a crash the rider who fell. A fall without the engine's
+// crash (an old recording): the wheel with a pedal folded under it and no figure. Only on a change
 function dress() {
-  const who = aboard(state, rider), side = !state.fallen ? 0 : state.roll < 0 ? -1 : 1
+  const who = state.crash ? (state.crash.rider && rider.mass ? rider : null) : aboard(state, rider), side = state.parked ? 2 : !state.fallen || state.crash ? 0 : state.roll < 0 ? -1 : 1       // 2: on its stand, with both pedals folded
   if (who === figure && side === down) return
-  const parts = toppled(state, wheelModel)
+  const parts = toppled(state.crash ? { ...state, fallen: false } : state, wheelModel)          // in a crash the engine folds them
   figure = who; down = side; alone.show(parts); scene.show([...parts, ...(who ? riderParts(who) : [])]); sayRider()
 }
 const showRider = readout('rider-list', [
@@ -368,7 +369,7 @@ function showCharger() {
 // The Architecture panel: the drawing, and what the worker counted between the parts. The worker sends its counts only
 // while the panel is open, and the drawing is lit only then
 const drawing = new Drawing($), activity = new Activity({ thresholds: thresholds() })
-let remembering = false                            // whether it has been asked for what lies in the chips' memory: only while a memory card is open
+let remembering = false                            // whether it has been asked for what lies in the chips' memory: only while a Flash or RAM card is open
 let watching = false                               // whether the worker of this ride has been asked for its counts
 // The phone link: off until its switch is on. While the helper is there, the drawing shows the phone as a live link
 const radio = new Radio($('radio'), { send: message => { live?.worker.postMessage(message); return Boolean(live) }, changed: on => drawing.link(on) })
@@ -379,7 +380,7 @@ function showBuilt(now) {
   const wanted = Boolean(live) && drawing.remembers
   if (wanted !== remembering) { remembering = wanted; live?.worker.postMessage({ memory: wanted }); if (wanted) sayKept() }
 }
-// Say in the memory card what chip this ride has and what this browser keeps (chips.js)
+// Say in the controller's Flash card what chip this ride has and what this browser keeps (chips.js)
 async function sayKept() {
   const keys = await storage()?.keys().catch(() => null), n = keys?.length
   const ride = live?.kept === undefined ? '' : live.kept ? "This ride's chip was kept by this browser from an earlier one. " : "This ride's chip was newly made. "
@@ -562,10 +563,11 @@ document.querySelector('[data-panel=changes]').addEventListener('click', () => {
 async function offerLocal() {
   const [files, packs, screens, programs] = await Promise.all([available(), parts('bms'), parts('display'), displayFiles()])
   // KingSong's display program can be chosen if this copy of the project holds display files
-  // a program's option says its standing and how that is known (status.js); the page starts with the newest controller program (the owner's choice) and the newest stable display program
+  // a program's option says its standing and how that is known (status.js); the page starts with the newest controller program and the newest display program (the owner's choices)
   const offer = (id, list, start = preferred) => { list.forEach(item => { const option = new Option(`${item.label} · ${tag(item.name)}`, item.file); option.dataset.label = item.label; $(id).append(option) }); $(id).selectedIndex = start(list) }
-  offer('screen-file', programs)
-  if (programs.length) $('screen-kind').querySelector('[value=real]').disabled = false
+  // the display runs KingSong's newest display program from the start, if this copy holds one (the owner's choice); else our emulated display
+  offer('screen-file', programs, list => list.length ? 0 : -1)
+  if (programs.length) { $('screen-kind').querySelector('[value=real]').disabled = false; $('screen-kind').value = 'real'; await chooseDisplay() }
   const fill = (id, list, key) => list.forEach((item, k) => { const option = document.createElement('option'); option.value = key(item, k); option.textContent = item.label; $(id).append(option) })
   offer('version', files, () => $('version').length ? 0 : -1)      // a file chosen by hand meanwhile is the first entry
   $('standing').textContent = Object.values(WORDS).join(' ')
@@ -627,7 +629,7 @@ async function listSpeakers() {
   $('speaker-say').textContent = !can ? 'This browser cannot send sound to a chosen speaker.' : found.length < 2 ? 'The browser lists no other speaker yet.' : ''
 }
 // The chosen speaker could not be used: back to the usual one, and say so
-function lostSpeaker() { $('speaker').value = ''; speaker?.route(''); $('speaker-say').textContent = 'That speaker could not be used: the beeps go to this computer\'s usual speaker.' }
+function lostSpeaker() { $('speaker').value = ''; speaker?.route(''); $('speaker-say').textContent = 'That speaker could not be used: the beeps go to the default speaker.' }
 $('sound').addEventListener('click', () => setSound(!speaker))
 $('sound-on').addEventListener('change', () => setSound($('sound-on').checked))
 $('speaker').addEventListener('change', async () => { if (speaker && !await speaker.route($('speaker').value)) lostSpeaker(); else if (speaker) speaker.beep() })
@@ -711,7 +713,7 @@ function steer(seconds) {
 
 // ---- every picture -------------------------------------------------------------------------------------------------------
 
-let before = performance.now()
+let before = performance.now(), crashed = false             // whether the last picture was of a crash
 function frame(now) {
   const seconds = Math.min(0.1, (now - before) / 1000); before = now
   scene.time += seconds
@@ -729,11 +731,16 @@ function frame(now) {
   if (!$('springs').hidden) { showSprings(); showTravel() }
   if (!$('shown').hidden) showDisplay(shown, rows, strips, real)
   showBuilt(now); showRemote(); showCharger(); showMusic(); microphone.wheel(state.time ?? 0, Boolean(live?.ready && state.powered))
-  // a fallen wheel is drawn lying on its side, with nobody on it
-  const picture = lying(state, wheelModel)
-  dress(); if (figure) crouch(scene.parts, figure, state.knees ?? 0); scene.draw(picture)
+  dress()
+  const { crash } = state
+  if (crash) { arrange(scene.parts, crash, figure); arrange(alone.parts, crash, null) } else if (crashed) { restored(scene.parts); restored(alone.parts) }
+  crashed = Boolean(crash)
+  // in a crash every part is where the engine has it; a fall without one is drawn lying on its side, with nobody on it
+  const picture = crash ? { ...state, groups: groups(state, figure), view: watched(state), shades: shadows(state) } : lying(state, wheelModel)
+  if (figure && !crash) crouch(scene.parts, figure, state.knees ?? 0)
+  scene.draw(picture)
   // the wheel alone: the same ride and the same lights, drawn again without the rider
-  if (!$('alone').hidden) { Object.assign(alone, { time: scene.time, hour: scene.hour, bumps: scene.bumps, shown: rows, lights: strips, braking: scene.braking, headlight: scene.headlight }); alone.draw(picture) }
+  if (!$('alone').hidden) { Object.assign(alone, { time: scene.time, hour: scene.hour, bumps: scene.bumps, shown: rows, lights: strips, braking: scene.braking, headlight: scene.headlight }); alone.draw(crash ? { ...picture, view: watched(state, true) } : picture) }
   requestAnimationFrame(frame)
 }
 
