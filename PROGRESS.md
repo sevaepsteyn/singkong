@@ -6,12 +6,14 @@ Larger work is done on branches, each in its own worktree with its own `PROGRESS
 | Branch | Worktree | What it is for | State on 2026-12-26 |
 |---|---|---|---|
 | `rename-app` | `worktrees/rename-app` | Move `app/` to `software/android/softtuner/` | Done and up to date with main at `dd8cec2`. **Parked by the owner**: not important now. Its full verify is owed (a complete run, as the move changes every check's record). After a merge, move the ignored files in the main folder by hand (see its `PROGRESS.md`) |
-| `real-parts` | `worktrees/real-parts` | Running KingSong's battery and display programs in the simulator | Display stages merged. An agent is building charging in our own models, then the battery stages (the owner's word, 2026-12-26) |
-| `real-display` | `worktrees/real-display` | The real display: the strip timers' cost, the computer's microphone as its input | An agent is building it |
-| `bluetooth` | `worktrees/bluetooth` | A real phone app connected to the simulator over Bluetooth | Merged once (see below). An agent is adding an audit log of every phone command and the option to keep the wheel's flash between runs |
-| `architecture` | `worktrees/architecture` | The Architecture panel; panels that pop out into their own windows | Merged once (see below). An agent is making every panel able to pop out |
-| `suspension` | `worktrees/suspension` | A fuller suspension: the real hardware as far as public sources show, linkage, adjusters, coupling to the ride, a widget | An agent is writing the plan, then building the first stage |
-| `code-reading` | `worktrees/code-reading` | Two open questions read in KingSong's code: the converter input that is never read, the strips' LED counts | An agent is reading |
+| `real-parts` | `worktrees/real-parts` | Running KingSong's battery and display programs in the simulator | Display stages merged. **Paused** at `180f3c1`: charging built in the engine (`2f75a6b`), page and docs half-done, one worker test failing, no verify run. Not ready to merge. Battery stages not started |
+| `real-display` | `worktrees/real-display` | The real display: the strip timers' cost, the computer's microphone as its input | **Paused** at `4f49f4e`: the strip-timer speed-up (`sim/engine/feed.js`) is built, its test over all 11 files not run to the end, no verify passed. Microphone only read |
+| `bluetooth` | `worktrees/bluetooth` | A real phone app connected to the simulator over Bluetooth | Merged once (see below). **Paused** at `4d3c1f5`: audit log, flash notes and `live --keep` done (`6d79ca0`, `e6c1878`); the page link is half-built and `worker-link.test.js` hangs. Not ready to merge |
+| `architecture` | `worktrees/architecture` | The Architecture panel; panels that pop out into their own windows | Merged once (see below). **Paused** at `4db28da`. **`bfa6112` passed all 84 checks and is ready to merge**: panels that pop out, the choices on the drawing. Do not merge `4db28da`: the stable default and changelog are half-done, 2 page tests fail |
+| `suspension` | `worktrees/suspension` | A fuller suspension: the real hardware as far as public sources show, linkage, adjusters, coupling to the ride, a widget | **Paused** at `deb9049`: plan in `docs/suspension-plan.md`, stage 1 half-built (`sim/engine/linkage.js`), no verify with the engine change |
+| `code-reading` | `worktrees/code-reading` | Two open questions read in KingSong's code: the converter input that is never read, the strips' LED counts | **Paused** at `f424302`: both questions answered, with tests, but the answers are only in its `PROGRESS.md`; `docs/` not changed, no verify run |
+| `3d-models` | `worktrees/3d-models` | The wheel at 33 kg, the tests' rider brought into line with the riders | Merged once (see below). **Paused** at `d1d8ebf`: planned, old rides recorded outside the repository, no value changed yet |
+| `app-settings` | `worktrees/app-settings` | An App settings panel | Another session of the owner's is building it. Merges after `architecture`, when it reports a full verify pass |
 | `firmware-bugs` | `worktrees/firmware-bugs` | Faults in the controller's program, checked in the emulator and the simulator | Findings committed. **Left out of every merge for now, by the owner's word** |
 
 A branch needs a full `verify.py` pass first, one heavy run at a time. After each merge the
@@ -31,6 +33,7 @@ work. Branches stay on this computer; only main is pushed.
 ## On main itself
 Main is the copy the owner tests in the browser: keep it committed and passing. Only small fixes are made here directly.
 
-- **Last full verify:** all 82 checks passed on 2026-12-26 with the display stages of `real-parts` merged in: 81 run afresh, 11.0 minutes.
-- **Pushed:** `66102a1` is on GitHub (2026-12-26).
+- **Last full verify:** all 83 checks passed on 2026-12-26 with the stand-up fix. The check "3D view, worker" failed twice before that, with the computer heavily loaded (its long ride test, after 86 s); the cause was not looked into.
+- **Pushed:** `66102a1` is on GitHub (2026-12-26). The commits after it are local only.
+- **Paused on 2026-12-26, evening:** the owner asked for all work to pause. No agent is running. Next on main: merge `architecture` at `bfa6112`, then move the Road choice from the Suspension panel to the Scene panel.
 - **The 3D view** (`sim/web/`) starts a live ride by default. Looked at in Chrome by the `3d-models` agent with 2.55 on its branch after merging main; not looked at on main itself since the last three merges.
