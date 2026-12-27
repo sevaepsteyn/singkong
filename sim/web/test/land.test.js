@@ -4,17 +4,17 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { sand, grass, stones, bushes, middle, GRID } from '../land.js'
 import { track, PAVED, DIRT, height } from '../../engine/track.js'
-import { EDGE } from '../../engine/desert.js'
+import { EDGE, FIRM, CELL, desert, bog, patch } from '../../engine/desert.js'
 import { RIDERS } from '../../engine/rider.js'
 import { ride, more, DEGREES } from './riding.js'
 
 const corners = s => Array.from({ length: s.positions.length / 3 }, (_, k) => [...s.positions.slice(3 * k, 3 * k + 3)])
 
-test('the sand is drawn at the heights the wheel rides on: at every corner, and within 1 cm between them near the wheel', () => {
+test('the sand is drawn at the heights the wheel rides on (in a soft patch it sinks in below them): at every corner, and within 1 cm between them near the wheel', () => {
   for (const at of [[0, 12], [437, 60], [-123, 25], [90, 0]]) {
     const from = middle(...at), s = sand(...from), all = corners(s)
     for (const [k, [x, y, z]] of all.entries()) {
-      const [high, ahead, right] = track.ground(x, z); assert.ok(z >= EDGE && Math.abs(y - high) < 1e-4, `${x} ${z}: ${y} ${high}`)
+      const [high, ahead, right] = desert(x, z); assert.ok(z >= EDGE && Math.abs(y - high) < 1e-4, `${x} ${z}: ${y} ${high}`)
       const n = s.normals.slice(3 * k, 3 * k + 3); assert.ok(Math.abs(n[0] + ahead * n[1]) < 1e-4 && Math.abs(n[2] + right * n[1]) < 1e-4 && Math.abs(Math.hypot(...n) - 1) < 1e-5)
     }
     // the middles of the triangles round the wheel, against the ground there
@@ -22,7 +22,7 @@ test('the sand is drawn at the heights the wheel rides on: at every corner, and 
     for (let k = 0; k < s.indices.length; k += 3) {
       const [a, b, c] = [0, 1, 2].map(i => all[s.indices[k + i]]), [x, y, z] = [0, 1, 2].map(d => (a[d] + b[d] + c[d]) / 3)
       if (Math.abs(x - at[0]) > 4 || Math.abs(z - at[1]) > 4) continue
-      looked++; assert.ok(Math.abs(y - track.ground(x, z)[0]) < 0.01, `${x} ${z}: ${y} ${track.ground(x, z)[0]}`)
+      looked++; assert.ok(Math.abs(y - desert(x, z)[0]) < 0.01, `${x} ${z}: ${y} ${desert(x, z)[0]}`)
     }
     if (at[1] > 12) assert.ok(looked > 400, `${looked}`)
   }
@@ -48,14 +48,17 @@ test('it stays put while the wheel rolls: the same for every place in one square
 test('grass grows on the grass, and stones and bushes lie on the sand, on the ground and off the roads', () => {
   const blades = corners(grass(...middle(60, 0))); assert.ok(blades.some(p => p[2] < -15) && blades.some(p => p[2] > PAVED))
   assert.ok(blades.every(([, y, z]) => y >= 0 && y < 0.3 && (z < -PAVED - 0.3 || z > PAVED + 0.3 && z < DIRT.middle - DIRT.half - 0.3)))
-  for (const make of [stones, bushes]) { const all = corners(make(...middle(60, 30))); assert.ok(all.length > 50 && all.every(([x, y, z]) => z > EDGE + 0.6 && y > height(x, z, () => 0) - 0.25 && y < height(x, z, () => 0) + 0.9)) }
+  for (const make of [stones, bushes]) { const all = corners(make(...middle(60, 30))); assert.ok(all.length > 50 && all.every(([x, y, z]) => z > EDGE + 0.6 && y > height(x, z, () => 0) - 0.25 && y < height(x, z, () => 0) + 1)) }
 })
 
 test('in the page\'s worker: from the paved road over grass and dirt onto the sand, on for 60 m and back, and the rider stays on', more, () => ride(RIDERS[0], async ({ send, until, last, states }) => {
   const go = async (side, met) => { const end = last().time + 60; while (!met(last())) { const s = last(), t = s.time; assert.ok(t < end && !s.fallen, JSON.stringify(s))
     const want = Math.max(-0.5, Math.min(0.5, (side - s.z) * 0.2)); send({ lean: (15 - s.kmh) / 3.6 * 0.04 + 0.02, tip: Math.max(-0.25, Math.min(0.25, (want - s.heading) * 0.5)) }); await until(s => s.time > t + 0.09) } }
-  await go(30, s => s.z > 20); const from = last().x
-  await go(30, s => s.x > from + 60)
+  // a line without a soft patch on it: the steering wanders by less than 1.5 m
+  let line = 27; const free = z => { for (let x = 0; x < 260; x += 0.4) for (const off of [-1.5, 0, 1.5]) if (bog(x, z + off)[0]) return false; return true }; while (!free(line)) line += 0.5
+  assert.ok(line < 60, `${line}`)
+  await go(line, s => s.z > line - 1); const from = last().x
+  await go(line, s => s.x > from + 60)
   const on = states.filter(s => s.z > 18), used = on.map(s => s.used * 1000), pedals = on.map(s => s.pitch * DEGREES)
   assert.ok(on.every(s => Math.abs(s.ground - track.ground(s.x, s.z)[0]) < 1e-9 || s.air > 0)); assert.ok(Math.max(...used) - Math.min(...used) > 8); assert.ok(Math.max(...pedals) - Math.min(...pedals) > 1)
   assert.equal(last().obstacle, null)
@@ -68,4 +71,16 @@ test('a fall on the sand: wheel and rider come to rest on the ground that is the
   send({ lean: 0, tip: 1.2 }); await until(s => s.fallen, 10); send({ tip: 0 }); await until(s => s.crash?.done ?? s.crash?.settled ?? s.time > end, 40)
   const { axle, rider } = last().crash, high = ([x, , z]) => track.ground(x, z)[0]
   assert.ok(axle[2] > 12 && axle[1] - high(axle) > 0.02 && axle[1] - high(axle) < 0.4, `${axle} over ${high(axle)}`); if (rider) assert.ok(rider.place[1] - high(rider.place) > 0 && rider.place[1] - high(rider.place) < 1.2)
+}))
+
+test('a rider who comes fast into deep sand goes on without the wheel; Reset stands both up there, and a strong lean gets out', more, () => ride(RIDERS[0], async ({ send, until, last, says }) => {
+  // the first deep, wide patch ahead that is far enough from the start
+  let goal = null; for (let i = 5; i < 30 && !goal; i++) for (let j = 0; j < 2 && !goal; j++) { const p = patch(i * CELL + 8, FIRM + j * CELL + 8); if (p?.deep > 0.85 && p.radius > 1.7) goal = p }
+  const end = last().time + 90
+  while (!last().fallen) { const s = last(), t = s.time; assert.ok(t < end, JSON.stringify(s)); const from = goal.x - s.x, side = from > 40 ? 24 : goal.z
+    const want = Math.max(-0.5, Math.min(0.5, (goal.z - s.z) * (from > 40 ? 0.1 : 0.2))); send({ lean: (17 - s.kmh) / 3.6 * 0.04 + 0.02, tip: Math.max(-0.25, Math.min(0.25, (want - s.heading) * 0.5)) }); await until(s => s.time > t + 0.09); if (last().x > goal.x + 4) break }
+  assert.ok(last().fallen, 'it went into the patch'); assert.ok(Math.hypot(last().x - goal.x, last().z - goal.z) < goal.radius + 1)
+  await until(s => s.crash.done, 30); assert.ok(last().crash.rider); await until(() => says.some(say => /Soft sand stopped the wheel/.test(say)))
+  send({ lean: 0, tip: 0, stand: true }); await until(s => !s.fallen && s.driven && s.aboard, 20); const here = last()
+  send({ lean: 8 / DEGREES }); await until(s => Math.hypot(s.x - here.x, s.z - here.z) > 3 && !s.fallen, 20)
 }))

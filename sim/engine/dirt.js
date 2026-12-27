@@ -24,9 +24,11 @@
 
 import { Knees } from './knees.js'
 import { BODY } from './rider.js'
+import { ploughs } from './desert.js'
 
 const SPREAD = 0.005                                 // seconds over which a jolt is felt by the tilting body and the motion sensor: a hard stop has no length here, a real one has. Made up
 const SHELL = BODY.shellInertia + BODY.shell * BODY.shellHeight ** 2                       // the shell without its rider, about the axle [kg m^2]
+const OFF = 20 / 180 * Math.PI                       // in soft sand that stops the wheel, a rider this far ahead of the vertical goes on without it [rad]. Made up
 const LEGS = 12                                      // how fast a rider in the air brings the legs back under the weight [1/s], without swinging past. Made up
 
 export class Dirt {
@@ -36,6 +38,9 @@ export class Dirt {
   #met = null                    // the same while the wheel is still on the dirt road; null on the sand, where nothing is added to it
   rider = null                   // who stands on the wheel, { mass, height }; null, or a mass of 0: nobody, or one stiff weight
   thrown = false                 // the last fall was a rider thrown off by a landing; until the wheel rides here again
+  stuck = null                   // the last fall was the rider going on without a wheel that soft sand stopped: how fast it went into that sand [m/s]
+  bog = 0                        // how soft the sand under the wheel is, 0 to 1
+  #into = 0                      // how fast it went into it
   #who = null                    // whose knees the suspension carries now
   #tilting = 0                   // gravity and the rider's own way up and down together, as the tilting body feels it [m/s^2]
   #on = false                    // this had the wheel in the last step
@@ -47,7 +52,7 @@ export class Dirt {
   #from = [0, 0]                 // where the wheel left the ground
   #hits = 0                      // how often the suspension had reached its stop when the last obstacle began
 
-  // suspension: the Suspension between the wheel and the shell. track: on(z), ground(x, z), over(x, z) and, if it is soft anywhere, soft(z), as in track.js
+  // suspension: the Suspension between the wheel and the shell. track: on(z), ground(x, z), over(x, z) and, if it is soft anywhere, soft(z) and bog(x, z), as in track.js
   constructor(suspension, track) { Object.assign(this, { suspension, track }) }
 
   // Whether the wheel's next step is for this: it is on this ground, or still in the air
@@ -59,7 +64,7 @@ export class Dirt {
 
   // Take the wheel over, on the ground and as it rides
   #enter(wheel) {
-    this.#on = true; this.thrown = false; this.air = 0; this.#climb = 0; this.#bend = 0; this.#sway = null
+    this.#on = true; this.thrown = false; this.stuck = null; this.bog = 0; this.air = 0; this.#climb = 0; this.#bend = 0; this.#sway = null
     this.#slope = this.#along(wheel)[1]; this.#carried = wheel.weight; wheel.felt = this.#tilting = wheel.gravity
   }
 
@@ -82,7 +87,7 @@ export class Dirt {
     if (!this.air) {
       const k = 1 + this.#slope ** 2
       along = mass + turning * k
-      push = swing + torque / radius * Math.sqrt(k) - wheel.resistance(u) - (this.track.soft?.(wheel.place[1]) ?? 0) * wheel.weight * Math.tanh(u / 0.01) - this.#carried * this.#slope - turning * u * this.#slope * this.#bend
+      push = swing + torque / radius * Math.sqrt(k) - wheel.resistance(u) - (this.track.soft?.(wheel.place[1]) ?? 0) * wheel.weight * Math.tanh(u / 0.01) - ploughs(this.bog, u) * wheel.weight * Math.tanh(u / 0.01) - this.#carried * this.#slope - turning * u * this.#slope * this.#bend
     }
     const d = along * about - c * c
     wheel.acceleration = (push * about - c * turn) / d
@@ -114,7 +119,7 @@ export class Dirt {
     const { suspension } = this, [high, slope] = this.#along(wheel), climb = slope * wheel.velocity, own = wheel.wheelMass
     this.time += dt
     if (this.rider !== this.#who) { this.#who = this.rider; suspension.stand(this.rider?.mass ? new Knees(this.rider) : null) }
-    this.#note(wheel)
+    this.#note(wheel); this.#sink(wheel)
     if (!this.air) {
       const rising = (climb - this.#climb) / dt
       if (suspension.pushes(climb) + own * (wheel.gravity + rising) < 0 || suspension.leaves(climb)) { suspension.set(suspension.bottom, this.#climb); this.#from = [...wheel.place] }
@@ -129,6 +134,14 @@ export class Dirt {
     suspension.fly(dt, own)
     if (suspension.bottom <= high && suspension.climb <= climb) this.#land(wheel, high, slope, dt)
     this.#feel(wheel, dt)
+  }
+
+  // Soft sand under the wheel. It is stopped there, and the rider's weight goes on: too far ahead of the wheel, the rider leaves it
+  #sink(wheel) {
+    const soft = this.track.bog?.(...wheel.place) ?? 0
+    if (soft && !this.bog) this.#into = Math.abs(wheel.velocity)
+    this.bog = soft
+    if (soft && !this.air && this.rider?.mass && Math.abs(wheel.pitch + wheel.lean) > OFF) { wheel.fallen = true; this.stuck = this.#into }
   }
 
   // Down again: the wheel stops falling, and its spin and the ride's speed become one

@@ -306,7 +306,7 @@ async function begin(data) {
   link.about.controller = data.name ?? null; store = new Store(data.firmware); memories = new Memories(data.firmware, parts.displayFile)
   who = data.rider ?? RIDERS[0]; aboard = who.mass > 0; lift = picked = false
   const rider = carrying(who)
-  wheel = new Wheel(rider.wheel); wheel.poise = aboard ? POISE : null; wheel.terrain = dirt; wheel.crash = Object.assign(new Crash(), { ground: under }); dirt.last = null; motor = new Motor(S16.motor); battery = new Battery(S16.battery)
+  wheel = new Wheel(rider.wheel); wheel.poise = aboard ? POISE : null; wheel.terrain = dirt; wheel.crash = Object.assign(new Crash(), { ground: under, bog: track.bog }); dirt.last = null; motor = new Motor(S16.motor); battery = new Battery(S16.battery)
   if (data.level !== undefined) battery.charge = data.level
   charger.plugged = false
   Object.assign(suspension, data.suspension, { mass: rider.carried, hits: 0 }); Object.assign(suspension.spring, data.spring); suspension.settle()
