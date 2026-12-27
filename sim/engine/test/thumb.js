@@ -23,6 +23,11 @@ export class Thumb {
   ldrb(rt, rn, offset) { return this.#op(0x7800 | offset << 6 | rn << 3 | rt) }    // rt = byte at rn + offset
   wfi() { return this.#op(0xBF30) }                                                // wait for interrupt
 
+  leave() { return this.#op(0x4770) }                                              // return from a function or a handler (bx lr)
+
+  // Where a label is, in bytes from the program's first instruction
+  offset(label) { return this.#labels.get(label) * 2 }
+
   // rd = any 32-bit value, a byte at a time. Changes the flags
   set(rd, value) {
     this.movs(rd, value >>> 24)

@@ -36,7 +36,7 @@ This is the first stage of [running the display's own program](real-parts-plan.m
 
 ### The battery in the probe
 `python -m sim.probe --part battery [2.19 | 1.91 | boot | another version]` starts a battery program on what is likely its
-chip, a CMSemicon BAT32G157 (`sim/battery.py`). **No manual for that chip was found.** Where a register is and what its
+chip, a CMSemicon BAT32G157 (`sim/battery.py`). **It was written before any manual was found**; the engine's own [battery chip](#the-batterys-chip) follows one. Where a register is and what its
 bits are called is from the maker's register list; how it is used is from the maker's driver code, which KingSong's
 program repeats nearly word for word ([sources](sources.md) [60]). Every answer below is made up from those two, and
 none says how the chip behaves in time:
@@ -641,6 +641,46 @@ its two strip timers turn round 719,000 times a second each, and each turn is a 
 About a quarter of the time goes into the program's instructions. The controller's ride alone is as fast as before, and ends
 in the same place to the last digit. With the real display the ride ends a little elsewhere (3.893531 against 3.885876 km/h; before the [two faults](#two-faults-of-time) were put right 3.896520 against 3.909044):
 the display's replies come at other moments than the model's.
+
+## The battery's chip
+KingSong's battery program runs in the engine too, on a chip of its own, from power-on. Stage B2 of [the plan](real-parts-plan.md).
+**The page does not use it yet:** the packs there are still our small [`Pack`](#battery-packs-and-display). Around this chip there is nothing: no battery chip, no cells, no controller.
+Nothing was tested on a battery, and that the chip is a BAT32G157 is [likely, not certain](bms/chips.md#microcontroller).
+
+`batterychip.js`: `battery(image, { below, data })` gives a machine with a smaller processor at 48 MHz. `below` is the bootloader's file, whose option bytes the program and the
+watchdog need; `data` is the data flash of an earlier life. `machine.parts` holds the parts, `machine.analog[n]` the level of a converter input.
+
+What each part rests on. "Manual" is that of two sister chips ([sources](sources.md) [140]); the registers' places are from the BAT32G157's own list [60].
+
+| File | Part | Rests on | Made up, or left out |
+|---|---|---|---|
+| `bat32-interrupts.js` | 64 sources with a flag and a mask each, sharing 32 interrupts | Manual, chapter 26; that an interrupt whose line stays up comes again: ARM's guide [63] | |
+| `bat32-flash.js` | Flash and data flash: the steps to write and erase, the processor standing still meanwhile | Manual, chapter 35; times from the BAT32G157's datasheet [61] | That writing only turns 1 into 0 is general knowledge. No errors, no wear |
+| `bat32-pins.js` | Ports A to D and H | Register list; manual, chapter 2 | **Made up:** an open-drain pin that nobody pulls down reads 1, as with a pull-up on the board |
+| `bat32-serial.js` | Two serial units as serial lines | Manual, chapter 19 | 8 bits without parity only |
+| `bat32-transfer.js` | The transfer controller | Manual, chapter 24; which entry serves which source: driver code [60] | **Made up:** how a program asks for a transfer itself; only the registers' names and KingSong's use are known. A transfer takes no time |
+| `bat32-converter.js` | The converter, one input at a time | Manual, chapter 15 | No longer sampling, no settling time. Every input reads half of its range until told otherwise |
+| `bat32-timer.js` | Timer unit 1, as interval timers | Manual, chapter 6 | Other modes stop the run |
+| `bat32-watchdog.js` | The watchdog | Manual, chapter 14; its clock's usual speed from the datasheet | The wait can be a third shorter or longer on a chip. A restart is not modelled: the run stops |
+
+Clock control, noise filters and the choice of a serial line's pins only keep what is written. The 48 MHz are given, not worked out. An instruction takes 2 cycles, a guess, as elsewhere.
+A setting that is not modelled stops the run with a message, and so does an address no part owns.
+
+**How it is checked**
+- `test/bat32.test.js`: each part alone, with values worked by hand from the manual.
+- `test/batterychip.test.js`: 2.19 from power-on against `test/battery-boot.json`, a recording of the same program in the [boot probe](#the-battery-in-the-probe), made by
+  `python -m sim.battery_boot`. The same: every pin's setting, both line speeds, the saved settings, the flash pages written at a first and at a second start, all four
+  replies on both lines byte for byte, and the bootloader's greeting. The probe's chip was written before, without a manual, and answers at once, so the two are different
+  code; but both rest on the same register list and driver code, so this cannot show a mistake in those.
+- For that comparison the pins the program reads are held at 0, because the probe has no pull-ups. It matters for PD04 ([what it changes](bms/reference.md#chip-wiring)).
+- The watchdog stops the run 4.37 s after the idle task is held up. The other ten newer programs start and give their names; the older nine stop at parts that are not here.
+- The parts were broken on purpose in 49 places. The tests caught 37 at first; tests were added until all were caught.
+
+**Two additions to the engine it shares with the other chips.** `machine.stall(cycles)`: the processor stands still while time goes on. `system.line`: a chip can say that an
+interrupt's line is still up. Neither is used by the controller's or the display's chip, and the 20 s benchmark ends at the same digits as before.
+
+**Speed:** 20 s of the battery's time took about 4 s in Node 26.15, 5 times real time, on a computer busy with other work. The program never sleeps when idle. On the same busy computer the controller
+alone ran at 1.7 times real time, so by these figures a ride with two such packs would only just keep up there. It was not tried.
 
 ## Motor and battery
 Step 5 of the plan.
@@ -1886,6 +1926,7 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 - Whether the wheel's drawing has the real wheel's sizes. They were judged by eye from pictures.
 - How a real rider changes a ride. The model rider is stiff and does not react, which matters most for tilt-back.
 - How a real tyre turns when leaned. The banked-turn rule is the simplest that keeps a rider upright.
+- Whether the parts of the battery's chip work as those of its sister chips do ([The battery's chip](#the-batterys-chip)), above all how a program asks for a transfer itself.
 - What the memory chip on the display's bus holds, and what the program does with it.
 - What the program does after a long silence from the battery packs or the display, and what it does with the packs' measurements:
   only the fault flags were tried.

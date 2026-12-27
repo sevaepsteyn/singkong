@@ -194,6 +194,8 @@ no hashes, so for a new file the manifest records the hash of what was downloade
 | Only the rides: balancing a rider, the findings, the limits and warnings, turning and falling | `node --test sim/engine/test/ride.test.js sim/engine/test/findings.test.js sim/engine/test/limits.test.js sim/engine/test/turning.test.js` |
 | Only charging: the charger model, then what all 20 versions do with a charger | `node --test sim/engine/test/charger.test.js`, `.venv/bin/python tools/verify.py charging` |
 | Start a battery program in the boot probe (2.19, 1.91, `boot`), and its tests | `.venv/bin/python -m sim.probe --part battery 2.19`, `.venv/bin/python -m unittest sim.tests.test_battery_probe` |
+| Record battery 2.19 from power-on for the simulator's battery chip (`--check` only compares); about a minute | `.venv/bin/python -m sim.battery_boot` |
+| Only the battery's simulated chip: its parts one by one, then KingSong's programs on it | `node --test sim/engine/test/bat32.test.js`, `node --test sim/engine/test/batterychip.test.js` |
 | Only the battery packs and the display with all 20 versions | `node --test sim/engine/test/packs.test.js sim/engine/test/shown.test.js` |
 | Take the stand-in battery pack's and display's reference replies from KingSong's battery and display programs again (only if those tools change; `--check` compares without writing) | `.venv/bin/python -m sim.pack_frames`, `.venv/bin/python -m sim.display_frames` |
 | Set aside for now, to come back (see [simulator.md](simulator.md#future)): record rides. Three rides of 2.55 are kept in `sim/web/rides/`; the page does not play them | `node sim/record.mjs 255` |
