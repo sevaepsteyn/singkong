@@ -11,11 +11,10 @@ Branch `external-flash`, worktree `worktrees/external-flash`, made from main at 
 - **Part 2:** `sim/engine/extflash.js` (the chip), `sim/engine/ridelog.js` (reads the logs back), on every `Board`; tests in
   `sim/engine/test/extflash.test.js` (17). The benchmark's end is unchanged.
 - **Part 3:** the Architecture box is live, with a card: `sim/web/external.js`, `sim/web/externalview.js`, `sim/web/test/external.test.js`.
-  Seen in Chrome once with a short ride and a switch-off.
+  Seen in Chrome with a switch-on and switch-off, in both layouts.
 
-## Being done now (2026-12-27 03:14)
-Main merged at `20dbd2e` (the two layouts); the panel's tests and the benchmark pass. `verify.py --changed` waits for its turn, then the report.
-In the run before it, "3D view, riding" stopped at its time limit on a busy computer and has not passed since.
+## Being done now (2026-12-27 03:20)
+Nothing: ready to merge. Main is merged in at `20dbd2e`. Last `verify.py --changed`: all 74 passed (newest versions only).
 
 ## Open
 - The older versions were compared by script; 2.37, 2.50 and 2.54 were run once by hand. The test takes 2.55.
