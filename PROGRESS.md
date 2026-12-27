@@ -6,7 +6,7 @@ Branch `real-parts`, worktree `worktrees/real-parts`. Rules for these notes: [AG
 Run KingSong's own battery and display programs in the simulator, each on its own simulated chip, next to the controller's
 program, so that the page can offer "our model" or "KingSong's program" for each.
 
-## Where it stands (26 December 2026, 16:02)
+## Where it stands (26 December 2026, 16:31)
 The owner answered the plan's eight questions (they are in the plan with the answers). Main is merged in at `794d674`
 (`sim-performance`, Bluetooth, the 3D models). The battery stages are not to be started without word from the coordinator.
 
@@ -23,13 +23,16 @@ The owner answered the plan's eight questions (they are in the plan with the ans
 - **Done, D4:** controller and display, each running its own program, joined in a rig (`test/realdisplay.test.js`): all 20
   controllers with 1.13, all 11 displays with 2.55.
 - **Done, chip parts and B0's reading:** as before: `spi.js` slave, `timer.js` transfers, sources [57] to [62], `scratch/`.
-- **Being done now (26 December 2026, 16:02):** D5, the page: "KingSong's program" for the display in `sim/web/`. Then the docs for
-  S0 to D5, the mutation checks, and the full `verify.py`.
+- **Done, D5:** the page's Display choice "KingSong's program" (`sim/web/worker.js`, `app.js`, `real.js`, `firmware.js`;
+  `sim/web/test/real.test.js`); `node sim/bench.mjs 255 20 wall 113` measures a ride with the display's chip.
+- **Being done now (26 December 2026, 16:31):** the last of the breaking-on-purpose runs (`displaychip.js`), then the
+  docs' last numbers, `verify.py --changed`, the full `verify.py`, and the report to the coordinator. After that this branch
+  stops: the display stages are the end of what was asked for.
 
 ## Open, or not checked
 - **The full `tools/verify.py` is owed** before this branch is merged, by the project's rule.
 - No user manual for the BAT32G157 was found; only its register list, header, driver code and datasheet.
-- The second half of D3 (the display program driving `leds.js` on the JavaScript machine) is not done.
+- What the page still lacks for the real display is listed in `docs/real-parts-plan.md`, "What the page still needs".
 - `tools/boot_display.py` gives the display program no timer 2 interrupt. It was left as it is.
 - Last check: `verify.py --changed` on this branch after the merge of main: all 67 checks passed, in 15.3 min (every check ran,
   because `.gitignore` changed). The pages were changed after it started; the quick checks, with the documentation links, passed after that.
