@@ -643,7 +643,7 @@ the ride do not feel it, and the road's bumps do not slow the wheel.
 ## Recordings and the 3D view
 Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
 
-    python3 -m http.server 8000 --bind 127.0.0.1     # in the top folder of the repository
+    python3 tools/serve.py     # in the top folder of the repository
     # then open http://localhost:8000/sim/web/
 
 - **What it shows:** the wheel and a rider on a road, with readings, charts, and a camera to drag around. Our own small
@@ -657,7 +657,8 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   `tools/decrypt_controller.py`, and does not ask which: `sim/web/image.js` undoes the cipher in the browser
   ([encryption.md](controller/encryption.md)), checked against the Python tool's output for 2.55. The page's words do not
   mention the cipher. The program stays in the
-  browser. **Serve it only to your own computer** (`--bind 127.0.0.1`): the server gives out the whole folder, KingSong's
+  browser. **Serve it only to your own computer** (`tools/serve.py` listens on 127.0.0.1 only, and tells the browser to keep no
+  copy of the files, so that a changed page is never mixed with old scripts): the server gives out the whole folder, KingSong's
   files included.
 - **Recorded rides are set aside for now, and will come back.** It used to play three recorded rides of 2.55 and showed them
   when it found no firmware. The panel, the bar at the bottom and the playback are taken out. `sim/record.mjs`,
