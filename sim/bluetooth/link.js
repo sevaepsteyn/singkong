@@ -45,7 +45,7 @@ export class Link {
   connect(url) {
     this.disconnect(true)
     if (!this.#board) { Object.assign(this.status, { state: 'off', why: 'start a ride first' }); return this.#say() }
-    if (!url) { Object.assign(this.status, { state: 'no helper', why: 'that is not a key: run.sh page prints one, like 8377. and 32 letters and digits' }); return this.#say() }
+    if (!url) { Object.assign(this.status, { state: 'no helper', why: 'that is not a key. Paste the one that sim/bluetooth/run.sh page printed, then switch Phone link off and on.' }); return this.#say() }
     Object.assign(this.status, { state: 'connecting', name: null, phones: 0, writes: 0, held: 0, fromPhone: 0, toPhone: 0, last: '', why: '' }); this.#say()
     let socket
     try { socket = this.open(url) } catch (error) { return this.#lost('the socket could not be opened') }
@@ -62,7 +62,7 @@ export class Link {
     }
     socket.onmessage = ({ data }) => { if (socket === this.#socket) this.#line(data) }
     socket.onerror = () => {}
-    socket.onclose = () => { if (socket === this.#socket) this.#lost(this.#bridge ? 'the helper went away' : 'no helper answers there, or it refused: is run.sh page running, and is the key this run\'s?') }
+    socket.onclose = () => { if (socket === this.#socket) this.#lost(this.#bridge ? 'the helper went away' : 'nothing answers, or it refused the key. Check that sim/bluetooth/run.sh page is still running and that no other page uses it, paste the key it printed last, then switch Phone link off and on.') }
   }
 
   // Close the link: the wheel's line is as it was before, with nothing on it

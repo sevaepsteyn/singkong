@@ -138,7 +138,7 @@ def engine(file, threads):
 
 
 def bluetooth_helper():
-    """The Bluetooth helper's replay logic passes its own tests, built with the Swift on this computer. No radio is used."""
+    """The Bluetooth helper's own logic passes its tests, built with the Swift on this computer. No radio is used."""
     r = subprocess.run(['sh', 'sim/bluetooth/run.sh', 'test'], capture_output=True, text=True, cwd=R)
     return [] if r.returncode == 0 else (r.stdout + r.stderr).strip().split('\n')[-12:]
 

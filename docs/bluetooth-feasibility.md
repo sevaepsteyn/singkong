@@ -3,11 +3,15 @@
 A study, and what came of it: could a phone app connect to the [simulator](simulator.md) as if it were an S16 Pro? Sections 1
 to 5 were written before anything was built. Since then:
 
-- [A helper program](#6-the-first-experiment-a-helper-that-replays-a-recording) makes this Mac a Bluetooth device and replays a recording.
+- [The first helper program](#6-the-first-experiment-replaying-a-recording-since-removed) made this Mac a Bluetooth device and replayed a recording. That mode is gone.
 - **KingSong's own iPhone app found it, connected, and showed the recorded ride** (2026-12-26, the owner's test:
   [section 7](#7-the-owners-test-with-kingsongs-iphone-app)).
-- [The live simulator now runs behind the helper](#8-the-live-simulator-behind-the-helper): the phone talks to KingSong's
-  controller program itself. No phone has connected to that version yet.
+- **To connect a phone app now, run one of these,** in the project's top folder:
+  - `sim/bluetooth/run.sh page` for the wheel in the [3D page](#12-the-wheel-in-the-3d-page-behind-the-radio). It prints a key and an address.
+  - `sim/bluetooth/run.sh live` for a [wheel in the terminal](#8-the-live-simulator-behind-the-helper). No page and no key.
+
+  Run only one at a time: only one can be the radio. In both, the phone talks to KingSong's controller program itself. No phone
+  has connected to either yet. `sim/bluetooth/run.sh` alone prints all its commands.
 
 Nothing was installed, and nothing in this project contacted KingSong's servers. The phone in the owner's test was online, so
 KingSong's app may have: see section 7.
@@ -139,7 +143,7 @@ WebSocket, and a worker can open one too (general knowledge).
 
 ## 5. Recommendation
 1. **Smallest experiment.** A helper in Swift that advertises `KSN-S16P-SIM` with `FFE0` and `FFE1`, answers `9B` and `63`
-   from a recording, and repeats recorded status messages. **Built: see [section 6](#6-the-first-experiment-a-helper-that-replays-a-recording).**
+   from a recording, and repeats recorded status messages. **Built, used and since removed: see [section 6](#6-the-first-experiment-replaying-a-recording-since-removed).**
    Look at it first with a general Bluetooth scanner app on the phone: that shows the name and the full list of services a Mac
    presents, which settles the questions above with no wheel app involved. Then try a wheel app and see whether it shows a speed.
 2. **If an app accepts it:** way b (Node, live simulator), then way a (the page's worker).
@@ -153,38 +157,26 @@ WebSocket, and a worker can open one too (general knowledge).
 - Installing anything: not needed for the Swift helper; needed for bless, bleno, Bumble or an ESP32 toolchain. Buying a board for way c.
 - Adding the helper to the repository, and whether the simulator's page should offer it.
 
-## 6. The first experiment: a helper that replays a recording
-The owner approved this step. It is in `sim/bluetooth/`:
+## 6. The first experiment: replaying a recording (since removed)
+The owner approved this step. The first helper had no simulator behind it. It answered the model request (`9B`) and the
+serial-number request (`63`) from a recording of 2.55 in the simulator, and repeated the status messages of a 14 s ride, up to
+14.8 km/h, for ever. Any other command was logged and got no answer.
 
-| File | What it is |
-|---|---|
-| `record.mjs` | Runs controller 2.55 in the simulator with the motor, battery and rider models, and writes what the program sent to the phone during a 14 s ride to `recording.json` |
-| `recording.json` | That recording: the answers to `9B` (model) and `63` (serial number), and 168 status messages with their times. The rider leans 4° forward for six seconds, then back; message `A9` shows up to 14.8 km/h. Simulated, with a made-up serial number; nothing is from a wheel |
-| `Replay.swift` | The logic without the radio: what to answer, which recorded message is due when, cutting long messages into pieces of 20 bytes, and a queue for when the radio is full |
-| `test/main.swift` | 47 checks of that logic and of the recording's shape. No radio |
-| `helper/main.swift` | The Bluetooth device, with Apple's CoreBluetooth. It logs every step and every write from the phone |
-| `run.sh` | Builds, tests and starts it with the Swift that comes with macOS |
-
-**It behaves as controller 2.55 did in the simulator:** silent until the phone sends the model request, then the status messages
-without further asking. With `--unasked` it starts them as soon as a phone switches notifications on, for an app that waits for the
-wheel to speak first. It answers only `9B` and `63`; any other command is logged and gets no answer. It does not run the
-simulator: the ride repeats every 14 s whatever the phone sends.
-
-**What was run, on this Mac (macOS 26.7, Swift 6.3.3):**
-- The tests pass: `sim/bluetooth/run.sh test`, 47 of 47. They were written before the logic.
-- The helper was started once for 15 seconds. Its log: Bluetooth on after 3.5 s, service published, "Advertising as
-  KSN-S16P-SIM", stopped by itself, 0 bytes sent. So macOS accepted the service and the advertising request without an error.
-- macOS's answer to "may this program use Bluetooth" went from "not asked yet" to "allowed" in those 3.5 s. Whether a prompt
-  was shown and answered, or the program that started the helper already had leave, could not be seen from here.
-- **Not checked: whether anything is really on the air.** No phone or other device looked for it or connected, so no write,
-  no notification and no real packet size were seen. A Mac cannot see its own advertising.
+- **What it showed:** macOS published the service and advertised it without an error (run, macOS 26.7, Swift 6.3.3), and
+  KingSong's iPhone app took it for a wheel ([section 7](#7-the-owners-test-with-kingsongs-iphone-app)).
+- **It was removed on 2026-12-26,** with its command `run.sh start`, the recording and the program that made it. The live wheel
+  answers everything the replay did and the rest too, and a third mode was confusing. The old files are in git's history.
+- **What stayed** is the radio itself, `helper/main.swift`, and `Pipe.swift`: the lines it speaks with the wheel's program, the
+  cutting of long messages into pieces of 20 bytes, and a queue for when the radio is full. `test/main.swift` checks those.
 
 ### Steps for the owner, with an iPhone
 **On the Mac**
-1. Bluetooth on. In a terminal, in this folder: `sim/bluetooth/run.sh start`. If macOS asks whether the terminal may use
-   Bluetooth, allow it; if it was refused before, the helper says where to change that.
-2. Wait for the line `Advertising as "KSN-S16P-SIM" ...`. Leave it running and keep the log in view. Ctrl-C stops it and takes
-   the service away again.
+1. Bluetooth on. In a terminal, in this folder: `sim/bluetooth/run.sh live --script`, a wheel that rides by itself (section 8). If
+   macOS asks whether the terminal may use Bluetooth, allow it; if it was refused before, the helper says where to change that.
+2. Wait for the line `On the air as "KSN-S16P-SIM"`. Leave it running. Ctrl-C stops it and takes the service away again. The
+   helper's log, which the steps below look at, is `sim/bluetooth/build/helper.log`.
+
+These steps were written for the replay and changed for the live wheel. They have not been tried with it.
 
 **On the iPhone, first a general scanner.** nRF Connect for Mobile (Nordic Semiconductor) or LightBlue (Punch Through); both are
 free in the App Store (seen in search summaries of their store pages only). Neither is a wheel app.
@@ -193,14 +185,14 @@ free in the App Store (seen in search summaries of their store pages only). Neit
 2. Connect. **Write down every service shown, and the entries of each.** That list is what decides whether WheelLog's kind
    of exact match could ever work against a Mac. `FFE0` should hold one characteristic, `FFE1`, with read, write, write
    without response and notify.
-3. Switch notifications on for `FFE1`. The helper's log should say `A phone switched notifications on ... takes up to N bytes`.
+3. Switch notifications on for `FFE1`. The helper's log should say `Phone 1 switched notifications on ... takes up to N bytes`.
    Note N. Nothing should arrive yet.
 4. Write these 20 bytes to `FFE1` as hex: `AA5500000000000000000000000000009B145A5A`. The log should show the write as
    `command 9B`. The first notification should be `AA 55 4B 53 2D 53 31 36 50 2D 30 32 35 35 00 00 BB 14 31 FD`
    (the text `KS-S16P-0255`). **After it, about ten notifications a second should keep coming**, each 20 bytes; the long
    battery pages come as several pieces.
 5. Write `AA55000000000000000000000000000063145A5A`: one more notification, with the serial number
-   `KSSE6100000000001` in it.
+   `KSSE61SIMULATED00` in it.
 6. The log prints the bytes sent every five seconds, and how many pieces wait. A waiting count that keeps growing means the
    radio cannot keep up.
 
@@ -212,9 +204,8 @@ free in the App Store (seen in search summaries of their store pages only). Neit
 | FreeWheel [13] | No store version found: built from its source with Xcode | Its code came from WheelLog. It first tries WheelLog's exact lists of services; if none fits it goes by the name, and a name that starts `KS` is KingSong. It takes the name iOS gives, which may be the Mac's own | Either name. Needs Xcode and an Apple developer set-up on the owner's side |
 | DarknessBot | In the App Store (search summary only); lists the S16 among its wheels | Not known: its code is not public | Try both names |
 
-- **What should appear:** model KS-S16P, version 2.55, 84.5 V falling to about 84 V, a speed that rises to about 15 km/h
-  (9 mph) and falls again, every 14 seconds. (An earlier version of this page said about 79.5 V. That was wrong: it came from a
-  run without the battery model.) If the app connects and stays empty, start the helper with `--unasked` and try again.
+- **What should appear:** model KS-S16P, version 2.55, about 84 V, and a speed that rises to 12 to 18 km/h and falls again,
+  every 14 seconds.
 - These apps may use the network for their own purposes (maps, accounts). That was not checked.
 
 **KingSong's own app: only with the phone offline.** Aeroplane mode on, then Bluetooth back on, Wi-Fi and mobile data off, and
@@ -235,7 +226,7 @@ known. The safest choice is not to use it for this test.
 kept coming, and what each wheel app did. With that, "What a Mac presents to a phone" below can be answered.
 
 ## 7. The owner's test with KingSong's iPhone app
-On 2026-12-26 the owner connected KingSong's own iPhone app to the replay helper. This is **the owner's report**: two screenshots
+On 2026-12-26 the owner connected KingSong's own iPhone app to the replay helper of section 6, which is since removed. This is **the owner's report**: two screenshots
 and the helper's log of 360 seconds with three connections, as the coordinator of this work read them out. We did not see
 them ourselves.
 
@@ -258,7 +249,7 @@ address (an iPhone app never sees one), any third-party app, and any Android app
 address, then the serial number with the phone's position ([section 1](#kingsongs-server-and-how-to-keep-away-from-it)).
 The iPhone app's code was not read, so whether it did is not known. If it did, the serial number was the recording's
 `KSSE6100000000001`, the model text `KS-S16P-0255` and the name `KSN-S16P-SIM`. That serial number has the form of a real one,
-and we cannot show that no wheel carries it. **The recording and the live wheel now use `KSSE61SIMULATED00`,** which keeps the
+and we cannot show that no wheel carries it. **The simulated wheel now uses `KSSE61SIMULATED00`,** which keeps the
 start the controller insists on (`KSSE6` and a digit) and is plainly not a factory number. 2.55 accepts it and balances (run).
 
 ### What KingSong's iPhone app writes
@@ -302,7 +293,7 @@ the battery, a pack on each battery line, the display and a rider. Its Bluetooth
 |---|---|
 | `bridge.js` | Joins the controller's serial line 1 to a radio. Out: gathers the controller's bytes into messages, cut where the line goes quiet. Plays the Bluetooth module: answers the name question, and keeps that talk from the phone. In: feeds the phone's writes whole, one at a time, 10 ms of the wheel's time apart, through `inbox.js`: in the page, the App settings panel's commands go through the same queue. Holds back command `70`. No Node needed, so a page can use it |
 | `live.mjs` | The wheel, the clock, the keys, and the pipe to the helper |
-| `helper/main.swift --pipe` | The helper as a plain radio: the phone's writes come out as lines `write <hex>`, lines `send <hex>` go to the phone in pieces of 20 bytes. It stops when the other program closes the pipe, so it is never left on the air |
+| `helper/main.swift`, `Pipe.swift` | The helper, a plain radio: the phone's writes come out as lines `write <hex>`, lines `send <hex>` go to the phone in pieces of 20 bytes. It stops when the other program closes the pipe, so it is never left on the air |
 | `test/bridge.test.js`, `test/live.test.js`, `test/fake-helper.mjs` | 13 checks of the bridge, three of them with controller 2.55, one being the iPhone app's opening writes; and the whole live program against a stand-in for the radio |
 
 **The link between Node and the helper is a pipe:** Node starts the helper and talks to it over its input and output. No network
@@ -318,7 +309,6 @@ port is opened, so nothing else on the computer can reach it.
 4. Or `sim/bluetooth/run.sh live --script`: the rider leans by itself, to 12 to 18 km/h and back, every 14 seconds.
 5. The bottom line shows the time, speed, lean, battery voltage, what the wheel is doing, `real time` or `SLOW ×0.6`, and
    the phone's writes and the bytes sent. The helper's own log, with every write, is in `sim/bluetooth/build/helper.log`.
-   For the replay, `run.sh start` now writes that file too.
 
 **What the app should show:** the speed on the bottom line (the app's is the controller's own reading, in the app's units);
 84.5 V at rest, a little less while speeding up and back up while braking; current that follows the lean; the model, the
@@ -366,7 +356,7 @@ A page cannot start a program or open a pipe; it can open a WebSocket to this co
   - Two things would then drive one radio if Node's version is also running; the helper should take one at a time.
 
 ## 9. The audit log
-Every write a phone makes to the simulated wheel is written down, in both `run.sh start` (the replay) and `run.sh live`.
+Every write a phone makes to the simulated wheel is written down, in both `run.sh live` and `run.sh page`.
 
 - **Where:** `sim/bluetooth/log/audit.jsonl`. Git ignores the folder. Each run adds to the file; nothing empties it, and a
   rebuild does not touch it (the helper's own log, `build/helper.log`, is still started anew by each run).
@@ -377,14 +367,14 @@ Every write a phone makes to the simulated wheel is written down, in both `run.s
        "bytes":"aa 55 00 … 00 63 14 5a 5a","command":"63","sub":null,"name":"Read the serial number","fields":"",
        "changes":null,"bridge":"passed","answer":[{"kind":"B3","bytes":"aa 55 4b 53 53 45 … b3 44 30 30","after":0.02}],"count":1}
 
-  - `time` is the clock on the wall; `wheel` is the seconds the simulated wheel has lived in this run. The replay has no
-    wheel, so it gives `run`, the seconds since it started.
+  - `time` is the clock on the wall; `wheel` is the seconds the simulated wheel has lived in this run. Records of
+    the removed replay have `run` in its place, the seconds since it started.
   - `phone` is a number: 1 for the first phone seen in the run. The identifier that macOS gives for a phone is in no line of
     this log, nor in the helper's own log.
   - `name` and `fields` say what the command is, from [app.md](app.md) and [controller/reference.md](controller/reference.md),
     or "Not known". `changes` says what it changes: `lock`, `password`, `settings`, `clock`, `battery`, `power-off`, `reset`,
     `update`, `serial number`, `calibration`, `sound`, `test mode`, `not known`, or nothing for a question.
-  - `bridge` is `passed`, `held` (the bridge did not pass it on: `70`), or `replay`. A write that is not a 20-byte command has
+  - `bridge` is `passed`, `held` (the bridge did not pass it on: `70`), `no page` (section 12), or, in old records, `replay`. A write that is not a 20-byte command has
     `malformed` with the reason, and is still passed on.
   - `answer` lists what the controller sent back that belongs to the write: the kind, the bytes, and how long after. If
     nothing came it says `none in 0.5 s`; for a held write, `not passed on`. The status messages that come twice a second are
@@ -399,9 +389,9 @@ Every write a phone makes to the simulated wheel is written down, in both `run.s
 - **Reading it:** `sim/bluetooth/run.sh log` prints the sessions, the commands by kind with how often each was written and
   answered, and in full every write that changes the wheel or may. `--last` gives only the last session.
 - **How it is checked:** `sim/bluetooth/test/audit.test.js` (the decoding and the records, with the 28 writes of the owner's
-  iPhone test as the example), `live.test.js` and `replay.test.js` (both programs with a stand-in for the radio).
-- **Not checked:** the log with a real phone. The helper was started for a few seconds in both modes after the change; it
-  advertised, and the log got its session lines.
+  iPhone test as the example), `live.test.js` and `page.test.js` (both programs with a stand-in for the radio).
+- **Not checked:** the log with a real phone. The live wheel was started for a few seconds with the real helper; it advertised, and
+  the log got its session lines.
 
 ## 10. What a phone's commands change, and what survives
 All of this was run on controller 2.55 in the simulator, through the bridge, with the display and both packs
@@ -480,11 +470,12 @@ The phone app can talk to the same wheel that the [3D page](simulator.md) shows 
 
 ### Steps for the owner
 1. Serve the page as usual, to this computer only: `python3 tools/serve.py` in the top folder.
-2. In another terminal: `sim/bluetooth/run.sh page`. It builds and starts the radio, and prints an address like
+2. In another terminal: `sim/bluetooth/run.sh page`. It builds and starts the radio, and prints a key and an address like
    `http://localhost:8000/sim/web/#radio=8377.` followed by 32 letters and digits. `--page URL` if the page is served elsewhere,
    `--port N` for another port than 8377.
-3. Open that address. When the ride has started, switch on **Phone link** in the Controls panel. (The part after `#radio=` is
-   the key; it can also be pasted into the box beside the switch.) The line under it should say "On the air as KSN-S16P-SIM".
+3. Open that address: the key, the part after `#radio=`, is then filled in. Or paste the key, or the whole address, into the box
+   beside **Phone link** in the Controls panel. When the ride has started, switch on **Phone link**. The line under it should say
+   "On the air as KSN-S16P-SIM". With a missing, cut or old key it says what to do. Each start of the command makes a new key.
 4. On the phone, **offline as before**, connect the app. The line then says "A phone is connected" with the writes and bytes each way.
 5. Ctrl-C in the terminal stops the radio. Switching the link off, a new ride, or closing the page ends the session; the radio
    stays on the air until the terminal's program stops.
@@ -492,7 +483,7 @@ The phone app can talk to the same wheel that the [3D page](simulator.md) shows 
 ### How it is put together
 - **The radio side** is `sim/bluetooth/page.mjs`, a small Node program. It starts the Swift helper as `run.sh live` does and
   passes the helper's lines to and from one WebSocket. No package is used: the few frames it needs are in `websocket.mjs`.
-  The Swift helper is unchanged, so there is still one program that touches Bluetooth.
+  The Swift helper is the same one, so only one program touches Bluetooth.
 - **The wheel's side** is `sim/bluetooth/link.js`, in the page's worker (`sim/web/worker.js`). It puts `bridge.js` between the
   controller's serial line 1 and the socket, exactly as `live.mjs` does, and makes the audit log's records.
 - **The same rules as the live wheel:** `70` is held back and the page says so; every write is in the audit log, in a session
@@ -557,9 +548,8 @@ Run in the page's own worker with a stand-in for the socket (`test/worker-link.t
 ## How to repeat
 - `node sim/bluetooth_line.mjs` runs 2.55 in the simulator, prints what section 1 reports, and exits with 1 if it differs. It
   needs the decrypted controller file and takes about four minutes.
-- `node sim/bluetooth/record.mjs` makes the recording again (needs the same file; under a minute).
 - `sim/bluetooth/run.sh test` builds and runs the helper's tests. No radio, no controller file.
-- `node --test sim/bluetooth/test/` runs the bridge's and the audit log's tests, and the live program and the replay against a stand-in radio (about two minutes).
+- `node --test sim/bluetooth/test/` runs the bridge's and the audit log's tests, the live program and the page's relay against a stand-in radio, and `run.sh`'s help (about two minutes).
 - `node --test sim/bluetooth/test/survives.test.js` runs section 10 and the table of section 11 (about twenty seconds).
 - Section 12: `websocket.test.js`, `link.test.js`, `page.test.js` and `worker-link.test.js` in the same folder; the page's control in `sim/web/test/radio.test.js`.
 - `tools/verify.py` runs the tests, as "Bluetooth helper" and "Simulator engine: Bluetooth, ...".

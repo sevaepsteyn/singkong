@@ -171,3 +171,5 @@ body.popped #built:has(#arch-choices:not([hidden])) #arch { max-height: calc(100
 #sound.on { color: #ff7a3d; }
 #sound.on .waves { display: inline; }
 #sound.on .mute { display: none; }
+#radio ol { margin: 6px 0 0; padding-left: 20px; color: var(--quiet); }
+#radio code { display: block; margin: 4px 0; padding: 3px 8px; border-radius: 8px; background: #15132f8c; color: var(--ink); font: 12px ui-monospace, monospace; user-select: all; }

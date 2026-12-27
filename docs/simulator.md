@@ -748,7 +748,8 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
 - **Architecture:** a drawing of what the simulator is made of, lit where something passes: see
   [The Architecture panel](#the-architecture-panel).
 - **Phone link** (in the Controls panel, off unless switched on): joins the wheel's Bluetooth line to a real radio on this
-  computer, so that a phone app talks to the wheel in the page. It needs `sim/bluetooth/run.sh page` running: see
+  computer, so that a phone app talks to the wheel in the page. It needs `sim/bluetooth/run.sh page` running, which prints the key to
+  paste; the panel gives the steps. No phone has been tried with it: see
   [bluetooth-feasibility.md](bluetooth-feasibility.md#12-the-wheel-in-the-3d-page-behind-the-radio). With it off, the page opens no socket.
 - **The models.** The wheel and the rider are two lists of parts (`wheel.js`, `rider.js`); the view, the pose and the
   saved file take either or both. Each part moves with one of five groups: the tyre's turning, the fork that stays on the
