@@ -90,7 +90,7 @@ test('the sound works at once: the beeper\'s box says whether its beeps are play
 test('the battery model\'s level works at once and is shown on its button; the words fit the box', () => {
   assert.deepEqual(told('battery3', { running: charged(0.6), picked: charged(0.6) }), { text: 'level 60 %', note: '' })
   const box = PARTS.find(p => p.id === 'battery3')
-  assert.equal(fit(charged(1).short, box.box[2]), 'level 100 %'); assert.equal(box.name[1], 'made-up model', 'that it is made up stays on the box')
+  assert.equal(fit(charged(1).short, box.box[2]), 'level 100 %'); assert.match(box.name[0], /made-up/i, 'that it is made up stays on the box')
 })
 
 test('the lists of programs and models are written out as buttons in the card, from selects that have a name', () => {

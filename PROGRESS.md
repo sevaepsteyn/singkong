@@ -7,11 +7,8 @@ The Architecture panel, after the owner's review of it at a window of 1363 x 732
 and A1 of the display's chip reads the number off the pulses (`sim/engine/voicechip.js`); its box is live with either display, with a card (`sim/web/voiceview.js`); the page's voice says what
 was counted there; Find My is out of the box. How it works: [docs/simulator.md](docs/simulator.md#the-voice-chip). Main is merged in at `0d8a4d4`.
 
-**Being done (2026-12-27): two batteries,** one behind each pack, each with its own current line, and a choice to take one out (the owner's wish, 2026-12-27). The engine side (`sim/engine/supply.js`) is on main, `d8e8e74`.
-The worker's state has `batteries`; `{ battery: { line, fitted } }` takes one out or puts it back. Room planned, not drawn or tested:
-- New layout: both at x 1290, 120 wide, in place of the one box: one level with pack 3, one level with pack 4 and lower; the lines to the motor join below them.
-- Old layout: the second under or right of today's box at [880, 292]; the packs are at the far left there, so the reporting lines go under the chip as now.
-- A battery that is taken out keeps its box, grey and dashed, so nothing moves.
+**Done, ready to merge (2026-12-27): two batteries in the drawing,** each with its own pack, current and way out of the wheel, and a box where they meet (the owner's wish). How it works:
+[docs/simulator.md](docs/simulator.md#the-two-batteries-in-the-drawing). Found on the way: controller 2.55 stops asking a silent pack after some 24 s ([reference](docs/controller/reference.md#riding-on-one-battery)).
 
 **Merged (2026-12-27), three requests of the owner:**
 1. The Wheel settings box and its three lines are off the drawing; serial line 1, RAM and Flash say what the panel does there. Merged into main at `60ce745`.
@@ -29,7 +26,7 @@ part on each emulated chip, each with its own box and card (`sim/web/memory.js` 
 5. Live numbers on boxes and lines; each way lit by itself, with dashes that run faster for more.
 
 ## Checked
-`node --test`, all pass (2026-12-27), for the voice chip: `voicechip`, `architecture`, `sound`, `view`, `counters`, `cards`, `worker`, `displaychip`, `activity`, `memory`. Earlier: `architecture`, `cards`, `choices`, `viewport`, `memory`, `panels`. `verify.py --changed` was not run for the layouts: that is for the merge. Last run: 33 checks passed on `8a33015`.
+`node --test`, all pass (2026-12-27), for the two batteries: `architecture`, `choices`, `counters`, `cards`, `batteries`, `charging`, `worker`, `view`, `supply`, `packs`. For the voice chip: `voicechip`, `architecture`, `sound`, `view`, `counters`, `cards`, `worker`, `displaychip`, `activity`, `memory`. Earlier: `architecture`, `cards`, `choices`, `viewport`, `memory`, `panels`. `verify.py --changed` was not run for the layouts: that is for the merge. Last run: 33 checks passed on `8a33015`.
 
 ## Open
 - Not checked: Firefox, Safari, a phone, touch, a screen reader; how the panel's own window looks; frame rate on a quiet computer.

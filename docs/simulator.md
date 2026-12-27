@@ -838,7 +838,8 @@ Each battery has its own charge, volts, ohms and current. It is either a `Batter
 - **A real pack that switches its output off** gives nothing more. When no output is on, the wheel has no supply: the motor drives nothing, and the controller's chip stops 20 ms later (`board.supplied(false)`);
   then only a charger powers it.
 - **In the page's worker:** the message `{ battery: { line: 3 or 4, fitted: true or false } }`; the last battery cannot be taken out. The choice is kept from ride to ride; both are in at the start. Each state has
-  `batteries`, two of `{ line, fitted, on, volts, amps, level }`: amps out of the battery, negative while it is charged; level from 0 to 1. The page has no button for it yet.
+  `batteries`, two of `{ line, fitted, on, volts, amps, level }`: amps out of the battery, negative while it is charged; level from 0 to 1. `main` and `fed` are what `amps` is made of: the current out through the main lead, and the charger's into it.
+- **In the page:** a button on each battery's box in the [Architecture drawing](#the-two-batteries-in-the-drawing).
 
 **What is known of the wiring:** KingSong's note for battery 1.92 speaks of parallel batteries ([changelog](bms/changelog.md)). **Made up:** both meet at the controller with nothing between them but each pack's
 own switch; the output switch lets current in even when it is off, through its diode (0.7 V), so braking always finds a way; the charger has its own way in, through the charge
@@ -945,7 +946,7 @@ speed, place and lean to the last figure (`node sim/bench.mjs 255 20`).
 **In the page** the **Charger** panel has the choice of charger, a button to plug it in or take it out, and what matters while
 charging: the current, the battery's level and voltage, the time to full, the motor, and what KingSong's program does. The Charger box
 of the [Architecture drawing](#the-architecture-panel) has the same choice and button. Whether a charger is in is taken from the ride
-itself in both places, so they cannot disagree. The level can be set by hand in the panel or at the Battery box, so that
+itself in both places, so they cannot disagree. The level can be set by hand in the panel or at either battery's box, for both at once, so that
 there is something to charge; nothing on a wheel can do that.
 
 - **A charger goes in only while the wheel is parked on its stand,** switched on or off, and with one in, the wheel cannot be
@@ -1599,12 +1600,12 @@ recording's exact row, where a part sits in the exported 3D file, and the batter
 now catches it. One miss made no difference to any result. One is a guard in the 3D file's padding that no shape reaches.
 
 ### The Architecture panel
-The **Architecture** button opens a drawing of the simulator as the page runs it: 40 boxes and 29 lines
+The **Architecture** button opens a drawing of the simulator as the page runs it: 42 boxes and 32 lines
 (`sim/web/architecture.js`). It is there so that nobody takes a model for the real thing.
 
 **The display is drawn as the ride has it.** The page starts with "Display firmware" at the display's box, on the newest
 display file this copy holds (the owner's choice); without one it starts with "Emulated display 1.13". With the emulated display the
-drawing is as described below. With the display firmware it changes from the next new ride: 54 boxes and 35 lines, with a
+drawing is as described below. With the display firmware it changes from the next new ride: 56 boxes and 38 lines, with a
 second chip drawn beside the first. See [With KingSong's display program](#with-kingsongs-display-program).
 
 **Two layouts of the same drawing** (`sim/web/layouts.js`). The button **Layout: new** in the panel's heading goes over to the other one at once, and its
@@ -1612,8 +1613,8 @@ name changes to **Layout: old**; open cards and the ride go on. The browser reme
 
 | Layout | Where things lie | Lines that cross, with the emulated display / the display firmware |
 |---|---|---|
-| New (2026-12-27) | The inputs along the top, the outputs along the bottom, the chips in the middle, the other parts at the sides | 1 / 2 |
-| Old | As it was, with the places beside each part in `architecture.js` | 15 / 16 |
+| New (2026-12-27) | The inputs along the top, the outputs along the bottom, the chips in the middle, the other parts at the sides | 4 / 5 |
+| Old | As it was, with the places beside each part in `architecture.js`. For the second battery the Charger box went lower | 26 / 27 |
 
 The lines are about as long in all as before (3 to 4 % longer). What a part is, how it is joined and what lights it is written once, for both.
 
@@ -1631,7 +1632,8 @@ the box with the choice: the lists of programs are written out, so a second clic
 | KingSong's own controller program | The version riding, such as "2.55 (KS-S16Pt)" | The version, from the files found; or a controller file chosen by hand, which starts a ride at once and then is an entry of the same list, "your file": every new ride has it until another is chosen (`sim/web/programs.js`) |
 | The emulated display, or KingSong's display program when that rides | "emulated, as 1.13", or the program's version | The emulated display or KingSong's program; what the emulated display reports as; for KingSong's program, which file |
 | Each battery pack | "emulated, as 2.19" | What both packs report as. KingSong's battery program is listed but cannot be chosen: it is not built |
-| The battery, the charger, the beeper | "level 60 %", "not plugged in", "counted" | The battery model's level, the charger, the page's sound. They work at once |
+| Each of the two batteries | "level 60 %" or "not fitted" | Taken out or put back, with its pack; and the level of both. Work at once |
+| The charger, the beeper | "not plugged in", "sound off" | The charger, the page's sound. They work at once |
 | The microphone, only with KingSong's display program | "a fixed level", "a test tone", "a test sweep" or "yours: listening" | [The sound the display hears](#the-microphone), and the wheel's music light. Works at once, in the ride that is running |
 
 A program or a model chosen here takes effect at once: a new ride starts with it, the box shows the new choice, and the
@@ -1755,8 +1757,8 @@ the pins it uses.
   which hears the controller's pin PB5. That PB5 carries the data out is from general knowledge of the STM32F103.
 - Of the five fixed converter inputs, PB0 and PC3 are named at the line. The third is PC1, named at the charger's port; the other two are inside the chip.
 
-**Numbers on the drawing,** written up to four times a second: volts and amps on the battery's box, the amps on its line to the motor,
-torque on the line from motor to wheel, speed and lean on the wheel's box, the lean on the rider's line, the charger's amps,
+**Numbers on the drawing,** written up to four times a second: volts and amps on each battery's box and where the two meet, the amps on the line from there to the motor,
+torque on the line from motor to wheel, speed and lean on the wheel's box, the lean on the rider's line, the charger's amps into each battery,
 the headlight's brightness, bytes a second on serial lines 1, 3 and 4 (each way by itself, with an arrow) and on the SPI
 buses to the motion sensor and the display, and "high" or "low" for the power button (PC13), the lift switch (PA11), the power hold (PA12) and the charger's port (PB12, PC1).
 
@@ -1768,7 +1770,7 @@ are picked for the eye and are not the speed of anything. With "reduce motion" s
 
 **An arrowhead shows which way things pass:** it lies at the end that receives. A line with one at each end passes something
 each way: serial lines 3 and 4, serial line 1 while the phone link is on (otherwise nothing answers there), the SPI buses to the motion sensor, the display and the external flash, the charger's port (B12 in, C1 out), the
-current between battery and motor (braking gives it back), and the motor and the wheel (torque out, speed back). All others
+current from each battery to where they meet, and on to the motor (braking gives it back), and the motor and the wheel (torque out, speed back). All others
 go one way. Each arrowhead lights with its
 own way. Each link in `architecture.js` says it with `flow: 'one'` (from its first box to its second) or `flow: 'both'`.
 
@@ -1777,8 +1779,8 @@ for the display and A15 for the external flash; PWM to the motor; the Hall signa
 voltage and current, the charger's current, the light level and the five fixed levels into the converters; the pins of the button (C13), the
 lift switch (A11), the power hold (A12), the charger's port (B12 in, C1 out), the beeper (B8) and the headlight (B9); and, between our own models, the current,
 the torque, what the motion sensor feels, the lean, the wheel's place on the road, the charger's current into the
-battery model, and what the two packs report of that model. The card
-says of each box what it leaves out, in the words of this page: for one, that the two packs only report what the battery model has,
+two batteries, and what each pack reports of its own battery. The card
+says of each box what it leaves out, in the words of this page: for one, that the two packs only report what the batteries have,
 and protect nothing.
 
 **What lights a line or a box is counted in the running simulator,** not scripted. The worker puts counters on the
@@ -1794,6 +1796,7 @@ board it rides (`sim/web/counters.js`):
 | Changes of the Hall pins; writes to flash | In front of the board's `hall` and the flash controller's `program` |
 | Instructions run, interrupt handlers started (timer 1, converter, timer 5, transfers), times the watchdog was served | Counts the engine keeps anyway, read at each sample |
 | Motor outputs on, torque, current, voltage, speed, lean, the levels of pins C13, A11 and A12, the headlight's brightness, the light level | Read at each sample |
+| Each battery: in the wheel or not, its volts, its current and level, its main lead's current, the charger's current into it | Read at each sample from the supply |
 | Whether the charger is plugged in, its current, and whether the program has stopped it (pin C1) | Read at each sample |
 | Whether the motion sensor's readings or the suspension changed | Compared with the sample before |
 | Beeps, and changes of the lean from the keys | By the worker itself |
@@ -1806,6 +1809,20 @@ held button or the motor outputs, lights for as long as it is on; current, torqu
 0.05 N·m and 0.05 km/h. Pointing at a box or a line shows its numbers, and a click its description too: so
 many a second of the wheel's time over the last second, or the level now. The boxes and lines are SVG (`sim/web/drawing.js`),
 written only when a light changes by a tenth or a number changes. The moving light is on a canvas over them, drawn 30 times a second. Nothing is drawn while the panel is closed.
+
+#### The two batteries in the drawing
+The owner's wish (2026-12-27): two batteries, as there are two packs, and a ride on one. The model is [The wheel's two batteries](#the-wheels-two-batteries).
+
+- **Each battery has a box and three lines:** to its own pack (what that reports), to the box "Supply: where both meet", and from the charger. Each lights by that battery's own
+  current, so with unequal batteries one can be seen feeding the other. From the supply go the line to the motor, with the current of both, and the one to the converters. That the two meet there is made up, and its card says so.
+- **A battery is taken out, or put back, at its box:** at once, also while riding, and a new ride keeps it so. It and its pack are then drawn grey and dashed, "not fitted", in the same places, and their lines are
+  dark. The last one cannot be taken out: its button is off, and the card says why.
+- **The card** says what the program does with one battery, from the [controller's page](controller/reference.md#riding-on-one-battery). A test holds its figures against that page.
+- **The serial line of a pack that was put back stays dark:** 2.55 has stopped asking it, if it was out for half a minute.
+- **The Readings and Charger panels show the two as one:** the current of both, and the level and the voltage of what is fitted.
+
+Tests: `test/architecture.test.js`, `choices.test.js`, `counters.test.js`, `batteries.test.js`. Seen in Chrome at 1239 x 755 with 2.55 and display 1.13: both layouts; a ride with 7.3 A from each, then
+line 3's battery taken out at some 30 km/h, all of the current through the other, warning 27 in the Readings panel, the battery put back, the other one taken out, and a new ride that started without it. No box moved. Also a charge at 60 % with one battery out: 5 A into the other.
 
 #### The voice chip
 The owner asked for it to be wired in, with a card (2026-12-27). Until then its box said "not modelled".

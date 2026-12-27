@@ -455,3 +455,18 @@ export function oneBattery(file, { out, at = 0, kmh = 0 }) {
   }
   return { version: version(file), start, first, end: now(), errors: [...errors], voices: [...voices] }
 }
+
+// Standing with two small packs; the one on line 3 falls silent at 10 s and answers again a minute later. Returns when the program asked it:
+// the start of each question [s after it fell silent], and how many came in the minute after it was back, there and on line 4
+export function unanswered(file) {
+  const board = new Board(prepared(file).flash), packs = {}, asked = { 3: [], 4: [] }
+  show(board, new Display({}))
+  for (const line of [3, 4]) {
+    packs[line] = connect(board, line, new Pack({})); const serial = board.machine.parts[`serial${line}`], { sent } = serial; let last = -1
+    serial.sent = byte => { const now = board.machine.seconds; if (now - last > 0.03) asked[line].push(now); last = now; sent(byte) }
+  }
+  board.hall(1, 0, 1); board.button(true); board.run(1.5); board.button(false); board.run(8.5)
+  const from = board.machine.seconds; packs[3].fitted = false; board.run(60)
+  const back = board.machine.seconds; packs[3].fitted = true; board.run(60)
+  return { version: version(file), silent: asked[3].filter(t => t >= from && t < back).map(t => t - from), again: asked[3].filter(t => t >= back).length, other: asked[4].filter(t => t >= back).length }
+}
