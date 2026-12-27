@@ -370,6 +370,13 @@ function showCharger() {
 // The Architecture panel: the drawing, and what the worker counted between the parts. The worker sends its counts only
 // while the panel is open, and the drawing is lit only then
 const drawing = new Drawing($), activity = new Activity({ thresholds: thresholds() })
+// The button for the drawing's other layout. The one that was looked at last is remembered by this browser
+function lay(name) { if (name) drawing.layout(name); $('arch-layout').textContent = `Layout: ${drawing.drawn}` }
+try { lay(localStorage.getItem('layout')) } catch { lay() }
+$('arch-layout').addEventListener('click', () => {
+  const all = drawing.layouts; lay(all[(all.indexOf(drawing.drawn) + 1) % all.length])
+  try { localStorage.setItem('layout', drawing.drawn) } catch { /* not remembered */ }
+})
 let remembering = false                            // whether it has been asked for what lies in the chips' memory: only while a Flash or RAM card is open
 let watching = false                               // whether the worker of this ride has been asked for its counts
 // The phone link: off until its switch is on. While the helper is there, the drawing shows the phone as a live link

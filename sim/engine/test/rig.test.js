@@ -259,3 +259,14 @@ test('when the select line changes, the slave has been brought up to the master\
   assert.deepEqual(seen.map(([level]) => level), [0, 1])
   for (const [, master, slave] of seen) assert.ok(slave >= master && slave < master + 2 * 9, `${slave} against ${master}`)   // 9 units in one of the slave's cycles
 })
+
+test('without a line that waits for beats, each machine runs to the time asked for in one go; nothing can then be left for a beat', () => {
+  const rig = new Rig(), machine = rig.add(new Machine({ hz: 72_000_000 }))
+  let runs = 0
+  machine.run = steps => { runs++; machine.clock.advance(machine.clock.now + steps * machine.cycles); return steps }
+  rig.run(0.02)
+  assert.equal(runs, 1); assert.equal(machine.clock.now, 1_440_000); assert.equal(rig.seconds, 0.02)
+  assert.throws(() => rig.post(() => {}), /beats/)
+  rig.beats = true; rig.run(0.02)
+  assert.equal(runs, 201)                                    // 0.02 s are 200 beats of 0.1 ms
+})

@@ -57,13 +57,22 @@ export function display(image, { quick = true } = {}) {
   const pinsA = new Pins({ high: PINS_A_HIGH }), pinsB = new Pins({ low: PINS_B_LOW })
   const transfers = new Transfers({ system, bus, irqs: [11, 12, 13, 14, 15, 16, 17] })
   machine.sound = null
-  const converter = new Converter({ clock, system, irq: 18, input: n => n === MICROPHONE && machine.sound !== null ? machine.sound(clock.now / HZ) : machine.analog[n], period: CONVERTER_PERIOD })
+  const converter = new Converter({ clock, system, irq: 18, input: (n, time) => n === MICROPHONE && machine.sound !== null ? machine.sound(time / HZ) : machine.analog[n], period: CONVERTER_PERIOD })
   const timer1 = new Timer({ clock, system, update: 25 })
   const timer2 = new Timer({ clock, system, update: 28, plain: true }), timer3 = new Timer({ clock, system, update: 29, plain: true })
   const timer6 = new Timer({ clock, system, update: 54, plain: true })
   const spi2 = new Spi({ clock, system, irq: 36, scale: 2 })
   bus.add(0x40021000, 0x400, clocks); bus.add(0x40022000, 0x400, flash)
   bus.add(0x40010800, 0x400, pinsA); bus.add(0x40010C00, 0x400, pinsB)
+  // The two ports lie side by side. Setting and clearing their outputs needs no clock: only the screen, the strips' supply and
+  // the outside look at them, and none of those has an event of its own
+  if (quick) bus.still = { first: 0x40010800, size: 0x800, write: (o, value) => {
+    const register = o & 0x3FF
+    if (register !== 0x10 && register !== 0x14) return false
+    const pins = o < 0x400 ? pinsA : pinsB
+    pins.turn(register === 0x10 ? value : value << 16)
+    return true
+  } }
   bus.add(0x40020000, 0x400, transfers); bus.add(0x40012400, 0x400, converter)
   bus.add(0x40012C00, 0x400, timer1); bus.add(0x40000000, 0x400, timer2); bus.add(0x40000400, 0x400, timer3); bus.add(0x40001000, 0x400, timer6)
   bus.add(0x40003800, 0x400, spi2)
@@ -81,16 +90,45 @@ export function display(image, { quick = true } = {}) {
   const screen = machine.screen = new Screen(), ports = { A: pinsA, B: pinsB }
   for (const [port, pin] of Screen.pins()) ports[port].watch(pin, level => screen.pin(port, pin, level))
   const strips = [0, 1, 2, 3].map(() => new StripDecoder())
-  machine.feeds = quick ? feeds(machine, transfers, [[timer1, 2], [timer3, 6]]) : null
+  machine.core.regions = quick
+  machine.feeds = quick ? feeds(machine, transfers, [[timer1, 2], [timer3, 6]], undefined, { converter, channel: 1 }) : null
   // The strips as they stand at the clock's time, or when the power went: a timer that works ahead is first brought up to it
-  Object.defineProperty(machine, 'strips', { get() { const time = machine.offAt ?? clock.now; timer1.catchUp(time); timer3.catchUp(time); return strips } })
+  Object.defineProperty(machine, 'strips', { get() { const time = machine.offAt ?? clock.now; timer1.catchUp(time); timer3.catchUp(time); read1(); read3(); return strips } })
   const feed = (timer, outputs) => {
+    // Periods that the timer worked out many at a time (timer.js, batch) are noted here, the compare values in use in each,
+    // and read by the strips in long pieces: when the note is full, or before anything else happens to the timer
+    let noted = new Uint8Array(8 * 1024), held = 0, start = 0, wide = 0                           // values noted; the first output they are for, from 0; values in a period
+    const read = () => {
+      if (held === 0) return
+      const counts = timer.top + 1, ns = timer.divider * 1e9 / HZ, periods = held / wide
+      held = 0
+      for (const [output, strip] of outputs) strip.periods(noted, output - 1 - start, wide, periods, counts, ns)
+    }
     timer.updated = () => {
-      const counts = timer.get(0x2C) + 1, ns = (timer.get(0x28) + 1) * 1e9 / HZ
+      read()
+      const counts = timer.top + 1, ns = timer.divider * 1e9 / HZ
       for (const [output, strip] of outputs) strip.period(timer.drives(output) ? timer.compare(output) : 0, counts, ns)
     }
+    timer.batch = (values, first, bytes, at, each, periods) => {
+      if (first !== start || each !== wide) { read(); start = first; wide = each }
+      // An output that is not driven, or whose value the transfers do not bring or is no byte, is not worth a quick way: one period at a time
+      if (!outputs.every(([output]) => timer.drives(output) && output - 1 >= first && output - 1 < first + each && values[output - 1] < 256)) {
+        read()
+        const counts = timer.top + 1, ns = timer.divider * 1e9 / HZ
+        for (const [output, strip] of outputs) for (let j = 0; j < periods; j++) {
+          const place = output - 1 - first
+          strip.period(!timer.drives(output) ? 0 : j > 0 && place >= 0 && place < each ? bytes[at + (j - 1) * each + place] : values[output - 1], counts, ns)
+        }
+        return
+      }
+      if (held + periods * each > noted.length) { read(); if (periods * each > noted.length) noted = new Uint8Array(periods * each) }
+      for (let i = 0; i < each; i++) noted[held++] = values[first + i]
+      noted.set(bytes.subarray(at, at + (periods - 1) * each), held); held += (periods - 1) * each
+    }
+    timer.moved = read
+    return read
   }
-  feed(timer3, [[3, strips[0]]]); feed(timer1, [[2, strips[1]], [3, strips[2]], [4, strips[3]]])
+  const read3 = feed(timer3, [[3, strips[0]]]), read1 = feed(timer1, [[2, strips[1]], [3, strips[2]], [4, strips[3]]])
   machine.supply = () => (pinsB.mode(SUPPLY) & 3) !== 0 && pinsB.level(SUPPLY) === 1      // an output, and high
   machine.microphone = MICROPHONE
   machine.parts = { clocks, flash, pinsA, pinsB, transfers, converter, timer1, timer2, timer3, timer6, spi2 }
@@ -116,7 +154,8 @@ export function connect(rig, board, machine) {
 // The display loses its power together with the controller (board.js): likely too, as nothing else is known to feed it
 export function attach(rig, board, image, options) {
   const machine = rig.add(display(image, options)), wire = connect(rig, board, machine), heard = new Display()
-  board.follows.push(machine)
+  // The controller may be up to a whole call of rig.run() ahead when its power goes: the display first runs up to that moment
+  board.follows.push({ cut() { rig.until(machine, rig.time(board.machine)); machine.cut() } })
   wire.select = level => heard.select(level)
   wire.watch = out => { heard.exchange(out) }
   return {
