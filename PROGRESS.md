@@ -6,7 +6,7 @@ Branch `real-parts`, worktree `worktrees/real-parts`. Rules for these notes: [AG
 Run KingSong's own battery and display programs in the simulator, each on its own simulated chip, next to the controller's
 program, so that the page can offer "our model" or "KingSong's program" for each.
 
-## Where it stands (26 December 2026, 17:32)
+## Where it stands (26 December 2026, 18:06)
 The owner answered the plan's eight questions (they are in the plan with the answers). Main is merged in at `794d674`
 (`sim-performance`, Bluetooth, the 3D models), and again at `890b66c` (the Architecture panel). The battery stages are not to be started without word from the coordinator.
 
@@ -32,8 +32,11 @@ The owner answered the plan's eight questions (they are in the plan with the ans
   as the ride has it: our model, or KingSong's program on its own chip (`sim/web/architecture.js` `when`, `VIEWS`, `shows`;
   `drawing.js` `show()`; `counters.js` counts for the display's chip; tests in `sim/web/test/`). The page's file list no
   longer loses display 1.07 (`e025863`).
-- **Being done now (26 December 2026, 17:32):** nothing. Reported to the coordinator.
-  **The battery stages (B0's probe run to B7) are not to be started without the coordinator's word.**
+- **Being done now (26 December 2026, 18:06):** the owner gave the word for the battery stages, with charging. First
+  **charging in our own models** (mergeable by itself): how controller 2.55 finds a charger (pin B12, read at `08015a4c`
+  and run), a `Charger` model beside the battery model, the packs reporting the battery model's level, a page control, the
+  Architecture panel, the docs. Then the battery stages from B0's probe run on. The display's speed-up, microphone and page
+  belong to branch `real-display`, not to this one.
 
 ## Open, or not checked
 - No user manual for the BAT32G157 was found; only its register list, header, driver code and datasheet.
