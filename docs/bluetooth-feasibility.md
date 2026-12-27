@@ -250,7 +250,8 @@ address, then the serial number with the phone's position ([section 1](#kingsong
 The iPhone app's code was not read, so whether it did is not known. If it did, the serial number was the recording's
 `KSSE6100000000001`, the model text `KS-S16P-0255` and the name `KSN-S16P-SIM`. That serial number has the form of a real one,
 and we cannot show that no wheel carries it. **The simulated wheel now uses `KSSE63SIMULATED00`,** which keeps the
-start the controller insists on (`KSSE6` and a digit) and is plainly not a factory number. 2.55 accepts it and balances (run).
+start the controller insists on (`KSSE6` and a digit) and is plainly not a factory number. 2.55 accepts it and balances (run). Until 2026-12-27 it was the
+same with a 1 in place of the 3; with a 3 the program takes speeds up to 60 km/h, as likely on an S16 Pro ([more](controller/reference.md#the-odometer)).
 
 ### What KingSong's iPhone app writes
 All writes were 20 bytes. Some end `14 5A 5A` as in [app.md](app.md#bluetooth-messages). The others carry a sub-command in
@@ -416,7 +417,7 @@ All of this was run on controller 2.55 in the simulator, through the bridge, wit
 | `5D` lock | Locked; `5E` then says so | `5F` | Both copies, at `90` |
 | `41` set password `1234` | Password set | `43` | Both copies, at `92` |
 | `40` switch off | The wheel switched off | none | Two bytes at `0803A000`; the settings not touched |
-| `66` factory settings | Alarms 18, 19, 20 and 20 again; idle time 600 s; lock off; no password. The serial number stayed. The wheel stayed on | none | Both copies; `0803A000` erased; 20 bytes added in `0803E000` and in `0803F000` |
+| `66` factory settings | Alarms 18, 19, 20 and 20 again; idle time 600 s; lock off; no password. The serial number stayed. The wheel stayed on | none | Both copies; `0803A000` erased; 20 bytes added in `0803E000` and in `0803F000`: the odometer, put to 0 |
 
 - **All of it survives a power-off.** After `40` and a new start from the same flash the wheel was still locked, the idle
   time and alarms were as set, and the password was asked for: until the phone logged in (`44`), `5E` got no answer.
@@ -424,8 +425,8 @@ All of this was run on controller 2.55 in the simulator, through the bridge, wit
   `080188d8`, which writes the defaults, and `08016134`, which erases `0803A000`). No reply to a challenge is needed for
   `66`, as it is for unlocking with `5D`. On a wheel with a password the phone must have logged in first: before that the
   controller handles only `9B`, `44` and `45` (read, `08010380`).
-- **Other pages the program writes:** `0803A000` at power-off and `0803E000`, `0803F000` after a reset. What they hold was not
-  worked out. Pairs of pages (`0803B000`/`0803B800`, `0803E000`/`0803E800`, `0803F000`/`0803F800`) start with a mark `EEEE`
+- **Other pages the program writes:** `0803A000` at power-off (how long the wheel was on) and `0803E000`, `0803F000` after a reset and at stops
+  (the odometer): see [controller/reference.md](controller/reference.md#the-odometer). Pairs of pages (`0803B000`/`0803B800`, `0803E000`/`0803E800`, `0803F000`/`0803F800`) start with a mark `EEEE`
   or `0000` (read, `0800a5a4`). That is how ST's example code for keeping values in flash marks its
   pages, so likely the program uses it; ST's note was not opened.
 
@@ -573,7 +574,7 @@ Run in the page's own worker with a stand-in for the socket (`test/worker-link.t
 - Whether a real wheel's Bluetooth link keeps strangers out (also open in [updates.md](updates.md)).
 - How the real module cuts the long battery pages into packets.
 - Whether KingSong's newer app works with the phone offline.
-- What the pages `0803A000`, `0803E000` and `0803F000` hold, and what the rest of the settings block means.
+- What the rest of the settings block means.
 - Whether a real controller restarts by itself after `70`, and what its bootloader then does.
 - Which commands KingSong's newer Android app and its iPhone app use for updates.
 - Whether `66` is answered on a wheel, and whether the app shows the reset.

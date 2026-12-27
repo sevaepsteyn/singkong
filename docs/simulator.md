@@ -1529,7 +1529,7 @@ their colours, voice, units, idle time, the lift switch, the level calibration a
   [phone link](bluetooth-feasibility.md#12-the-wheel-in-the-3d-page-behind-the-radio), or a factory reset, shows up here too.
 - **Written by KingSong's program.** Each control puts the app's own 20-byte command on the input of serial line 1, so the
   program's own checks and side effects apply. If the new value is not in memory within 1.5 s of the wheel's time, the panel says that the wheel
-  did not take it and puts the control back. The panel never writes in memory or flash itself.
+  did not take it and puts the control back. The panel never writes in memory or flash itself, but for the odometer: see below.
 - **One queue into the line.** The panel and the phone link share it (`sim/bluetooth/inbox.js`). It puts whole messages on the line one
   after another, so both can be used at once. A linked phone also gets the program's answers to the panel's commands.
 - **Nothing answers in the Bluetooth module's place.** The program does not need it to take commands: see
@@ -1537,13 +1537,21 @@ their colours, voice, units, idle time, the lift switch, the level calibration a
 - **Which versions:** the place of the settings in memory was checked for all 20 controller files, 2.37 to 2.55. A file is known by its
   checksum. For any other file, a changed one included, the panel says that it does not know where the settings are: the controls stay grey and only the buttons
   work. Pedal strength, acceleration assist and tilt-back by motor load exist only in 2.54 and 2.55; the panel says so in the others.
+- **The odometer** and the other counters come first, under "Distance": the odometer, the trip, its top speed, and the time switched on, this trip and in
+  all. They are read from memory like the settings; while the wheel is off, the odometer and the time in all come from flash. The panel also says how fast an alarm
+  or tilt-back the program takes at this distance: 50 km/h up to 5 km in 2.55, 60 after it. What was read and run: [The odometer](controller/reference.md#the-odometer).
+- **Setting the odometer is the page's own doing, not the wheel's.** The program has no command for it, so a real wheel does not offer it; only the
+  factory settings put it to 0. `sim/web/odometer.js` writes the record straight into the simulated chip's flash. If the program is running, the
+  worker starts it again at once, as it would write its own number back: on its stand the wheel is switched off and on, and one that balances at a standstill is
+  stood up afresh. It is refused while the wheel rolls or has fallen, is held by a hand, with the lift switch held, or with a charger in. **So to raise the speed limit: set 5.1 km or more, then the
+  alarms and tilt-back under "Speed".** The program itself takes or refuses those.
 - **Lock and password** are not controls here, but the panel says if the wheel is locked or has a connection password. With a
   password the program takes no changes after a power-on until a phone has logged in
   ([more](bluetooth-feasibility.md#10-what-a-phones-commands-change-and-what-survives)).
 - **Many settings are taken only at a standstill,** as on the program's own terms: see
   [Settings from the app](controller/reference.md#settings-from-the-app). Tilt the pedals with an upright rider and the wheel rolls
   away: after that, it takes no more of these until it is stopped.
-- **A new wheel refuses high speeds** for the alarms and tilt-back: 2.37 and 2.45 refused 35 km/h, 2.46 refused 45 and 2.55 refused 55 (run).
+- **A new wheel refuses high speeds** for the alarms and tilt-back, up to 2 or 5 km: [the speeds by version](controller/reference.md#the-odometer).
 - **The settings are kept** in the simulated wheel's flash when it is switched off and on during a ride, except the headlight's mode and flashing. A new ride starts with a new wheel.
 - **The level calibration** restarts the controller's chip. The page restarts it when the program asks, and a hand holds the wheel.
   Then hold the power button: the program calibrates and switches off after about 9 s. Hold it once more to ride. With KingSong's
@@ -1553,12 +1561,13 @@ their colours, voice, units, idle time, the lift switch, the level calibration a
   takes the commands; the newer app sends the same command numbers, but its screens were not matched to them one by one.
 
 **Code:** `sim/web/settings.js` (the bytes of each command), `store.js` (where each setting is in memory, for each version), `remote.js` (what
-is known and whether a change was taken), `remotepanel.js` (the controls), `sim/bluetooth/inbox.js` (the queue).
+is known and whether a change was taken), `remotepanel.js` (the controls), `sim/bluetooth/inbox.js` (the queue), `odometer.js` (the odometer's record in flash).
 
 **How it is checked** (`sim/web/test/`): `store.test.js` runs all 20 versions with nothing on the Bluetooth line. It compares what the store reads
 with what the program answers when a phone asks for the same setting, before and after changing every one, and looks again when the wheel is
 off. `settings-program.test.js` gives all 26 settings to 2.55, looks at the addresses read in its code, and does it again after a power
-cycle. `settings.test.js` compares the bytes with ones taken by hand from the app's code. `settings-display.test.js` checks what the program
+cycle. `odometer.test.js` sets the odometer at and just past the threshold and asks for speeds, compares the counters with the wheel's messages `A9`, `B9` and
+`F6`, and looks at what is saved; `odometer-ride.test.js` sets it in the page's worker on a wheel that is off, on its stand, balancing and rolling. `settings.test.js` compares the bytes with ones taken by hand from the app's code. `settings-display.test.js` checks what the program
 then tells the display. `worker-settings.test.js` takes the level calibration the whole way in the page's worker, and reads the settings on a parked wheel that was never switched on. `remote.test.js` covers the
 panel's state. `sim/bluetooth/test/inbox.test.js` and `worker-link.test.js` have a phone and the panel write at the same time.
 
