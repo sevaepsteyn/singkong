@@ -148,6 +148,18 @@ Three dealer links for the TM1640 gave a viewer page or a refusal before the cop
 Two more DVC1006 pages were only seen as search summaries, because they did not load: [a distributor](http://motor-drive-ic.szczkjgs.com/products_4974.htm)
 and [Easypower](https://www.easypowerinc.com/col22/14).
 
+## The Music panel
+All opened on 2026-12-26 for [the Music panel](simulator.md#the-music-panel). Nothing was copied from them, and none of the music is in this project.
+
+| | Source | What we used | Licence |
+|---|---|---|---|
+| [110] | [Widget API](https://developers.soundcloud.com/docs/api/html5-widget), SoundCloud Developers | The embedded player's address, script, commands and events | None stated |
+| [111] | [Terms of Use](https://soundcloud.com/terms-of-use), SoundCloud; last amended 1 December 2026 | What is allowed with the embedded player, and the rule against capture | Not applicable |
+| [112] | [API Terms of Use](https://developers.soundcloud.com/docs/api/terms-of-use), SoundCloud; in effect from 30 March 2024 | The rules for developers; the embedded player is not named | Not applicable |
+| [113] | [MediaDevices: getDisplayMedia()](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getDisplayMedia), MDN | How a page asks for a tab's sound; the picture that must come with it; that the browser asks every time | Not checked |
+| [114] | [Privacy-preserving screen sharing controls](https://developer.chrome.com/docs/web-platform/screen-sharing-controls), Chrome for Developers | The settings that offer this tab; that Firefox and Safari do not support them | Not checked |
+| [115] | [Transformation](https://soundcloud.com/tycho/transformation-burning-man), Tycho, on SoundCloud; its title and author read through SoundCloud's oEmbed address | The track that the panel plays | All rights with their owners; not copied |
+
 ## Tools
 | | Tool | Used for |
 |---|---|---|

@@ -1,7 +1,8 @@
 // The page's control for the microphone input of KingSong's display program: off (a fixed level), a test tone, a test
-// sweep, this computer's microphone, or the sound of the tab itself, for the Music panel (music.js). It is self-contained: give it one element to fill and a way to send a message
-// to the ride's worker, and tell it when a ride starts (ride()). It asks the browser for the microphone only when "this
-// computer's microphone" is chosen, never before, and to share the tab only when that is; the browser then asks the person. The sound goes from the browser's
+// sweep, this computer's microphone, or the sound of the tab itself, for the Music panel (music.js). It is self-contained:
+// give it one element to fill and a way to send a message to the ride's worker, and tell it when a ride starts (ride()).
+// It asks the browser for the microphone only when "this computer's microphone" is chosen, and to share the tab only
+// when the tab's sound is; the browser then asks the person. The sound goes from the browser's
 // audio to the worker's simulated chip and nowhere else: nothing is recorded, stored or sent, and nothing is played.
 // Without a microphone, or without permission, the fixed level stays, and the control says so.
 // The pure parts (shown) and the control with stand-ins for the browser are tested in test/microphone.test.js.

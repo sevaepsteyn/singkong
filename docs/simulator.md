@@ -542,6 +542,42 @@ hear. What the program does with it is in [display/reference.md](display/referen
   computer's microphone is chosen; a refusal leaves the fixed level and says so; Stop lets the microphone go.
 - **Not checked:** a real microphone. In the tests the browser's microphone and audio are stand-ins, and in Chrome only
   the tone and the sweep were tried: the permission question is the owner's to answer.
+- **"This tab's own sound"** is the fifth choice, made for [the Music panel](#the-music-panel).
+
+### The Music panel
+The round play button beside the speaker, in the page's bottom left corner, opens the **Music** panel (`sim/web/music.js`).
+It plays one track, [Transformation](https://soundcloud.com/tycho/transformation-burning-man) by Tycho, and can let the wheel's
+display draw its bars to it.
+
+- **The player is SoundCloud's own,** in a frame from `w.soundcloud.com`, worked through its documented script [110]. The music
+  streams from SoundCloud. The project holds none of it, and the page cannot read it.
+- **What the browser contacts.** Until the Music panel is opened, the page asks only its own server for files. When the panel is
+  opened, the browser loads SoundCloud's player and script, also if play is never pressed. SoundCloud then sees the visit as on any page with its
+  player, and its frame may load from other companies. Its script runs in this page, so it could read what the
+  page can, including files that `tools/serve.py` gives out. That is how SoundCloud's player is meant to be used. Leave the panel closed if you do not want it.
+- **How the sound gets to the wheel.** Another site's frame gives a page no sound. So "Share this tab's sound" makes the browser
+  ask what to share (`getDisplayMedia` [113, 114]). Choose this tab and leave "Also share tab audio" on. The tab's sound then goes the way the
+  computer's microphone does: down to 10,000 samples a second, to the simulated chip, a quarter of a second kept at most. It is
+  not recorded, stored or sent. The browser gives a picture with it, which is switched off and never looked at. The page's own beeps are
+  heard too. The question comes every time: a browser does not remember this permission.
+- **Chrome and Edge on a computer only.** In other browsers no sound comes with a shared tab, and the panel says so. There,
+  **Use the microphone instead** lets this computer's microphone hear the speakers, and everything else in the room.
+- **What the bars need** is listed in the panel, with a button for each thing missing: KingSong's display program (the small emulated
+  display has no bars; changing it starts a new ride), the wheel switched on (the button holds the power button until it is), "Music spectrum" on, and
+  the sound. Without a display file in this copy of the project the bars cannot be had, and the panel says so.
+- **Closing the panel** does not stop the music: the play button stays orange while it plays. Moving the panel to a window of its own, or back, loads
+  the player afresh: the music stops, and the sound must be shared again.
+- **SoundCloud's terms** [111], last amended 1 December 2026, allow its player on other sites, but not as a music service, on a page about one
+  artist or genre, or in a way that suggests that the artist supports the page. The same terms say: "You must not copy, rip or
+  capture" its content. The page keeps no copy, but whether sound that is only listened to counts as "capture" is not clear, and SoundCloud was not
+  asked. So nothing is shared unless you press the button. The terms for SoundCloud's developer interface [112] forbid tools that make lasting copies, and the use of its content in
+  a "game"; they do not mention the player.
+- **Checked:** `test/music.test.js`: what is missing in each state, and the player with stand-ins for the page and SoundCloud's script. `test/microphone.test.js`:
+  sharing, sharing without sound, "Stop sharing" in the browser, and an answer that comes too late. In Chrome, with controller 2.55:
+  nothing from another site before the panel was opened; the track played and paused; each button did its work; and with a made-up 1 kHz tone in place of the
+  shared tab, KingSong's display drew its bars at the right place. The panel was also moved to its own window and back.
+- **Not checked:** the browser's real question, the real sound of the track on the display, and the microphone hearing the speakers. All
+  need a person to allow them. If the ride runs in slow motion the display hears the sound with gaps.
 
 **Speed, measured before that** on the same laptop as below, load average 3 to 5, with `node sim/bench.mjs 255 20 wall 113` and
 `bench.html?version=255&seconds=20&display=113`:
