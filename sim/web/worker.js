@@ -52,6 +52,7 @@ const charger = new Charger()                      // what is in the charging po
 let rig = null, real = null                        // with a display file: the rig that runs both chips, and the real display on it
 let who = RIDERS[0], aboard = true                 // the ride's rider (a mass of 0: nobody), and whether they are on the wheel now
 let lift = false, picked = false                   // the lift switch is held; the wheel was brought upright by hand since it was last pressed
+let parking = null                                 // when the page's Park button was pressed, in the wheel's time; null when it is not parking
 let asleep = false                                 // the chip is ready and has not been started yet: the wheel is switched off since the ride began
 let fault = 0                                      // why the program stopped the charging: the last error it showed since, 0 for none
 let woken = -Infinity                              // when the chip was last started, in the wheel's time
@@ -191,6 +192,9 @@ const run = seconds => { if (asleep) still(seconds); else if (rig) rig.run(secon
 // 20 ms of the wheel's time: the chip and the wheel, then the suspension over the road covered in that time
 function step() {
   const began = performance.now(), from = wheel.place
+  // Parking for the rider (the page's Park button): brake to a standstill with the lift switch held, as a rider does by hand, until
+  // the program has stopped the motor and the wheel is on its stand; given up after 8 s, or if it falls
+  if (parking !== null) { if (wheel.parked || wheel.fallen || ridden - parking > 8) { parking = null; lift = false; board.lifted(false) } else if (aboard) wheel.stopping = true }
   dirt.time = 0; dirt.rider = aboard ? who : null; run(0.02); ridden += 0.02
   // the two packs report the battery model: its voltage, half of its current each, and its level
   for (const line of [3, 4]) packs[line].reads(drive.volts, (drive.current - drive.charging) / 2, battery.charge)
@@ -244,8 +248,8 @@ function ride() {
       : wheel.held && picked && lift ? 'The wheel is upright. Let go of the lift switch, and it balances.'
       : wheel.held && picked ? 'Standing the wheel up…'
       : refused ? 'The lift switch is held, but the program keeps driving: it stops the motor only if the switch is pressed at a standstill. Let go of it, stop the wheel, then hold it again.'
-      : wheel.fallen && dirt.thrown ? 'The landing was too hard: the rider is thrown off, and the wheel is down. "Stand it up" starts again.'
-      : wheel.fallen ? 'The wheel is down. "Stand it up" starts again.'
+      : wheel.fallen && dirt.thrown ? 'The landing was too hard: the rider is thrown off, and the wheel is down. "Reset" starts again.'
+      : wheel.fallen ? 'The wheel is down. "Reset" starts again.'
       : !board.powered ? 'The wheel is off. Hold the power button for two seconds to switch it on.'
       : back ? 'The program tilts the pedals back to slow you down. A new wheel does this from 24 km/h; App settings can raise its speed limit.'
       : timer.drives(1) ? 'Riding. Lean with the arrow keys, brake to a stop with the space bar.' : wheel.held || aboard ? 'Switched on, the motor is off.' : 'The motor is off, and the wheel goes onto its stand.'
@@ -312,6 +316,7 @@ function take(data) {
   }
   if (data.charger !== undefined) supply(data.charger)
   if (data.level !== undefined && !data.firmware) battery.charge = data.level     // the battery's level set by hand: nothing a wheel can do
+  if (data.park && !parking && timer.drives(1) && !wheel.held && !wheel.fallen && Math.abs(wheel.velocity) < WALK) { parking = ridden; picked = false; lift = true; board.lifted(true) }
   if (data.stand) { if (wheel.parked || wheel.loose || (picked && wheel.held)) upright(); else if (wheel.fallen || board.machine.stopped) stand() }       // riding as it should: nothing to stand up, and no restart
   if (!asleep) for (const bytes of data.commands ?? []) { inbox.put(bytes); counters.note('settingsSent', bytes.length) }
   if (data.suspension) Object.assign(suspension, data.suspension)
