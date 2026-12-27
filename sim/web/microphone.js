@@ -4,7 +4,7 @@
 // computer's microphone" is chosen, never before; the browser then asks the person. The sound goes from the browser's
 // audio to the worker's simulated chip and nowhere else: nothing is recorded, stored or sent, and nothing is played.
 // Without a microphone, or without permission, the fixed level stays, and the control says so.
-// The pure parts (shown, music) and the control with stand-ins for the browser are tested in test/microphone.test.js.
+// The pure parts (shown) and the control with stand-ins for the browser are tested in test/microphone.test.js.
 import { FEED, resampler } from '../engine/microphone.js'
 
 // The kinds of sound, with the words of the list
@@ -14,7 +14,7 @@ export const SOUNDS = [['off', 'Off: a fixed level'], ['tone', 'Test tone, 1 kHz
 // computer's microphone could not be used, if it could not. Returns box (for the Architecture drawing's box), whose
 // (fixed, made up or yours), listening, and words for under the control
 export function shown({ real, mode, failed = null }) {
-  if (!real) return { box: 'a fixed level', whose: 'fixed', listening: false, words: "Only KingSong's display program listens: choose it for the display and start a new ride. Our model of the display has no music mode." }
+  if (!real) return { box: 'a fixed level', whose: 'fixed', listening: false, words: "Only KingSong's display program listens: choose it at the display's box. The small emulated display has no music mode." }
   if (mode === 'live') return { box: 'yours: listening', whose: 'yours', listening: true, words: "Listening to this computer's microphone. Nothing is recorded, stored or sent: the sound goes only to the simulated display." }
   if (mode === 'tone') return { box: 'a test tone', whose: 'made up', listening: false, words: 'A made-up tone of 1 kHz, a fifth of the range.' }
   if (mode === 'sweep') return { box: 'a test sweep', whose: 'made up', listening: false, words: 'A made-up tone that rises from 200 to 4,000 Hz in 4 s, and again.' }
@@ -22,20 +22,18 @@ export function shown({ real, mode, failed = null }) {
     words: failed ? `This computer's microphone could not be used (${failed}): the fixed level stays.` : 'A fixed level: half of the range, so the display hears nothing.' }
 }
 
-// The phone's command 7D to the controller: music light on or off (docs/app.md, docs/display/reference.md "Microphone")
-export function music(on) { return [0xAA, 0x55, on ? 1 : 0, ...new Array(13).fill(0), 0x7D, 0x14, 0x5A, 0x5A] }
-
 export class MicrophoneControl {
   mode = 'off'                   // the kind of sound now
   changed = null                 // called after every change, for whoever shows the state elsewhere
   #real = false                  // the ride runs KingSong's display program
   #failed = null                 // why the computer's microphone could not be used
   #stream = null; #context = null; #node = null              // the browser's microphone while listening
-  #send; #media; #Context
+  #send; #light; #media; #Context
 
-  // element: the element to fill. send(message): to the ride's worker. The rest are the browser's own, unless a test gives stand-ins
-  constructor(element, { send, document = globalThis.document, media = globalThis.navigator?.mediaDevices, Context = globalThis.AudioContext ?? globalThis.webkitAudioContext } = {}) {
-    this.#send = send; this.#media = media; this.#Context = Context
+  // element: the element to fill. send(message): to the ride's worker. light(on): set the
+  // wheel's music light, which is a setting of KingSong's app (settings.js, command 7D). The rest are the browser's own, unless a test gives stand-ins
+  constructor(element, { send, light, document = globalThis.document, media = globalThis.navigator?.mediaDevices, Context = globalThis.AudioContext ?? globalThis.webkitAudioContext } = {}) {
+    this.#send = send; this.#light = light; this.#media = media; this.#Context = Context
     const make = (tag, set = {}) => Object.assign(document.createElement(tag), set)
     this.select = make('select', { className: 'pill small' })
     for (const [value, text] of SOUNDS) this.select.append(make('option', { value, textContent: text }))
@@ -49,7 +47,7 @@ export class MicrophoneControl {
     element.append(label, this.light, this.stop, lights, this.words)
     this.select.addEventListener('change', () => this.choose(this.select.value))
     this.stop.addEventListener('click', () => this.choose('off'))
-    this.music.addEventListener('change', () => { this.#send({ phone: music(this.music.checked) }); this.changed?.() })
+    this.music.addEventListener('change', () => { this.#light(this.music.checked); this.changed?.() })
     this.#show()
   }
 
@@ -57,13 +55,13 @@ export class MicrophoneControl {
   get state() { return shown({ real: this.#real, mode: this.mode, failed: this.#failed }) }
 
   // A ride has started, with KingSong's display program or without: its worker is told the sound that is chosen. With
-  // our display model nothing listens, so the microphone is let go
+  // the small emulated display nothing listens, so the microphone is let go
   ride(real) {
     this.#real = real
     if (!real) { this.#release(); this.mode = 'off' }
     else {
       this.#send({ microphone: { mode: this.mode } })
-      if (!this.music.checked) this.#send({ phone: music(false) })
+      if (!this.music.checked) this.#light(false)
     }
     this.#show()
   }

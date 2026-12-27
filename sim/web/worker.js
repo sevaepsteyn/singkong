@@ -3,11 +3,16 @@
 // then the rider's lean, the buttons and the settings; this sends back the state of the ride. If the page also sends a
 // display file, KingSong's display program runs too, on a second simulated chip joined to the controller's by their wire
 // (engine/rig.js, engine/displaychip.js), in place of our small model of the display. The rider's weight and
-// height come with the controller file: the wheel and the suspension's load are made for that rider when a ride starts.
-// With that program, the page may also choose the sound on the display chip's microphone input: a test tone, a sweep, or
+// height come with the controller file, and the battery's level; a charger can be plugged in and out (engine/charger.js),
+// and the two packs report the battery model's state. The rider's weight and height: the wheel and the suspension's load are made for that rider when a ride starts.
+// With KingSong's display program, the page may also choose the sound on the display chip's microphone input: a test tone, a sweep, or
 // samples from the computer's microphone, which the page sends as they come (engine/microphone.js). They are kept for a
 // quarter of a second at most, and go nowhere but to the simulated chip.
+// The suspension's settings come as { suspension: its damping } and { spring: the rate and preload of the spring behind the linkage }.
+// Commands of KingSong's app (settings.js) go to the program on its Bluetooth line, and its answers come back as `heard`.
 // While the page's Architecture panel is open it also sends, ten times a second of the wheel's time, what passed between the parts.
+// If the page asks for the phone link, the wheel's Bluetooth line is joined to a socket on this computer, behind which
+// sim/bluetooth/run.sh page has a real radio: a phone app then talks to this wheel (bluetooth/link.js).
 import { Board, factory } from '../engine/board.js'
 import { Motor, Battery, S16 } from '../engine/motor.js'
 import { Drive } from '../engine/drive.js'
@@ -15,14 +20,19 @@ import { Wheel } from '../engine/wheel.js'
 import { ridden as carrying, RIDERS } from '../engine/rider.js'
 import { Display, connect as show } from '../engine/display.js'
 import { Pack, connect as plug } from '../engine/pack.js'
-import { Suspension, SPRUNG, ROADS } from '../engine/suspension.js'
+import { ROADS } from '../engine/suspension.js'
+import { suspended } from '../engine/linkage.js'
 import { Rig } from '../engine/rig.js'
+import { Charger } from '../engine/charger.js'
 import { attach } from '../engine/displaychip.js'
 import { Microphone } from '../engine/microphone.js'
 import { soon } from './pace.js'
 import { Counters } from './counters.js'
+import { Link, address } from '../bluetooth/link.js'
+import { Phone } from './phone.js'
 
-let board, wheel, drive, timer, display, motor, battery
+let board, wheel, drive, timer, display, motor, battery, packs
+const charger = new Charger()                      // the page's charger: made up, 84 V and 5 A
 let rig = null, real = null                        // with a display file: the rig that runs both chips, and the real display on it
 let ridden = 0                                     // seconds the wheel has lived through, over every power-on
 let cost = 0                                       // milliseconds of this computer's time for 20 ms of the wheel's, smoothed
@@ -33,15 +43,30 @@ let beeps = 0                                      // how many times the beeper'
 const microphone = new Microphone()                // the sound on the real display's microphone input: off unless the page says
 const counters = new Counters()                    // what passes between the parts, for the Architecture panel
 let watched = false, since = 0                     // whether that panel is open, and steps since the last sample was sent
+const phone = new Phone()                          // the App settings panel's end of the Bluetooth line; silent until that panel, or the microphone's music switch, is used
 const SAMPLE = 5                                   // a sample every so many steps: ten a second
-const suspension = new Suspension(SPRUNG); suspension.settle()
+const suspension = suspended(0)                    // KingSong's travel and spring behind an even linkage; the load comes with the rider
+const SERIAL = 'KSSE61SIMULATED00'                 // the wheel's serial number: plainly made up, in case a phone app passes it on
+// What the link says of itself goes to the page. Only one phone can have the wheel's Bluetooth line: while the helper is
+// joined, the App settings panel's stand-in leaves it, and comes back when the helper goes
+let taken = false
+function told(status) {
+  postMessage({ radio: status })
+  const now = status.state === 'connected' || status.state === 'phone'
+  if (now === taken) return
+  taken = now; if (now) phone.leave(); else phone.back()
+  postMessage({ line: now ? 'taken' : 'ours' })
+}
+// The link to a phone, through the radio that run.sh page starts. Off until the page asks; then the page is told how it stands
+const link = new Link({ open: url => new WebSocket(url), tell: told, note: (name, by) => counters.note(name, by), about: { serial: SERIAL } })
 
 // The state the 3D view draws
 const state = () => ({ x: wheel.place[0], z: wheel.place[1], heading: wheel.heading, roll: wheel.roll, pitch: wheel.pitch, lean: wheel.lean,
   spin: wheel.position / wheel.radius, kmh: wheel.velocity * 3.6, torque: drive.torque, amps: drive.current, volts: drive.volts,
   driven: timer.drives(1) && timer.drives(2) && timer.drives(3), fallen: wheel.fallen, held: wheel.held, time: ridden, cost,
   powered: board.powered, shown: board.powered ? display.status : null, real: real && board.powered ? real.picture() : null, headlight: board.powered ? board.headlight : 0, beeps,
-  ground: road(wheel.place[0]), rise: suspension.rise, used: suspension.used, hits: suspension.hits })
+  ground: road(wheel.place[0]), rise: suspension.rise, used: suspension.used, hits: suspension.hits,
+  plugged: charger.plugged, charging: drive.charging, level: battery.charge })
 
 // Power-on: a board with this flash, the display and a pack on each battery line, the motor between it and the wheel,
 // the light sensor at the page's daylight, and a count of the beeper's beeps
@@ -51,12 +76,15 @@ function power(flash) {
   // model. With the program, `display` is our model all the same, only listening: it reads the controller's messages for the page's words
   if (parts.displayFile) { rig = new Rig(); rig.add(board.machine); real = attach(rig, board, parts.displayFile); display = real.heard; real.machine.sound = seconds => microphone.level(seconds) }
   else { rig = real = null; display = show(board, new Display(parts.display ? { version: parts.display } : {})) }
-  const packs = {}
+  packs = {}
   for (const line of [3, 4]) packs[line] = plug(board, line, new Pack(parts.pack ? { name: parts.pack } : {}))
-  drive = new Drive(board, { motor, battery, load: wheel })
+  drive = new Drive(board, { motor, battery, load: wheel, charger })
   board.daylight(daylight)
+  board.machine.parts.serial1.sent = byte => link.heard(byte)                 // the Bluetooth line: nowhere, unless the link is on
+  link.attach(board)
   board.machine.parts.pinsB.watch(8, level => { if (level === 1) { beeps++; counters.note('beeps') } })       // the beeper, on pin B8
-  counters.attach(board, { display, real, packs, drive, wheel, suspension })
+  counters.attach(board, { display, real, packs, drive, wheel, suspension, charger })
+  phone.attach(board)                                // after the counters, so that they count its bytes too
   postMessage({ made: { pack: packs[3].name, display: real ? null : display.version } })       // what the models call themselves; no display model answers when KingSong's program runs
 }
 
@@ -79,7 +107,12 @@ const run = seconds => { if (rig) rig.run(seconds); else board.run(seconds) }
 function step() {
   const began = performance.now(), from = wheel.place[0]
   run(0.02); ridden += 0.02
+  // the two packs report the battery model: its voltage, half of its current each, and its level
+  for (const line of [3, 4]) packs[line].reads(drive.volts, (drive.current - drive.charging) / 2, battery.charge)
+  const heard = phone.step(); if (heard.length) postMessage({ heard })
+  if (board.machine.system.resetAsked) power(board.flash())       // the program asked for a restart of its chip, as it does for the level calibration
   for (let k = 1; k <= 20; k++) suspension.step(0.001, road(from + (wheel.place[0] - from) * k / 20))
+  link.step(ridden)
   cost += (performance.now() - began - cost) * 0.1
   // switched off and at a standstill a hand takes the wheel, and lets go when the program balances again
   if (!board.powered && Math.abs(wheel.velocity) < 0.3 && !wheel.fallen) wheel.held = true
@@ -100,6 +133,7 @@ function ride() {
     const say = board.machine.stopped ? `The chip stopped: ${board.machine.stopped}`
       : wheel.fallen ? 'The rider is down. "Stand it up" starts again.'
       : !board.powered ? 'Switched off. Hold the power button for two seconds to switch on.'
+      : charger.plugged && !timer.drives(1) ? 'The charger is in. The motor is off.'
       : timer.drives(1) ? 'Riding. Lean with the arrow keys.' : 'Switched on, the motor is off.'
     if (say !== told) { told = say; postMessage({ say }) }
     if (board.machine.stopped) return
@@ -117,16 +151,20 @@ self.onmessage = ({ data }) => {
     parts = data.parts ?? {}
     if (data.daylight !== undefined) daylight = data.daylight
     postMessage({ say: 'A new chip: the program calibrates its motion sensor and switches itself off. About ten seconds…', busy: true })
-    const made = factory(data.firmware)
+    const made = factory(data.firmware, { serial: SERIAL })
+    link.about.controller = data.name ?? null
     postMessage({ say: 'Switching on…', busy: true })
     const rider = carrying(data.rider ?? RIDERS[0])
     wheel = new Wheel(rider.wheel); motor = new Motor(S16.motor); battery = new Battery(S16.battery)
-    Object.assign(suspension, data.suspension, { mass: rider.carried, hits: 0 }); suspension.settle()
+    if (data.level !== undefined) battery.charge = data.level
+    charger.plugged = false
+    Object.assign(suspension, data.suspension, { mass: rider.carried, hits: 0 }); Object.assign(suspension.spring, data.spring); suspension.settle()
     power(made.flash)
     wheel.held = true; board.button(true); run(1.5); board.button(false); run(2.5); wheel.held = false; ridden = 4
     ride()
   }
   if (data.watch !== undefined) watched = data.watch
+  if (data.radio) { if (data.radio.key !== undefined) link.connect(address(data.radio.key)); else link.disconnect() }
   if (!wheel) return
   if (data.lean !== undefined || data.tip !== undefined) counters.note('leanChanges')
   if (data.lean !== undefined) wheel.lean = data.lean
@@ -136,9 +174,15 @@ self.onmessage = ({ data }) => {
     if (data.button && !board.powered) power(board.flash())                      // pressed while off: the chip starts from the beginning
     board.button(data.button)
   }
+  if (data.charger !== undefined) {
+    charger.plugged = data.charger
+    if (data.charger && !board.powered) power(board.flash())                     // a charger wakes a wheel that is off: likely the board gets its supply from it
+  }
+  if (data.level !== undefined && !data.firmware) battery.charge = data.level     // the battery's level set by hand: nothing a wheel can do
   if (data.stand) stand()
-  if (data.phone) board.phone(data.phone)                                        // bytes as a phone would send them, on the Bluetooth line
+  if (data.phone) postMessage({ line: phone.send(data.phone) ? 'ours' : 'taken' })
   if (data.suspension) Object.assign(suspension, data.suspension)
+  if (data.spring) Object.assign(suspension.spring, data.spring)
   if (data.daylight !== undefined) { daylight = data.daylight; board?.daylight(daylight) }
   if (data.road) road = ROADS[data.road] ?? ROADS.smooth
 }

@@ -11,10 +11,17 @@ commands and setup are in [docs/tools.md](docs/tools.md).
 - **Check every change with `tools/verify.py`.** It works offline and must pass. See [Checking](docs/tools.md#checking).
   - After a change: `.venv/bin/python tools/verify.py --changed`. It runs the checks that the changed files call for.
     For a change to pages only, that takes about a second.
-  - Before a branch is merged into main, and on main after the merge: `.venv/bin/python tools/verify.py`, which is every check.
-    A check that passed before with the same files is not repeated, so this is short when little has changed.
+  - **Loosened for now (2026-12-26, the owner's word, to keep work moving; tighten again later if wanted):**
+    - A branch may be merged into main once `--changed` passes on it with main merged in. No full run is needed for that.
+    - On main, the full run (`.venv/bin/python tools/verify.py`, every check) is made once after a batch of merges and before a
+      push, not after each merge. Small fixes on main need only `--changed` or the tests of the files they touch.
+    - A check that fails only because the computer is busy (a time limit, with a high load) may be run again by its name on its
+      own; say so in the report. A check that fails for any other reason still stops the merge.
+    - The stricter rule this replaces: every check before a branch is merged, and again on main after each merge.
   - Only one heavy run goes on at a time on this computer: a second one waits for the first. Start long test runs through
     `verify.py`, such as `verify.py limits` for one engine test, and not with `node --test` on the whole folder, so that they take their turn.
+  - Before a full run, do not run `--changed` as well: the full run covers it, and each waits for its turn. A run on main goes first.
+    Do not start a full run in a worktree unless asked.
 - These scripts contact KingSong's server: `fetch_firmware.py`, `fetch_release_notes.py` and `fetch_error_codes.py`. Run them only when needed.
   Give a new kind of request its own script, and add it here and to [docs/tools.md](docs/tools.md).
 

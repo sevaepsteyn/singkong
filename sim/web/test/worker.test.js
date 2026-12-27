@@ -13,17 +13,20 @@ import { COUNTS, LEVELS } from '../counters.js'
 
 const file = files.findLast(f => f.includes('_v255')) ?? files.at(-1)
 
-test('a ride in the worker: samples come only when asked for, and show what the program really does', { skip: !file && 'needs a controller file', timeout: 120_000 }, async () => {
-  const worker = new Worker(new URL('./host.js', import.meta.url)), got = { states: 0, samples: [], made: null }
+test('a ride in the worker: samples come only when asked for, and show what the program really does', { skip: !file && 'needs a controller file', timeout: 400_000 }, async t => {
+  const worker = new Worker(new URL('./host.js', import.meta.url)), got = { states: 0, quiet: 0, samples: [], made: null }
+  t.after(() => worker.terminate())                  // also when it runs out of time: a worker left alone would ride on for ever
   // Wait until the messages so far satisfy a condition
   let check = null
   const until = met => new Promise(done => { check = () => { if (met()) { check = null; done() } }; check() })
-  worker.on('message', data => { if (data.state) got.states++; if (data.activity) got.samples.push(data.activity); if (data.made) got.made = data.made; check?.() })
+  worker.on('message', data => { if (data.state) { got.states++; got.quiet++; got.last = got.state = data.state; got.ridden = data.state.time } if (data.activity) { got.samples.push(data.activity); got.quiet = 0 } if (data.made) got.made = data.made; check?.() })
   const failed = new Promise((_, fail) => worker.on('error', fail))
   try {
     worker.postMessage({ firmware: new Uint8Array(image(file)), rider: { mass: 80, height: 1.75 } })
     await Promise.race([failed, until(() => got.states >= 20)])
     assert.equal(got.samples.length, 0)                               // the panel is closed: nothing is sent for it
+    // the suspension rests on KingSong's spring behind the linkage: the 80 kg rider and the 25 kg shell, 105 kg x 9.81 / 44.115 N/mm = 23.349 mm of the 88 mm
+    assert.ok(Math.abs(got.state.used - 0.023349) < 1e-5, `${got.state.used}`); assert.ok(Math.abs(got.state.rise - (0.088 - 0.023349)) < 1e-5)
     assert.deepEqual(got.made, { pack: 'KSS16+A-3062-2.19', display: [1, 13] })
 
     worker.postMessage({ watch: true })
@@ -51,23 +54,54 @@ test('a ride in the worker: samples come only when asked for, and show what the 
     assert.equal(rate('hallEdges'), 0); assert.equal(last.counts.leanChanges, 0)
 
     // lean forward and lift the switch: the wheel rolls, the Hall pins change, the pin is high
-    const before = got.samples.length
+    // (on a busy computer the worker hears of it some turns later: the 1.5 s are counted from when it has)
     worker.postMessage({ lean: 0.05 }); worker.postMessage({ lifted: true })
+    await Promise.race([failed, until(() => got.samples.at(-1).levels.lifted === 1)])
+    const before = got.samples.length
     await Promise.race([failed, until(() => got.samples.length >= before + 15)])
     const now = got.samples.at(-1)
     assert.ok(now.counts.hallEdges > last.counts.hallEdges, 'no Hall change while rolling')
     assert.equal(now.counts.leanChanges, 1); assert.equal(now.levels.lifted, 1); assert.equal(now.levels.lean, 0.05)
     assert.ok(now.counts.motionChanges > last.counts.motionChanges)
 
+    // the charger: with the battery model set to half, 5 A go in while the wheel rolls on, and the packs report the level
+    assert.equal(now.levels.plugged, 0); assert.equal(now.levels.chargeAmps, 0); assert.ok(now.counts.chargeSamples > 0)
+    // first the switch is let go, and the rider, who has fallen with the switch held, is stood up again
+    worker.postMessage({ lifted: false, lean: 0, stand: true })
+    await Promise.race([failed, until(() => got.samples.at(-1).levels.driven === 1 && got.samples.at(-1).levels.lifted === 0)])
+    const sofar = got.samples.length
+    // (the level the display is told followed the packs 9 to 25 s later in two runs of 2.55, so the wait is long)
+    worker.postMessage({ level: 0.5 }); worker.postMessage({ charger: true })
+    await Promise.race([failed, until(() => got.samples.length >= sofar + 15 && Math.max(...got.last.shown.battery) < 100 || got.samples.length >= sofar + 400)])
+    const charging = got.samples.at(-1)
+    assert.deepEqual([charging.levels.plugged, charging.levels.chargeStopped], [1, 0])
+    assert.ok(Math.abs(charging.levels.chargeAmps - 5) < 1e-9, `${charging.levels.chargeAmps}`)
+    assert.ok(got.last.plugged && got.last.level > 0.5 && got.last.level < 0.502, `${got.last.level}`)
+    assert.equal(got.last.shown.charging, true); assert.deepEqual(got.last.shown.battery, [50, 50])
+    assert.deepEqual([charging.levels.driven, got.last.fallen], [1, false])   // it goes on balancing
+
+    // The panel is closed. The worker hears of it between two of its turns, and on a busy computer that can be several
+    // turns later, so a sample or two may still come: wait for six states in a row with no sample among them (while
+    // watched there is one in every five), and from then on none may come
     worker.postMessage({ watch: false })
-    await Promise.race([failed, until(() => got.states > 0)]); const count = got.samples.length, states = got.states
+    const asked = got.states
+    await Promise.race([failed, until(() => got.quiet >= 6 || got.states >= asked + 250)])
+    assert.ok(got.quiet >= 6, 'samples went on after the panel was closed')
+    const count = got.samples.length, states = got.states
     await Promise.race([failed, until(() => got.states >= states + 15)])
-    assert.ok(got.samples.length <= count + 1, 'samples went on after the panel was closed')
+    assert.equal(got.samples.length, count, 'a sample came after the panel was closed')
+
+    // a softer spring and some preload, sent as the page's sliders send them: 550 lb/in is 96.320 N/mm, 32.351 N/mm at the
+    // wheel; 4 mm of preload push 96.320 x 4 x 51 / 88 = 223.29 N; so it sinks (1030.05 - 223.29) / 32.351 = 24.94 mm
+    worker.postMessage({ spring: { rate: 550 * 175.1268 } }); worker.postMessage({ spring: { preload: 0.004 } })
+    const then = got.states; await Promise.race([failed, until(() => got.states >= then + 150)])
+    assert.ok(Math.abs(got.state.used - 0.024938) < 2e-4, `${got.state.used}`)
   } finally { await worker.terminate() }
 })
 
-test('a ride with KingSong\'s display program: its chip\'s counts come, the wire and the messages are counted as before', { skip: (!file || !displays.length) && 'needs a controller file and a display file', timeout: 300_000 }, async () => {
+test('a ride with KingSong\'s display program: its chip\'s counts come, the wire and the messages are counted as before', { skip: (!file || !displays.length) && 'needs a controller file and a display file', timeout: 300_000 }, async t => {
   const worker = new Worker(new URL('./host.js', import.meta.url)), got = { states: [], samples: [], made: null }
+  t.after(() => worker.terminate())                  // also when it runs out of time: a worker left alone would ride on for ever
   let check = null
   const until = met => new Promise(done => { check = () => { if (met()) { check = null; done() } }; check() })
   worker.on('message', data => { if (data.state) got.states.push(data.state); if (data.activity) got.samples.push(data.activity); if (data.made) got.made = data.made; check?.() })

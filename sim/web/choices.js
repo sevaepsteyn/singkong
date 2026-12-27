@@ -1,5 +1,5 @@
 // The choices that sit on the boxes of the Architecture drawing: which program the controller runs, what the display
-// is, what the battery packs report as. A box of architecture.js names its choice (`choice`) and the line of its name
+// is, what the battery packs report as; and two controls that work at once: the charger's plug and the battery model's level. A box of architecture.js names its choice (`choice`) and the line of its name
 // that shows it (`line`). The controls themselves are in index.html, in the Architecture panel: one
 // `<div class="choice" data-choice="…">` for each choice, shown when a box that carries it is clicked.
 //
@@ -14,6 +14,8 @@ export const CHOICES = {
   display: { controls: ['screen-kind', 'screen', 'screen-file'] },
   pack: { controls: ['pack-kind', 'pack'] },
   microphone: { controls: ['microphone'] },         // one element, filled by microphone.js; it takes effect at once, not at the next ride
+  charger: { controls: ['charger'] },             // works at once, in the ride that is running
+  battery: { controls: ['level'] },               // the same
 }
 
 // The boxes that carry a choice
@@ -26,8 +28,11 @@ const version = ([whole, hundredths]) => `${whole}.${String(hundredths).padStart
 export function label(choice, pick) {
   if (choice === 'controller') return pick.name ? { short: pick.name, long: pick.name } : null
   if (pick.kind === 'real') return pick.file ? { short: pick.file, long: `KingSong's program ${pick.file}` } : null
-  return pick.version ? { short: `our model, as ${version(pick.version)}`, long: `our model, reporting as ${version(pick.version)}` } : { short: 'our model', long: 'our model' }
+  return pick.version ? { short: `emulated, as ${version(pick.version)}`, long: `emulated, reporting as ${version(pick.version)}` } : { short: 'emulated', long: 'emulated' }
 }
+
+// The charger's plug in words, for its box
+export const plug = plugged => ({ short: plugged ? 'plugged in' : 'not plugged in', long: plugged ? 'plugged in' : 'not plugged in' })
 
 // What a choice's boxes show, and the note under the drawing. running: the label of what the ride has, or null with no
 // ride. picked: the label of what is chosen now, or null. text null: the box keeps its own words
@@ -35,7 +40,7 @@ export function told(choice, { running, picked }) {
   if (running && picked && picked.long !== running.long) return { text: running.short, note: `Chosen: ${picked.long}. It applies from the next new ride.` }
   if (running) return { text: running.short, note: '' }
   if (picked) return { text: picked.short, note: 'It applies when a ride starts.' }
-  if (choice === 'controller') return { text: 'no file yet: click here', note: 'No controller program was found here. Choose a decrypted controller file from your own copy.' }
+  if (choice === 'controller') return { text: 'no file yet: click here', note: 'No controller program was found here. Choose a controller file from your own copy.' }
   return { text: null, note: '' }
 }
 

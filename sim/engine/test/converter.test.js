@@ -133,6 +133,28 @@ test('the second list breaks into the first, which then starts its conversion ag
   assert.equal(t.moved.length, 8)                           // 84, then 490 and every 84 after it, up to 1,000
 })
 
+// Converter 2 as KingSong's controller leaves it (2.55, 0800b18c; docs/controller/reference.md, "Board wiring"): the first
+// list was given a length of 0, which the set-up routine turns into 16 places, and no inputs, so all 16 are input 0. In
+// every PWM period the timer's handler writes the trigger choice again (080087a8). By the manual (11.3.1, 11.12.3) a write
+// that leaves "on" set and changes no other bit starts the first list; one that changes a bit does not
+test('KingSong\'s converter 2: a write that changes nothing runs a list of 16 measurements of input 0; a write that changes a bit runs none', () => {
+  const t = setup()
+  let measured = []
+  const input = t.adc.input; t.adc.input = n => { measured.push(n); return input(n) }
+  t.set(CR2, ON); t.set(CR1, 0x100); t.set(CR2, ON | LEFT | 0xE0000); t.set(SQR1, 0xFF00000)
+  injected(t); t.set(CR2, ON | LEFT | 0xE0000 | 0x1000 | 0x8000)
+  t.clock.advance(5000); assert.deepEqual(measured, [])
+  t.set(CR2, ON | LEFT | 0xE0000 | 0x1000)                  // the converter's handler switches the trigger off: a change
+  t.clock.advance(10_000); assert.deepEqual(measured, [])
+  t.set(CR2, ON | LEFT | 0xE0000 | 0x1000)                  // the timer's handler chooses the trigger again: no change
+  t.clock.advance(10_000 + 16 * SHORT - 1); assert.equal(measured.length, 15)
+  t.clock.advance(10_000 + 16 * SHORT); assert.deepEqual(measured, new Array(16).fill(0))
+  t.set(CR2, ON | LEFT | 0xE0000 | 0x1000 | 0x8000)         // and switches the trigger on: a change
+  t.clock.advance(30_000); assert.equal(measured.length, 16)
+  assert.deepEqual(t.asked, []); assert.deepEqual(t.moved, [])   // no interrupt and no transfer: nothing tells the program
+  assert.equal(t.get(DR), 0)                                // input 0 is at 0 V here
+})
+
 test('calibration is over as soon as it is asked for, and "start" reads back as 0', () => {
   const t = setup()
   t.set(CR2, ON); t.set(CR2, ON | 8); assert.equal(t.get(CR2), ON)

@@ -6,7 +6,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { SOUNDS, shown, music, MicrophoneControl } from '../microphone.js'
+import { SOUNDS, shown, MicrophoneControl } from '../microphone.js'
+import { setting } from '../settings.js'
+import { Remote } from '../remote.js'
 import { FEED } from '../../engine/microphone.js'
 
 // A stand-in for an element of the page: it keeps its children, its properties and its listeners
@@ -41,9 +43,9 @@ function audio() {
 }
 
 function control({ grant = true } = {}) {
-  const sent = [], element = new Element('div'), sound = audio(), source = media(grant)
-  const made = new MicrophoneControl(element, { send: message => sent.push(message), document: page, media: source, Context: sound.Context })
-  return { made, sent, element, sound, source }
+  const sent = [], lights = [], element = new Element('div'), sound = audio(), source = media(grant)
+  const made = new MicrophoneControl(element, { send: message => sent.push(message), light: on => lights.push(on), document: page, media: source, Context: sound.Context })
+  return { made, sent, lights, element, sound, source }
 }
 
 test('shown: what the Architecture box and the page say for each state, and whose the input is', () => {
@@ -54,7 +56,7 @@ test('shown: what the Architecture box and the page say for each state, and whos
   const live = shown({ real: true, mode: 'live' })
   assert.deepEqual([live.box, live.whose, live.listening], ['yours: listening', 'yours', true])
   assert.match(live.words, /Listening.*Nothing is recorded, stored or sent/)
-  // with our model of the display nothing listens, whatever was chosen
+  // with the small emulated display nothing listens, whatever was chosen
   const model = shown({ real: false, mode: 'tone' })
   assert.deepEqual([model.box, model.whose, model.listening], ['a fixed level', 'fixed', false])
   assert.match(model.words, /Only KingSong's display program listens/)
@@ -63,13 +65,14 @@ test('shown: what the Architecture box and the page say for each state, and whos
   assert.equal(refused.box, 'a fixed level'); assert.match(refused.words, /could not be used.*no permission.*fixed level stays/)
 })
 
-test('music: the phone\'s command 7D as the controller takes it, with 1 for on and 0 for off', () => {
+test('the music light\'s setting is the phone\'s command 7D as the controller takes it, with 1 for on and 0 for off', () => {
   // AA 55, 14 bytes of which the first is the value, the command, and the three bytes KingSong's app ends a message with
-  assert.deepEqual(music(true), [0xAA, 0x55, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x7D, 0x14, 0x5A, 0x5A])
-  assert.equal(music(false)[2], 0); assert.equal(music(false).length, 20)
+  assert.deepEqual(setting('music').write(1), [[0xAA, 0x55, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x7D, 0x14, 0x5A, 0x5A]])
+  const [off] = setting('music').write(0)
+  assert.equal(off[2], 0); assert.equal(off.length, 20)
 })
 
-test('the control is off at first, asks for nothing, and is disabled with a reason while our display model runs', () => {
+test('the control is off at first, asks for nothing, and is disabled with a reason while the small emulated display runs', () => {
   const c = control()
   assert.equal(c.made.mode, 'off'); assert.deepEqual(c.source.asked, []); assert.deepEqual(c.sent, [])
   assert.equal(c.made.select.disabled, true); assert.match(c.made.words.textContent, /Only KingSong's display program listens/)
@@ -111,26 +114,33 @@ test('without permission, or without a microphone, the fixed level stays and the
   assert.equal(none.mode, 'off'); assert.match(none.words.textContent, /could not be used/)
 })
 
-test('a new ride gets the sound that is chosen; a ride with our display model stops the listening', async () => {
+test('a new ride gets the sound that is chosen; a ride with the small emulated display stops the listening', async () => {
   const c = control(); c.made.ride(true); await c.made.choose('live'); c.sent.length = 0
   c.made.ride(true)                                          // a new worker, KingSong's display again
   assert.deepEqual(c.sent, [{ microphone: { mode: 'live' } }])
-  c.made.ride(false)                                         // our model: nothing listens, so the microphone is let go
+  c.made.ride(false)                                         // the small one: nothing listens, so the microphone is let go
   assert.deepEqual([c.made.mode, c.source.stopped.length, c.made.select.disabled], ['off', 1, true])
 })
 
-test('the music light switch sends the phone\'s command; a change is told to the page', async () => {
+test('the music light switch asks for the setting, again in a new ride if it is off; a change is told to the page', async () => {
   const c = control(); let told = 0
   c.made.changed = () => told++
   c.made.ride(true); c.sent.length = 0
   c.made.music.checked = false; c.made.music.fire('change')
-  assert.deepEqual(c.sent, [{ phone: music(false) }])
+  assert.deepEqual([c.sent, c.lights], [[], [false]])
+  c.made.ride(true); assert.deepEqual(c.lights, [false, false])          // a new ride's wheel has it on, so it is told again
+  c.made.music.checked = true; c.made.music.fire('change'); c.made.ride(true)
+  assert.deepEqual(c.lights, [false, false, true])                       // on is as the wheel comes: a new ride is told nothing
   await c.made.choose('tone')
   assert.ok(told >= 2)
 })
 
-test('the page: the control has its place in the Architecture panel, and the worker takes its three messages', () => {
+test('the page: the control has its place in the Architecture panel, the worker takes its two messages, and the switch goes the App settings panel\'s way', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), worker = readFileSync(new URL('../worker.js', import.meta.url), 'utf8')
   assert.match(html, /<div class="choice" data-choice="microphone" hidden>\s*<div id="microphone"><\/div>/)
-  for (const message of ['data.microphone', 'data.sound', 'data.phone']) assert.ok(worker.includes(message), message)
+  for (const message of ['data.microphone', 'data.sound']) assert.ok(worker.includes(message), message)
+  // the switch sends nothing of its own: it is a change of the App settings panel's "music", which goes out as that panel's do
+  assert.match(readFileSync(new URL('../app.js', import.meta.url), 'utf8'), /new MicrophoneControl\([^\n]*light: on => remote\.set\('music', on \? 1 : 0, /)
+  const out = []; new Remote(commands => out.push(...commands)).set('music', 0, 0)
+  assert.deepEqual(out[0], setting('music').write(0)[0])
 })

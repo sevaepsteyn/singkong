@@ -43,8 +43,12 @@ Two things for KingSong's display program on its own simulated chip (`sim/engine
 - Looked at in Chrome (with a window) at 20:05 to 20:17: controller 2.55 with display 1.13; tone, sweep, Stop, the
   music switch; no errors from the page. "This computer's microphone" was not chosen: the permission is the owner's.
 
+- **Main (`a932296`) merged in** (nine files with conflicts, both sides kept). To fit main: the microphone's words say
+  "small emulated display"; its link stays one way and now says that its reading can change; the music-light switch is
+  `remote.set('music', ...)`, the App settings panel's own "Music spectrum", so it has no message or bytes of its own.
+
 ## Being done now
-- 2026-12-26 20:39: nothing. Ready to merge; waiting for the owner's answers to the two questions below.
+- 2026-12-26 21:18: main (`a932296`) merged in and the microphone fitted to it; `verify.py --changed` and a look in Chrome are next.
 
 ## Measurements (20 s of riding; the computer was busy with other agents throughout)
 | Where, load average | Controller alone | Display 1.13, one event a period | Display 1.13, working ahead |
