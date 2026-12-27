@@ -1,7 +1,7 @@
 // The page: runs a controller program live with a chosen rider, and shows the ride in the 3D view with readings and charts.
 // Recorded rides are switched off here for now (docs/simulator.md, "Future"); sim/record.mjs still makes them.
 import { Scene } from './scene.js'
-import { leaned } from './keys.js'
+import { leaned, tapped } from './keys.js'
 import { gltf, read } from './gltf.js'
 import { riderParts, aboard } from './rider.js'
 import { lying, toppled } from './model.js'
@@ -484,11 +484,12 @@ addEventListener('click', e => { if (e.detail > 0) e.target.closest?.('button, s
 addEventListener('keydown', e => {
   if (!live || typing(e.target)) return
   const key = e.key.toLowerCase()
-  if (!e.repeat) { keys.add(key); if (key === 'p') press(true); if (key === 'l') lift(true); if (key === ' ' && live.ready) live.worker.postMessage({ upright: true }) }      // Space also brings a wheel up from its stand
+  if (!e.repeat) { keys.add(key); if (['arrowup', 'w'].includes(key)) presses++; if (['arrowdown', 's'].includes(key)) presses--; if (key === 'p') press(true); if (key === 'l') lift(true); if (key === ' ' && live.ready) live.worker.postMessage({ upright: true }) }      // Space also brings a wheel up from its stand
   if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) e.preventDefault()
 })
 addEventListener('keyup', e => { if (typing(e.target)) return; const key = e.key.toLowerCase(); keys.delete(key); if (key === 'p') press(false); if (key === 'l') lift(false) })
 
+let presses = 0                                      // new presses of the forward keys, less those of the back keys, since the last frame
 let told = {}                                       // the lean last sent, and the worker it was sent to
 
 // Move the rider's lean with the keys held down (keys.js), and tell the worker when it has changed
@@ -497,7 +498,7 @@ function steer(seconds) {
   const ahead = (held('arrowup', 'w') ? 1 : 0) - (held('arrowdown', 's') ? 1 : 0), side = (held('arrowright', 'd') ? 1 : 0) - (held('arrowleft', 'a') ? 1 : 0)
   // nothing leans the rider while the wheel is still being made ready or stood up, and a rider who is off the wheel does not lean
   const off = live.busy || state.parked || (state.aboard === false && rider.mass)
-  Object.assign(live, off ? { lean: 0, tip: 0 } : leaned(live, { ahead, side, upright: held(' ') }, seconds))
+  Object.assign(live, off ? { lean: 0, tip: 0 } : leaned(tapped(live, presses), { ahead, side, upright: held(' ') }, seconds)); presses = 0
   if (told.worker === live.worker && told.lean === live.lean && told.tip === live.tip) return
   told = { worker: live.worker, lean: live.lean, tip: live.tip }
   live.worker.postMessage({ lean: live.lean / DEGREES, tip: live.tip / DEGREES })
