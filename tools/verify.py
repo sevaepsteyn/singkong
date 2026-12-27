@@ -356,9 +356,10 @@ def main():
         return 0
 
     # a full run, and any run with a check that starts several processes, waits for its turn on this computer
+    # a run in the main folder, where git's own folder is, goes ahead of the worktrees' runs that wait: merges wait for it
     heavy, lock = [c for c in todo if not c.quick], None
     if heavy and (not (args.names or args.changed) or any(c.starts > 1 for c in heavy)):
-        shared().mkdir(parents=True, exist_ok=True); lock = L.Lock(shared() / 'verify.lock', R)
+        shared().mkdir(parents=True, exist_ok=True); lock = L.Lock(shared() / 'verify.lock', R, first=(R / '.git').is_dir())
         if not lock.take(wait=False):
             if args.no_wait: print(f'{lock.describe()}. Not waiting, as --no-wait was given: nothing was checked.'); return 2
             waited = time.time()

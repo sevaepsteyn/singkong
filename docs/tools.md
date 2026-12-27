@@ -49,7 +49,9 @@ after the merge if the files are the same. Give `--no-cache` to run everything a
 
 **One heavy run at a time.** A full run, and any run with a check that starts several processes, first takes a lock that all
 worktrees on the computer share (`verify.lock`, also in git's own folder). If another run holds it, the new one says whose it is
-and waits. The system frees the lock when the run ends, however it ends. A run with only quick or single-process checks does not wait.
+and waits. The system frees the lock when the run ends, however it ends. A run with only quick or single-process checks does not wait. Nor does a run
+whose heavy checks all passed before with the same files. A run in the main folder goes ahead of the worktrees' runs that wait,
+since merges wait for it. Before a full run, do not run `--changed` as well: the full run covers it, and each takes a turn.
 Start the long engine tests through `verify.py`, for example `verify.py limits`, so that they take their turn.
 
 **Processors.** A run keeps at most four fifths of the processors busy (8 of 10 here), unless `--jobs` or the `KS_VERIFY_JOBS` setting says otherwise.

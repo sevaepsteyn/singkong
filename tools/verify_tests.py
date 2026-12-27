@@ -4,7 +4,7 @@ when an earlier pass may be used again, how many checks run at once, and the loc
 Usage: .venv/bin/python tools/verify_tests.py
 Each test builds a small made-up project in a temporary folder, so the expected values do not come from this project.
 """
-import json, os, pathlib, subprocess, sys, tempfile, time, unittest
+import json, os, pathlib, subprocess, sys, tempfile, threading, time, unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import verify_lib as L
@@ -235,6 +235,20 @@ class Locking(Case):
         def say(text): said.append(text); p.kill()
         self.assertTrue(mine.take(wait=True, say=say, every=0.05))
         self.assertIn(str(p.pid), said[0]); self.assertIn('the other worktree', said[0]); mine.release()
+
+    def test_a_run_that_goes_first_gets_the_lock_before_one_that_waited_longer(self):
+        p = self.holder(); order = []
+        later = L.Lock(self.root / 'lock', 'a branch'); main = L.Lock(self.root / 'lock', 'main', first=True)
+        def wait(lock, name):
+            lock.take(wait=True, say=lambda _: None, every=0.05); order.append(name); time.sleep(0.3); lock.release()
+        a = threading.Thread(target=wait, args=(later, 'branch')); a.start(); time.sleep(0.3)
+        b = threading.Thread(target=wait, args=(main, 'main')); b.start(); time.sleep(0.3)
+        p.kill(); p.wait(); a.join(20); b.join(20)
+        self.assertEqual(order, ['main', 'branch'])
+
+    def test_a_run_that_goes_first_and_is_gone_does_not_hold_the_others_back(self):
+        main = L.Lock(self.root / 'lock', 'main', first=True); self.assertTrue(main.take(wait=False)); main.release()
+        mine = L.Lock(self.root / 'lock', 'a branch'); self.assertTrue(mine.take(wait=False)); mine.release()
 
     def test_a_holder_that_is_killed_frees_the_lock(self):
         p = self.holder(); mine = L.Lock(self.root / 'lock', 'here')

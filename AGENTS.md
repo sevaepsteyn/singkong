@@ -15,6 +15,7 @@ commands and setup are in [docs/tools.md](docs/tools.md).
     A check that passed before with the same files is not repeated, so this is short when little has changed.
   - Only one heavy run goes on at a time on this computer: a second one waits for the first. Start long test runs through
     `verify.py`, such as `verify.py limits` for one engine test, and not with `node --test` on the whole folder, so that they take their turn.
+  - Before a full run, do not run `--changed` as well: the full run covers it, and each waits for its turn. A run on main goes first.
 - These scripts contact KingSong's server: `fetch_firmware.py`, `fetch_release_notes.py` and `fetch_error_codes.py`. Run them only when needed.
   Give a new kind of request its own script, and add it here and to [docs/tools.md](docs/tools.md).
 
