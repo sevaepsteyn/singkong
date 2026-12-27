@@ -39,9 +39,9 @@ let figure, down                                   // what the main view has: th
 const DEGREES = 180 / Math.PI
 
 let live = null                  // the worker that runs a controller program, and its latest state
-// A wheel standing still and switched off: what is shown before a ride starts, and while one switches on
-const STANDING = { x: 0, z: 0, heading: 0, roll: 0, pitch: 0, lean: 0, spin: 0, kmh: 0, torque: 0, amps: 0, volts: 84, driven: false, fallen: false, ground: 0 }
-let state = { ...STANDING }
+// A wheel on its stand and switched off: how a ride starts, and what is shown before one does
+const RESTING = { x: 0, z: 0, heading: 0, roll: 0, pitch: -Math.PI / 4, parked: true, aboard: false, lean: 0, spin: 0, kmh: 0, torque: 0, amps: 0, volts: 84, driven: false, fallen: false, ground: 0 }
+let state = { ...RESTING }
 
 // ---- panels: open and close from the buttons, drag by the heading ------------------------------------------------------
 
@@ -194,7 +194,7 @@ const chosen = () => RIDERS[$('rider').value]
 // Put a rider on the wheel: the load on the page's copy of the suspension. The figure follows with the next picture (dress)
 function mount(who) {
   rider = who; sprung.mass = ridden(rider).carried
-  if (!live) state = { ...STANDING, rise: sprung.travel - sprung.sag }
+  if (!live) state = { ...RESTING, rise: sprung.travel - sprung.sag }
 }
 // Give the views the parts that belong in them now: after a fall the wheel with a pedal folded under it and no figure, and
 // no figure with no rider. Only on a change
@@ -349,7 +349,7 @@ let last = null                                    // the controller program of 
 // Start a live ride with a controller program and the chosen rider: the program's name for the title, and its bytes
 function startLive(name, firmware) {
   stopLive(); last = { name, firmware }; mount(chosen()); sayRider()
-  state = { ...STANDING, rise: sprung.travel - sprung.sag }      // not the last picture of the ride before
+  state = { ...RESTING, rise: sprung.travel - sprung.sag }      // not the last picture of the ride before
   const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
   live = { worker, lean: 0, tip: 0 }; pace.clear(); history.clear(); activity.clear(); watching = false; remote.forget(); reading = false; layout = undefined
   radio.reset()                                    // a new ride has a new worker, whose link is off
@@ -362,7 +362,7 @@ function startLive(name, firmware) {
   for (const id of ['power', 'lift']) $(id).classList.remove('held')
   $('subtitle').textContent = `Live · ${name}`
   worker.onmessage = ({ data }) => {
-    if (data.say) { $('live-state').textContent = data.say; banner(data.busy ? data.say : null) }
+    if (data.say) { $('live-state').textContent = data.say; banner(data.busy || data.hint ? data.say : null) }
     if (data.settings !== undefined) { remote.has(data.settings); layout = data.version }
     if (data.activity) activity.take(data.activity, performance.now() / 1000)
     if (data.radio) radio.take(data.radio)

@@ -769,6 +769,8 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
     The format is written from memory of the standard, and **no file of ours was opened in another program.**
 - **The look** follows a page the project's owner liked, [40] in [sources.md](sources.md#related-projects): a dusk sky,
   glass buttons and floating panels. Only its style sheet was looked at; no code or pictures were copied.
+- **The page opens with every panel closed** (the owner's choice, 2026-12-26): only the row of buttons, the sound button and the
+  message at the top show. Controls, Readings and Display used to be open. The keys are listed in the Controls panel.
 - **How it is checked:** `sim/web/test/` checks the matrices, the shapes (every face looks outward; volumes against sums
   worked by hand), the poses, the spring's ends, the rider's height, how a fallen wheel lies and that nobody is on it, the glTF file written and read back, the model file
   against the drawing, the display's picture and lights, the sky, the rate meter, the suspension's bar, the lists of

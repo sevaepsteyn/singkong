@@ -169,14 +169,16 @@ function ride() {
       if (watched) postMessage({ activity: counters.sample(ridden) })
     }
     const say = board.machine.stopped ? `The chip stopped: ${board.machine.stopped}`
-      : wheel.parked ? `Parked on its stand${board.powered ? '. ' : ', switched off. Hold the power button (P) for two seconds, then let it go. '}${lift ? 'Let the lift switch go and press' : 'Press'} Space to bring it upright.`
-      : wheel.held && picked && lift ? 'A hand holds it upright. The lift switch is held, so the program does not balance.'
+      : wheel.parked && !board.powered ? 'The wheel is off, resting on its stand. Hold P for two seconds to switch it on.'
+      : wheel.parked ? `The wheel is on its stand. ${lift ? 'Let go of the lift switch (L), then press' : 'Press'} Space to stand it up.`
+      : wheel.held && picked && !board.powered ? 'The wheel is off, and a hand holds it upright. Hold P for two seconds to switch it on.'
+      : wheel.held && picked && lift ? 'A hand holds the wheel upright. Let go of the lift switch (L), and it balances.'
       : lift && timer.drives(1) && Math.abs(wheel.velocity) > 0.3 ? 'The lift switch is held, but the program keeps driving: it stops the motor only if the switch is pressed at a standstill.'
       : wheel.fallen ? 'The wheel is down. "Stand it up" starts again.'
       : !board.powered ? 'Switched off. Hold the power button for two seconds to switch on.'
       : charger.plugged && !timer.drives(1) ? 'The charger is in. The motor is off.'
       : timer.drives(1) ? 'Riding. Lean with the arrow keys.' : 'Switched on, the motor is off.'
-    if (say !== said) { said = say; postMessage({ say }) }
+    if (say !== said) { said = say; postMessage({ say, hint: wheel.parked || (wheel.held && picked) }) }       // hint: what to do next, shown even with every panel closed
     if (board.machine.stopped) return
     // behind the clock: go on at once, after the page's messages; in step with it: sleep until the next 20 ms are due
     if (ran === 3) soon(turn)
@@ -189,7 +191,7 @@ self.onmessage = ({ data }) => {
   if (data.firmware) {
     parts = data.parts ?? {}
     if (data.daylight !== undefined) daylight = data.daylight
-    postMessage({ say: 'Loading the program: a new chip calibrates its motion sensor and switches itself off. That is done here first, with the wheel upright…', busy: true })
+    postMessage({ say: 'Getting the wheel ready, about ten seconds…', busy: true })       // its first power-on, upright: the program sets up its motion sensor and switches itself off
     const made = factory(data.firmware, { serial: SERIAL })
     link.about.controller = data.name ?? null; store = new Store(data.firmware)
     who = data.rider ?? RIDERS[0]; aboard = who.mass > 0; lift = picked = false
