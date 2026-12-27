@@ -31,6 +31,7 @@ import { popouts } from './windows.js'
 import { CHARGERS } from '../engine/charger.js'
 import { refusal, doing, kindOf, rows as chargingRows } from './charging.js'
 import { MicrophoneControl } from './microphone.js'
+import { Player, needs, sentence as needed } from './music.js'
 import { Radio } from './radio.js'
 import { plain } from './image.js'
 import { Remote, sentence } from './remote.js'
@@ -64,7 +65,7 @@ for (const button of document.querySelectorAll('[data-panel]')) {
   heading.addEventListener('pointerdown', down => {
     if (down.target.closest('.close, .pop') || panel.ownerDocument !== document) return      // not from a button, and not in a window of its own
     const box = panel.getBoundingClientRect(), dx = down.clientX - box.left, dy = down.clientY - box.top
-    panel.style.transform = 'none'; panel.style.right = 'auto'
+    panel.style.transform = 'none'; panel.style.right = panel.style.bottom = 'auto'
     const move = e => { panel.style.left = `${Math.max(0, Math.min(innerWidth - 80, e.clientX - dx))}px`; panel.style.top = `${Math.max(0, Math.min(innerHeight - 60, e.clientY - dy))}px` }
     move(down); heading.setPointerCapture(down.pointerId)
     heading.addEventListener('pointermove', move)
@@ -370,12 +371,12 @@ function showBuilt(now) {
 
 // The App settings panel: remote.js keeps what the wheel holds and what was sent, remotepanel.js draws it. The worker reads the
 // wheel's memory only while the panel is open
-let reading = false, layout                        // whether the worker reads the wheel's settings for the panel; the version it knows the program as
+let reading = false, layout                        // whether the worker reads the wheel's settings for this panel or the Music panel; the version it knows the program as
 const remote = new Remote(commands => live?.worker.postMessage({ commands }))
 const showControls = controls($('remote-list'), remote, () => state.time ?? 0)
 function showRemote() {
-  const open = !$('remote').hidden, powered = Boolean(live) && state.time !== undefined && state.powered
-  if (open !== reading) { reading = open; live?.worker.postMessage({ settings: open }) }
+  const open = !$('remote').hidden, wanted = open || !$('music').hidden, powered = Boolean(live) && state.time !== undefined && state.powered
+  if (wanted !== reading) { reading = wanted; live?.worker.postMessage({ settings: wanted }) }      // the Music panel shows one of them
   remote.tick(state.time ?? 0, powered)
   if (!open) return
   showControls(powered)
@@ -448,7 +449,7 @@ function startLive(name, firmware) {
   stopLive(); last = { name, firmware }; mount(chosen())
   state = { ...RESTING, rise: sprung.travel - sprung.sag }; sayRider()      // not the last picture of the ride before
   const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
-  live = { worker, lean: 0, tip: 0, busy: true }; pace.clear(); history.clear(); activity.clear(); watching = false; remote.forget(); reading = false; layout = undefined
+  live = { worker, lean: 0, tip: 0, busy: true, real: Boolean(realDisplay) }; pace.clear(); history.clear(); activity.clear(); watching = false; remote.forget(); reading = false; layout = undefined
   radio.reset()                                    // a new ride has a new worker, whose link is off
   // the Architecture panel draws the display as this ride has it: our model, or KingSong's program on its own chip,
   // and its boxes show what this ride was started with
@@ -615,6 +616,48 @@ function letGo() { keys.clear(); press(false); lift(false) }
 addEventListener('blur', letGo); document.addEventListener('visibilitychange', () => { if (document.hidden) letGo() })
 addEventListener('keyup', e => { const key = keys.release(e.key); if (key === 'p') press(false); if (key === 'l') lift(false) })
 
+// ---- music ---------------------------------------------------------------------------------------------------------------
+
+// The Music panel (music.js): SoundCloud's own player, and what the bars on KingSong's display still need, each with a button
+const player = new Player($('music-player')), PLAYING = { closed: 'Play', loading: 'Play', ready: 'Play', playing: 'Pause', paused: 'Play', failed: 'Try again' }
+player.changed = () => {
+  $('music-play').textContent = player.waiting ? 'Loading…' : PLAYING[player.state]
+  $('music-near').classList.toggle('playing', player.state === 'playing'); $('music-near').title = player.state === 'playing' ? 'Music: playing' : 'Music'
+  $('music-say').textContent = player.state === 'failed' ? "SoundCloud's player could not be loaded or could not play the track." : ''
+}
+$('music-play').addEventListener('click', () => player.toggle())
+// Hold the wheel's power button as a finger would, until the wheel is on, or for ten seconds at most
+function switchOn() {
+  press(true)
+  const until = performance.now() + 10_000, look = setInterval(() => { if (state.powered || performance.now() > until) { clearInterval(look); press(false) } }, 100)
+}
+// The window the panel is in: the one whose tab is shared
+const panelView = () => $('music').ownerDocument.defaultView
+const PUTS_RIGHT = {
+  display: () => { $('screen-kind').value = 'real'; $('screen-kind').dispatchEvent(new Event('change', { bubbles: true })) },
+  power: switchOn, light: () => microphone.lightUp(true), sound: () => microphone.choose('tab', panelView()),
+}
+$('music-mic').addEventListener('click', () => microphone.choose('live')); $('music-stop').addEventListener('click', () => microphone.choose('off'))
+const freshNeeds = differs()
+// With every picture: load the player when the panel is first seen, follow it into another window, and say what is missing
+function showMusic() {
+  if (player.follow() && microphone.mode === 'tab') microphone.choose('off')      // the shared tab is no longer the one that plays
+  if ($('music').hidden) return
+  player.open()
+  const list = needs({ live: Boolean(live), ready: Boolean(live?.ready), real: Boolean(live?.real), offered: !$('screen-kind').querySelector('[value=real]').disabled,
+    powered: Boolean(live && state.powered), light: remote.value('music'), sound: microphone.mode })
+  const heard = list.at(-1), listening = heard.ok, why = !listening && live?.real && microphone.failure
+  if (!freshNeeds(JSON.stringify([list, why]))) return
+  $('music-needs-say').textContent = needed(list)
+  $('music-needs').replaceChildren(...list.map(({ id, ok, text, act }) => {
+    const item = document.createElement('li'), words = document.createElement('span')
+    item.classList.toggle('ok', ok); words.textContent = id === 'sound' && why ? microphone.state.words : text; item.append(words)
+    if (act) { const button = document.createElement('button'); button.className = 'pill small'; button.textContent = act; button.addEventListener('click', PUTS_RIGHT[id]); item.append(button) }
+    return item
+  }))
+  $('music-mic').hidden = listening; $('music-mic').disabled = !live?.real; $('music-stop').hidden = !listening
+}
+
 let told = {}                                       // the lean last sent, and the worker it was sent to
 
 // Move the rider's lean with the keys held down (keys.js), and tell the worker when it has changed
@@ -648,7 +691,7 @@ function frame(now) {
   if (!$('speed').hidden) showSpeed()
   if (!$('springs').hidden) { showSprings(); showTravel() }
   if (!$('shown').hidden) showDisplay(shown, rows, strips, real)
-  showBuilt(now); showRemote(); showCharger()
+  showBuilt(now); showRemote(); showCharger(); showMusic()
   // a fallen wheel is drawn lying on its side, with nobody on it
   const picture = lying(state, wheelModel)
   dress(); scene.draw(picture)

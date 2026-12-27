@@ -49,7 +49,7 @@ function control({ grant = true } = {}) {
 }
 
 test('shown: what the Architecture box and the page say for each state, and whose the input is', () => {
-  assert.deepEqual(SOUNDS.map(([mode]) => mode), ['off', 'tone', 'sweep', 'live'])
+  assert.deepEqual(SOUNDS.map(([mode]) => mode), ['off', 'tone', 'sweep', 'live', 'tab'])
   assert.deepEqual(shown({ real: true, mode: 'off' }), { box: 'a fixed level', whose: 'fixed', listening: false, words: 'A fixed level: half of the range, so the display hears nothing.' })
   assert.deepEqual([shown({ real: true, mode: 'tone' }).box, shown({ real: true, mode: 'tone' }).whose], ['a test tone', 'made up'])
   assert.deepEqual([shown({ real: true, mode: 'sweep' }).box, shown({ real: true, mode: 'sweep' }).whose], ['a test sweep', 'made up'])
@@ -102,6 +102,52 @@ test('the computer\'s microphone is asked for only when chosen; its sound goes t
   assert.deepEqual([c.source.stopped.length, c.sound.closed, c.made.mode, c.made.light.hidden, c.made.select.value], [1, 1, 'off', true, 'off'])
 })
 
+// A stand-in for a tab that is shared: it counts the askings, and gives a picture, and a sound unless `sound` is false
+function tab({ sound = true, wait = null } = {}) {
+  const asked = [], stopped = [], track = kind => ({ kind, enabled: true, listeners: {}, stop() { stopped.push(kind) }, addEventListener(name, run) { this.listeners[name] = run } })
+  const picture = track('video'), heard = track('audio'), tracks = sound ? [picture, heard] : [picture]
+  return { asked, stopped, picture, heard, getDisplayMedia: async wanted => { asked.push(wanted); await wait; return { getTracks: () => tracks, getAudioTracks: () => tracks.filter(t => t.kind === 'audio'), getVideoTracks: () => [picture] } } }
+}
+
+test('the tab\'s own sound: asked for with the browser\'s sharing question, this tab first; it goes the microphone\'s way, and the picture is switched off', async () => {
+  const c = control(), media = tab(), view = { navigator: { mediaDevices: media }, AudioContext: c.sound.Context }; c.made.ride(true); c.sent.length = 0
+  await c.made.choose('tab', view)
+  assert.deepEqual(c.source.asked, [])                       // the computer's microphone is not touched
+  const [wanted] = media.asked
+  assert.equal(wanted.preferCurrentTab, true); assert.equal(wanted.selfBrowserSurface, 'include'); assert.equal(wanted.audio.suppressLocalAudioPlayback, false); assert.ok(wanted.video)
+  assert.equal(media.picture.enabled, false)
+  assert.deepEqual([c.made.mode, c.made.light.hidden, c.made.state.box], ['tab', false, 'this tab: listening'])
+  assert.match(c.made.words.textContent, /this tab.*Nothing is recorded, stored or sent/)
+  assert.deepEqual(c.sent, [{ microphone: { mode: 'live' } }])          // to the worker it is live sound like any other
+  c.sound.hear(new Float32Array(4800).fill(0.5)); assert.equal(c.sent.at(-1).sound.length, FEED / 10)
+  // a new ride goes on listening
+  c.sent.length = 0; c.made.ride(true); assert.deepEqual(c.sent, [{ microphone: { mode: 'live' } }])
+  // the browser's own "Stop sharing" ends it, and the page says so
+  media.heard.listeners.ended()
+  assert.deepEqual([c.made.mode, media.stopped], ['off', ['video', 'audio']]); assert.deepEqual(c.sent.at(-1), { microphone: { mode: 'off' } })
+  assert.match(c.made.words.textContent, /sharing was stopped/)
+})
+
+test('a tab shared without its sound, or a browser that cannot share, is told apart and leaves the fixed level', async () => {
+  const c = control(), media = tab({ sound: false }); c.made.ride(true)
+  await c.made.choose('tab', { navigator: { mediaDevices: media }, AudioContext: c.sound.Context })
+  assert.equal(c.made.mode, 'off'); assert.deepEqual(media.stopped, ['video']); assert.match(c.made.words.textContent, /tab audio/)
+  await c.made.choose('tab', { navigator: { mediaDevices: {} }, AudioContext: c.sound.Context })
+  assert.equal(c.made.mode, 'off'); assert.match(c.made.words.textContent, /cannot share/)
+})
+
+test('an answer that comes after another sound was chosen is let go at once', async () => {
+  let answer; const c = control(), media = tab({ wait: new Promise(done => { answer = done }) }); c.made.ride(true); c.sent.length = 0
+  const asking = c.made.choose('tab', { navigator: { mediaDevices: media }, AudioContext: c.sound.Context })
+  await c.made.choose('tone'); answer(); await asking
+  assert.deepEqual([c.made.mode, media.stopped], ['tone', ['video', 'audio']]); assert.deepEqual(c.sent, [{ microphone: { mode: 'tone' } }])
+  // and so it is when the ride has lost KingSong's display meanwhile
+  let later; const slow = tab({ wait: new Promise(done => { later = done }) })
+  const again = c.made.choose('tab', { navigator: { mediaDevices: slow }, AudioContext: c.sound.Context })
+  c.made.ride(false); later(); await again
+  assert.deepEqual([c.made.mode, slow.stopped], ['off', ['video', 'audio']])
+})
+
 test('without permission, or without a microphone, the fixed level stays and the page says so', async () => {
   const c = control({ grant: false }); c.made.ride(true); c.sent.length = 0
   await c.made.choose('live')
@@ -131,6 +177,9 @@ test('the music light switch asks for the setting, again in a new ride if it is 
   c.made.ride(true); assert.deepEqual(c.lights, [false, false])          // a new ride's wheel has it on, so it is told again
   c.made.music.checked = true; c.made.music.fire('change'); c.made.ride(true)
   assert.deepEqual(c.lights, [false, false, true])                       // on is as the wheel comes: a new ride is told nothing
+  // the Music panel's button asks the same way, and the tick follows
+  c.made.music.checked = false; c.made.lightUp(true)
+  assert.equal(c.made.music.checked, true); assert.equal(c.lights.at(-1), true)
   await c.made.choose('tone')
   assert.ok(told >= 2)
 })
