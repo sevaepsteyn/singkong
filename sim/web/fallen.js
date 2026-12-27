@@ -75,11 +75,12 @@ export function arrange(parts, crash, who) {
 // Put every part back where it was drawn, once the wheel is up again
 export function restored(parts) { for (const part of parts) if (part.first) part.place = part.first }
 
-// What the camera looks at: between the wheel and the rider, further off as they part, from the side it had when the fall began; a little lower
+// What the camera looks at: between the wheel and the rider, further off as they part, and the wheel alone when it goes on far without the rider; from the side it had when the fall began; a little lower
 // as they go down. alone: the wheel only
 export function watched({ crash }, alone = false) {
   const { axle, rider, heading } = crash, there = rider && !alone ? rider.place : axle, apart = Math.hypot(there[0] - axle[0], there[2] - axle[2])
-  return { x: (axle[0] + there[0]) / 2, z: (axle[2] + there[2]) / 2, heading, further: 0.9 * apart, lower: alone ? 0 : 0.4 * Math.min(1, crash.time) }
+  const far = Math.min(1, Math.max(0, (apart - 6) / 8)), part = (1 - far * far * (3 - 2 * far)) / 2          // the rider's part of it: half up to 6 m, none from 14 m on
+  return { x: axle[0] + (there[0] - axle[0]) * part, z: axle[2] + (there[2] - axle[2]) * part, heading, further: 1.8 * part * Math.min(apart, 8), lower: alone ? 0 : 0.4 * Math.min(1, crash.time) }
 }
 
 // Where the soft shadows are, [x, z] each: under the wheel, and under the rider

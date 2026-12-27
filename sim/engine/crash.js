@@ -293,7 +293,7 @@ export class Crash {
     const how = began.thrown ? `The landing was too hard at ${began.kmh.toFixed(0)} km/h and threw the rider off.` : `The wheel went over ${began.way} at ${began.kmh.toFixed(0)} km/h.`
     const flip = halves < 1 ? '' : halves === 1 ? ' went over its top and' : ` went ${Math.floor(halves / 2) === 1 ? 'once' : Math.floor(halves / 2) === 2 ? 'twice' : `${Math.floor(halves / 2)} times`} end over end and`
     const rider = !this.faller ? '' : this.faller.ran ? ' The rider ran it out and stayed up.' : ` The rider went down and slid to a stop after ${metres(this.faller.gone)}.`
-    return `${how} It${flip} came to rest after ${metres(slid)}.${rider} "Reset" starts again.`
+    return `${how} ${began.thrown ? 'The wheel' : 'It'}${flip} came to rest after ${metres(slid)}.${rider} "Reset" starts again.`
   }
 }
 

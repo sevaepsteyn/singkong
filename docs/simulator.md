@@ -1015,6 +1015,44 @@ steers from the paved road over the grass to the first bump and back in the page
 over the bumps and jumps of 10 to 46 cm and was thrown off at the 58 cm bump (16.2 km/h, 0.58 s in the air, down at 3.7 m/s). The Suspension panel said why, the wheel lay
 on its side without a rider, and "Stand it up" put both back, riding. The drawn knees bent on landing and were almost straight in the air. No errors came from the page.
 
+### A crash
+`engine/crash.js` (the wheel) and `engine/faller.js` (the rider), since 2026-12-27; `web/fallen.js` draws them. **This is a picture of a fall, our own model. It does not say
+what a real wheel does, and nothing at all about what a fall does to a person. No crash was measured.** Before this, everything stopped dead when the wheel went over.
+
+**When it starts** has not changed on the dirt road: pitch 45° either way, 80° to the side, or a landing that bends the knees right through. On the paved road it now
+starts at 43° to the side in place of 80°: just past the 40° at which KingSong's program cuts the motor at low speed. With 80° the pedal and the shell would already be
+inside the road. The test rides give the wheel no crash, and there it still stops dead.
+
+**The wheel** is one stiff body of 33 kg, free in all directions, with the tyre turning in it on its axle: Euler's equations of a turning body, with the tyre's own turning in them. The
+motor pushes the tyre one way and the shell the other for as long as KingSong's program drives it. The road pushes on the tyre's lowest point and on 32 corners of the shell and pedals,
+each as a stiff spring with a damper, and friction rubs against the way each point slips. So it rolls on, skids, bounces, spins, or goes end over end. A pedal pushed from below folds up.
+- **From sources:** the shell's friction on the road is 0.45. Motorcycles that slid on asphalt slowed by 0.45 g on average in 15 crashes and 0.48 g in 14 tests [151].
+  That a falling machine **digs in** when it strikes, and that what sticks out wears down as it slides, is also seen with motorcycles [150].
+- **Made up:** how much a hard strike digs in (up to 2 more on the friction) and how it wears off. **The flips come from this figure:** without it our wheel only skids along on its nose. Also made up: the
+  tyre's friction (0.8), the corners (read off our own drawing), the stiffness and damping, what a corner loses as the wheel turns over it, how the
+  shell's inertia is shared out, the hub's drag (0.5 N·m), and the small push (25 N·s) with which rider and wheel part.
+- **Left out:** the suspension's movement, parts that break, the posts beside the road, and rider and wheel hitting one another. A wheel that stops on an edge is tipped to its side, and one still
+  moving after 12 s is slowed more and more, so that a fall always ends.
+
+**The rider** is a stiff rod with a weight that tips over and slides, with friction 0.6 (a paper on simulated pedestrian throws uses that figure [152]). Up to 12.6 km/h, a jog, she runs it out and stays up. That limit, how she runs, every bend of the
+arms and legs, and that a body rolls about its long axis from about 22 km/h on are made up.
+
+**What came out,** wheel and rider without KingSong's program and with no motor, tipped forward at 45°: up to 15 km/h the wheel falls on its nose and then on its side within about 3 m; at 30 km/h it goes end over end about twice and
+stops after 5 to 6 m, and the rider after about 8 m. A small change in how it starts changes the number of flips and the way it lies. So do small changes to the made-up figures: do not read anything into one fall.
+
+**What KingSong's program does in a crash** is its own: see [controller/reference.md](controller/reference.md#what-simulated-rides-showed). Its motion sensor is given the tumbling
+shell's true turning and pull (cut off at the range it sets, ±500°/s and ±2 g) and its Hall sensors the tyre's true turning.
+
+**In the page:** the fall plays in the wheel's time. The camera looks between wheel and rider from the side it had, moves off as they part, and stays with the wheel when that
+goes on more than about 10 m without the rider. Readings keep showing the wheel's true speed over the ground, tilts and motor. When both lie or stand still, the orange bar says what happened, and "Reset"
+stands the wheel up where it lies. The state has `crash` while the wheel is down: the axle's place, the shell's three axes, the tyre's angle, the pedals' folds, and the rider's place, tilt and limbs.
+
+**Checked:** `engine/test/crash.test.js`, against sums by hand: the time to tip over sideways from rest, as a stiff pendulum on a round tyre; a slide of speed² / (2 × friction × g); energy that never rises without
+the motor; no flip at 5 km/h and at least half a turn at 30; rest on a side within 25 s from 35 starts between 0 and 60 km/h; the sensor in free fall and at rest; a rider at 5 km/h who stays up and one at 30 who slides about
+speed² / (2 × friction × g). `engine/test/crashride.test.js`: two crashes with KingSong's program. `web/test/crash.test.js`: the drawing, and a crash and a Reset in the page's worker.
+**Looked at in Chrome** on 2026-12-27 with 2.55, driven by a script: a forward fall at 50 km/h, the average female thrown off by the 58 cm bump at 16 km/h, and a sideways fall at 3 km/h, at 0.3 to 1.0 of real time on a busy computer; and
+stills of falls forward, back and sideways without the program. No errors.
+
 ## Recordings and the 3D view
 Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
 
@@ -1065,12 +1103,9 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
     sums over the shapes, the two averages take 71 and 86 litres for 74.9 and 85.5 kg, about what a body takes.
     The feet are a group of their own, so they stay on the pedals while the rest leans about them; before, the toes went
     through the pedals. With "No rider" no figure is drawn.
-- **After a fall** both views show the wheel lying on its side on the road, and the main view shows no rider. "Stand it up"
-  or a new ride brings the wheel upright and the rider back. **This is a picture, not physics, and made up:** the engine
-  stops the wheel where it touches down, tilted 45° forward or back or 80° to the side, and the readings keep those
-  values. The picture (`lying` and `toppled` in `web/model.js`) lays it nearly flat (86°) on the side it leaned to, on the
-  right if it went straight over, with its lowest point on the road and the pedal under it folded up. Where the rider goes
-  is not shown, and the wheel does not slide or tumble.
+- **After a fall** both views show the wheel tumbling and then lying, and the main view the rider too: see [A crash](#a-crash). "Reset"
+  or a new ride brings the wheel upright and the rider back. An old recording has no crash in it: there the picture (`lying` and `toppled` in `web/model.js`) still
+  lays the wheel flat on the side it leaned to, with nobody on it.
 - **The wheel alone:** the **Wheel** panel is a second, small view of the same ride without the rider, from nearer and
   lower, with its own camera to drag. It is a second copy of the renderer on its own canvas, drawn only while the panel is
   open. A switch to hide the rider in the main view would have been less code; a second view was chosen because the owner
@@ -1883,6 +1918,7 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 - What a rider's and the wheel's real figures are: where the weight's centre is, the inertia, the drag, the shell's weight
   and where it sits. All are made up but the wheel's 33 kg, and the page's two averages give 2.0 and 2.5 times the inertia of
   the test rides' rider.
+- How a real wheel crashes: how often it flips, how far it goes and how it comes to lie. Nothing of [the model](#a-crash) was compared with a real fall.
 - What a real wheel does off the ground: nothing of the [dirt road](#the-dirt-road) was compared with one. Also open: how much a real rider
   takes off a steep face, and so whether the wheel races behind one; how the versions before 2.55 take the jumps, and other riders than the average female there.
 - The suspension's real parts: who makes the shock, whether it has a preload collar or damping knobs, how the linkage's
@@ -1910,4 +1946,5 @@ The second opinion on the interrupt rules is rp2040js: [33] in [sources.md](sour
 The other emulators are [34] to [38] in [sources.md](sources.md#related-projects).
 The wheel's look and KingSong's figures for it are from KingSong's product page [54]; the averages' weights and heights from the CDC's
 tables [55]; the S16's weight from a review [56]: all in [sources.md](sources.md#the-wheels-look-and-the-riders).
+The crash's friction is from tests of sliding motorcycles [150] [151] and a paper on simulated pedestrians [152]: [sources.md](sources.md#the-crash).
 The suspension's figures are from KingSong's pages for the S16 Pro [54] and the S16 [90], and a dealer's [91]: [sources.md](sources.md#the-suspension).

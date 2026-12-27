@@ -257,7 +257,7 @@ function ride() {
       : !board.powered ? 'The wheel is off. Hold the power button for two seconds to switch it on.'
       : back ? 'The program tilts the pedals back to slow you down. A new wheel does this from 24 km/h; App settings can raise its speed limit.'
       : timer.drives(1) ? 'Riding. Lean with the arrow keys, brake to a stop with the space bar.' : wheel.held || aboard ? 'Switched on, the motor is off.' : 'The motor is off, and the wheel goes onto its stand.'
-    if (say !== said) { said = say; postMessage({ say, hint: !wheel.fallen && (wheel.parked || !board.powered || refused || back || (wheel.held && picked)) }) }       // hint: what to do next, shown even with every panel closed
+    if (say !== said) { said = say; postMessage({ say, hint: wheel.fallen ? wheel.crash.done : (wheel.parked || !board.powered || refused || back || (wheel.held && picked)) }) }       // hint: what to do next, shown even with every panel closed
     if (board.machine.stopped) return
     // behind the clock: go on at once, after the page's messages; in step with it: sleep until the next 20 ms are due
     if (ran === 3) soon(turn)

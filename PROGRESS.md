@@ -13,4 +13,13 @@ the same, sometime i've seen unicycles flip before they stop for example".
 4. Docs: `docs/simulator.md`, sources from 150 on.
 
 ## State
-- 2026-12-27 01:40: the code is read; nothing is written yet. **Being done:** the wheel's crash model and its tests.
+- 2026-12-27 02:40: steps 1 to 4 are built, tested by file, looked at in Chrome and written up. **Being done:** main merged in, then `verify.py --changed`.
+
+## Where things are
+- Engine: `sim/engine/crash.js` (wheel), `sim/engine/faller.js` (rider); hooks in `wheel.js` (`crash`: `speed`, `step`, `#down`, `sensor`).
+- Page: `sim/web/fallen.js`; small edits in `worker.js` (`state`, `handle`, `step`, `begin`, the words), `scene.js` (`draw`: groups, view, shades), `app.js` (`dress`, `frame`, one reading).
+- Tests: `sim/engine/test/crash.test.js`, `crashride.test.js` (with `crash-jobs.js`), `sim/web/test/crash.test.js`.
+- Docs: `docs/simulator.md` "A crash", `docs/controller/reference.md` "What simulated rides showed", sources [150] to [152].
+
+## Open
+- Only 2.55 was run through a crash. Nothing was compared with a real fall; the number of flips hangs on a made-up figure.
