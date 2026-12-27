@@ -182,7 +182,7 @@ test('the chips: pins lie on the edges and clear of each other, and the ones wit
 // ---- what is written on the drawing ----
 // Where a text lies, at the sizes style.css gives; wide: the most it may have to say
 const lies = ([x, y, at], text, each = 5.4) => { const wide = text.length * each; return [at === 'end' ? x - wide : at === 'middle' ? x - wide / 2 : x, y - 8, wide, 10] }
-const WIDEST = { serial1Out: '1,050 B/s', serial3Out: '240 B/s', serial3In: '240 B/s', serial4Out: '240 B/s', serial4In: '240 B/s', imuBytes: '30,000 B/s', displayBytes: '1,050 B/s', amps: '-100.0 A', chargeAmps: '15.0 A', torque: '-99.9 N·m', lean: 'lean -10.0°', headlight: '100 %' }
+const WIDEST = { serial1Out: '1,050 B/s', serial3Out: '240 B/s', serial3In: '240 B/s', serial4Out: '240 B/s', serial4In: '240 B/s', imuBytes: '30,000 B/s', displayBytes: '1,050 B/s', amps: '-100.0 A', chargeAmps: '15.0 A', torque: '-99.9 N·m', lean: 'lean -35.0°', tip: 'side -75.0°', headlight: '100 %' }
 test('the drawing: labels and live numbers lie clear of the boxes and of each other', () => {
   const apart = (a, b) => a[0] + a[2] <= b[0] || b[0] + b[2] <= a[0] || a[1] + a[3] <= b[1] || b[1] + b[3] <= a[1]
   for (const way of WAYS) {

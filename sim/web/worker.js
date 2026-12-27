@@ -32,13 +32,14 @@ import { Board, factory } from '../engine/board.js'
 import { Motor, Battery, S16 } from '../engine/motor.js'
 import { Drive } from '../engine/drive.js'
 import { Wheel } from '../engine/wheel.js'
+import { Crash } from '../engine/crash.js'
 import { ridden as carrying, RIDERS, POISE } from '../engine/rider.js'
 import { Display, connect as show } from '../engine/display.js'
 import { Pack, connect as plug } from '../engine/pack.js'
 import { ROADS } from '../engine/suspension.js'
 import { suspended } from '../engine/linkage.js'
 import { Dirt } from '../engine/dirt.js'
-import { track, height } from '../engine/track.js'
+import { track, height, PAVED } from '../engine/track.js'
 import { Rig } from '../engine/rig.js'
 import { Charger, CHARGERS } from '../engine/charger.js'
 import { attach } from '../engine/displaychip.js'
@@ -88,13 +89,16 @@ const dirt = new Dirt(suspension, track)           // the dirt road beside the p
 // The link to a phone, through the radio that run.sh page starts. Off until the page asks; then the page is told how it stands
 const link = new Link({ open: url => new WebSocket(url), tell: status => postMessage({ radio: status }), inbox, note: (name, by) => counters.note(name, by), about: { serial: SERIAL } })
 
+// The ground under a corner of a tumbling wheel, or under its rider: the height, and the slope ahead and to the right
+const under = (x, z) => track.on(z) ? track.ground(x, z) : road === ROADS.smooth || Math.abs(z) > PAVED ? LEVEL : [road(x), (road(x + 0.01) - road(x - 0.01)) / 0.02, 0]
+const LEVEL = [0, 0, 0]
 // Does the program drive this motor output now? Not without power: a chip that lost it keeps its timer's last settings (machine.cut)
 const drives = n => !board.off && timer.drives(n)
 
 // The state the 3D view draws
 const state = () => ({ x: wheel.place[0], z: wheel.place[1], heading: wheel.heading, roll: wheel.roll, pitch: wheel.pitch, lean: wheel.lean, ahead: wheel.pitch + wheel.lean,
   spin: wheel.position / wheel.radius, kmh: wheel.velocity * 3.6, torque: drive.torque, amps: drive.current, volts: asleep ? battery.volts(0) : drive.volts,
-  driven: drives(1) && drives(2) && drives(3), fallen: wheel.fallen, parked: wheel.parked, aboard, held: wheel.held, time: ridden, cost,
+  driven: drives(1) && drives(2) && drives(3), fallen: wheel.fallen, crash: wheel.fallen ? wheel.crash.shown() : null, parked: wheel.parked, aboard, held: wheel.held, time: ridden, cost,
   powered: board.powered, shown: board.powered ? display.status : null, real: real && board.powered ? real.picture() : null, headlight: board.powered ? board.headlight : 0, beeps,
   ground: dirt.air ? suspension.bottom : height(...wheel.place, road), air: dirt.air, obstacle: dirt.last, knees: suspension.knees ? suspension.knees.bent - suspension.knees.stance : 0, rise: suspension.rise, used: suspension.used, hits: suspension.hits,
   plugged: charger.plugged, charging: drive.charging, halted: Boolean(board.machine.stopped), dials: store.dials(board), stopped: !board.charging, fault, level: battery.charge })
@@ -141,7 +145,7 @@ function supply(id) {
 // Who holds the wheel, after each step: the motor, a hand, or nobody, and then it goes onto its stand
 function handle() {
   const driven = drives(1), still = Math.abs(wheel.velocity) < 0.3
-  if (wheel.fallen) { wheel.loose = false; return }
+  if (wheel.fallen) { wheel.loose = false; suspension.mass = carrying({ mass: 0, height: 0 }).carried; return }           // the rider is off it, and the crash goes on by itself
   if (driven) {                                      // the program has the wheel: the hand lets go, once it is upright, and the rider is back
     // brought up by hand, the wheel first aims for the tilt it started at and goes to level at 5 degrees a second
     // (docs/controller/reference.md): the hand keeps it until the motor has stopped pushing against it
@@ -208,7 +212,7 @@ function step() {
   // Parking for the rider (the page's Park button): brake to a standstill with the lift switch held, as a rider does by hand, until
   // the program has stopped the motor and the wheel is on its stand; given up after 8 s, or if it falls
   if (parking !== null) { if (wheel.parked || wheel.fallen || ridden - parking > 8) { parking = null; lift = false; board.lifted(false) } else if (aboard) wheel.stopping = true }
-  dirt.time = 0; dirt.rider = aboard ? who : null; run(0.02); ridden += 0.02
+  dirt.time = 0; dirt.rider = wheel.crash.who = aboard ? who : null; run(0.02); ridden += 0.02
   // the two packs report the battery model: its voltage, half of its current each, and its level
   for (const line of [3, 4]) packs[line].reads(drive.volts, (drive.current - drive.charging) / 2, battery.charge)
   // The program asked for a restart of its chip, as it does for the level calibration, and then switches off. That calibration must not
@@ -277,12 +281,11 @@ function ride() {
       : wheel.held && picked && lift ? 'The wheel is upright. Let go of the lift switch, and it balances.'
       : wheel.held && picked ? 'Standing the wheel up…'
       : refused ? 'The lift switch is held, but the program keeps driving: it stops the motor only if the switch is pressed at a standstill. Let go of it, stop the wheel, then hold it again.'
-      : wheel.fallen && dirt.thrown ? 'The landing was too hard: the rider is thrown off, and the wheel is down. "Reset" starts again.'
-      : wheel.fallen ? 'The wheel is down. "Reset" starts again.'
+      : wheel.fallen ? (wheel.crash.done ? wheel.crash.story() : 'Going down…')
       : !board.powered ? 'The wheel is off. Hold the power button for two seconds to switch it on.'
       : back ? 'The program tilts the pedals back to slow you down. A new wheel does this from 24 km/h; Wheel settings can raise its speed limit.'
       : drives(1) ? 'Riding. Lean with the arrow keys, brake to a stop with the space bar.' : wheel.held || aboard ? 'Switched on, the motor is off.' : 'The motor is off, and the wheel goes onto its stand.'
-    if (say !== said) { said = say; postMessage({ say, hint: !wheel.fallen && (wheel.parked || !board.powered || refused || back || (wheel.held && picked)) }) }       // hint: what to do next, shown even with every panel closed
+    if (say !== said) { said = say; postMessage({ say, hint: wheel.fallen ? wheel.crash.done : (wheel.parked || !board.powered || refused || back || (wheel.held && picked)) }) }       // hint: what to do next, shown even with every panel closed
     if (board.machine.stopped) { ended = true; return }
     // behind the clock: go on at once, after the page's messages; in step with it: sleep until the next 20 ms are due
     if (ran === 3) soon(turn)
@@ -301,7 +304,7 @@ async function begin(data) {
   link.about.controller = data.name ?? null; store = new Store(data.firmware); memories = new Memories(data.firmware, parts.displayFile)
   who = data.rider ?? RIDERS[0]; aboard = who.mass > 0; lift = picked = false
   const rider = carrying(who)
-  wheel = new Wheel(rider.wheel); wheel.poise = aboard ? POISE : null; wheel.terrain = dirt; dirt.last = null; motor = new Motor(S16.motor); battery = new Battery(S16.battery)
+  wheel = new Wheel(rider.wheel); wheel.poise = aboard ? POISE : null; wheel.terrain = dirt; wheel.crash = Object.assign(new Crash(), { ground: under }); dirt.last = null; motor = new Motor(S16.motor); battery = new Battery(S16.battery)
   if (data.level !== undefined) battery.charge = data.level
   charger.plugged = false
   Object.assign(suspension, data.suspension, { mass: rider.carried, hits: 0 }); Object.assign(suspension.spring, data.spring); suspension.settle()

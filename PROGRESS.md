@@ -5,7 +5,7 @@ lift switch is at the back. Take the parked angle from 45° to 64° everywhere, 
 real, over most of the flat top. The new drawing itself is in main.
 
 ## Being done now (2026-12-27)
-Nothing in hand: ready to merge. `verify.py --changed` passed with main at `97eca3f` merged in (57 checks); only wording in the docs changed after it.
+Main with `crash-physics` (`7d21802`) merged in; `verify.py --changed` on it.
 
 ## Done
 - `STAND` (64°) in `sim/engine/wheel.js` is the only place that holds the angle; the drawing's stand is where the manual has it.
@@ -15,5 +15,5 @@ Nothing in hand: ready to merge. `verify.py --changed` passed with main at `97ec
 - Ride tests: park, pause, found, stand, swap, charging with 2.55; park also with 2.40 and 2.50.
 
 ## Open
-- `crash-physics` has its own copy of the "gone over" rule in `wheel.js` (`#down`): a loose wheel must get past `ground` (45°) on its way back to the stand.
+- None from the crash: its rule for a loose wheel and its corners for the stand and the rear mudguard are brought in line here (`wheel.js` `#down`, `crash.js` `CORNERS`).
 - The enlarged display cannot be read from the main view's starting camera: it lies flat and is seen from 13° above.

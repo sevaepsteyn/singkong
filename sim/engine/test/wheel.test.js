@@ -2,6 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Wheel, STAND } from '../wheel.js'
+import { Crash } from '../crash.js'
 import { POISE } from '../rider.js'
 
 const SHAPE = { radius: 0.23, wheelMass: 8, wheelInertia: 0.2, bodyMass: 100, height: 0.8, bodyInertia: 12 }
@@ -105,6 +106,8 @@ test('let go with nobody on it, an upright wheel tips backwards and comes to res
   run(wheel, 0.5, 20); assert.equal(wheel.pitch, -STAND, 'it stays there'); near(STAND, 64 * DEG, 1e-12)
   // the page's wheel counts 45 degrees as a fall with a rider on: a loose one goes past that to its stand, back only
   const page = new Wheel({ ...SHELL, ground: Math.PI / 4 }); page.loose = true; run(page, 1.2); assert.deepEqual([page.parked, page.fallen], [true, false])
+  // the same with the engine's crash at hand (crash.js): tipping back onto the stand is no crash
+  const armed = new Wheel({ ...SHELL, ground: Math.PI / 4 }); armed.crash = new Crash(); armed.loose = true; run(armed, 1.2); assert.deepEqual([armed.parked, armed.fallen], [true, false])
   const front = new Wheel({ ...SHELL, ground: Math.PI / 4 }); front.loose = true; front.pitch = 5 * DEG; run(front, 2); assert.deepEqual([front.parked, front.fallen], [false, true])
 })
 

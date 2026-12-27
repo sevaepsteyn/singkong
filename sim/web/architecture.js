@@ -62,6 +62,7 @@ export const SIGNALS = {
   driven: level(v => v ? 'The motor outputs are on' : 'The motor outputs are off'),
   torque: level(v => `${v.toFixed(1)} N·m`), amps: level(v => `${v.toFixed(1)} A`), volts: level(v => `${v.toFixed(1)} V`),
   kmh: level(v => `${v.toFixed(1)} km/h`), lean: level(v => `${(v * DEGREES).toFixed(1)}° ahead`),
+  tip: level(v => `${Math.abs(v * DEGREES).toFixed(1)}° to the ${v < 0 ? 'left' : 'right'}`),
   powered: level(v => v ? 'High: switched on' : 'Low: switched off'), button: level(v => v ? 'Pressed' : 'Not pressed'),
   lifted: level(v => v ? 'Lifted' : 'On the ground'), headlight: level(v => `${Math.round(v * 100)} % bright`),
   light: level(v => `Level ${v.toFixed(2)} of the converter's range`),
@@ -186,11 +187,11 @@ export const PARTS = [
     source: [M + 'motor.js', M + 'drive.js'], about: 'Our model of the motor: three phases with resistance, inductance, flux and pole pairs, and three Hall sensors. Resistance, flux and pole pairs are the values the program itself works with; the inductance is made up. No saturation, no losses in the iron, no dead time, and nothing heats up.' },
   { id: 'battery', choice: 'battery', line: 2, kind: 'model', box: [880, 292, 120, 70], name: ['Battery:', 'made-up model', 'level'], readings: [{ of: ['volts', 'amps'] }], title: 'The battery', signals: ['amps', 'chargeAmps'], also: ['volts'],
     source: [M + 'motor.js', M + 'drive.js'], about: 'Our model of the battery that feeds the motor: 20 cells in a row, 84 V full, with one made-up resistance. Its voltage falls with the charge taken out and the current drawn, and the charger\'s current goes into it. The two packs the controller talks to report its state and do nothing else.' },
-  { id: 'wheel', kind: 'model', box: [1060, 122, 150, 58], name: ['Wheel and rider:', 'our physics'], readings: [{ of: ['kmh', 'lean'] }], title: 'The wheel and the rider', signals: ['kmh'], also: ['lean', 'torque'],
+  { id: 'wheel', kind: 'model', box: [1060, 122, 150, 58], name: ['Wheel and rider:', 'our physics'], readings: [{ of: ['kmh', 'lean'] }], title: 'The wheel and the rider', signals: ['kmh'], also: ['lean', 'tip', 'torque'],
     source: [M + 'wheel.js', M + 'rider.js'], about: "Our model of the wheel on the road with a rider on it: a body that tilts on a wheel, with drag, rolling resistance, turning, falling over, and leaning back onto its stand with nobody on it. The rider's weight and height come from the Rider panel. The scaling, the tyre and the wheel's own weight are made up." },
   { id: 'suspension', kind: 'model', box: [1080, 232, 110, 44], name: ['Suspension:', 'our physics'], title: 'The suspension', signals: ['suspensionMoves'],
     source: [M + 'suspension.js', M + 'linkage.js'], about: "Our model of the suspension: one spring and one damper behind a linkage, over the road chosen in the page. The travel, the shock's travel and the spring are KingSong's published figures; the linkage's shape and the damping are made up, and none of it was measured on a wheel. Nothing leads back from it: the controller's program does not feel it, and neither does the wheel model." },
-  { id: 'lean', kind: 'input', box: [1100, 0, 110, 42], name: ["Rider's lean:", 'your keys'], title: "The rider's lean", signals: ['leanChanges'], also: ['lean'],
+  { id: 'lean', kind: 'input', box: [1100, 0, 110, 42], name: ["Rider's lean:", 'your keys'], title: "The rider's lean", signals: ['leanChanges'], also: ['lean', 'tip'],
     source: [W + 'app.js', W + 'worker.js'], about: 'Your input. The arrow keys lean the rider, up to 10° forward or back and 40° to the side; the limits are made up. The rider model then brings its weight there, counted from the vertical, and keeps it there when the pedals tilt.' },
 
   // ---- on the pins and the converter inputs ----
@@ -277,7 +278,7 @@ export const LINKS = [
     about: "The motor model's torque turns the wheel model, and the wheel's speed turns the motor. Lit while there is torque or speed." },
   { id: 'motion', flow: 'one', from: ['wheel', 'top', 0.1], to: ['imu', 'right'], via: [[1075, 21]], label: [920, 16, 'tilt and turning', 'middle'], title: 'What the motion sensor feels', signals: ['motionChanges'],
     about: 'The wheel model gives the motion sensor its readings once in every PWM period: the pull along three axes and the turning rates about them. Lit when the readings have changed since the last look, ten times a second.' },
-  { id: 'leaning', flow: 'one', from: ['lean', 'bottom', 0.5], to: ['wheel', 'top', 95 / 150], readings: [{ at: [1161, 84, 'start'], of: ['lean'] }], title: "The rider's lean", signals: ['leanChanges'], also: ['lean'],
+  { id: 'leaning', flow: 'one', from: ['lean', 'bottom', 0.5], to: ['wheel', 'top', 95 / 150], readings: [{ at: [1161, 78, 'start'], of: ['lean'] }, { at: [1161, 92, 'start'], of: ['tip'] }], title: "The rider's lean", signals: ['leanChanges'], also: ['lean', 'tip'],
     about: 'How far the rider leans ahead of the vertical, and to the side. Lit when the keys change it.' },
   { id: 'road', flow: 'one', from: ['wheel', 'bottom'], to: ['suspension', 'top'], label: [1141, 210, 'place', 'start'], title: 'From the wheel to the suspension', signals: ['suspensionMoves'],
     about: "The wheel's place along the road gives the height of the road under the suspension. Lit when the suspension has moved by more than 0.02 mm since the last look." },
@@ -427,7 +428,7 @@ export function shown(value) {
 const one = (value, unit) => `${value.toFixed(1).replace(/^-0\.0$/, '0.0')} ${unit}`, high = value => value ? 'high' : 'low'
 const BRIEF = {
   volts: v => one(v, 'V'), amps: v => one(v, 'A'), chargeAmps: v => one(v, 'A'), torque: v => one(v, 'N·m'), kmh: v => one(v, 'km/h'),
-  lean: v => `lean ${one(v * DEGREES, '°').replace(' °', '°')}`, headlight: v => `${Math.round(v * 100)} %`,
+  lean: v => `lean ${one(v * DEGREES, '°').replace(' °', '°')}`, tip: v => `side ${one(v * DEGREES, '°').replace(' °', '°')}`, headlight: v => `${Math.round(v * 100)} %`,
   button: high, lifted: high, powered: high, plugged: high, chargeStopped: high,         // the levels of pins C13, A11, A12, B12 and C1
 }
 // The text of one of an item's `readings`, or '' while there is nothing to say yet. Counts are bytes a second

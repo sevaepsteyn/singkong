@@ -32,7 +32,7 @@ export const COUNTS = [
   'micSamples',                                      // measurements of the microphone's input by the display chip's converter
   'displayTransferInterrupts', 'displaySoundInterrupts', 'displayBeatInterrupts',     // handlers of the display program: transfers, timer 2, timer 6
 ]
-export const LEVELS = ['driven', 'torque', 'amps', 'volts', 'kmh', 'lean', 'powered', 'button', 'lifted', 'headlight', 'light', 'supply',       // supply: the display program's supply pin, 0 without that program
+export const LEVELS = ['driven', 'torque', 'amps', 'volts', 'kmh', 'lean', 'tip', 'powered', 'button', 'lifted', 'headlight', 'light', 'supply',       // supply: the display program's supply pin, 0 without that program
   'plugged', 'chargeAmps', 'chargeStopped']         // the charger: in the port; its current into the battery; pin C1 high, by which the program stops it
 
 // Converter inputs by what the simulator puts behind them (drive.js, board.js): the three phase currents; the battery's
@@ -149,7 +149,7 @@ export class Counters {
     const powered = board.powered
     return { time, counts: { ...this.totals }, last: { ...this.last }, levels: {
       driven: timer.drives(1) && timer.drives(2) && timer.drives(3) ? 1 : 0, torque: drive.torque, amps: drive.current, volts: drive.volts,
-      kmh: wheel.velocity * 3.6, lean: wheel.asked, powered: powered ? 1 : 0, button: parts.pinsC.level(13), lifted: parts.pinsA.level(11),
+      kmh: wheel.velocity * 3.6, lean: wheel.asked, tip: wheel.tip ?? 0, powered: powered ? 1 : 0, button: parts.pinsC.level(13), lifted: parts.pinsA.level(11),
       headlight: powered ? board.headlight : 0, light: board.analog[15], supply: real && powered && real.machine.supply() ? 1 : 0,
       plugged: charger?.plugged ? 1 : 0, chargeAmps: drive.charging ?? 0, chargeStopped: board.charging ? 0 : 1 } }
   }
