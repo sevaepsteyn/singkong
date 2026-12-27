@@ -25,7 +25,7 @@
 // motor drive and warning bits the program works with now, read there too, or null while it is off. { odometer: metres } sets the
 // odometer in the chip's flash (odometer.js), which no command does; the answer is { wound: { metres, done } }.
 // While the page's Architecture panel is open it also sends, ten times a second of the wheel's time, what passed between the parts.
-// While a memory card of that panel is open ({ memory: true }), what lies in the chips' flash and RAM goes there twice a second (memory.js).
+// While a Flash or RAM card of that panel is open ({ memory: true }), what lies in the chips' flash and RAM goes there twice a second (memory.js).
 // If the page asks for the phone link, the wheel's Bluetooth line is joined to a socket on this computer, behind which
 // sim/bluetooth/run.sh page has a real radio: a phone app then talks to this wheel (bluetooth/link.js).
 import { Board, factory } from '../engine/board.js'
@@ -71,7 +71,7 @@ let beeps = 0                                      // how many times the beeper'
 const microphone = new Microphone()                // the sound on the real display's microphone input: off unless the page says
 const counters = new Counters()                    // what passes between the parts, for the Architecture panel
 let watched = false, since = 0                     // whether that panel is open, and steps since the last look for this panel and for Wheel settings
-let memories = null, looking = false, looks = 0    // the watch over the chips' memory, whether a memory card is open, and samples since it was last sent
+let memories = null, looking = false, looks = 0    // the watch over the chips' memory, whether a Flash or RAM card is open, and samples since it was last sent
 const inbox = new Inbox()                          // the one way into serial line 1, for the Wheel settings panel and the phone link
 let store = null, shown = null                     // reads the settings of this ride's program; what the page was last told, null while its panel is closed
 const CALM = 2                                     // newton metres: a motor that pushes less than this against the hand is taken to balance; made up

@@ -47,4 +47,6 @@ test('beside: a second card goes where it covers no other, and as little as it c
   assert.deepEqual(beside([400, 50, 100, 40], card, room, [lying(600, 300)]), { left: 508, top: 50 })                     // not in the way
   assert.deepEqual(beside([400, 50, 100, 40], card, room, [lying(508, 50)]), { left: 92, top: 50 })                       // the other side
   assert.deepEqual(beside([400, 50, 100, 40], card, room, [lying(508, 50), lying(92, 50)]), { left: 508, top: 258 })      // past the first: 50 + 200 + 8
+  // two tall cards for boxes at the left: the second stands beside the first, not on it
+  assert.deepEqual(beside([20, 100, 60, 30], { width: 400, height: 450 }, room, [{ left: 88, top: 42, width: 400, height: 450 }]), { left: 496, top: 42 })
 })
