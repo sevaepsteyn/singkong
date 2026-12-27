@@ -19,7 +19,8 @@ emulator and in the simulator, public datasheets and one repair video. "Likely" 
   it shows what the program does, not what a real wheel does. See [simulator.md](docs/simulator.md).
 - **A 3D view in the browser:** ride any controller version with the arrow keys and watch the display, the light strips,
   the headlight and the readings. The wheel is our own drawing made to look like the S16 Pro, and the rider can be
-  chosen. See [Try the simulator](#try-the-simulator).
+  chosen. An Architecture panel shows which parts are KingSong's program, which are our models and which are made-up
+  inputs, and lights the links in use. See [Try the simulator](#try-the-simulator).
 - **KingSong's app:** its error texts, its Bluetooth messages and what it sends to KingSong: [app.md](docs/app.md).
 - **Updates and rebuilding:** how updates reach each part and what is checked ([updates.md](docs/updates.md)), and source
   that builds to KingSong's exact files ([rebuilding.md](docs/rebuilding.md)).

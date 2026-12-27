@@ -13,6 +13,9 @@ import { differs } from './pace.js'
 import { Suspension, SPRUNG } from '../engine/suspension.js'
 import { ridden, RIDERS } from '../engine/rider.js'
 import { gauge } from './gauge.js'
+import { Drawing } from './drawing.js'
+import { Activity } from './activity.js'
+import { thresholds } from './architecture.js'
 
 const $ = id => document.getElementById(id)
 const scene = new Scene($('view'))
@@ -216,6 +219,18 @@ function drawChart() {
   c.strokeStyle = '#fff9f0'; c.lineWidth = 2; c.beginPath(); const at = 10 + (now - start) / series.duration * (wide - 20); c.moveTo(at, 0); c.lineTo(at, canvas.height); c.stroke()
 }
 
+// ---- how it is put together ------------------------------------------------------------------------------------------------
+
+// The Architecture panel: the drawing, and what the worker counted between the parts. The worker sends its counts only
+// while the panel is open, and the drawing is lit only then
+const drawing = new Drawing($('arch'), $('arch-words'), $('arch-legend')), activity = new Activity({ thresholds: thresholds() })
+let watching = false                               // whether the worker of this ride has been asked for its counts
+function showBuilt(now) {
+  const open = !$('built').hidden
+  if (open !== watching) { watching = open; live?.worker.postMessage({ watch: open }) }
+  if (open) drawing.light(activity, now / 1000, Boolean(live))
+}
+
 // ---- the model as a file ------------------------------------------------------------------------------------------------
 
 $('export').addEventListener('click', () => {
@@ -243,10 +258,17 @@ function startLive(name, firmware) {
   stopLive(); last = { name, firmware }; mount(chosen()); sayRider()
   state = { ...STANDING, rise: sprung.travel - sprung.sag }      // not the last picture of the ride before
   const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
-  live = { worker, lean: 0, tip: 0 }; pace.clear(); history.clear(); for (const id of ['power', 'lift']) $(id).classList.remove('held')
+  live = { worker, lean: 0, tip: 0 }; pace.clear(); history.clear(); activity.clear(); watching = false
+  drawing.name('program', 2, name.length > 32 ? `${name.slice(0, 31)}…` : name)
+  for (const id of ['power', 'lift']) $(id).classList.remove('held')
   $('subtitle').textContent = `Live · ${name}`
   worker.onmessage = ({ data }) => {
     if (data.say) { $('live-state').textContent = data.say; banner(data.busy ? data.say : null) }
+    if (data.activity) activity.take(data.activity, performance.now() / 1000)
+    if (data.made) {                                 // what the models in this ride call themselves
+      for (const id of ['pack3', 'pack4']) drawing.detail(id, `In this ride it reports as ${data.made.pack}.`)
+      drawing.detail('display', `In this ride it reports as version ${data.made.display[0]}.${String(data.made.display[1]).padStart(2, '0')}.`)
+    }
     if (data.state) {
       state = data.state
       pace.add(performance.now() / 1000, state.time); history.add(state)
@@ -332,6 +354,7 @@ function frame(now) {
   if (!$('speed').hidden) showSpeed()
   if (!$('springs').hidden) { showSprings(); showTravel() }
   if (!$('shown').hidden) showDisplay(shown, rows, strips)
+  showBuilt(now)
   scene.draw(state)
   // the wheel alone: the same ride and the same lights, drawn again without the rider
   if (!$('alone').hidden) { Object.assign(alone, { time: scene.time, hour: scene.hour, bumps: scene.bumps, shown: rows, lights: strips, braking: scene.braking, headlight: scene.headlight }); alone.draw(state) }
