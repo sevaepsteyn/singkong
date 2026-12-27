@@ -234,14 +234,14 @@ function ride() {
       : wheel.parked && charger.plugged ? 'The charger is in, and the motor is off. Take the charger out before you stand the wheel up.'
       : wheel.parked && !board.powered ? 'The wheel is off, resting on its stand. Hold the power button for two seconds to switch it on.'
       : wheel.parked ? `The wheel is on its stand. ${lift ? 'Let go of the lift switch, then stand it up' : 'Stand it up'} to ride.`
-      : wheel.held && picked && !board.powered ? 'The wheel is off, and a hand holds it upright. Hold the power button for two seconds to switch it on.'
-      : wheel.held && picked && lift ? 'A hand holds the wheel upright. Let go of the lift switch, and it balances.'
-      : wheel.held && picked ? 'A hand holds the wheel until it balances…'
-      : refused ? 'The lift switch is held, but the program keeps driving: it stops the motor only if the switch is pressed at a standstill. Let go of it, hold Space to stop, then hold it again.'
+      : wheel.held && picked && !board.powered ? 'The wheel is off and upright. Hold the power button for two seconds to switch it on.'
+      : wheel.held && picked && lift ? 'The wheel is upright. Let go of the lift switch, and it balances.'
+      : wheel.held && picked ? 'Standing the wheel up…'
+      : refused ? 'The lift switch is held, but the program keeps driving: it stops the motor only if the switch is pressed at a standstill. Let go of it, stop the wheel, then hold it again.'
       : wheel.fallen ? 'The wheel is down. "Stand it up" starts again.'
       : !board.powered ? 'The wheel is off. Hold the power button for two seconds to switch it on.'
-      : back ? 'The program tilts the pedals back to slow you down. A new wheel does this from 24 km/h; App settings can raise its speed limit. Hold Space to stop.'
-      : timer.drives(1) ? 'Riding. Lean with the arrow keys, hold Space to stop.' : wheel.held || aboard ? 'Switched on, the motor is off.' : 'The motor is off, and the wheel goes onto its stand.'
+      : back ? 'The program tilts the pedals back to slow you down. A new wheel does this from 24 km/h; App settings can raise its speed limit.'
+      : timer.drives(1) ? 'Riding. Lean with the arrow keys, brake to a stop with the space bar.' : wheel.held || aboard ? 'Switched on, the motor is off.' : 'The motor is off, and the wheel goes onto its stand.'
     if (say !== said) { said = say; postMessage({ say, hint: !wheel.fallen && (wheel.parked || !board.powered || refused || back || (wheel.held && picked)) }) }       // hint: what to do next, shown even with every panel closed
     if (board.machine.stopped) return
     // behind the clock: go on at once, after the page's messages; in step with it: sleep until the next 20 ms are due
