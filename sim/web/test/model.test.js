@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { box, cylinder, ring, limb, ball, prism, arc, coil, loft, taper, merge } from '../shapes.js'
 import { apply, chain, translate, turnX, turnY, turnZ, multiply, identity, lookAt, perspective } from '../matrix.js'
 import { pose, lying, toppled, shadow, shock, RADIUS, PEDAL, SHOCK, REST, DISPLAY } from '../model.js'
+import { STAND } from '../../engine/wheel.js'
 import { BODY } from '../../engine/rider.js'
 import { wheelParts } from '../wheel.js'
 import { riderParts, crown, aboard, joints } from '../rider.js'
@@ -137,8 +138,8 @@ test('whose figure is drawn: the rider while the wheel is up, nobody after a fal
   assert.deepEqual([up, down, up].map(state => aboard(state, none)), [null, null, null])
 })
 
-test('a wheel on its stand is drawn as it is: 45 degrees back, on its tyre and the stand\'s foot, nothing under the road, the pedals folded, nobody on it', () => {
-  const state = { parked: true, aboard: false, pitch: -Math.PI / 4, roll: 0, rise: 0.0824, ground: 0.02 }, list = wheelParts()
+test('a wheel on its stand is drawn as it is: 64 degrees back, on its tyre and the stand\'s foot, nothing under the road, the pedals folded, nobody on it', () => {
+  const state = { parked: true, aboard: false, pitch: -STAND, roll: 0, rise: 0.0824, ground: 0.02 }, list = wheelParts()
   assert.equal(aboard(state, RIDERS[0]), null); assert.equal(aboard({ aboard: true }, RIDERS[0]), RIDERS[0])
   assert.equal(lying(state, list), state)
   const shown = toppled(state, list); assert.equal(toppled({ ...state }, list), shown)                 // made once, not for every picture
@@ -155,9 +156,10 @@ test('a wheel on its stand is drawn as it is: 45 degrees back, on its tyre and t
   const sole = corners(list.find(p => p.name === 'stand')).map(c => apply(groups.shell, c)).filter(c => c[1] < 0.022), back = sole.map(c => -c[0])
   assert.ok(Math.min(...back) > 0.1 && Math.max(...back) - Math.min(...back) > 0.05, `the sole is ${back} m behind`)
   for (const [name, y] of Object.entries(heights)) if (!['tyre', 'tread', 'stand'].includes(name)) assert.ok(y > 0.008, `${name}: ${y} m`)
-  // the display, on the top of the shell, is behind the axle, and lower than it stands: 0.446 m along the shell, less 45 degrees
+  // the display, on the top of the shell, is behind the axle, and lower than it stands: 0.399 m along the shell, less 64 degrees
   const top = apply(groups.shell, [DISPLAY[0], DISPLAY[1], 0]), along = DISPLAY[1] + state.rise
-  near(top[0], (DISPLAY[0] - along) * Math.SQRT1_2, 1e-6); near(top[1], 0.02 + RADIUS + (along + DISPLAY[0]) * Math.SQRT1_2, 1e-6)
+  const s = 0.898794, c = 0.438371               // sine and cosine of 64 degrees
+  near(top[0], DISPLAY[0] * c - along * s, 1e-6); near(top[1], 0.02 + RADIUS + along * c + DISPLAY[0] * s, 1e-6)
 })
 
 test('the shadow is beside an upright wheel, goes back with a shell that leans back, and to the side with one that lies down', () => {
@@ -349,6 +351,11 @@ test('the wheel is drawn to the figures it stands for: a 3 inch tyre, the engine
   near(bounds(find('tyre').shape)[1][2] * 2, 3 * 0.0254, 1e-3)
   near(top('left pedal', 'shell') - RADIUS, BODY.pedal, 1e-9); near(PEDAL, BODY.pedal - REST, 1e-12)
   near(top('display', 'shell'), top('top', 'shell') + 0.004, 1e-6); near(DISPLAY[1] + REST, 0.38, 1e-12)
+  // the display lies inside the flat part of the roof and covers most of it, and all 16 x 16 dots lie inside the display
+  const plate = corners(find('display')), roof = corners(find('top')).filter(c => c[1] > 0.377 - REST), span = (list, d) => [Math.min(...list.map(c => c[d])), Math.max(...list.map(c => c[d]))]
+  const [x, z, X, Z] = [span(plate, 0), span(plate, 2), span(roof, 0), span(roof, 2)], dots = 8 * DISPLAY[2]
+  assert.ok(x[0] > X[0] && x[1] < X[1] && z[0] > Z[0] && z[1] < Z[1]); assert.ok((x[1] - x[0]) * (z[1] - z[0]) > 0.75 * (X[1] - X[0]) * (Z[1] - Z[0]))
+  assert.ok(DISPLAY[0] - dots > x[0] && DISPLAY[0] + dots < x[1] && dots < z[1])
   // the drawing's resting height is the average male's: 88 mm less the sag of 110.5 kg on KingSong's spring, 1084.0 N / 44.115 N/mm = 24.6 mm, to the millimetre
   near(REST, 0.063, 1e-12); near(REST, 0.088 - 1084.005 / 44115.3, 5e-4); near(REST, 0.088 - suspended(ridden(MAN).carried).sag, 5e-4)
   // pushed right in, the mudguard still clears the tyre, and every part of the shell is above the road

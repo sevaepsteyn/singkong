@@ -95,6 +95,10 @@ def check_cells(highest, lowest):     # 4 times a second
     if bad_low > 40: set(CELL_LOW)
 ```
 
+**A cell that goes bad at once is reported after about 20 s, not 10.** The program does not check the newest reading but a smoothed one: about 1.6 times a second it moves a fifth of the way to
+the reading (`0800a200`). With a cell that jumps from 3.96 to 2.4 V this takes 8 s to pass 2.5 V, and then the 10 s begin. Run in the simulator from power-on, 2.19: a cell at 2.4 V 18 to 21 s,
+one at 4.33 V 17.5 to 20.5 s. A cell that sinks slowly, as in riding, is smoothed too, but lags less.
+
 Readings between the limit and the recovery value change nothing: the count is kept, and so is the fault.
 
 | Check | Warning | Cut-off | Recovers at | Bad for |
@@ -150,6 +154,11 @@ They do stop the output from being switched **on** again.
 def on_status_request(idle):
     in_use = 0 if idle else 1000                     # counts down 4 times a second: about 250 seconds
 ```
+
+**Run from power-on in the simulator** (2.19 with a simulated battery chip and cells, `sim/engine/test/realpack.test.js`): at 45 A out, or with a sensor at 68 °C or all at -25 °C, the output goes off 1 to 2.5 s after the fault is set.
+With the controller's "in use" the 45 A are reported and the output stays on; when the controller then says "at rest", it goes off within 3 s. A cell or the pack too low or too high leaves it on.
+150 A are cut by the battery chip itself, in less than 0.1 s, also in use: that limit does not ask the program (the chip there is a model from its datasheet and this program).
+With a healthy pack the output goes on by itself 12.9 s after power-on. Charging stays off without a charger.
 
 If the messages stop, for example because a wire breaks, the last "in use" stays valid for about 4 minutes. Controller 2.55 reports idle when the
 wheel is slow with little current for a while, when the motor is off, or in stop mode.
@@ -229,7 +238,7 @@ def check_sleep():                    # 4 times a second
 The switch-off for low cells at rest was also run in the emulator: it happened at rest, and did not happen while in use.
 
 During sleep the battery chip's current limit is lowered to 15 A, so that a sudden load wakes the BMS. In normal use its limits are likely 100 A for 75 ms, and
-200 A for a short circuit.
+200 A for a short circuit: [chips.md](chips.md#dvc1124).
 
 ## 9. Messages
 The controller talks to battery 1. Battery 1 passes on anything addressed to battery 2, and sends the answers back.
@@ -284,7 +293,7 @@ KingSong's code: 12,000, 15,600 and 2,000 cases, with no differences.
 
 ## Not known
 - Whether the battery chip cuts power on low cell voltage by itself.
-- Which way current flows for a third chip limit, 40 A for 5 seconds. If it is discharge, the chip could cut power while riding.
+- Which way current flows for a third chip limit, 40 A; likely into the pack. The delay written is the chip's longest, 1.02 s by its datasheet. If it is discharge, the chip could cut power while riding.
 - How the two switches are wired, and so whether braking current can always get into the pack.
 
 ## Source

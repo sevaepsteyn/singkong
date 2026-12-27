@@ -9,7 +9,8 @@
 export const COUNTS = [
   'steps',                                           // instructions of KingSong's program that the core ran
   'serial1Out', 'serial1In',                         // bytes on the Bluetooth line: sent by the program, put on the line by the far end
-  'settingsSent', 'settingsRead',                    // bytes of the Wheel settings panel's commands, and looks at the settings in memory: counted by the worker
+  'settingsSent',                                    // bytes of the Wheel settings panel's commands: counted by the worker
+  'settingsRead', 'settingsFlashRead', 'odometerSet',      // that panel's looks at the settings in RAM and in flash, and odometers it set in flash: counted by the worker
   'radioIn', 'radioOut',                             // bytes a phone wrote through the radio link, and bytes sent to it: counted by the worker
   'serial3Out', 'serial3In', 'serial4Out', 'serial4In',    // the same on the two battery lines
   'pack3Requests', 'pack4Requests',                  // whole, sound requests that the pack on that line answered

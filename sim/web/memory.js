@@ -38,14 +38,14 @@ export function regions(kind, length) {
     ['free', 'Free', after, 'Nothing that the program is known to use.'],
   ]
   if (kind === 'controller') list.push(
-    ['hours', 'Time switched on', 0x0803A000, 'One number of 2 bytes for each time the wheel was on, in tens of seconds.'],
+    ['hours', 'Time switched on', 0x0803A000, 'One number of 2 bytes for each time the wheel was on, in tens of seconds. While the wheel is off, the Wheel settings panel adds them to its time in all.'],
     ['hours2', 'Cleared once', 0x0803A800, 'A new wheel clears this page at the end of its first power-on. What it is for is not known.'],
     ['values', 'Saved values', 0x0803B000, "Two pages that take turns. Nine numbers, written at the end of a new wheel's first power-on: likely what it measured of its motion sensor."],
-    ['settings', 'Settings', 0x0803C000, `The wheel's settings, ${BLOCK} bytes: speeds, colours, serial number, lock and password.`],
+    ['settings', 'Settings', 0x0803C000, `The wheel's settings, ${BLOCK} bytes: speeds, colours, serial number, lock and password. The program saves a change here, but the headlight's mode and flashing are not kept. The Wheel settings panel reads this copy while the wheel is off.`],
     ['settings2', 'Settings, second copy', 0x0803C800, 'The same once more, in case the first is damaged.'],
     ['mark', 'Update mark', 0x0803D000, 'A mark is written here when a phone starts an update. The bootloader is likely to look for it.'],
     ['free2', 'Free', 0x0803D800, 'Nothing that the program is known to use.'],
-    ['odometer', 'Odometer', 0x0803E000, 'Two pages that take turns. Distance and energy, added at a stop after 14.4 m or more.'],
+    ['odometer', 'Odometer', 0x0803E000, 'Two pages that take turns. Distance and energy, added at a stop after 14.4 m or more. While the wheel is off, the Wheel settings panel reads it here. An odometer set there is written here by the page, as the program has no command for it.'],
     ['odometer2', 'Odometer, second copy', 0x0803F000, 'The same once more.'])
   else list.push(
     ['colours', 'Light colours', 0x0803C000, 'Used by versions 1.11 and 1.12 only, for the colours of the lights.'],
@@ -92,8 +92,8 @@ export function depth(core, top, gap = 256) {
 class Watch {
   constructor(kind, image) {
     this.kind = kind; this.length = image.length; this.map = regions(kind, image.length); this.layout = layout(image, BASES[kind])
-    const [, block] = kind === 'controller' ? PROGRAMS[crc32(image)] ?? [] : []
-    this.block = block ?? null                         // where the settings are in RAM, for a program that is known
+    const [version, block, light] = kind === 'controller' ? PROGRAMS[crc32(image)] ?? [] : []
+    Object.assign(this, { version: version ?? null, block: block ?? null, light: light ?? null })       // where the settings and the headlight's mode are in RAM, for a program that is known
     const pages = FLASH / PAGE
     this.writes = new Array(pages).fill(0); this.erases = new Array(pages).fill(0); this.last = new Array(pages).fill(null); this.used = new Array(pages).fill(0); this.byPage = new Array(pages).fill(false)
   }
@@ -126,7 +126,7 @@ class Watch {
     const at = block - SPOT, named = block && core.read16(block) === 0x5465 ? [['Odometer', at + 4, 'm'], ['Trip', at + 8, 'm'], ['Switched on for', at + 0xC, 's'], ['Switched on in all', at + 0x14, 's']].map(([name, address, unit]) => [name, address, `${(core.read32(address) >>> 0).toLocaleString('en-US')} ${unit}`]) : []
     return { kind: this.kind, time, power: this.machine.off ? 'off' : core.steps ? 'on' : 'never', length: this.length, map: this.map.map(part => ({ ...part, now: holds(part.id, part.first, core) })),
       used: [...this.used], writes: [...this.writes], erases: [...this.erases], last: [...this.last], byPage: [...this.byPage],
-      ram: { values, cleared, top, start, cells: cells.join(''), stack: depth(core, top), block, named } }
+      ram: { values, cleared, top, start, cells: cells.join(''), stack: depth(core, top), version: this.version, block, light: this.light, named } }
   }
 }
 

@@ -46,7 +46,7 @@ export const SIDE = 0.75                                   // the lean to the si
 const CORNERS = [
   [0.137, -0.113, 0.11], [-0.088, -0.093, 0.108], [0.115, 0.272, 0.109], [-0.172, 0.25, 0.109], [-0.176, 0.033, 0.114],       // the front leg, the battery box, its cap with the point at the back, the speaker
   [0.082, 0.315, 0.064], [-0.06, 0.315, 0.064], [0.134, 0.304, 0.057], [0.206, 0.235, 0.09], [0.176, 0.134, 0.101], [0.172, 0.02, 0.101],       // the top, the trolley handle, the front bar, the lamps
-  [-0.272, -0.134, 0.065], [-0.322, -0.084, 0.065], [-0.295, 0.057, 0.054], [-0.233, -0.144, 0.042],       // the stand, the shock's lower end, the rear mudguard
+  [-0.253, -0.086, 0.07], [-0.286, -0.019, 0.07], [-0.295, 0.057, 0.054], [-0.241, 0.01, 0.042],       // the stand, the shock's lower end, the rear mudguard
 ]
 const PEDAL = { up: -0.124, hinge: 0.125, long: 0.14, half: 0.12, thick: 0.011 }
 

@@ -55,7 +55,7 @@ test('Park: a balanced wheel is stopped, the rider steps off, it rests on its st
   await until(() => states > 25 && state.driven && state.aboard, 'riding')
   worker.postMessage({ park: true })
   await until(() => state.parked && !state.aboard && !state.driven, 'parked')
-  assert.ok(Math.abs(state.pitch + Math.PI / 4) < 0.02, `${state.pitch}`)
+  assert.ok(Math.abs(state.pitch * 180 / Math.PI + 64) < 0.01, `${state.pitch}`)
   await wait(2500)                                   // the program starts again only two seconds after it stopped
   worker.postMessage({ stand: true })
   await until(() => state.driven && state.aboard && !state.parked, 'riding again')
