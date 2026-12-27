@@ -52,6 +52,8 @@ them at first. Tests were added until each is caught, except seven:
 | With display 1.13 on its own chip (`node sim/bench.mjs 255 20 wall 113`) | 17.5 to 18.0 s | 1.11 to 1.14 | 3.896520 km/h, 35.966947 m |
 | In headless Chrome 159, in a worker: controller alone | 5.22 s | 3.83 | 3.902616 km/h |
 | The same with display 1.13, measured before the bus was made quicker (Node then: 22.2 s) | 19.40 s | 1.03 | |
+| Later, with the strip timers working ahead, on a busier computer: Node, one event a period against working ahead | 30.67 against 18.68 s | 0.65 against 1.07 | 3.896520 km/h, 35.966947 m both ways |
+| The same in Chrome with a window, in a worker | 25.88 against 11.65 s | 0.77 against 1.72 | 3.889499 km/h, 35.960330 m both ways |
 
 The whole page in headless Chrome, with its 3D picture drawn in software, ran at 0.87 of real time and showed its slow-motion
 notice. So real time is only just kept, and on a slower computer it is not. The ride with the real display ends a little

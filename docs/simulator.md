@@ -429,6 +429,25 @@ Seen with 2.55 and 1.13 (run): clock events on the display's chip fell from 2.9 
 processor's runs from 1.5 million a second to 0.1 million; about 33,000 writes a second meet the fence, and all but a few
 of the 1.44 million periods a second are worked out late.
 
+**Speed, measured** (run) on a laptop that other work kept busy, so compare the lines of one round with each other and
+not with the older table further down. Each round ran the three rides one after the other, 20 s of riding each:
+
+| Where, and the load average | Controller alone | With display 1.13, one event a period (`slow`) | With display 1.13, working ahead |
+|---|---|---|---|
+| Node 26.15, load 12 to 24 | 8.39 s: 2.4 x real time | 30.67 s: 0.65 x | 18.68 s: 1.07 x |
+| Node 26.15, load 24 to 31 | 10.50 s: 1.9 x | 37.02 s: 0.54 x | 16.82 s: 1.19 x |
+| Chrome with a window, in a worker (`bench.html`), load 15 to 22 | 7.61 s: 2.6 x | 25.88 s: 0.77 x | 11.65 s: 1.72 x |
+
+So the ride with the real display takes 1.6 to 2.2 times less time than before. On the same laptop when it was nearly
+idle (load 5), Node took 18.1 s before and 10.5 to 12.9 s after, with a load of 33 by then: about 2 x real time is the
+most that was seen. Each pair of rides ends at the same numbers, digit for digit: 3.896520 km/h, 35.966947 m in Node and
+3.889499 km/h, 35.960330 m in Chrome (Chrome and Node differ from each other as they did before, see "Not known").
+Chrome without a window was not measured this time, and no measurement was made on a quiet computer.
+
+What is left on the display's chip (run, 1.13): about half of its instructions build the strips' buffers and about 45 %
+are a loop that waits for the next job without putting the processor to sleep. Skipping that loop would be the next
+gain; it was not tried.
+
 **That nothing changes is checked** as the translation was:
 - `test/feed.test.js`, no firmware: two machines with two timers and a transfer controller, one with feeds and one
   without, given the same script; every interrupt with its cycle, every period's compare values and every register read
@@ -436,12 +455,17 @@ of the 1.44 million periods a second are worked out late.
   period; a byte written one cycle before, at, and one cycle after the period that reads it, for windows of 2, 5, 64 and
   500 periods; the half-way interrupt; a channel that stops, and one switched off and on; eight settings that cannot be
   worked out late; and 200 made-up programs of 300 steps each that write into and around the buffers and change settings
-  at any moment. Also the fence itself, in `step()` and in translated code.
+  at any moment. Also the fence itself, in `step()` and in translated code, and that it starts 3 bytes before the buffer.
 - `test/ahead.test.js`: each of the 11 display programs rides with controller 2.55 twice, from power-on through standing
   to leaning forward and back, 6.6 s. At six moments both chips' processor state and RAM, both clocks, the count of every
   handler, the registers of the strip timers, the transfer controller, the SPI bus and the converter, the strips, the
   screen, the wire and the wheel's place are the same. The same file checks that the two benchmark rides end where they
   ended before this was built.
+- The new code was broken on purpose in nine places, one at a time: the fence one piece short, the fence not reaching
+  back for a word that starts before the buffer, a write worked out one cycle late, the half-way interrupt left out, a
+  read of the transfer channel not brought up to date, one copy too many and a start one byte off in the short cut for
+  plain bytes, and the fence not looked at by translated and by interpreted stores. `feed.test.js` failed for eight;
+  the ninth (the word that reaches in) got its own test, which now fails for it.
 - What two timers do in the same cycle, and which of two interrupts asked for in the same cycle comes first, was never
   fixed by anything but the order of events, and cannot be seen by the program; the tests compare those in one order.
 

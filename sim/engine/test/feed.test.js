@@ -238,6 +238,23 @@ test('200 made-up programs that write into the buffers and change the settings a
   assert.ok(hits > 500, `only ${hits} writes met the fence`)
 })
 
+test('a buffer that starts at the edge of a piece fences the piece before it too, for a word that reaches in from there', () => {
+  // Translated code asks only about the piece a store starts in (translate.js), so a word stored at the buffer's start
+  // less 3 must find that piece fenced; two pieces before, nothing is
+  const r = rig(true), start = 0x1C00, piece = start >>> FENCE
+  r.to(0)
+  r.write(OTHER + ARR, 88); r.write(OTHER + CCMR2, 0x0068); r.write(OTHER + CCER, 0x0100); r.write(OTHER + DIER, 0x200); r.write(OTHER + EGR, 1)
+  r.write(DMA + COUNT(6), 300); r.write(DMA + REGISTER(6), OTHER + CCR3); r.write(DMA + MEMORY(6), RAM + start); r.write(DMA + CONTROL(6), EN | TCIE | DIR | CIRC | MINC | HALVES)
+  r.write(OTHER + CR1, 1)
+  r.to(89 * 3)
+  assert.ok(r.core.fence[piece] > 0, 'the buffer itself is fenced')
+  assert.ok(r.core.fence[piece - 1] > 0, 'and the piece before it')
+  assert.equal(r.core.fence[piece - 2], 0)
+  const before = r.feeds.hits
+  r.core.write32(RAM + start - 3, 0x11223344)
+  assert.equal(r.feeds.hits, before + 1)
+})
+
 // ---- the fence itself ---------------------------------------------------------------------------------------------
 
 // A core with a program and a fence over one piece of RAM. told gets, for every write that meets the fence, the number of
@@ -261,7 +278,7 @@ test('a store into a fenced piece of RAM is told first, by step() and by transla
   assert.ok(fast.core.translated > 0 && slow.core.translated === 0)
   assert.deepEqual(fast.told, slow.told)
   assert.equal(open.told.length, 0)
-  // The byte at 400 is first written by the word store that starts at 3FD (r0 = 3F9), which is told while it still holds 0
+  // The first write that is told finds the byte at 400 still 0: it is told before it is made
   assert.equal(slow.told[0][1], 0)
   assert.ok(slow.told.length >= 10 && slow.told.length <= 30, `${slow.told.length} told`)
   const ram = c => Buffer.from(c.core.state().ram.subarray(0, 0x1000)).toString('hex')
