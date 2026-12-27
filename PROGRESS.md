@@ -19,8 +19,8 @@ up, from counts taken in the running simulator.
 - **Written up:** `docs/simulator.md`, "The Architecture panel"; a finding on converter 2 in
   `docs/controller/reference.md`, "Board wiring" and "Not known"; a line in `README.md`.
 
-## Being done now (2026-12-26 16:12 PST)
-- The full `verify.py --jobs 8` before reporting.
+## Being done now (2026-12-26 16:13 PST)
+- Nothing: the work is finished and reported. The branch waits for the owner.
 
 ## Next
 - Nothing planned. For the owner to decide: see the open points.
@@ -37,4 +37,4 @@ up, from counts taken in the running simulator.
 ## Where things are
 - Code: `sim/web/counters.js`, `activity.js`, `architecture.js`, `drawing.js`; the worker's part in `worker.js`; the page's in `app.js`.
 - Tests: `node --test sim/web/test/` (about 10 s; `worker.test.js` needs the controller files).
-- Last `verify.py` result: `--changed` passed, 16 checks, on 2026-12-26 at 16:20. The full run: not yet.
+- Last `verify.py` result: the full run with `--jobs 8` passed on 2026-12-26: all 76 checks, 11 run and 65 passed before with the same files.
