@@ -19,6 +19,7 @@ test('a manifest gives each program\'s file and a name to show, in its order', (
   ])
   assert.deepEqual(programs(''), [])
   assert.deepEqual(programs('kind,name,version\ndisplay,KS-S16DIS,113\n'), [])
+  assert.deepEqual(programs('kind,name,version,file,sha256,url\ndisplay,KS-S16DIS,new,a.bin,2fd8,x\n'), [])     // a version that is no number
 })
 
 // Two strips of two LEDs, as bytes on the wire: green, red, blue
@@ -29,6 +30,7 @@ test('an LED\'s bytes come in the order green, red, blue', () => {
   assert.deepEqual(led(STRIPS[1], 0), [0, 0, 1])
   assert.deepEqual(led(STRIPS[0], 1), [0, 0, 0])
   assert.equal(count(STRIPS[0]), 2)
+  assert.equal(count(Uint8Array.of(1, 2, 3, 4)), 1)        // a part of an LED does not count
 })
 
 test('the average is over every LED of every strip, the dark ones too', () => {
@@ -41,6 +43,8 @@ test('the model\'s two strips get the average colour, as bright as the brightest
   assert.deepEqual(left, right)
   // the average 0.2, 0.05, 0.25 scaled so that its strongest part is 1: the brightest byte is FF
   left.forEach((v, k) => assert.ok(Math.abs(v - [0.8, 0.2, 1][k]) < 1e-9, `${left}`))
+  // one LED of two lit at 33 CC 00: the average 0.4, 0.1, 0 becomes 0.8, 0.2, 0, since the brightest byte is CC
+  sides([STRIPS[0]]).left.forEach((v, k) => assert.ok(Math.abs(v - [0.8, 0.2, 0][k]) < 1e-9))
   assert.deepEqual(sides([new Uint8Array(6)]), { left: [0, 0, 0], right: [0, 0, 0] })
 })
 
