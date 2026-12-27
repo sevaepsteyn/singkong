@@ -76,6 +76,12 @@ test('each pack hears its mean current once in a millisecond, at the rig\'s next
   for (let i = 0; i < 10; i++) supply.step(0.0001, 0); rig.beat(); close(packs[0].chip.last, 0)
 })
 
+test('the packs go on in another rig, also when the old one was left before its next beat', () => {
+  const old = beats(), rig = beats(), packs = [stand(78), stand(78)], supply = new Supply(packs, old)
+  supply.step(0.001, 40); assert.equal(old.posted.length, 1); supply.into(rig); assert.equal(rig.beats, true)
+  supply.step(0.001, 40); assert.equal(rig.posted.length, 1); rig.beat(); close(packs[0].chip.last, 20)
+})
+
 test('the wheel\'s two batteries do what motor.js\'s one does, to the last digit but a few', () => {
   const two = new Supply(halves()), one = new Battery(S16.battery); two.charge = one.charge = 0.9
   for (const [amps, seconds] of [[30, 600], [-10, 300], [80, 60]]) { two.step(seconds, amps); one.step(seconds, amps); close(two.volts(amps), one.volts(amps), 1e-9); close(two.charge, one.charge, 1e-12) }
