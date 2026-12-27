@@ -14,7 +14,8 @@ Branch `external-flash`, worktree `worktrees/external-flash`, made from main at 
   Seen in Chrome with a switch-on and switch-off, in both layouts.
 
 ## Being done now (2026-12-27 03:20)
-Nothing: ready to merge. Main is merged in at `20dbd2e`. Last `verify.py --changed`: all 74 passed (newest versions only).
+Nothing: ready to merge. Main is merged in at `223d866`; after that only the touched tests and the benchmark were run, and pass.
+The last `verify.py --changed`, all 74 passed, was with main at `20dbd2e`.
 
 ## Open
 - The older versions were compared by script; 2.37, 2.50 and 2.54 were run once by hand. The test takes 2.55.
