@@ -555,7 +555,7 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   themselves is not built yet.
 - **Controls:** the arrow keys lean the rider, up to 20° forward or back and 40° to the side (made-up limits). The power
   button and the switch under the handle work while they are held; what happens then is the program's own doing. Switched off at a
-  standstill, a hand holds the wheel until the program balances again. "Stand it up" puts a fallen wheel upright.
+  standstill, a hand holds the wheel until the program balances again. "Stand it up" puts a fallen wheel upright and still, with the rider straight, the motor without current and the suspension at rest, and switches the controller off and on again with a hand on the wheel until it balances: after a fall the program keeps the motor off, so a wheel only set upright fell again at once (`test/stand.test.js`). The restart is ours; what a rider does on a wheel after a fall was not looked into.
 - **Display and lights:** the Display panel and the model show what the controller's live-status message asks for: the
   number on the 16 x 16 screen, the battery bar, and the light strips (red at the third alarm speed, red when braking,
   amber when turning). The rules are the ones read in the display program ([overview](display/overview.md)); the digits,
