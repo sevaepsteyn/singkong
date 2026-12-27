@@ -335,7 +335,7 @@ Two more devices, each a stand-in that only talks: `pack.js` and `display.js`. A
 
 | File | What it is |
 |---|---|
-| `pack.js` | `Pack`: answers the controller's four requests (measurements, status with fault flags, name, one more) on a battery line, 5 ms after the request. Cells, temperatures, current and faults can be set. It protects nothing and switches nothing off |
+| `pack.js` | `Pack`: answers the controller's four requests (measurements, status with fault flags, name, one more) on a battery line, 5 ms after the request. Cells, temperatures, current and faults can be set, or given from a battery model (`reads`, see [Charging](#charging)). It protects nothing and switches nothing off |
 | `display.js` | `Display`: takes the controller's 21-byte message on SPI bus 3 while pin D2 is low, keeps it, and answers in the next transfer. It draws nothing |
 
 **Checked against KingSong's own programs.** The pack's answers are compared byte for byte with what the battery program 2.19
@@ -445,6 +445,45 @@ the program's speed read up to 9% wrong at 50 km/h in the versions with 12,000 p
 
 **Speed:** a riding board runs at about twice real time (72 million instructions a second on the computer used here). The search for
 the next interrupt took a third of the time until its answer was kept between changes.
+
+## Charging
+A made-up charger beside the battery model, so that what KingSong's controller program does while charging can be run.
+What the program does is in [controller/reference.md](controller/reference.md#charging); this section is about the model.
+
+| File | What it is |
+|---|---|
+| `charger.js` | `Charger`: plugged in or not; a voltage it charges to (84 V) and a current it can give (5 A). It gives its full current until the battery's terminals come near its voltage, then (its voltage − the terminals' voltage) / the battery's resistance. It takes nothing back |
+| `board.js` | `charger(plugged)` sets pin B12, which the program reads to know of a charger. `charging` is true while the program holds pin C1 low |
+| `drive.js` | Given a charger, it adds the charger's current to the battery model in every PWM period, as long as `board.charging` is true, and shows the current on converter input 10 |
+| `pack.js` | `reads(volts, amps, charge)`: the stand-in pack reports these, spread evenly over its cells, in place of its fixed readings |
+
+**From KingSong's program** (read in 2.55, then run on all 20 versions): pin B12 tells it of a charger, pin C1 is how it
+stops the current, and input 10 is where it measures the current, 17 units for each step of 4,096.
+
+**Made up:**
+- The charger: 84 V, 5 A, and how its current falls off near full. No charger was measured, and KingSong's is not described here.
+- That pin C1 switches the charging path, so that a high pin stops the current at once and wholly. What the pin switches on the board was not seen.
+- The rest level of the current sensor: half of the converter's range. The program accepts a rest level between 1,082 and 3,246 steps.
+- That a charger gives the board its supply, so that plugging one into a wheel that is off starts the program. This is likely and not shown: the program then holds its own power, which fits.
+- In the page, the two stand-in packs report the battery model's voltage spread evenly over 20 cells, half of its current
+  each, and its level. They have no cells of their own, balance nothing and switch nothing off. No pack protects the battery here:
+  what a real pack does when charging is in [bms/overview.md](bms/overview.md#5-charging), read in its program and not simulated.
+- Nothing heats up, and the battery model takes any current.
+
+**Without a charger given, a ride is as before:** `Drive` leaves input 10 alone, and the benchmark ride ends at the same
+speed, place and lean to the last figure (`node sim/bench.mjs 255 20`).
+
+**How it is checked**
+- `test/charger.test.js`, against the formula: no current when unplugged or when the path is switched off, the full current
+  far below the charger's voltage, less near it, none above it.
+- `test/charging.test.js`, with KingSong's program, all 20 versions: what is listed in the controller's reference with "run".
+- `test/pack.test.js`: a pack given readings reports them.
+
+**In the page** the charger and the battery model's level sit on their boxes of the
+[Architecture drawing](#the-architecture-panel): click the Charger box for its plug, the Battery box for the level. Both
+work at once, in the ride that is running. The level slider sets the battery model by hand, so that there is something
+to charge; nothing on a wheel can do that. The readings show the battery's current net of the charger, the charger's
+current and the level. A new ride starts with the charger out.
 
 ## Wheel and rider
 Steps 6 and 9 of the plan, in `wheel.js`.
@@ -653,11 +692,11 @@ recording's exact row, where a part sits in the exported 3D file, and the batter
 now catches it. One miss made no difference to any result. One is a guard in the 3D file's padding that no shape reaches.
 
 ### The Architecture panel
-The **Architecture** button opens a drawing of the simulator as the page runs it: 37 boxes and 23 lines
+The **Architecture** button opens a drawing of the simulator as the page runs it: 38 boxes and 28 lines
 (`sim/web/architecture.js`). It is there so that nobody takes a model for the real thing.
 
 **The display is drawn as the ride has it.** With "Our model" chosen at the display's box, which is the default, the
-drawing is as described below. With "KingSong's program" it changes from the next new ride: 50 boxes and 29 lines, with a
+drawing is as described below. With "KingSong's program" it changes from the next new ride: 51 boxes and 34 lines, with a
 second chip drawn above the first. See [With KingSong's display program](#with-kingsongs-display-program).
 
 **The firmware choices are on the drawing,** at the part each one changes. There is no Firmware panel any more. A box
@@ -695,16 +734,17 @@ file by hand in the browser (the chooser needs a person).
 |---|---|---|
 | KingSong's own program, run as it is | Orange, filled, thick outline | The controller program, with its version. The only one, unless KingSong's display program is chosen: then that one too |
 | Our model of a part | Blue, thin outline | The processor core; the chip's parts (serial lines 1, 3 and 4, SPI buses 1 and 3, timers 1, 3 and 5, the two converters, the two transfer controllers, the pins, flash, the watchdog, the clocks); the motion sensor; the display; the two battery packs; the motor; the battery; the wheel and rider; the suspension; the screen and light strips as the page draws them; the power hold, the beeper and the headlight as the page follows them |
-| An input: yours, made up or fixed | Violet, rounded like a pill | The rider's lean (the keys), the power button, the lift switch, the light sensor (two made-up levels), and the converter inputs with nothing behind them (the temperatures and two of unknown use at half of the range, the reference at 1.2 V) |
+| An input: yours, made up or fixed | Violet, rounded like a pill | The rider's lean (the keys), the power button, the lift switch, the charger (yours to plug in; made up), the light sensor (two made-up levels), and the converter inputs with nothing behind them (the temperatures and two of unknown use at half of the range, the reference at 1.2 V) |
 | Not modelled, or not connected | Grey, dashed | The phone or Bluetooth module on serial line 1 (**not connected in the page**: what the program sends goes nowhere), the memory chip on the display's bus (every byte reads 0), and timers 4 and 8 with the other plain registers |
 
 **The lines** are named for what they are: serial lines 1, 3 and 4; SPI bus 1 with its select pin A4, SPI bus 3 with D2
 for the display and A15 for the memory chip; PWM to the motor; the Hall signals back; the phase currents, the battery's
-voltage and current, the light level and the six fixed levels into the converters; the pins of the button (C13), the
-lift switch (A11), the power hold (A12), the beeper (B8) and the headlight (B9); and, between our own models, the current,
-the torque, what the motion sensor feels, the lean, and the wheel's place on the road. The words under the drawing say
-of each box what it leaves out, in the words of this page: for one, that the two packs report fixed readings and are not
-joined to the battery model that feeds the motor.
+voltage and current, the charger's current, the light level and the five fixed levels into the converters; the pins of the button (C13), the
+lift switch (A11), the power hold (A12), the charger's port (B12 in, C1 out), the beeper (B8) and the headlight (B9); and, between our own models, the current,
+the torque, what the motion sensor feels, the lean, the wheel's place on the road, the charger's current into the
+battery model, and what the two packs report of that model. The words under the drawing say
+of each box what it leaves out, in the words of this page: for one, that the two packs only report what the battery model has,
+and protect nothing.
 
 **What lights a line or a box is counted in the running simulator,** not scripted. The worker puts counters on the
 board it rides (`sim/web/counters.js`):
@@ -718,6 +758,7 @@ board it rides (`sim/web/counters.js`):
 | Changes of the Hall pins; writes to flash | In front of the board's `hall` and the flash controller's `program` |
 | Instructions run, interrupt handlers started (timer 1, converter, timer 5, transfers), times the watchdog was served | Counts the engine keeps anyway, read at each sample |
 | Motor outputs on, torque, current, voltage, speed, lean, the levels of pins C13, A11 and A12, the headlight's brightness, the light level | Read at each sample |
+| Whether the charger is plugged in, its current, and whether the program has stopped it (pin C1) | Read at each sample |
 | Whether the motion sensor's readings or the suspension changed | Compared with the sample before |
 | Beeps, and changes of the lean from the keys | By the worker itself |
 
