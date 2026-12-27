@@ -1,14 +1,15 @@
 """The parts of verify.py that decide what to run. Not a check itself: verify_tests.py tests it.
 
-- which files a check needs: a script and every script it imports or names (python_needs, js_needs, expand, covers)
-- which checks a change calls for (changed, select)
+- which files a check needs: a script, every script it imports or names (python_needs, js_needs), and the other files those
+  name (named, Named); what a list of them stands for (expand, covers)
+- which checks a change calls for (changed, starting_point, Checked, select)
 - when an earlier pass may be used again: a key made from the bytes of everything the check needs (Hashes, source_mark, Passes)
 - how many checks run at once (limit, width, fitting)
 - the lock that keeps two heavy runs on one computer apart (Lock)
 
-Paths are given from the top of the project, with '/'. A path that ends in '/' means every file in that folder.
+Paths are given from the top of the project, with '/'. A path that ends in '/' means every file in that folder, and a '*' in a path stands for any part of one name.
 """
-import ast, fcntl, hashlib, inspect, json, os, pathlib, re, subprocess, time
+import ast, fcntl, functools, hashlib, inspect, json, os, pathlib, re, subprocess, textwrap, time
 
 SKIP = {'__pycache__', '.DS_Store'}
 
@@ -51,23 +52,93 @@ def python_needs(root, entries):
 
 
 # Every JavaScript file that the files in `entries` need: themselves and each file they name by a path that starts with
-# './' or '../', which covers imports, worker threads and modules loaded by address
+# './' or '../', which covers imports, worker threads and modules loaded by address, or by the name of a file next to it
 def js_needs(root, entries):
     root, found, todo = pathlib.Path(root), set(), list(entries)
     while todo:
         name = todo.pop()
         if name in found or not (root / name).is_file(): continue
         found.add(name)
-        for other in re.findall(r'''['"](\.{1,2}/[^'"]+\.m?js)['"]''', (root / name).read_text(errors='replace')):
+        for other in re.findall(r'''['"](\.{1,2}/[^'"]+\.m?js|[\w.-]+\.m?js)['"]''', (root / name).read_text(errors='replace')):
             p = ((root / name).parent / other).resolve()
             if p.is_file() and p.is_relative_to(root): todo.append(p.relative_to(root).as_posix())
     return found
+
+
+# A path as Python code builds it: 'a/b' for R / 'a' / 'b', with '*' for each part that is only known when it runs.
+# None if the expression is not a text or a path
+def built(node):
+    if isinstance(node, ast.Constant): return node.value if isinstance(node.value, str) else None
+    if isinstance(node, ast.JoinedStr): return ''.join(v.value if isinstance(v, ast.Constant) else '*' for v in node.values)
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+        left, right = built(node.left), built(node.right)
+        return f'{left}/{right or "*"}' if left else right
+    return None
+
+
+# The words in a script that may be paths: what stands between quotes, without the comments and the texts that explain a
+# function. '*' stands for a part that is only known when it runs, as in `docs/${part}/x.md`
+@functools.lru_cache(maxsize=None)
+def named(suffix, text):
+    if suffix == '.py':
+        try: top = ast.parse(text)
+        except SyntaxError: return frozenset(re.findall(r'[\w.+-]+(?:/[\w.+-]*)*', text))
+        said = {id(n.value) for n in ast.walk(top) if isinstance(n, ast.Expr)}        # a text that stands alone explains
+        found = [b for n in ast.walk(top) if id(n) not in said and (b := built(n))]
+        return frozenset(w for b in found for w in re.findall(r'[\w.+*-]+(?:/[\w.+*-]*)*', b))
+    text = re.sub(r'/\*.*?\*/|(?:^|(?<=\s))//[^\n]*', '', text, flags=re.S | re.M) if '/*' in text or '//' in text else text
+    text = re.sub(r'\$\{[^{}]*\}', '*', text)
+    return frozenset(re.findall(r'[\w.+*-]+(?:/[\w.+*-]*)+', text) + re.findall(r'''(?<=['"`])[\w.+*-]+(?=['"`])''', text))
+
+
+# Finds the files, other than scripts, that scripts name: the ones they read. `data` are the folders with many files that
+# scripts read by names made up as they run: such a folder counts as a whole if a script names it. In the folders of `sorts`,
+# {folder: how deep its files are}, only the files count whose own names a script gives, such as every ram.bin in analysis/
+class Named:
+    def __init__(self, root, data=(), sorts=None):
+        self.root, self.data, self.sorts, self.places = pathlib.Path(root).resolve(), data, sorts or {}, {}
+        self.known = {s: {f.rsplit('/', 1)[-1] for f in expand(self.root, [s + '/'])} for s in self.sorts}
+
+    # Where a word leads, from the top of the project and from the script's own folder: paths from the top, with their kind
+    def find(self, folder, word):
+        if (folder, word) in self.places: return self.places[folder, word]
+        found = set()
+        for base in ('', folder):
+            p = os.path.normpath(os.path.join(base, word))
+            if p == '.' or p.startswith(('..', '/')): continue
+            fixed = p.split('*')[0]; fixed = p if fixed == p else fixed.rpartition('/')[0]      # the folder before a '*'
+            top = p.split('/')[0]
+            if '*' not in p and (self.root / p).is_file(): found.add(('file', p))
+            elif (top in self.data or top in self.sorts) and (self.root / fixed).is_dir(): found.add(('folder', fixed))
+            elif p.endswith('/*') and '*' not in p[:-1] and (self.root / fixed).is_dir(): found.add(('from', fixed))
+            elif '*' in p and fixed and not p.endswith('*') and (self.root / fixed).is_dir(): found.add(('file', p))
+        if re.fullmatch(r'(\.\./)+\*', word) and os.path.normpath(os.path.join(folder, word)) == '*': found.add(('from', ''))
+        self.places[folder, word] = found
+        return found
+
+    # The inputs that these scripts name, and that the functions in `code` do (as text from a script in tools/)
+    def inputs(self, scripts, code=()):
+        texts = [(str(pathlib.PurePosixPath(s).parent), named(pathlib.PurePosixPath(s).suffix, (self.root / s).read_text(errors='replace')))
+                 for s in scripts if (self.root / s).is_file()] + [('tools', named('.py', source(f))) for f in code]
+        words = {w for _, ws in texts for w in ws}; ends = {w.rsplit('/', 1)[-1] for w in words}; found = set()
+        for folder, ws in texts:
+            for kind, p in {hit for w in ws for hit in self.find(folder, w)}:
+                top = p.split('/')[0]
+                if kind == 'file': found.add(p)
+                elif kind == 'from': found |= {f for w in words if '*' not in w and (self.root / (f := os.path.normpath(os.path.join(p, w)))).is_file() and not f.startswith('..')}
+                elif top in self.data: found.add(p + '/')
+                else:
+                    names = ends & self.known[top]        # none: which files it reads is not known, so all of them count
+                    found |= {p + '/*' * (self.sorts[top] - p.count('/') - 1) + '/' + n for n in names} if names else {p + '/'}
+        return {f for f in found if pathlib.PurePosixPath(f).suffix not in ('.py', '.js', '.mjs')}
 
 
 # The files that a list of inputs stands for now, in order. Links are followed; a file that is not there is left out
 def expand(root, inputs):
     root, files = pathlib.Path(root), set()
     for name in inputs:
+        if '*' in name:
+            files |= {p.relative_to(root).as_posix() for p in root.glob(name) if p.is_file()}; continue
         if not name.endswith('/'):
             if (root / name).is_file(): files.add(name)
             continue
@@ -79,7 +150,7 @@ def expand(root, inputs):
 
 # Whether a path is one of the inputs, or is in a folder that is
 def covers(inputs, path):
-    return any(path.startswith(i) if i.endswith('/') else path == i for i in inputs)
+    return any(path.startswith(i) if i.endswith('/') else path == i or '*' in i and re.fullmatch(re.escape(i).replace(r'\*', '[^/]*'), path) for i in inputs)
 
 
 # The checks that a list of changed files calls for, given each check's inputs as {name: inputs}. Also returns the changed
@@ -93,17 +164,59 @@ def select(inputs, paths):
     return names, unknown
 
 
-# The files that differ from the point where this branch left `since`: committed, changed and not committed, deleted,
-# and new files that git does not ignore. None if git cannot tell, for example when there is no such branch
-def changed(root, since='main'):
-    def git(*args):
-        r = subprocess.run(['git', *args], cwd=root, capture_output=True, text=True)
-        return r.stdout if r.returncode == 0 else None
-    base = git('merge-base', 'HEAD', since)
+# What a git command prints, or None if it fails
+def git(root, *args):
+    r = subprocess.run(['git', *args], cwd=root, capture_output=True, text=True)
+    return r.stdout if r.returncode == 0 else None
+
+
+# The commit where this branch left `since`, or None if git cannot tell, for example when there is no such branch
+def left(root, since='main'):
+    base = git(root, 'merge-base', 'HEAD', since)
+    return base and base.strip()
+
+
+# The files that differ from the commit `base`, or from the point where this branch left `since`: committed, changed and
+# not committed, deleted, and new files that git does not ignore. None if git cannot tell
+def changed(root, since='main', base=None):
+    base = base or left(root, since)
     if base is None: return None
-    differ, new = git('diff', '--name-only', '-z', base.strip()), git('ls-files', '-z', '--others', '--exclude-standard')
+    differ, new = git(root, 'diff', '--name-only', '-z', base), git(root, 'ls-files', '-z', '--others', '--exclude-standard')
     if differ is None or new is None: return None
     return sorted({p for p in (differ + new).split('\0') if p})
+
+
+# The commits whose files passed every check that was called for: an empty file for each, named by the commit, in a folder
+# that all worktrees share. On main, `--changed` compares with the last of them
+class Checked:
+    def __init__(self, folder):
+        self.folder = pathlib.Path(folder)
+
+    # All of them
+    def all(self):
+        return {f.name for f in self.folder.iterdir()} if self.folder.is_dir() else set()
+
+    def add(self, commit):
+        self.folder.mkdir(parents=True, exist_ok=True); (self.folder / commit).touch()
+
+    # The newest one in the history of the commit that is checked out, or None
+    def last(self, root):
+        marked = self.all()
+        return next((c for c in (git(root, 'rev-list', 'HEAD') or '').split() if c in marked), None) if marked else None
+
+
+# The commit that `--changed` compares with, None if there is none to trust. On a branch: where it left `since`. On `since`
+# itself that would be the commit that is checked out, and what was just committed would not be seen: there it is the last
+# commit that is known to have passed
+def starting_point(root, since, checked):
+    on = (git(root, 'symbolic-ref', '--short', '-q', 'HEAD') or '').strip()
+    return checked.last(root) if on == since else left(root, since)
+
+
+# The commit that is checked out if the files are exactly that commit's, else None
+def clean_commit(root):
+    status, head = git(root, 'status', '--porcelain'), git(root, 'rev-parse', 'HEAD')
+    return head.strip() if status == '' and head else None
 
 
 # Reads each file once and makes keys from what it read
@@ -124,10 +237,21 @@ class Hashes:
         return h.hexdigest()
 
 
+# When the files a check reads were last written. With the key it shows a file that changed and was changed back
+def written(root, inputs):
+    return [(f, os.stat(pathlib.Path(root) / f).st_mtime_ns) for f in expand(root, inputs)]
+
+
+# The text of a function, as it was when it was first asked for: the script's file may be edited while this run goes on
+@functools.lru_cache(maxsize=None)
+def source(function):
+    return textwrap.dedent(inspect.getsource(function))
+
+
 # The text of some functions as one short mark. It is part of a check's key, so that a change to the function that runs
 # a check makes the check run again, while a change elsewhere in the same script does not
 def source_mark(functions):
-    return hashlib.sha256(json.dumps([inspect.getsource(f) for f in functions]).encode()).hexdigest()[:16]
+    return hashlib.sha256(json.dumps([source(f) for f in functions]).encode()).hexdigest()[:16]
 
 
 # The checks that passed, each with the key it passed with: one small file for each check, in a folder that git does not

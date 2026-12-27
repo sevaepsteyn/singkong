@@ -1,7 +1,8 @@
 """Check the project: files, documentation links, and every result that can be re-run.
 
 Usage: .venv/bin/python tools/verify.py                  every check: needed before a branch is merged into main
-       .venv/bin/python tools/verify.py --changed        only the checks that the files changed since main call for
+       .venv/bin/python tools/verify.py --changed        only the checks that the files changed since main call for;
+                                                         on main: changed since the last commit that passed
        .venv/bin/python tools/verify.py NAME ...         the checks whose names contain one of these words, such as: engine
        .venv/bin/python tools/verify.py --list           the checks, what each takes, and whether it would run now
 
@@ -11,8 +12,8 @@ Options: --since BRANCH   with --changed: compare with this branch or commit and
          --no-wait        if another run holds the lock, stop at once with exit code 2
          --full           every check: the same as giving no names
 
-A check that passed is not run again while everything it reads is the same: its own script and the scripts that one uses,
-the firmware, the analysis files, and the versions of Python, its packages and Node.js. The passes are kept in
+A check that passed is not run again while everything it reads is the same: its own script, the scripts that one uses,
+the firmware, analysis files and pages that those name, and the versions of Python, its packages and Node.js. The passes are kept in
 verify-cache/ in git's own folder, which all worktrees share. The quick checks (files, links, packages) always run.
 
 Only one run with heavy checks goes on at a time on this computer, in any worktree: the others wait for it, and say whose
@@ -182,15 +183,19 @@ def rebuilding():
 class Check:
     def __init__(self, name, run, needs, starts=1, quick=False, about='', code=()):
         self.name, self.run, self.needs, self.starts, self.quick = name, run, sorted(set(needs)), starts, quick
-        self.about = f'{about} {L.source_mark(code)} {PARTS} {APP} {DATA}'
+        self.about = f'{about} {L.source_mark(code)} {PARTS} {APP}'
         self.keyed = [n for n in self.needs if n not in OWN]
 
 
-# What every check's result may depend on: this script, the pinned packages, and for all but the quick checks the firmware
-# and the analysis files. That is more than most checks read; these files change seldom, and too much is the safe side
+# What every check's result may depend on: this script and the pinned packages
 OWN = ['tools/verify.py', 'tools/verify_lib.py']
 COMMON = [*OWN, 'requirements.txt']
-DATA = ['firmware/', 'analysis/']
+# The firmware and the analysis files are on a check's list only if one of its scripts names them. Scripts make up the names
+# in firmware/ as they run, so a folder of it counts as a whole. analysis/<part>/<version>/ also holds files that only
+# people read, such as decompiled.c, so there the files count whose own names the scripts give. See Named in verify_lib.py
+DATA, SORTS = ['firmware'], {'analysis': 3}
+# Folders in sim/bluetooth/ for what is made on each computer: git ignores them and no check reads them
+MADE = {'build', 'log', 'state'}
 
 
 # The installed version of Python and of each pinned package, and the kind of processor
@@ -210,12 +215,15 @@ def program_about(path):
 
 # All the checks, in the order they are listed. `jobs` is the most processors a run may keep busy
 def checks(jobs):
-    py = python_about()
-    # a check that runs one of the tools: it reads that script, every script that one uses, and the firmware and analysis
+    py, data = python_about(), L.Named(R, DATA, SORTS)
+    # what a check reads: these scripts, every script they use, and the other files that those or its own functions name
+    def reads(entries, code=()):
+        found = L.python_needs(R, entries); return [*found, *data.inputs(found, code)]
+    # a check that runs one of the tools
     def tool(name, script, *args, starts=1, more=(), about=''):
-        return Check(name, lambda: run(script, *args), [*L.python_needs(R, [f'tools/{script}']), *DATA, *COMMON, *more], starts, about=f'{py}{about} {script} {args}', code=[run])
+        return Check(name, lambda: run(script, *args), [*reads([f'tools/{script}']), *COMMON, *more], starts, about=f'{py}{about} {script} {args}', code=[run])
     def made(name, fn, entries, starts=1, more=(), about=''):
-        return Check(name, fn, [*L.python_needs(R, entries), *DATA, *COMMON, *more], starts, about=py + about, code=[fn, run])
+        return Check(name, fn, [*reads(entries, [fn]), *COMMON, *more], starts, about=py + about, code=[fn, run])
     scripts = sorted(p.relative_to(R).as_posix() for d in ('tools', 'sim') for p in (R / d).glob('**/*.py'))
     pages = sorted(p.name for p in R.glob('*.md'))
     all_ = [
@@ -245,29 +253,30 @@ def checks(jobs):
         all_ += [made('Rebuilding', rebuilding, ['tools/disassemble.py', 'tools/build_firmware.py'], about=arm),
                  tool('Rebuilding with moved code', 'test_rebuild.py', '--fresh', starts=4, about=arm)]
     # This needs Node.js, which nothing else uses
-    if shutil.which('node'): all_ += engine_checks(jobs, py, scripts)
+    if shutil.which('node'): all_ += engine_checks(jobs, py, scripts, data)
     return all_
 
 
 # One check for each test file of the simulator's JavaScript engine (sim/engine/test/), of its 3D view (sim/web/test/) and of
 # the Bluetooth bridge (sim/bluetooth/test/).
-# Each reads the JavaScript files it imports, the other files in its part of sim/, and the firmware and analysis. Those
-# that start Python read the simulator's Python scripts too. Those that run every controller version get `jobs` threads
-def engine_checks(jobs, py, scripts):
+# Each reads the JavaScript files it imports, the other files in its part of sim/, and the firmware, analysis files and pages
+# that those name. Those that start Python read the simulator's Python scripts too, and what those name. Those that run every controller version get `jobs` threads
+def engine_checks(jobs, py, scripts, data):
     node = subprocess.run(['node', '--version'], capture_output=True, text=True).stdout.strip()
-    other = lambda folder: [p.relative_to(R).as_posix() for p in (R / folder).glob('**/*') if p.is_file() and p.suffix not in ('.js', '.mjs') and 'build' not in p.relative_to(R).parts]
+    other = lambda folder: [p.relative_to(R).as_posix() for p in (R / folder).glob('**/*') if p.is_file() and p.suffix not in ('.js', '.mjs') and not (MADE | L.SKIP) & set(p.relative_to(R).parts)]
     probe = sorted(L.python_needs(R, [p for p in scripts if p.startswith('sim/') and not p.startswith('sim/tests/')]))
-    found = []
+    probe += sorted(data.inputs(probe))
+    found, loaded = [], set()
     for folder, prefix in (('sim/engine/test', ''), ('sim/web/test', '3D view, '), ('sim/bluetooth/test', 'Bluetooth, ')):
         for p in sorted((R / folder).glob('*.test.js')):
             file, text = p.relative_to(R).as_posix(), p.read_text()
-            needs = [*L.js_needs(R, [file]), *other('sim/engine'), *DATA, *COMMON]
+            scripts_used = L.js_needs(R, [file]); loaded |= scripts_used
+            needs = [*scripts_used, *data.inputs(scripts_used), *other('sim/engine'), *COMMON]
             if prefix: needs += other('sim/bluetooth' if 'bluetooth' in folder else 'sim/web')
-            if '.venv' in text: needs += probe
+            if any('.venv' in (R / s).read_text() for s in scripts_used): needs += probe
             starts = jobs if re.search(r"import \{[^}]*\beach\b[^}]*\} from '[./a-z]*/versions\.js'", text) else 6 if 'sim.trace' in text else 1
             found.append(Check(f'Simulator engine: {prefix}{p.name.removesuffix(".test.js")}', lambda file=file: engine(file, jobs), needs, starts, about=f'{py} node {node} {file}', code=[engine]))
     # the files that no test loads, such as the page's own script, get the one check that can be made without a browser
-    loaded = {n for c in found for n in c.needs}
     rest = sorted(q.relative_to(R).as_posix() for q in (R / 'sim').glob('**/*') if q.suffix in ('.js', '.mjs') and q.relative_to(R).as_posix() not in loaded)
     # the helper's own tests are in Swift, which comes with macOS; elsewhere they are left out
     if shutil.which('swiftc') and (R / 'sim/bluetooth/run.sh').exists():
@@ -276,16 +285,23 @@ def engine_checks(jobs, py, scripts):
     return [Check('JavaScript that no test loads', lambda: javascript_reads(rest), [*rest, *COMMON], quick=True), *found]
 
 
-# Time one check and turn a crash into a failure
+# Run one check, time it, and turn a crash into a failure. Also gives the key of the files it ran with, read just before it
+# starts, or None if one of them changed before it ended: then nobody can say which bytes it ran with. A quick check has no key
 def timed(check):
+    def state(): return None if check.quick else (L.Hashes(R).key(check.name, check.keyed, check.about), L.written(R, check.keyed))
+    try: before = state()
+    except OSError: before = None                     # a file went away while it was read
     t = time.time()
-    try: bad = check()
+    try: bad = check.run()
     except Exception as e: bad = [repr(e)]
-    return bad, time.time() - t
+    seconds = time.time() - t
+    try: same = before is not None and state() == before
+    except OSError: same = False
+    return bad, seconds, before[0] if same else None
 
 
 # Run the checks in `todo`, widest and slowest first, never with more than `jobs` processors' worth at once.
-# `done(check, problems, seconds)` is called as each one ends
+# `done(check, problems, seconds, key)` is called as each one ends
 def run_checks(todo, jobs, last, done):
     waiting = sorted(todo, key=lambda c: (-L.width(c.starts, jobs), -last(c.name)))
     running = {}
@@ -294,7 +310,7 @@ def run_checks(todo, jobs, last, done):
             used = sum(L.width(c.starts, jobs) for c in running.values())
             for name in L.fitting([(c.name, c.starts) for c in waiting], used, jobs):
                 c = next(c for c in waiting if c.name == name); waiting.remove(c)
-                running[pool.submit(timed, c.run)] = c
+                running[pool.submit(timed, c)] = c
             for j in concurrent.futures.wait(running, return_when=concurrent.futures.FIRST_COMPLETED).done:
                 done(running.pop(j), *j.result())
 
@@ -306,8 +322,9 @@ def shared():
     return (R / r.stdout.strip()).resolve() if r.returncode == 0 else pathlib.Path(tempfile.gettempdir()) / 'kingsong-verify'
 
 
-# The checks to run for the command's words: (the chosen checks, a line that says why)
-def choose(all_, args):
+# The checks to run for the command's words: (the chosen checks, a line that says why). `base` is the commit that --changed
+# compares with
+def choose(all_, args, base=None):
     by = {c.name: c for c in all_}
     if args.names:
         chosen = [c for c in all_ if any(w.lower() in c.name.lower() for w in args.names)]
@@ -315,13 +332,16 @@ def choose(all_, args):
         if missing: sys.exit(f'No check has "{missing[0]}" in its name. The names: ' + ', '.join(by))
         return chosen, f'{len(chosen)} of {len(all_)} checks, chosen by name'
     if not args.changed: return all_, f'All {len(all_)} checks'
-    paths = L.changed(R, args.since)
-    if paths is None: return all_, f'Git cannot tell what changed since {args.since}: all {len(all_)} checks'
+    if base is None:
+        return all_, (f'No commit in this history of {args.since} is known to have passed, so there is nothing to compare with (--since COMMIT names one): '
+                      if L.left(R, args.since) else f'Git cannot tell what changed since {args.since}: ') + f'all {len(all_)} checks'
+    paths, since = L.changed(R, base=base), args.since if L.left(R, args.since) == base else f'{base[:7]}, the last commit that passed'
+    if paths is None: return all_, f'Git cannot tell what changed since {since}: all {len(all_)} checks'
     names, unknown = L.select({c.name: c.needs for c in all_}, paths)
     if unknown:
         return all_, f'No check knows what {unknown[0]}{f" and {len(unknown) - 1} more" if len(unknown) > 1 else ""} affects: all {len(all_)} checks'
     chosen = [c for c in all_ if c.quick or c.name in names]
-    return chosen, f'{len(paths)} files differ from {args.since}: the quick checks and {sum(not c.quick for c in chosen)} of the other {sum(not c.quick for c in all_)}'
+    return chosen, f'{len(paths)} files differ from {since}: the quick checks and {sum(not c.quick for c in chosen)} of the other {sum(not c.quick for c in all_)}'
 
 
 # Seconds as a short text
@@ -339,14 +359,16 @@ def main():
     args = a.parse_args()
     if args.full and (args.names or args.changed): a.error('--full runs everything: give it without names and without --changed')
     jobs = L.limit(args.jobs, os.environ, os.cpu_count() or 2)
-    all_ = checks(jobs)
-    chosen, why = choose(all_, args)
+    folder = pathlib.Path(os.environ.get('KS_VERIFY_CACHE') or shared() / 'verify-cache')
+    passes, checked = L.Passes(folder), L.Checked(folder / 'checked')
 
-    # the checks that passed before with the same files are not run again
-    passes, hashes = L.Passes(os.environ.get('KS_VERIFY_CACHE') or shared() / 'verify-cache'), L.Hashes(R)
-    keys = {c.name: hashes.key(c.name, c.keyed, c.about) for c in chosen if not c.quick}
-    kept = {} if args.no_cache else {n: r for n, k in keys.items() if (r := passes.passed(n, k))}
-    todo = [c for c in chosen if c.name not in kept]
+    # look at the files as they are now: which checks there are, which are chosen and why, and which of those passed before with the same files
+    def plan():
+        commit, base = L.clean_commit(R), L.starting_point(R, args.since, checked) if args.changed else None
+        all_ = checks(jobs); chosen, why = choose(all_, args, base); hashes = L.Hashes(R)
+        kept = {} if args.no_cache else {c.name: r for c in chosen if not c.quick and (r := passes.passed(c.name, hashes.key(c.name, c.keyed, c.about)))}
+        return commit, base, all_, chosen, why, kept, [c for c in chosen if c.name not in kept]
+    commit, base, all_, chosen, why, kept, todo = plan()
 
     if args.list:
         for c in all_:
@@ -365,20 +387,29 @@ def main():
             waited = time.time()
             lock.take(say=lambda line: print(f'{line}. Waiting for it to end; --no-wait stops here instead.', flush=True))
             print(f'Waited {took(time.time() - waited)}.', flush=True)
+            # the files may have changed meanwhile, and the run before this one may have passed the same checks
+            try: commit, base, all_, chosen, why, kept, todo = plan()
+            except BaseException: lock.release(); raise
 
-    load, started, failed, times = os.getloadavg()[0], time.time(), [], []
+    load, started, failed, times, unsteady = os.getloadavg()[0], time.time(), [], [], []
     print(f'{why}. {len(todo)} to run, {len(kept)} passed before with the same files. At most {jobs} processors busy; load {load:.0f}.', flush=True)
     # print one finished check, and remember a pass
-    def done(c, bad, seconds):
+    def done(c, bad, seconds, key):
         times.append((seconds, c.name))
         print(f'{"FAILED" if bad else "ok":7}{c.name} ({seconds:.0f} s)', flush=True)
         for b in bad[:10]: print('         ', b)
         if len(bad) > 10: print(f'          and {len(bad) - 10} more')
         if bad: failed.append(c.name)
-        elif not c.quick: passes.record(c.name, keys[c.name], seconds)
+        elif key: passes.record(c.name, key, seconds)
+        elif not c.quick: unsteady.append(c.name); print('          a file it reads changed while it ran: this pass is not remembered')
     try: run_checks(todo, jobs, passes.seconds, done)
     finally:
         if lock: lock.release()
+    # This commit is now known to pass, if the files were its own all along and everything that differs from an earlier such
+    # commit was checked. The first one comes from a run of every check, or from a commit the user names with --since
+    whole = len(chosen) == len(all_)
+    vouched = base and (base in checked.all() or not checked.all() and args.since != 'main')
+    if commit and not failed and not unsteady and not args.names and (whole or args.changed and vouched) and L.clean_commit(R) == commit: checked.add(commit)
 
     slow = sorted((t for t in times if t[0] >= 1), reverse=True)
     if slow:
