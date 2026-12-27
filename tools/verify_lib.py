@@ -163,9 +163,9 @@ class Passes:
         os.replace(part, self.file(name))
 
 
-# How many processors a run may keep busy: the option, else the KS_VERIFY_JOBS setting, else half of them. At least 1
+# How many processors a run may keep busy: the option, else the KS_VERIFY_JOBS setting, else four fifths of them. At least 1
 def limit(option, settings, processors):
-    if option is None: option = settings.get('KS_VERIFY_JOBS') or processors // 2
+    if option is None: option = settings.get('KS_VERIFY_JOBS') or processors * 4 // 5
     return max(1, int(option))
 
 

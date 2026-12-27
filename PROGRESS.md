@@ -35,10 +35,10 @@ Two things for KingSong's display program on its own simulated chip (`sim/engine
   fence) passes; `sim/engine/test/ahead.test.js` (all 11 display files with 2.55 both ways, the two benchmark ends).
 
 ## Being done now
-- **Paused on 2026-12-26 at 18:31, at the owner's word (usage limit).** Nothing is running: the run of
-  `verify.py ahead feed` was stopped before it gave a result.
+- 2026-12-26 19:42: resumed at the owner's word. Main (`ba040ff`, with the Architecture panel's choices and pop-out
+  panels) is merged in. Running `verify.py ahead feed`, then `--changed`.
 
-## Exactly where it stopped
+## Where it stood at the pause of 18:31
 - **Task 1 (speed) is built but not fully checked.** Committed: `sim/engine/feed.js` (new), `timer.js`, `transfer.js`,
   `core.js`, `translate.js`, `displaychip.js`, `sim/bench.js`, `sim/bench.mjs`, the tests `feed.test.js` and
   `ahead.test.js`, and the job `aheadOrNot` in `test/display-jobs.js`.
