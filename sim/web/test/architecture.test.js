@@ -52,15 +52,13 @@ test('the three kinds the owner asked for are there, with one more for what is m
   assert.deepEqual(parts('model').filter(p => p.dchip || p.id.startsWith('display') && p.id !== 'display'), [])
   assert.match(part('heard').about, /answers nothing/)
   assert.equal(part('microphone').kind, 'input'); assert.match(part('microphone').about, /fixed level, half of the range, unless you choose/)
-  // the Wheel settings panel is an input of yours, on the line with nothing between; the module is not there
+  // the module is not there
   assert.deepEqual([part('phone').kind, part('phone').name[1], part('phone').signals], ['absent', 'not connected', undefined]); assert.match(part('phone').about, /unless the phone link .* is on/)
-  assert.equal(part('settings').kind, 'input'); assert.match(part('settings').about, /no Bluetooth module between/)
   const link = id => LINKS.find(l => l.id === id)
-  assert.deepEqual([link('commands').from[0], link('commands').to[0], link('commands').signals], ['settings', 'serial1', ['settingsSent']])
-  // what the panel shows comes from RAM while the wheel is on and from flash while it is off (store.js); it writes the odometer only, into flash (odometer.js)
-  assert.deepEqual([link('remembered').from[0], link('remembered').to[0], link('remembered').signals], ['ram', 'settings', ['settingsRead']])
-  assert.deepEqual([link('kept').from[0], link('kept').to[0], link('kept').out, link('kept').back], ['settings', 'flash', ['odometerSet'], ['settingsFlashRead']])
-  assert.ok(!link('commands').signals.includes('odometerSet')); assert.ok(part('flash').signals.includes('odometerSet'))
+  // the Wheel settings panel is no part of a wheel, so it is not drawn (the owner's word). What it does is said at the parts it uses
+  for (const item of [...PARTS, ...LINKS]) assert.ok(!['settings', 'commands', 'remembered', 'kept'].includes(item.id) && !/^Wheel settings/.test(item.name ?? ''), item.id)
+  assert.deepEqual([part('serial1').also, part('ram').also, part('flash').also], [['settingsSent'], ['settingsRead'], ['settingsFlashRead']])
+  assert.ok(part('flash').signals.includes('odometerSet')); assert.match(part('serial1').about, /no Bluetooth module between/)
   assert.ok(!link('line1').signals.includes('serial1In'), 'what the panel sends does not light the line to the module')
 })
 
@@ -141,9 +139,8 @@ test('honest: every line between the inside of a chip and the outside leaves by 
     if (!at) { assert.equal(l.pins?.[chip.id], undefined, `${l.id} has pins on a chip it does not leave`); continue }
     if (!l.pins?.[chip.id]) none.push(l.id)
   }
-  // the look into the memory is not a wire; the listening model hears the pin that is drawn for the display's bus
-  assert.deepEqual([...new Set(none)].sort(), ['kept', 'remembered', 'tap'])
-  for (const id of ['kept', 'remembered']) assert.match(link(id).about, /Not a wire of the wheel/)
+  // the listening model hears the pin that is drawn for the display's bus
+  assert.deepEqual([...new Set(none)].sort(), ['tap'])
   const tap = crossing(link('tap'), part('chip')), heard = pinsOf(part('chip'), 'real').filter(pin => pin.link === link('tap').shares)
   assert.ok(heard.some(pin => pin.name === 'PB5' && Math.abs(pin.x - tap.x) < 0.5 && pin.y === tap.y))
 })
@@ -162,7 +159,7 @@ test('honest: every pin named on a chip is one that the docs give for that part,
   const row = (start, at = 2) => names(board.split('\n').find(line => line.startsWith(start)).split('|')[at])
   const has = (id, set, chip = 'chip') => assert.deepEqual([...link(id).pins[chip]].sort(), [...set].sort(), id)
   has('pwm', row('| Timer 1 ')); has('hall', row('| Timer 3 ')); has('sensorBus', row('| SPI 1 ')); has('displayBus', row('| SPI 3 ')); has('displayWire', row('| SPI 3 '))
-  has('line3', row('| Serial 3 ')); has('line4', row('| Serial 4 ')); assert.deepEqual([link('line1').pins.chip, link('commands').pins.chip], [['PB6'], ['PB7']]); assert.match(link('line1').about, /B6 out, B7 in/)
+  has('line3', row('| Serial 3 ')); has('line4', row('| Serial 4 ')); assert.deepEqual(link('line1').pins.chip, ['PB6', 'PB7']); assert.match(link('line1').about, /B6 out, B7 in/)
   has('phases', ['PA1', 'PA2', 'PA3']); has('pressed', ['PC13']); has('lifting', ['PA11']); has('holding', ['PA12']); has('beeping', ['PB8']); has('lamp', ['PB9'])
   const corners = shown.split('\n').filter(line => /^\| (Top|Bottom) (left|right) \|/.test(line)).slice(0, 4).join()
   has('dots', names(corners), 'displayChip'); has('pulses', ['PB0', 'PA9', 'PA10', 'PA11'], 'displayChip'); has('sound', ['PA3'], 'displayChip'); has('displayWire', ['PB12', 'PB13', 'PB14', 'PB15'], 'displayChip')
@@ -284,15 +281,14 @@ const onChip = id => Boolean(part(id).chip || part(id).dchip || id === 'plain')
 
 // Which way each count or level passes, seen from the chip: worked out from what counters.js counts, not from the drawing
 const PASSES = {
-  serial1Out: 'out', serial1In: 'in', radioIn: 'in', settingsSent: 'in', serial3Out: 'out', serial3In: 'in', serial4Out: 'out', serial4In: 'in',
+  serial1Out: 'out', serial1In: 'in', radioIn: 'in', serial3Out: 'out', serial3In: 'in', serial4Out: 'out', serial4In: 'in',
   imuBytes: 'both', displayBytes: 'both', otherBytes: 'out', displayMessages: 'out',
   phaseSamples: 'in', batterySamples: 'in', chargeSamples: 'in', lightSamples: 'in', fixedSamples: 'in', micSamples: 'in',
   hallEdges: 'in', button: 'in', lifted: 'in', plugged: 'in',
-  settingsFlashRead: 'out', odometerSet: 'in',
   driven: 'out', powered: 'out', beeps: 'out', headlight: 'out', chargeStopped: 'out', screenEdges: 'out', stripRounds: 'out',
 }
 // The links between two models of ours, which no chip is part of: each is checked against the engine or the worker below
-const BETWEEN = { told: 'one', words: 'one', lit: 'one', colours: 'one', charge: 'one', reported: 'one', reported3: 'one', current: 'both', torque: 'both', motion: 'one', leaning: 'one', road: 'one', remembered: 'one' }
+const BETWEEN = { told: 'one', words: 'one', lit: 'one', colours: 'one', charge: 'one', reported: 'one', reported3: 'one', current: 'both', torque: 'both', motion: 'one', leaning: 'one', road: 'one' }
 
 test('arrows: every link says whether things pass one way, from its first box to its second, or both ways', () => {
   for (const l of LINKS) assert.ok(['one', 'both'].includes(l.flow), `${l.id}: ${l.flow}`)

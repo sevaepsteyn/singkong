@@ -128,7 +128,7 @@ test('two cards: flash has the pages, the writes and what is kept elsewhere; RAM
   assert.doesNotMatch(ram.element.textContent, /Bootloader|made chip|not been switched on|is off/); assert.match(data.ram.cells, /[12]/)
   // which settings of the Wheel settings panel lie where: each by its name in RAM, and in flash that it is the saved copy
   for (const { name } of SETTINGS) assert.ok(ram.element.textContent.includes(name), name)
-  for (const words of [/200031BC/, /200003AC/]) assert.match(ram.element.textContent, words)
+  for (const words of [/200031BC/, /200003AC/, /command on serial line 1/]) assert.match(ram.element.textContent, words)
   assert.match(flash.element.textContent, /Wheel settings panel reads this copy while the wheel is off/); assert.match(flash.element.textContent, /headlight's mode and flashing are not kept/)
   board.machine.cut(); show(); assert.match(ram.element.textContent, /The chip is off/)
 })
