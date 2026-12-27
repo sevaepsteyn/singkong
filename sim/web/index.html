@@ -221,13 +221,21 @@
       <span class="note" id="note-charger"></span>
       <span class="quiet more">The same charger as in the Charger panel, which shows how the charging goes. What the controller's
       program does with it is its own doing: it tells the display, and stops the current above 12 A, above 86 V or at
-      your charge limit. No pack protects anything here.</span>
+      your charge limit. The emulated packs protect nothing; with battery firmware each pack also decides whether it lets the current in.</span>
     </div>
-    <div class="choice" data-choice="battery" hidden>
-      <label class="row">Battery level <input type="range" id="level" min="0" max="100" value="100"> <span id="level-say">100 %</span></label>
-      <span class="note" id="note-battery"></span>
-      <span class="quiet more">Sets our battery model's level by hand, at once and for the next ride, so that there is something
-      to charge. Nothing on a wheel can do this.</span>
+    <div class="choice" data-choice="battery3" hidden>
+      <button class="pill small" id="fit3" disabled>Take it out</button>
+      <label class="row">Level of both <input type="range" id="level" min="0" max="100" value="100"> <span id="level-say">100 %</span></label>
+      <span class="note" id="note-battery3"></span>
+      <span class="quiet more">Takes this battery out with its pack, or puts it back, at once and also while riding. The slider sets both batteries' level by hand, at once
+      and for the next ride, so that there is something to charge. Nothing on a wheel can do that.</span>
+    </div>
+    <div class="choice" data-choice="battery4" hidden>
+      <button class="pill small" id="fit4" disabled>Take it out</button>
+      <label class="row">Level of both <input type="range" id="level4" min="0" max="100" value="100"> <span id="level4-say">100 %</span></label>
+      <span class="note" id="note-battery4"></span>
+      <span class="quiet more">Takes this battery out with its pack, or puts it back, at once and also while riding. The slider sets both batteries' level by hand, at once
+      and for the next ride, so that there is something to charge. Nothing on a wheel can do that.</span>
     </div>
     <div class="choice" data-choice="sound" hidden>
       <label class="row"><input type="checkbox" id="sound-on"> Sound</label>

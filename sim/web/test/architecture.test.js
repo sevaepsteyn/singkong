@@ -95,6 +95,26 @@ test('the voice chip is a live part in both ways, fed by the pins or by the mess
   say(2, 3, 77); assert.deepEqual(facts(voice, activity), ['3 messages in this ride', 'Last number: 77'])
 })
 
+test('two batteries, each with its own pack and its own current; one that is taken out is drawn as not there, with its pack', async () => {
+  const link = id => LINKS.find(l => l.id === id), activity = new Activity({ thresholds: thresholds() })
+  for (const n of [3, 4]) {
+    const battery = part(`battery${n}`), away = as(battery, false, true), pack = as(part(`pack${n}`), false, true)
+    // with KingSong's battery program a pack is drawn as KingSong's, but one that is out is still drawn as not there
+    assert.deepEqual([false, true].map(out => as(part(`pack${n}`), false, out, true).kind), ['kingsong', 'absent']); assert.equal(as(battery, false, false, true), battery)
+    assert.deepEqual([battery.kind, battery.choice, away.kind, pack.kind], ['model', `battery${n}`, 'absent', 'absent']); assert.equal(as(battery, true, false), battery)
+    assert.deepEqual([away.box, away.name.length], [battery.box, battery.name.length]); assert.ok(away.about.length <= 420 && pack.about.length <= 420); assert.deepEqual([away.signals, pack.signals], [[], []])
+    assert.match(away.about, /range is half/); assert.match(pack.about, /27/)
+  }
+  // figures of KingSong's own program are the docs': the versions, the wait, what did not come, and that it was only run here
+  const { ALONE } = await import('../batteryview.js'), said = ALONE.join(' '), page = doc('controller/reference.md').split('### Riding on one battery')[1].split('\n##')[0]
+  for (const figure of ['34 to 37 s', '21 to 24 s', '100 s']) { assert.ok(said.includes(figure), figure); assert.ok(page.includes(figure), figure) }
+  assert.match(said, /all 20 .*versions/); assert.match(said, /[Nn]o tilt-back/); assert.match(said, /[Nn]ot tried on a wheel/); assert.match(part('join').about, /made up/)
+  // with one out, what it is joined by is dark, and the other's lines carry it all
+  activity.take({ time: 0, counts: {}, levels: { amps: 5, main3: 0, fed3: 0, amps3: 0, main4: 5, fed4: 0, amps4: 5 }, last: {} }, 0)
+  const lit = id => ways(link(id)).map(w => activity.glow(w.names, 0))
+  assert.deepEqual([lit('current3'), lit('charge3'), lit('reported3'), lit('current4'), lit('reported4'), lit('current')], [[0, 0], [0], [0], [1, 0], [1], [1, 0]])
+})
+
 test('honest: each part names files of the simulator that exist', () => {
   for (const p of PARTS) {
     assert.ok(p.source?.length, `${p.id} names no file`)
@@ -225,7 +245,7 @@ test('the chips: pins lie on the edges and clear of each other, and the ones wit
 // ---- what is written on the drawing ----
 // Where a text lies, at the sizes style.css gives; wide: the most it may have to say
 const lies = ([x, y, at], text, each = 5.4) => { const wide = text.length * each; return [at === 'end' ? x - wide : at === 'middle' ? x - wide / 2 : x, y - 8, wide, 10] }
-const WIDEST = { serial1Out: '1,050 B/s', serial3Out: '240 B/s', serial3In: '240 B/s', serial4Out: '240 B/s', serial4In: '240 B/s', imuBytes: '30,000 B/s', displayBytes: '1,050 B/s', amps: '-100.0 A', chargeAmps: '15.0 A', torque: '-99.9 N·m', lean: 'lean -35.0°', tip: 'side -75.0°', headlight: '100 %' }
+const WIDEST = { serial1Out: '1,050 B/s', serial3Out: '240 B/s', serial3In: '240 B/s', serial4Out: '240 B/s', serial4In: '240 B/s', imuBytes: '30,000 B/s', displayBytes: '1,050 B/s', amps: '-100.0 A', fed3: '15.0 A', fed4: '15.0 A', torque: '-99.9 N·m', lean: 'lean -35.0°', tip: 'side -75.0°', headlight: '100 %' }
 test('the drawing: labels and live numbers lie clear of the boxes and of each other', () => {
   const apart = (a, b) => a[0] + a[2] <= b[0] || b[0] + b[2] <= a[0] || a[1] + a[3] <= b[1] || b[1] + b[3] <= a[1]
   for (const { name: way, view, parts, links } of PICTURES) {
@@ -240,12 +260,12 @@ test('the drawing: labels and live numbers lie clear of the boxes and of each ot
 
 test('the live numbers: the ones asked for are on their boxes and lines, in units', () => {
   const activity = new Activity({ thresholds: thresholds() })
-  assert.equal(reading(part('battery').readings[0], activity), '')      // nothing is said before there is something to say
-  const levels = { torque: -2.24, amps: -0.04, volts: 83.63, kmh: 9.53, headlight: 0.5, button: 0, lifted: 1, powered: 1, lean: 0.0524, chargeAmps: 4.21, plugged: 1, chargeStopped: 0 }
+  assert.equal(reading(part('battery3').readings[0], activity), '')      // nothing is said before there is something to say
+  const levels = { volts3: 83.7, amps3: 1.52, volts4: 83.66, amps4: -1.56, fed3: 2.1, fed4: 2.1, torque: -2.24, amps: -0.04, volts: 83.63, kmh: 9.53, headlight: 0.5, button: 0, lifted: 1, powered: 1, lean: 0.0524, chargeAmps: 4.21, plugged: 1, chargeStopped: 0 }
   activity.take({ time: 1, counts: { serial3Out: 0, serial3In: 0 }, levels, last: {} }, 0); activity.take({ time: 1.5, counts: { serial3Out: 24, serial3In: 120 }, levels, last: {} }, 0.5)
   const said = id => [...PARTS, ...LINKS].find(item => item.id === id).readings.map(r => reading(r, activity))
-  assert.deepEqual(said('battery'), ['83.6 V · 0.0 A']); assert.deepEqual(said('wheel'), ['9.5 km/h · lean 3.0°']); assert.deepEqual(said('torque'), ['-2.2 N·m'])
-  assert.deepEqual(said('current'), ['0.0 A']); assert.deepEqual(said('charge'), ['4.2 A']); assert.deepEqual(said('lamp'), ['50 %'])
+  assert.deepEqual([said('battery3'), said('battery4'), said('join')], [['83.7 V · 1.5 A'], ['83.7 V · -1.6 A'], ['83.6 V · 0.0 A']]); assert.deepEqual(said('wheel'), ['9.5 km/h · lean 3.0°']); assert.deepEqual(said('torque'), ['-2.2 N·m'])
+  assert.deepEqual(said('current'), ['0.0 A']); assert.deepEqual([said('charge3'), said('charge4')], [['2.1 A'], ['2.1 A']]); assert.deepEqual(said('lamp'), ['50 %'])
   assert.deepEqual(said('line3'), ['← 48 B/s', '→ 240 B/s'])            // the pack is on the left of the chip
   assert.deepEqual([said('pressed'), said('lifting'), said('holding'), said('port')].flat(), ['PC13 low', 'PA11 high', 'PA12 high', 'PB12 high', 'PC1 low'])
   for (const item of [...PARTS, ...LINKS]) for (const r of item.readings ?? []) for (const name of r.of) assert.ok([...item.signals ?? [], ...item.also ?? []].includes(name), `${item.id}: ${name} is on the drawing but not in its words`)
@@ -263,7 +283,8 @@ test('ways, honest: a link both ways is lit each way by what passes that way', (
     for (const [k, names] of [item.out, item.back].entries()) for (const name of names) assert.ok(['both', (k === 0) === (chip === 'from') ? 'out' : 'in'].includes(PASSES[name]), `${item.id}: ${name} lights the wrong way`)
   }
   // between the models: current drawn from the battery is above zero, given back below (the bench above); torque goes to the wheel and speed comes back
-  assert.deepEqual([link('current').from[0], link('current').out, link('current').back], ['battery', ['amps+'], ['amps-']])
+  assert.deepEqual([link('current').from[0], link('current').out, link('current').back], ['join', ['amps+'], ['amps-']])
+  for (const n of [3, 4]) assert.deepEqual([link(`current${n}`).from[0], link(`current${n}`).to[0], link(`current${n}`).out, link(`current${n}`).back], [`battery${n}`, 'join', [`main${n}+`], [`main${n}-`]])
   assert.deepEqual([link('torque').from[0], link('torque').out, link('torque').back], ['motor', ['torque'], ['kmh']])
   const activity = new Activity({ thresholds: thresholds() })
   activity.take({ time: 0, counts: {}, levels: { amps: -3 }, last: {} }, 0)
@@ -330,7 +351,7 @@ const PASSES = {
   driven: 'out', powered: 'out', beeps: 'out', headlight: 'out', chargeStopped: 'out', screenEdges: 'out', stripRounds: 'out',
 }
 // The links between two models of ours, which no chip is part of: each is checked against the engine or the worker below
-const BETWEEN = { voiceTold: 'one', told: 'one', words: 'one', lit: 'one', colours: 'one', charge: 'one', reported: 'one', reported3: 'one', current: 'both', torque: 'both', motion: 'one', leaning: 'one', road: 'one' }
+const BETWEEN = { voiceTold: 'one', told: 'one', words: 'one', lit: 'one', colours: 'one', charge3: 'one', charge4: 'one', reported3: 'one', reported4: 'one', current3: 'both', current4: 'both', current: 'both', torque: 'both', motion: 'one', leaning: 'one', road: 'one' }
 
 test('arrows: every link says whether things pass one way, from its first box to its second, or both ways', () => {
   for (const l of LINKS) assert.ok(['one', 'both'].includes(l.flow), `${l.id}: ${l.flow}`)
@@ -422,7 +443,7 @@ test('arrows, honest: between the models, current goes both ways, torque goes ou
   assert.deepEqual(pushing.sensor, { accel: [1, 2, 3], gyro: [4, 5, 6] }); assert.equal(link('motion').to[0], 'imu')
   // the charger's current fills the battery
   const charged = bench({ duty: null, speed: 0, charger: { plugged: true, current: () => 5 } })
-  assert.ok(charged.battery.charge > 0.5); assert.equal(link('charge').to[0], 'battery')
+  assert.ok(charged.battery.charge > 0.5); for (const n of [3, 4]) assert.equal(link(`charge${n}`).to[0], `battery${n}`)
   // the models set the converter inputs
   for (const n of [0, 1, 2, 3, 9, 10]) assert.equal(typeof charged.analog[n], 'number', `input ${n}`)
 })
@@ -436,8 +457,7 @@ test('arrows, honest: the settings are only read from memory: nothing in store.j
 })
 
 test('arrows, honest: the worker gives the packs the battery\'s state and the suspension the wheel\'s place, and takes nothing back', () => {
-  assert.match(worker, /of battery\.shown\.entries\(\)\) packs\[3 \+ n\]\.reads\(volts, amps, level\)/); assert.equal(link('reported').from[0], 'battery')
-  assert.equal(link('reported3').to[0], 'pack3')                       // the battery's line ends at pack 4; this one carries on from there
+  assert.match(worker, /of battery\.shown\.entries\(\)\) packs\[3 \+ n\]\.reads\(volts, amps, level\)/); for (const n of [3, 4]) assert.deepEqual([link(`reported${n}`).from[0], link(`reported${n}`).to[0]], [`battery${n}`, `pack${n}`])
   assert.match(worker, /suspension\.step\([^\n]*wheel\.place/); assert.doesNotMatch(worker, /(wheel|drive|board)\.\w+ = [^;\n]*suspension/)
   assert.match(worker, /wheel\.asked = data\.lean/)
 })
@@ -465,7 +485,7 @@ test('arrows: a head lies on each receiving end, its point on the box, and the l
 
 test('names: no box says "our model" or names a manual; "emulated" is not said of what we made up', () => {
   for (const p of PARTS) assert.doesNotMatch(p.name.join(' '), /our model|manual|datasheet/i, p.id)
-  for (const id of ['motor', 'battery', 'wheel', 'suspension', 'charger', 'lean', 'light', 'fixed', 'microphone', 'picture', 'drawn']) assert.doesNotMatch(`${part(id).name.join(' ')} ${part(id).title}`, /emulated/i, id)
+  for (const id of ['motor', 'battery3', 'battery4', 'join', 'wheel', 'suspension', 'charger', 'lean', 'light', 'fixed', 'microphone', 'picture', 'drawn']) assert.doesNotMatch(`${part(id).name.join(' ')} ${part(id).title}`, /emulated/i, id)
   // the parts of the two chips, and the chips, say in full what is emulated
   for (const p of PARTS) if (p.chip || p.dchip || ['chip', 'displayChip'].includes(p.id)) assert.match(p.title, /^Emulated STM32F103/, p.id)
   // where the part on the wheel is only likely, or not known, the words say so

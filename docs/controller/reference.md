@@ -114,7 +114,10 @@ Run on the [simulator](../simulator.md#the-wheels-two-batteries), all 20 version
 
 - **The program lets the wheel start and ride on one battery.** It did so with either line silent, from the start or when the battery was taken out at 13 to 15 km/h.
 - **It only warns:** warning 27, "a battery does not answer", error 27 on the display at a standstill and voice message 10. This comes about 34 to 37 s after the pack falls silent; in 2.37 and 2.38 after 21 to 24 s.
-  Once there it stays: 100 s after the pack answered again it was still on (run, 2.55).
+  Once there it stays: 100 s after the pack was put back it was still on (run, 2.55).
+- **The program stops asking a silent pack** (run, 2.55, `unanswered` in `sim/engine/test/jobs.js`): a question about every 1.6 s for some 24 s, then none. The pack was put back a minute after it fell silent, and in the
+  next minute it was not asked once, while the other one was. That is likely why the warning stays. After the wheel was switched off and on it asked the pack again, and was
+  answered (run with two real packs of 2.19, `sim/engine/test/supply.test.js`).
 - **No tilt-back and no lower speed limit came with it.** The limit was the factory's 20 km/h in these runs.
 - **It does not ease the load on the battery that is left.** All of the current goes through that one, its voltage sags twice as much, and the range is half. In a hard ride the
   pack passed its own 40 A limit, which two packs together do not ([bms/overview.md](../bms/overview.md#4-switching-the-output-off)).

@@ -32,7 +32,7 @@ import { Activity } from './activity.js'
 import { thresholds } from './architecture.js'
 import { tag, preferred, WORDS } from './status.js'
 import { changelog } from './changes.js'
-import { CHOICES, carriers, label, plug, played, charged, told as says, fit } from './choices.js'
+import { taking, CHOICES, carriers, label, plug, played, charged, told as says, fit } from './choices.js'
 import { popouts } from './windows.js'
 import { panels } from './panels.js'
 import { CHARGERS } from '../engine/charger.js'
@@ -353,7 +353,7 @@ const freshPlug = differs(), freshSource = differs(), freshDoing = differs()
 // Bring both places up to date with the ride. The list waits while a charger is in: another one goes in only after it is out
 function showCharger() {
   const plugged = Boolean(state.plugged), why = refusal(state, Boolean(live?.ready))
-  if (freshPlug(`${plugged} ${why} ${live?.ready} ${picks().battery.short}`)) {
+  if (freshPlug(`${plugged} ${why} ${live?.ready} ${battery(3).short} ${battery(4).short}`)) {
     for (const [list, button] of PLUGS) { $(list).disabled = plugged; $(button).disabled = why !== ''; $(button).textContent = plugged ? 'Take it out' : 'Plug it in'; $(button).classList.toggle('on', plugged) }
     $('plug-say').textContent = why || (plugged ? 'Take it out before you stand the wheel up or choose another.' : '')
     showChoices()
@@ -467,21 +467,34 @@ function picks() {
     microphone: { short: microphone.state.box, long: microphone.state.box },
     charger: plug(Boolean(state.plugged), charger()),
     sound: played($('sound').classList.contains('on')),
-    battery: charged(state.level ?? $('level').value / 100),
+    battery3: battery(3), battery4: battery(4),
   }
 }
 // The microphone of KingSong's display program: its own control, in its own element (microphone.js). Its switch for the music
 // light is the Wheel settings panel's "Music spectrum", sent the same way
 const microphone = new MicrophoneControl($('microphone'), { send: message => live?.worker.postMessage(message), light: on => remote.set('music', on ? 1 : 0, state.time ?? 0) })
+// A battery's words for its box: as the ride has it, or as it will start
+function battery(line) { const now = state.batteries?.find(b => b.line === line); return charged(now?.level ?? $('level').value / 100, now?.fitted ?? without !== line) }
+let without = null                                 // the line of the battery that was taken out: a new ride starts without it too
+for (const line of [3, 4]) $(`fit${line}`).addEventListener('click', () => {
+  const now = state.batteries?.find(b => b.line === line)
+  if (!live?.ready || !taking(state.batteries, line, true).can) return
+  without = now.fitted ? line : null; live.worker.postMessage({ battery: { line, fitted: !now.fitted } })
+})
 let running = {}                                   // the same for the ride that is running: what it was started with
 // Write each choice on the boxes that carry it, and say in the card when a choice waits for the next ride
 function showChoices() {
   const now = picks()
   for (const choice of Object.keys(CHOICES)) {
     // the microphone, the charger's plug, the battery's level and the page's sound work at once: the ride has what is picked
-    const { text, note } = says(choice, { running: ['microphone', 'charger', 'sound', 'battery'].includes(choice) ? now[choice] : running[choice] ?? null, picked: now[choice] ?? null })
-    if (text !== null) for (const part of carriers(choice)) drawing.name(part.id, part.line, fit(text, part.box[2]))
+    const { text, note } = says(choice, { running: ['microphone', 'charger', 'sound', 'battery3', 'battery4'].includes(choice) ? now[choice] : running[choice] ?? null, picked: now[choice] ?? null })
+    if (text !== null) for (const part of carriers(choice)) drawing.name(part.id, part.line, fit(choice === 'pack' && now[`battery${part.id.slice(4)}`].short === 'not fitted' ? 'not fitted' : text, part.box[2]))
     $(`note-${choice}`).textContent = choice === 'charger' ? refusal(state, Boolean(live?.ready)) : note
+  }
+  for (const line of [3, 4]) {
+    const { text, can, note } = taking(state.batteries, line, Boolean(live?.ready)), button = $(`fit${line}`)
+    button.textContent = text; button.disabled = !can; $(`note-battery${line}`).textContent = note
+    drawing.fitted(line, now[`battery${line}`].short !== 'not fitted')
   }
 }
 // A program or a model chosen on the drawing takes effect at once: a new ride starts with it, as if its button were pressed
@@ -502,7 +515,7 @@ function startLive(name, firmware) {
   // and its boxes show what this ride was started with
   const parts = chosenParts()
   running = { ...picks(), controller: label('controller', { name }) }
-  drawing.show(parts.displayFile ? 'real' : 'model'); showChoices()
+  drawing.show(parts.displayFile ? 'real' : 'model'); drawing.programs(Boolean(parts.packFile)); showChoices()
   for (const id of ['power', 'lift', 'power-near', 'lift-near']) $(id).classList.remove('held')
   worker.onmessage = ({ data }) => {
     if (data.say) { if (live?.worker === worker) live.busy = Boolean(data.busy); $('live-state').textContent = data.say; banner(data.busy || data.hint ? data.say : null) }
@@ -514,7 +527,7 @@ function startLive(name, firmware) {
     if (data.memory && live?.worker === worker) drawing.memory(data.memory)
     if (data.chip) { live.kept = data.chip.kept; $('forget-say').textContent = ''; if (remembering) sayKept() }
     if (data.made) {                                 // what the models in this ride call themselves
-      for (const id of ['pack3', 'pack4']) drawing.detail(id, data.made.pack ? `In this ride it reports as ${data.made.pack}.` : `In this ride it is a real pack's chip, simulated, with ${running.pack?.long ?? "KingSong's battery program"}.`)
+      for (const id of ['pack3', 'pack4']) drawing.detail(id, data.made.pack ? `In this ride it reports as ${data.made.pack}.` : `In this ride: ${running.pack?.long ?? 'battery firmware'}.`)
       if (data.made.display) drawing.detail('display', `In this ride it reports as version ${data.made.display[0]}.${String(data.made.display[1]).padStart(2, '0')}.`)
     }
     if (data.state) {
@@ -528,7 +541,7 @@ function startLive(name, firmware) {
     }
   }
   worker.onerror = error => { $('live-state').textContent = `It stopped: ${error.message}`; banner(null) }
-  worker.postMessage({ firmware, name, level: $('level').value / 100, rider: { mass: rider.mass, height: rider.height }, parts, ...settings(), road: $('road').value, daylight: daylight(), pause: document.hidden })
+  worker.postMessage({ firmware, name, level: $('level').value / 100, rider: { mass: rider.mass, height: rider.height }, parts, ...settings(), road: $('road').value, daylight: daylight(), pause: document.hidden, ...without && { battery: { line: without, fitted: false } } })
   microphone.ride(Boolean(parts.displayFile))         // the new worker is told the sound that is chosen
 }
 microphone.changed = () => showChoices()
@@ -615,10 +628,10 @@ function hold(id, message) {
 }
 const press = hold('power', 'button'), lift = hold('lift', 'lifted')
 $('stand-near').addEventListener('click', () => $('stand').click())
-// The battery's level is ours to set, at the start of a ride and during it: in the Charger panel and at the Battery box, the two alike
-for (const id of ['level', 'fill']) $(id).addEventListener('input', () => {
+// The battery's level is ours to set, at the start of a ride and during it: in the Charger panel and at each Battery box, all alike
+for (const id of ['level', 'level4', 'fill']) $(id).addEventListener('input', () => {
   const percent = $(id).value
-  $('level').value = $('fill').value = percent; $('level-say').textContent = $('fill-say').textContent = `${percent} %`
+  for (const id of ['level', 'level4', 'fill']) { $(id).value = percent; $(`${id}-say`).textContent = `${percent} %` }
   live?.worker.postMessage({ level: percent / 100 })
 })
 $('stand').addEventListener('click', () => { if (live?.ready) { live.lean = 0; live.tip = 0; live.worker.postMessage({ [offered(state).act]: true }) } })

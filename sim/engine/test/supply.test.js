@@ -130,6 +130,16 @@ test('a real pack taken out with its battery is silent, the wheel stands on the 
   w.battery.fit(0, true); assert.ok(during(3) > 0)
 })
 
+test('the controller\'s first question finds a settled pack awake; a pack out for 30 s and put back is not asked again until the wheel is switched on anew', { skip }, () => {
+  const w = wheel(), count = board => { const asked = [0, 0], answered = [0, 0]; [3, 4].forEach((line, n) => { const s = board.machine.parts[`serial${line}`], { sent } = s, feed = s.feed.bind(s); s.sent = b => { if (b === 0x7E) asked[n]++; sent(b) }; s.feed = b => { if (b[0] === 0x7E) answered[n]++; feed(b) } }); return { asked, answered } }
+  let c = count(w.board); w.rig.run(5); assert.ok(c.asked[0] > 5 && Math.abs(c.asked[0] - c.answered[0]) <= 1)
+  w.battery.fit(0, false); w.rig.run(30); w.battery.fit(0, true); const { asked } = c, before = asked[0]; w.rig.run(10); assert.equal(asked[0], before); assert.ok(asked[1] > 40)
+  // switched on anew: another board with the same flash and the same packs. Counted from power-on, so that the first question counts
+  const board = new Board(w.board.flash()), rig = new Rig({ quantum: BEAT }), load_ = new Wheel(RIDDEN); rig.add(board.machine); w.packs.forEach((p, n) => join(rig, board, 3 + n, p)); pair(rig, ...w.packs); w.battery.into(rig)
+  c = count(board); new Drive(board, { motor: new Motor(S16.motor), battery: w.battery, load: load_ }); load_.held = true; board.button(true); rig.run(1.3); assert.deepEqual([c.asked[0], c.answered[0]], [1, 1]); assert.ok(Math.abs(c.asked[1] - c.answered[1]) <= 1)
+  rig.run(2); assert.ok(c.asked[0] > 4 && Math.abs(c.asked[0] - c.answered[0]) <= 1)
+})
+
 test('both packs too hot: while riding the power stays and the controller warns; standing still, both packs switch off and the wheel has no power', { skip }, () => {
   const ride = wheel(); ride.lean(1); ride.rig.run(3); for (const p of ride.packs) p.chip.celsius.fill(68)
   ride.rig.run(20); assert.deepEqual(ride.outputs(), [true, true]); assert.notEqual(ride.v('allwarnbit'), 0); assert.ok(!ride.wheel.fallen && ride.wheel.velocity > 2)
@@ -156,7 +166,7 @@ test('one pack too hot, standing still: it switches off, and the other carries t
 
 test('charging: both packs switch their charging on and share the charger\'s 5 A', { skip }, () => {
   const w = wheel(); w.wheel.held = true; assert.equal(w.battery.takes, false); w.charger.plugged = true; w.rig.run(5); close(w.drive.charging, 5, 1e-9)
-  w.battery.amps.forEach(a => close(a, -2.5, 0.1)); const level = w.battery.charge; w.rig.run(4); close((w.battery.charge - level) * 20 * 3600 / 4, 5, 0.1); assert.equal(w.v('allwarnbit'), 0)
+  w.battery.amps.forEach(a => close(a, -2.5, 0.1)); for (const b of w.battery.shown) { close(b.fed, 2.5, 1e-6); close(b.main - b.fed, b.amps); assert.ok(Math.abs(b.main) < 0.2) } const level = w.battery.charge; w.rig.run(4); close((w.battery.charge - level) * 20 * 3600 / 4, 5, 0.1); assert.equal(w.v('allwarnbit'), 0)
 })
 
 test('a wheel whose packs are off does not start: neither the button nor its program holds the power, a charger does', { skip: noControllers }, () => {

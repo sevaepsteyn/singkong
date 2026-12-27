@@ -129,8 +129,9 @@ export class Supply {
   // Each battery's current out of it now [A]
   get amps() { return this.#all.map(b => b.main - b.fed) }
 
-  // Each battery as a page shows it: fitted; on: its output is; volts at its terminals; amps out of it, negative while it is charged; level from 0 to 1
-  get shown() { return this.#all.map(b => ({ fitted: b.fitted, on: b.on, volts: b.open - (b.main - b.fed) * b.ohms, amps: b.main - b.fed, level: level(b) })) }
+  // Each battery as a page shows it: fitted; on: its output is; volts at its terminals; amps out of it, negative while it is charged; level from 0 to 1.
+  // main and fed: what amps is made of, the current out through its main lead, and the charger's current into it
+  get shown() { return this.#all.map(b => ({ fitted: b.fitted, on: b.on, volts: b.open - (b.main - b.fed) * b.ohms, amps: b.main - b.fed, main: b.main, fed: b.fed, level: level(b) })) }
 }
 
 // The charge of one battery, from 0 to 1: of a real pack the mean of its cells

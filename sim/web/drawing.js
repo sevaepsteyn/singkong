@@ -14,6 +14,7 @@ import { whole, nearer, shifted, spot } from './viewport.js'
 import { Cards, words } from './cards.js'
 import { FlashView, RamView } from './memoryview.js'
 import { numbers } from './voiceview.js'
+import { alone } from './batteryview.js'
 import { LogView } from './externalview.js'
 
 const SVG = 'http://www.w3.org/2000/svg'
@@ -23,6 +24,7 @@ const DASH = 7                                       // a dash and the gap after
 const LIT = '#fff0b8'
 const CORNER = { kingsong: 9, model: 9, input: 24, absent: 9, outside: 24 }       // an input's box is rounded like a pill
 const HELP = 'Point at a part for its numbers, click it for what it is. Scroll or + to come nearer, drag to move.'
+const PACKS = PARTS.filter(part => part.runs).map(part => part.id)
 const LEGEND = { kingsong: "KingSong's firmware", model: 'Emulated, or a model of ours', input: 'Input: yours, made up or fixed', absent: 'Not modelled or not connected', outside: 'Real, outside the simulator' }
 const LEGENDS = [['lit', 'Lit: active, that way; faster for more']]
 
@@ -57,6 +59,8 @@ export class Drawing {
   #parts                         // the elements of the panel, by their short names
   #layout; #shaped = null; #names = new Map()    // the layout that is drawn: { view, parts, links }; `id line` -> what the page wrote there, for a new layout
   #variant = null; #size = { width: 0, height: 0 }; #view = null; #moved = false
+  #out = new Set()               // the ids of the parts that are taken out of the wheel: a battery and its pack
+  #runs = false                  // whether both packs run KingSong's battery program in this ride
   #linked = false                // whether the page's phone link is on: the phone and its line are then drawn as live
   #drew = 0; #wrote = 0; #said = ''
 
@@ -66,7 +70,7 @@ export class Drawing {
     this.#parts = { svg, ...Object.fromEntries(names.map(name => [name, $(`arch-${name}`)])) }
     this.#cards = new Cards({
       home: svg.ownerDocument, windows: $, say: item => this.#about(item), choice: name => $('arch-choices').querySelector(`[data-choice="${name}"]`),
-      more: item => { if (item.table === 'voice') return numbers(svg.ownerDocument); if (!item.memory) return null; const view = new ({ ram: RamView, flash: FlashView, log: LogView }[item.store])(svg.ownerDocument); this.#memories.set(item.id, { memory: item.memory, view }); this.#remember(); return view.element },
+      more: item => { if (item.table) return { voice: numbers, battery: alone }[item.table](svg.ownerDocument); if (!item.memory) return null; const view = new ({ ram: RamView, flash: FlashView, log: LogView }[item.store])(svg.ownerDocument); this.#memories.set(item.id, { memory: item.memory, view }); this.#remember(); return view.element },
       changed: () => this.#mark(), ride: () => $('ride').click(), ready: () => !$('local').hidden,
     })
     for (const [kind, text] of [...Object.entries(LEGEND), ...LEGENDS]) add(this.#parts.legend, 'span', `key ${kind}`, text)
@@ -95,7 +99,7 @@ export class Drawing {
     const variant = this.#variant, linked = this.#linked
     this.#lay(name); this.#variant = null; this.#linked = false
     for (const [at, text] of this.#names) { const [id, line] = at.split(' '); this.#lines.get(id)[line].textContent = text }
-    this.show(variant); this.link(linked); this.#mark()
+    this.show(variant); this.link(linked); for (const id of new Set([...this.#out, ...PACKS])) this.#dress(id); this.#mark()
   }
 
   // The names of the layouts, and of the one that is drawn
@@ -288,7 +292,7 @@ export class Drawing {
   #mark() { for (const item of [...PARTS, ...LINKS]) { const on = this.#cards.shows(item); this.#groups.get(item.id).classList.toggle('chosen', on); this.#marks.get(item.id)?.setAttribute('aria-expanded', on) } }
 
   // What a card says of a part now, and the colour of its kind
-  #about(item) { const now = as(item, this.#linked); return { ...words(now, { activity: this.#activity, riding: this.#riding, more: this.#details.get(item.id) }), colour: now.kind } }
+  #about(item) { const now = this.#now(item); return { ...words(now, { activity: this.#activity, riding: this.#riding, more: this.#details.get(item.id) }), colour: now.kind } }
 
   // Something is pointed at, or nothing: said at once
   #point(item) { this.#pointed = item; this.#say() }
@@ -313,6 +317,26 @@ export class Drawing {
     this.#route(); this.#said = ''
   }
 
+  // A part or a link as it is now, with the face it has while the phone link is on or while it is out of the wheel
+  #now(item) { return as(item, this.#linked, this.#out.has(item.id), this.#runs) }
+
+  // The packs of this ride run KingSong's battery program, or are the emulated ones
+  programs(on) { if (on !== this.#runs) { this.#runs = on; for (const id of PACKS) this.#dress(id); this.#said = '' } }
+
+  // The battery on this line, with its pack, is in the wheel or taken out: then both are drawn as not there, in their places
+  fitted(line, on) {
+    for (const id of [`battery${line}`, `pack${line}`]) if (this.#out.has(id) === on) { if (on) this.#out.delete(id); else this.#out.add(id); this.#dress(id); this.#said = '' }
+  }
+
+  // Give a part the outline, the colour and the lights of the face it has now
+  #dress(id) {
+    const item = PARTS.find(part => part.id === id), now = this.#now(item), group = this.#groups.get(id), mark = this.#marks.get(id)
+    for (const element of [group, mark]) if (element) { element.classList.remove(...Object.keys(KINDS)); element.classList.add(now.kind) }
+    for (const box of group.querySelectorAll('rect')) box.setAttribute('rx', CORNER[now.kind])
+    group.setAttribute('aria-label', now.title)
+    for (const light of this.#lights) if (light.item.id === id) light.names = now.signals ?? []
+  }
+
   // Change one line of a part's name, such as the controller program's version; a line that shows a choice is its button's
   name(id, line, text) { this.#names.set(`${id} ${line}`, text); this.#lines.get(id)[line].textContent = text; this.#cards.lists() }
 
@@ -334,7 +358,7 @@ export class Drawing {
     }
     if (!write) return
     for (const number of this.#numbers) {
-      const text = riding ? reading(number.what, activity) : ''
+      const text = riding && !this.#out.has(number.item.id) ? reading(number.what, activity) : ''
       if (text !== number.said) { number.said = text; number.element.textContent = text }
     }
   }

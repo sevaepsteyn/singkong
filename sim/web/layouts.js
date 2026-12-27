@@ -19,7 +19,7 @@ const NEW = {
     motor: [694, 500, 192, 44], wheel: [960, 493, 150, 58], suspension: [1180, 518, 110, 44],
     // between the two chips, and at the right
     memory: [190, 66, 110, 42], heard: [180, 180, 116, 42], phone: [166, 243, 150, 44], voice: [166, 330, 150, 44],
-    pack3: [1090, 179, 150, 44], pack4: [1090, 237, 150, 44], imu: [1090, 303, 150, 42], battery: [1290, 120, 120, 70],
+    pack3: [1090, 179, 150, 44], pack4: [1090, 237, 150, 44], imu: [1090, 303, 150, 42], battery3: [1280, 128, 120, 70], battery4: [1280, 222, 120, 70], join: [1280, 318, 120, 44],
     // the controller's chip: its pins in a column, inputs into the top and outputs out of the bottom
     chip: [396, 110, 604, 328], spi3: [428, 144, 90, 28], serial1: [428, 246, 86, 38], plain: [418, 374, 106, 34], pins: [534, 136, 116, 272],
     converters: [664, 136, 212, 38], program: [664, 186, 200, 66], core: [664, 258, 200, 36], transfers: [664, 300, 96, 32], timer5: [768, 300, 96, 32],
@@ -37,10 +37,11 @@ const NEW = {
     chargeSense: { from: ['bottom', 114 / 140], to: ['top', 76 / 212] },
     daylight: { from: ['bottom', 16 / 120], to: ['top', 132 / 212] },
     levels: { from: ['bottom'], to: ['top', 184 / 212], via: [[974, 78], [848, 78]], label: [980, 60, 'start'] },
-    charge: { from: ['top'], to: ['top'], via: [[696, -16], [1350, -16]], label: [1344, 70, 'end'], readings: [[1344, 84, 'end']] },
+    charge3: { from: ['top', 84 / 140], to: ['top'], via: [[710, -11], [1340, -11]], readings: [[1334, 84, 'end']] },
+    charge4: { from: ['top', 64 / 140], to: ['right', 48 / 70], via: [[690, -19], [1360, -19], [1360, 104], [1425, 104], [1425, 270]], readings: [[1366, 98, 'start']] },
     leaning: { from: ['bottom'], to: ['right', 12 / 58], via: [[1435, 505]], readings: [[1441, 78, 'start'], [1441, 92, 'start']] },
     sound: { from: ['bottom'], to: ['top'] },
-    supply: { from: ['left'], to: ['right'], label: [1150, 150, 'middle'] },
+    supply: { from: ['left'], to: ['right'], via: [[1260, 340], [1260, 155]], label: [1150, 150, 'middle'] },
     line1: { from: ['left'], to: ['right'], readings: [[322, 260, 'start']] },
     line3: { from: ['right'], to: ['left'], readings: [[1012, 194, 'start'], [1012, 216, 'start']], arrows: ['→ ', '← '] },
     line4: { from: ['right'], to: ['left'], readings: [[1012, 252, 'start'], [1012, 274, 'start']], arrows: ['→ ', '← '] },
@@ -66,9 +67,11 @@ const NEW = {
     torque: { from: ['right'], to: ['left'], label: [923, 516, 'middle'], readings: [[923, 537, 'middle']] },
     road: { from: ['right', 47 / 58], to: ['left'], label: [1145, 535, 'middle'] },
     motion: { from: ['top', 140 / 150], to: ['bottom', 10 / 150], label: [1106, 420, 'start'] },
-    current: { from: ['bottom', 100 / 120], to: ['bottom'], via: [[1390, 578], [790, 578]], label: [1396, 340, 'start'], readings: [[1396, 354, 'start']] },
-    reported: { from: ['bottom', 0.25], to: ['right'], via: [[1320, 259]], label: [1250, 273, 'start'] },
-    reported3: { from: ['top'], to: ['bottom'] },
+    current3: { from: ['right', 32 / 70], to: ['right'], via: [[1415, 160], [1415, 340]] },
+    current4: { from: ['bottom'], to: ['top'] },
+    current: { from: ['bottom'], to: ['bottom'], via: [[1340, 578], [790, 578]], label: [1346, 400, 'start'], readings: [[1346, 414, 'start']] },
+    reported3: { from: ['left', 62 / 70], to: ['right', 11 / 44] },
+    reported4: { from: ['left', 37 / 70], to: ['right'] },
   },
 }
 
