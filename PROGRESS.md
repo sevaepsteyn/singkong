@@ -1,31 +1,45 @@
-# Progress: main
+# Progress: real-display
 
-Larger work is done on branches, each in its own worktree with its own `PROGRESS.md`: see [AGENTS.md](AGENTS.md#worktrees-and-progress).
+Branch `real-display`, worktree `worktrees/real-display`, made from main at `4268769` on 2026-12-26.
+Rules: [AGENTS.md](AGENTS.md). Nothing here was tested on a wheel or a display.
 
-## Branches in progress
-| Branch | Worktree | What it is for | State on 2026-12-26 |
-|---|---|---|---|
-| `rename-app` | `worktrees/rename-app` | Move `app/` to `software/android/softtuner/` | Done and up to date with main at `dd8cec2`. **Parked by the owner**: not important now. Its full verify is owed (a complete run, as the move changes every check's record). After a merge, move the ignored files in the main folder by hand (see its `PROGRESS.md`) |
-| `real-parts` | `worktrees/real-parts` | Running KingSong's battery and display programs in the simulator | The display stages are merged (see below). **The battery stages wait for the owner's word.** Open: the strip timers make a ride with the real display only just keep real time; no manual for the battery's chip was found |
-| `firmware-bugs` | `worktrees/firmware-bugs` | Faults in the controller's program, checked in the emulator and the simulator | Findings committed. **Left out of every merge for now, by the owner's word** |
+## Goal
+Two things for KingSong's display program on its own simulated chip (`sim/engine/displaychip.js`):
+1. **Speed.** A ride with the real display comfortably faster than real time in the browser, with no result changed.
+   Today: about 1.1 x real time in Node, 1.03 x in a headless Chrome worker, 0.87 x for the whole page.
+2. **Microphone.** The page may feed the computer's microphone (or a built-in test tone) to the display chip's
+   microphone input, so that the display program's music mode reacts. Off by default; asked for only when switched on.
 
-Nothing waits to be merged. A branch needs a full `verify.py` pass first, one heavy run at a time. After each merge the
-other branches are brought up to date by merging main into them. Worktrees and branches stay after a merge, for more
-work. Branches stay on this computer; only main is pushed.
+## Plan
+1. Measure where the time goes with the real display (Node; headless Chrome worker if it can be started).
+2. Strip timers 1 and 3: work a strip frame out when it is needed in place of an event for every round; fall back to
+   event by event for anything the shortcut does not cover. Then the next largest cost, if any.
+3. Prove equality as `translate.test.js` does: the same ride with and without each shortcut, byte for byte, on all 11
+   display files with 2.55; `node sim/bench.mjs 255 20` must still end at 3.909044 km/h, 35.984297 m, pitch -0.013232633.
+4. Microphone: read and run the display program to find what it expects (input, bias, range, rate) and how music mode
+   is switched on; write it in `docs/display/reference.md`.
+5. Pure modules with tests first (resampling, scaling to converter counts, test tone); the page's control, indicator
+   and stop; the worker's input; the Architecture panel's microphone box ("yours" when listening, "fixed" otherwise).
+6. Docs, full `verify.py --jobs 8`, a look in Chrome, report.
 
-## Merged
-- `second-opinion` on 2026-12-26: the rp2040js second opinion on the interrupt rules and the notes on Unicorn. Checked before the merge: its engine test (12 pass), its new probe test, the doc links.
-- `verify-speed` on 2026-12-26: `verify.py` runs only what a change calls for, remembers passes, limits its processes, and lets one heavy run go at a time. See [Checking](docs/tools.md#checking).
-- `web-performance` on 2026-12-26: the 3D view draws in fewer calls, the worker posts a state per step and gives way between steps. Its worktree stays for more work.
-- `sim-performance` on 2026-12-26: hot code is translated to JavaScript functions; a ride runs about 1.9 times faster in Node. Its worktree stays for more work.
-- `bluetooth` on 2026-12-26: the study, a Swift helper that makes this Mac the radio, and the live simulated wheel a phone app can connect to (`sim/bluetooth/run.sh live`). KingSong's iPhone app connected to the replay in the owner's test; the live version was not yet tried with a phone. Its worktree stays for more work.
-- `3d-models` on 2026-12-26: the wheel and the rider as two drawings, an S16 Pro-like wheel stored as a model file, two riders whose weight and height change the physics, a wheel-only view, a suspension travel bar; recorded rides are off in the page for now. Its worktree stays for more work.
-- `architecture` on 2026-12-26: an Architecture panel in the 3D view: the simulated parts by kind, the links between them, lit from counts taken in the running simulator. Its worktree stays for more work; the owner has four questions open on how it looks.
-- `real-parts`, the display stages, on 2026-12-26: KingSong's display program runs on its own simulated chip beside the controller and drives the screen and strips; the page's Display choice "KingSong's program"; the Architecture panel draws that chip when it is chosen. The default stays our model.
+## Done
+- 2026-12-26 18:02: this file replaced with the branch's own notes.
 
-## On main itself
-Main is the copy the owner tests in the browser: keep it committed and passing. Only small fixes are made here directly.
+## Being done now
+- 2026-12-26 18:02: step 1, reading the display chip's code and measuring where the time goes.
 
-- **Last full verify:** all 82 checks passed on 2026-12-26 with the display stages of `real-parts` merged in: 81 run afresh, 11.0 minutes.
-- **Pushed:** `17f826d` is on GitHub.
-- **The 3D view** (`sim/web/`) starts a live ride by default. Looked at in Chrome by the `3d-models` agent with 2.55 on its branch after merging main; not looked at on main itself since the last three merges.
+## Next
+Steps 2 to 6 above.
+
+## Open, or not checked
+- Where the four strips sit on the wheel: not known; the 3D wheel shows their average colour. To be left unless
+  something better can be shown and marked as our own layout.
+- `sim/engine/display.js`'s reply timing is not to be changed (the owner has not decided). No battery work here.
+
+## Where things are
+- Display chip: `sim/engine/displaychip.js`, `rig.js`, `leds.js`, `timer.js`, `transfer.js`, `converter.js`, `spi.js`.
+- Page: `sim/web/` (`worker.js`, `real.js`, `app.js`, `architecture.js`, `counters.js`).
+- Benchmarks: `node sim/bench.mjs 255 20` (controller alone), `node sim/bench.mjs 255 20 wall 113` (with display 1.13),
+  `sim/web/bench.html?version=255&seconds=20&display=113` (a browser worker).
+- Checks: `.venv/bin/python tools/verify.py --changed`; the full run `.venv/bin/python tools/verify.py --jobs 8`.
+- Last `verify.py` result on this branch: none yet (main's last full run passed, 82 checks, 2026-12-26).
