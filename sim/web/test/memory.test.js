@@ -120,7 +120,7 @@ test('two cards: flash has the pages, the writes and what is kept elsewhere; RAM
   show(); assert.match(ram.element.textContent, /not been switched on in this ride/); assert.equal(ram.element.all('c1').length, 0)
   board.hall(1, 0, 1); board.button(true); board.run(1.5); board.button(false); board.run(1); time = 2.5; const data = show()
   assert.equal(flash.element.all('pages')[0].children.length, 128); assert.equal(flash.element.all('parts')[0].children.length, 12)
-  for (const words of [/Bootloader/, /Odometer/, /Not written in this ride/, /1 erase, last/, /The browser keeps 1 made chip/, /Memory chip/, /Battery packs/]) assert.match(flash.element.textContent, words)
+  for (const words of [/Bootloader/, /Odometer/, /Not written in this ride/, /1 erase, last/, /The browser keeps 1 made chip/, /External flash/, /Battery packs/]) assert.match(flash.element.textContent, words)
   assert.doesNotMatch(flash.element.textContent, /stack|Trip/)
   assert.equal(ram.element.all('cells')[0].children.length, Math.ceil(0x8E18 / 0x100) + 1)      // a square for every 256 bytes up to 20008E18, and the key under them
   for (const words of [/35\.5 KB/, /20008E18/, /Odometer/, /Trip/, /Switched on for/]) assert.match(ram.element.textContent, words)

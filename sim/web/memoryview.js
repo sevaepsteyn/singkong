@@ -8,7 +8,7 @@ const kb = bytes => `${(bytes / 1024).toLocaleString('en-US', { maximumFractionD
 
 // What is stored outside the controller's chip: nothing of it is read from the simulator, so it is said once and stays
 const OUTSIDE = [
-  ['Memory chip', 'Holds the ride log on a wheel. Not modelled here: no log is kept.'],
+  ['External flash', 'A separate chip that holds the ride log on a wheel. Not modelled here: no log is kept.'],
   ["Display's chip", 'Holds its own firmware. Version 1.13 saves nothing else. Its own Flash card opens on its chip while the display firmware runs.'],
   ['Battery packs', "A real pack keeps its settings in its own chip. The emulated packs keep nothing."],
 ]

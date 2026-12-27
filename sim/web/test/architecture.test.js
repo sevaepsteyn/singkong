@@ -69,6 +69,9 @@ test('flash and RAM are two parts of each chip, each with a card of its own; fla
   assert.deepEqual([part('flash').signals, part('displayFlash').signals], [['flashWrites'], ['displayFlashWrites']])
   for (const id of ['ram', 'displayRam']) { assert.equal(part(id).signals, undefined); assert.match(part(id).about, /never lights/) }
   assert.ok(!PARTS.some(p => p.name.includes('Memory')))
+  // the chip beside them on the display's bus has a name of its own, so that it is not taken for the controller's flash
+  assert.deepEqual([part('memory').name, part('memory').title, part('memory').kind], [['External flash:', 'not modelled'], 'External flash', 'absent'])
+  for (const item of [...PARTS, ...LINKS]) assert.doesNotMatch(`${item.name} ${item.title} ${item.about}`, /memory chip/i, item.id)
 })
 
 test('honest: each part names files of the simulator that exist', () => {
@@ -337,7 +340,7 @@ test('arrows, honest: pins that the board drives point into the chip, pins that 
   assert.equal(link('port').flow, 'both')
 })
 
-test('arrows, honest: the motion sensor and the display answer on their buses; where the memory chip would be, nothing does', () => {
+test('arrows, honest: the motion sensor and the display answer on their buses; where the external flash would be, nothing does', () => {
   const board = new Board(new Uint8Array(64)), { sensor, parts } = board.machine
   sensor.select(0); parts.spi1.exchange(0x80 | 0x75)
   assert.equal(parts.spi1.exchange(0), 0x47); assert.equal(link('sensorBus').flow, 'both')

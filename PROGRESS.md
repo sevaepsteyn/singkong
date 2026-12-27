@@ -4,7 +4,7 @@ The Architecture panel, after the owner's review of it at a window of 1363 x 732
 
 ## State (2026-12-27)
 The owner's review and the independent cards are merged. The Memory cards are merged too. **Done since, ready to merge:** the owner's request to separate them: a Flash and a RAM
-part on each emulated chip, each with its own box and card (`sim/web/memory.js` reads, `memoryview.js` draws). How it works now: [docs/simulator.md](docs/simulator.md#the-architecture-panel), and
+part on each emulated chip, each with its own box and card (`sim/web/memory.js` reads, `memoryview.js` draws). The box "Memory chip" is now called "External flash"; branch `external-flash` takes that part over (ids `memory` and `memoryBus`). How it works now: [docs/simulator.md](docs/simulator.md#the-architecture-panel), and
 [Where panels lie](docs/simulator.md#where-panels-lie) for all the panels.
 
 1. Every panel's heading stays and only the body scrolls; panels open below the header's real height; notices are in a strip at the bottom.
@@ -14,7 +14,7 @@ part on each emulated chip, each with its own box and card (`sim/web/memory.js` 
 5. Live numbers on boxes and lines; each way lit by itself, with dashes that run faster for more.
 
 ## Checked
-`node --test`, all pass: `memory`, `cards`, `architecture`, `counters`, `viewport`, `choices`. `verify.py --changed`: not yet run on this.
+`node --test`, all pass: `memory`, `cards`, `architecture`, `counters`, `viewport`, `choices`. `verify.py --changed`: all 29 checks passed (2026-12-27), before the rename to "External flash"; run again for that.
 
 ## Open
 - Not checked: Firefox, Safari, a phone, touch, a screen reader; how the panel's own window looks; frame rate on a quiet computer.
