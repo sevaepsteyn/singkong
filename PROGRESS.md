@@ -5,11 +5,11 @@ Branch `battery-firmware`, worktree `worktrees/battery-firmware`, made from main
 **Goal:** run KingSong's battery program (2.19 first) in the JavaScript simulator on its own emulated chip, so that in the
 end the page can offer "Battery firmware" in place of the small emulated pack. Plan: [docs/real-parts-plan.md](docs/real-parts-plan.md), stages B2 to B7.
 
-## State (2026-12-27 01:47)
+## State (2026-12-27 01:56)
 - **B2 is done.** Battery 2.19 runs from power-on on its own chip in the engine (`sim/engine/batterychip.js`, `bat32-*.js`), and answers the
   controller's four requests byte for byte as in the boot probe. The parts follow the user manual of two sister chips, found on this
   branch ([140] in docs/sources.md). What is made up: docs/simulator.md, "The battery's chip".
-- Being done: main merged in and `verify.py --changed`, then a report to the coordinator.
+- Being done: nothing. Main (`57f7fdf`) merged in and checked; reported to the coordinator.
 - Next: B3 (`dvc1124.js` on PD05 clock and PD06 data, address 40/41, PD04 low; `cells.js`), then B4 (one real pack on a controller line).
 - Not wired into the page.
 
@@ -22,4 +22,6 @@ end the page can offer "Battery firmware" in place of the small emulated pack. P
 - Engine: `sim/engine/batterychip.js`, `bat32-*.js`. Tests: `sim/engine/test/bat32.test.js` (24), `batterychip.test.js` (8).
 - Probe recording: `sim/battery_boot.py`, `sim/engine/test/battery-boot.json`, `sim/tests/test_battery_boot.py`.
 - Run by hand, all pass: those two, `system`, `machine`, `core`. `node sim/bench.mjs 255 20` ends as before: 3.885876 km/h, 35.944176 m, pitch -0.013271735.
-- Last `verify.py`: about to run.
+- Last `verify.py --changed` (01:47 to 01:53, main at `57f7fdf` merged in, load about 30): 72 of 73 pass. `lockstep` failed on its speed
+  limit only: every state matched, but the core did 35 million instructions a second where 36 is asked. Run again by name, four times in
+  turn with main's own copy: main 27 to 33, this branch 26 to 34, so the busy computer and not this branch. **It has not passed since; run it again on a quieter computer before merging.**
