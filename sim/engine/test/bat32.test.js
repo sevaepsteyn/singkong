@@ -15,6 +15,7 @@ import { Converter } from '../bat32-converter.js'
 import { Timer } from '../bat32-timer.js'
 import { Watchdog } from '../bat32-watchdog.js'
 import { Thumb } from './thumb.js'
+import { Idle } from '../bat32-idle.js'
 
 const HZ = 48_000_000
 
@@ -120,6 +121,12 @@ test('pins: set, clear and read; port D is the upper half of the second word', (
   pins.write(0x66, 2, 1 << 9); assert.equal(pins.read(0x86, 2), 1 << 9); assert.equal(pins.read(0x06, 2), 1 << 9); assert.equal(pins.read(0x84, 4), 0x02000000)
   pins.write(0x76, 2, 1 << 9); assert.equal(pins.read(0x86, 2), 0)
   pins.write(0x16, 2, 0xFFFF); assert.deepEqual(seen, [0, 1, 0])                                // an input again: it drives nothing, and says nothing
+})
+
+test('pins: for a wire with a pull-up, a pin that becomes an input lets go: 1, where watch() says nothing', () => {
+  const pins = new Pins(), seen = []; pins.write(0x56, 2, 0xFFFF & ~(1 << 9))
+  pins.follow('D', 9, level => seen.push(level)); pins.write(0x16, 2, 0xFFFF & ~(1 << 9)); pins.write(0x16, 2, 0xFFFF); assert.deepEqual(seen, [0, 1])
+  pins.write(0x66, 2, 1 << 9); pins.write(0x16, 2, 0xFFFF & ~(1 << 9)); assert.deepEqual(seen, [0, 1])                 // an output that is 1: no change
 })
 
 test('pins: an input reads what the board does, else its pull-up; an analog pin reads 0; an open drain lets go', () => {
@@ -282,4 +289,35 @@ test('watchdog: it counts 2^16 of a 15 kHz clock from the start, a write of AC s
   const b = setup(0xFE); b.part.write(1, 1, 0xAB); assert.equal(b.why.length, 1); assert.equal(b.part.read(1, 1), 0x9A)
   const c = setup(0xEE); c.clock.advance(10 * wait); assert.equal(c.why.length, 0)                                // switched off by its option bit
   const d = setup(0xF0); d.clock.advance(64 * 3200); assert.equal(d.why.length, 1)                               // the shortest wait
+})
+
+// ---- the idle loop -----------------------------------------------------------------------------------------------------
+// A loop as the processor would run it: every round 84 instructions and one use of the chip, the watchdog's. odd(n) changes something in round n
+function loop(rounds, odd = () => {}) {
+  const spun = [], bus = { before() {} }, core = { ram: new Uint8Array(0x8000), r: new Uint32Array(16), n: 0, z: 1, c: 0, v: 0, primask: 0, steps: 1000 }
+  const chip = { bus, core, moves: 0, more: 0 }, idle = new Idle({ bus, core, spin: length => spun.push([chip.round, length]) }, () => chip.moves)
+  for (chip.round = 1; chip.round <= rounds; chip.round++) { chip.more = 0; odd(chip.round, chip); core.steps += 84 + chip.more; bus.before(); idle.served() }
+  return { spun: spun.map(([round]) => round), lengths: new Set(spun.map(([, length]) => length)), proofs: idle.proofs }
+}
+
+test('idle loop: passed over from the fourth round on: two alike, then one in which RAM is seen to stay', () => {
+  const { spun, lengths, proofs } = loop(8); assert.deepEqual(spun, [4, 5, 6, 7, 8]); assert.deepEqual([...lengths], [84]); assert.equal(proofs, 1)
+})
+
+test('idle loop: a round that changes a register, a flag, RAM, its length, a transfer or uses more of the chip is not passed over', () => {
+  const always = {
+    register: (n, { core }) => { core.r[3] = n }, 'a flag': (n, { core }) => { core.c = n & 1 }, 'interrupts masked': (n, { core }) => { core.primask = n & 1 }, RAM: (n, { core }) => { core.ram[0x7FFC] = n },
+    length: (n, chip) => { chip.more = n % 2 * 3 }, transfer: (n, chip) => { chip.moves++ }, 'the chip': (n, { bus }) => bus.before(),
+  }
+  for (const [name, odd] of Object.entries(always)) assert.deepEqual(loop(20, odd).spun, [], name)
+})
+
+test('idle loop: once proved, it is passed over again as soon as it is back; another loop needs its own proof', () => {
+  const work = (n, { core, bus }) => { core.r[2] = n === 10 ? 5 : 0; if (n === 10) bus.before() }
+  assert.deepEqual(loop(13, work).spun, [4, 5, 6, 7, 8, 9, 12, 13]); assert.equal(loop(13, work).proofs, 1)
+  const other = loop(14, (n, { core }) => { core.r[2] = n >= 10 ? 7 : 0 }); assert.equal(other.proofs, 2); assert.ok(!other.spun.includes(10) && !other.spun.includes(11))
+})
+
+test('idle loop: a round with the same registers but another length is not passed over', () => {
+  assert.deepEqual(loop(12, (n, chip) => { chip.more = n === 10 ? 84 : 0 }).spun, [4, 5, 6, 7, 8, 9, 11, 12])
 })

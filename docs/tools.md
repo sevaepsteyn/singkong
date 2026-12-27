@@ -196,12 +196,14 @@ no hashes, so for a new file the manifest records the hash of what was downloade
 | Start a battery program in the boot probe (2.19, 1.91, `boot`), and its tests | `.venv/bin/python -m sim.probe --part battery 2.19`, `.venv/bin/python -m unittest sim.tests.test_battery_probe` |
 | Record battery 2.19 from power-on for the simulator's battery chip (`--check` only compares); about a minute | `.venv/bin/python -m sim.battery_boot` |
 | Only the battery's simulated chip: its parts one by one, then KingSong's programs on it | `node --test sim/engine/test/bat32.test.js`, `node --test sim/engine/test/batterychip.test.js` |
+| Only the battery chip DVC1124 with its cells and bus, then a whole pack: faults, balancing, on the controller's line | `node --test sim/engine/test/dvc1124.test.js`, `node --test sim/engine/test/realpack.test.js` |
 | Only the battery packs and the display with all 20 versions | `node --test sim/engine/test/packs.test.js sim/engine/test/shown.test.js` |
 | Take the stand-in battery pack's and display's reference replies from KingSong's battery and display programs again (only if those tools change; `--check` compares without writing) | `.venv/bin/python -m sim.pack_frames`, `.venv/bin/python -m sim.display_frames` |
 | Set aside for now, to come back (see [simulator.md](simulator.md#future)): record rides. Three rides of 2.55 are kept in `sim/web/rides/`; the page does not play them | `node sim/record.mjs 255` |
 | Write the wheel's model file from its drawing, after changing `sim/web/wheel.js` | `node sim/web/models/build.mjs` |
 | Measure how fast the simulator runs a ride: the wheel's seconds for each second of the computer's, in Node. Add `cpu` to count processor time | `node sim/bench.mjs 255 20` |
 | The same with KingSong's display program 1.13 on a second chip (`wall` counts clock time, `cpu` processor time). A fifth word, `slow`, runs the strip timers one period at a time, to compare | `node sim/bench.mjs 255 20 wall 113` |
+| The same with KingSong's battery program 2.19 in both packs, without or with the display program. `packs` is the last word | `node sim/bench.mjs 255 20 cpu none packs`, `node sim/bench.mjs 255 20 cpu 113 packs` |
 | The same in a browser, in a worker as the 3D view runs it. Add `&display=113` for the display's own program, and `&slow=1` to it for the strip timers one period at a time | Serve the top folder as for the 3D view, then open `http://localhost:8000/sim/web/bench.html?version=255&seconds=20` |
 | Only the check of the simulator's translated code against its one-instruction-at-a-time core, all 20 versions | `node --test sim/engine/test/translate.test.js` |
 | What the controller puts on its Bluetooth line, with and without a module and a phone: see [bluetooth-feasibility.md](bluetooth-feasibility.md). About four minutes; not part of `verify.py` | `node sim/bluetooth_line.mjs` |
