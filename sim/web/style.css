@@ -160,6 +160,8 @@ body.popped #arch-stage { flex: 1 0 200px; aspect-ratio: auto; min-height: 200px
 .memory .pages b { position: absolute; left: 0; right: 0; bottom: 0; background: var(--part); }
 .memory .pages .over { border-color: #fff; } .memory .pages .fresh { border-color: #fff; box-shadow: 0 0 6px 1px #fff0b8; }
 .memory .cells .c1 { background: #4f7fb0; } .memory .cells .c2 { background: #fff0b8; }
+.r-events { --part: var(--hours); } .r-rides { --part: var(--settings); } .r-mark2 { --part: var(--mark); }          /* the external flash (externalview.js) */
+.memory .log { overflow-x: auto; max-height: 240px; } .memory .log[hidden] { display: none; } .memory table { border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; } .memory th, .memory td { padding: 3px 10px 3px 0; text-align: left; white-space: nowrap; vertical-align: top; } .memory th { white-space: normal; min-width: 7em; font-weight: 500; color: var(--quiet); position: sticky; top: 0; background: #1d1a40; }
 .memory .legend { grid-column: 1 / -1; font-size: 12px; color: var(--quiet); }
 .memory > .now:empty { display: none; }
 .memory .under { min-height: 2.8em; font-size: 12px; }

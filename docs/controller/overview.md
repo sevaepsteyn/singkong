@@ -316,6 +316,24 @@ def beep_if_needed():
 7. The rider steps off and the wheel tips over. The motor cuts out and the state returns to READY.
 8. After the idle time without riding, it switches off.
 
+## 10. What the wheel remembers about each ride
+**The wheel keeps a diary of its use in a separate flash chip.** It has two parts (read in the code, and run in the simulator; no real wheel's log was read):
+
+- **A line for each time it was switched off:** when it was switched on and off, the distance, the odometer, the highest and the average speed,
+  the battery's voltage, current and power, the energy, and the highest temperatures. There is room for more than 16,000 of them.
+- **A line for each event:** switching on, starting to balance, every warning, the motor cutting out, switching off, each with the speed, battery, motor drive and
+  tilt of that moment. When the motor cuts out, as in a fall, it also keeps **the 27 seconds before it**, about two lines a second.
+
+What that means for you:
+- **It shows when, how far and how fast the wheel was ridden,** and what happened before a fall. It does not hold where you were: the wheel has no position to store.
+- **It is not erased by switching off** (that is when it is written). Factory settings were not seen to touch it (read).
+- **An app connected over Bluetooth can read it, and can clear it.** A connection password keeps an app out until it has logged in; without one, any phone that connects can ask.
+  Whether KingSong's own apps fetch it, or send it on, is not known. KingSong's iPhone app does ask how many events there are.
+- **After a crash or a fault it can help you or a repairer,** as it is the wheel's own record. If you may need it, do not let anyone clear it. The times are only as right as the wheel's clock, which an app sets.
+- A ride that ends with the power lost, not switched off, has no line of its own.
+
+The layout and the commands are in [reference.md](reference.md#the-external-flash).
+
 ## Try the code yourself
 [controller_model.py](../../tools/controller_model.py) has working Python for the balance step and the target tilt. Running it compares them
 with KingSong's code: 12,000 balance steps and 400 tilt-back cases, with no difference beyond rounding.
@@ -332,6 +350,7 @@ with KingSong's code: 12,000 balance steps and 400 tilt-back cases, with no diff
 | 5. Tilt-back; assist and cold limit | `080183c0`; `0801a38c` |
 | 6. Limits; their adjustment | `080120e4`, `08017da4`; `08012bd8` |
 | 7. Motor; Hall sensors | `0800b1a0`; `0800b79c`, `080171f8` |
+| 10. The logs | `08014f50`, `08014a20`, `08014d0c` |
 | 8. Faults; beeps | `0801a754`, `0800eeb4`; `08019d3c` |
 
 ## Not known

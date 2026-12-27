@@ -180,6 +180,30 @@ test('the next power-on finds the end of both logs and adds to them', { skip }, 
   assert.equal(second.board.external.erases, 0)
 })
 
+// A 20-byte message F9 with this sub-command: the data, then the check sum of the battery commands (CRC-16, polynomial 1021)
+function asked(sub, ...data) {
+  const bytes = [0xAA, 0x55, ...data, ...new Array(14 - data.length).fill(0), 0xF9, sub]; let sum = 0
+  for (const byte of bytes.slice(2)) { sum ^= byte << 8; for (let i = 0; i < 8; i++) sum = (sum & 0x8000 ? sum << 1 ^ 0x1021 : sum << 1) & 0xFFFF }
+  return [...bytes, sum >> 8, sum & 255]
+}
+
+test('a phone reads both logs with F9: 23 and 61 for the events, A3 and E1 for the rides; 10 and 90 with a date clear them', { skip }, () => {
+  const kept = ride(newest, undefined, false).board.external.contents(), board = new Board(prepared(newest).flash, { external: kept }), out = []
+  board.hall(1, 0, 1); board.button(true); board.run(1.5); board.button(false); board.run(2)
+  board.machine.parts.serial1.sent = byte => out.push(byte)
+  const say = (message, seconds = 1) => { out.length = 0; board.phone(message); board.run(seconds); return Buffer.from(out).toString('hex').split(/(?=aa55)/).filter(m => m.slice(32, 34) === 'f9') }
+  const chip = board.external, inHex = (address, n) => Array.from({ length: n }, (_, i) => chip.at(address + i).toString(16).padStart(2, '0')).join('')
+  say([0xAA, 0x55, ...new Array(14).fill(0), 0x9B, 0x14, 0x5A, 0x5A])                        // the model request, with which every app starts
+  const [r] = rides(chip), list = events(chip)
+  assert.match(say(asked(0x23))[0], new RegExp(`^aa55${(list.length - 1).toString(16).padStart(2, '0')}00`))      // the number of the oldest, counted back from the newest, 0
+  assert.deepEqual(say(asked(0x61), 2).map(m => m.slice(34, 36) + m.slice(40)), list.map(e => `8b${inHex(e.slot * 64, 64)}`))
+  assert.equal(say(asked(0xA3))[0].slice(4, 8), '0000')
+  assert.deepEqual(say(asked(0xE1)).map(m => m.slice(34, 36) + m.slice(40)), [`7b${inHex(0x400000 + r.slot * 64, 64)}`])
+  const date = [1, 0, 0x07, 0xEA, 12, 27, 3, 4, 5]
+  say(asked(0x90, ...date), 7); assert.deepEqual([rides(chip).length, events(chip).length, inHex(0x600000, 4)], [0, list.length, '90104501'])
+  say(asked(0x10, ...date), 7); assert.deepEqual([events(chip).length, inHex(0x200000, 4), chip.erases], [0, '90104501', 66])
+})
+
 test('without the chip every byte reads 0: the program takes the logs for full, sends its erases and goes on', { skip }, () => {
   const { board } = ride(newest, null, false)
   assert.equal(board.external, null); assert.equal(board.off, true); assert.equal(board.machine.stopped, null)

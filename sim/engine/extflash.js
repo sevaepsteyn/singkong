@@ -1,4 +1,4 @@
-// The external flash: the separate memory chip on the controller's SPI bus 3, selected by pin A15, where KingSong's program
+// The external flash: the separate flash chip on the controller's SPI bus 3, selected by pin A15, where KingSong's program
 // keeps its event log and its ride log (docs/controller/reference.md, "The external flash").
 //
 // Which chip a wheel has is not known. This is one of the common family that takes the commands the program sends, with the

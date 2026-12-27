@@ -9,6 +9,7 @@ import { KINDS, PARTS, LINKS, VIEWS, shows, drawn, heads, trace, as, ways, pace,
 import { whole, nearer, shifted, spot } from './viewport.js'
 import { Cards, words } from './cards.js'
 import { FlashView, RamView } from './memoryview.js'
+import { LogView } from './externalview.js'
 
 const SVG = 'http://www.w3.org/2000/svg'
 const STEPS = 10                                     // a box's light has this many steps between dark and full
@@ -59,7 +60,7 @@ export class Drawing {
     this.#parts = { svg, ...Object.fromEntries(names.map(name => [name, $(`arch-${name}`)])) }
     this.#cards = new Cards({
       home: svg.ownerDocument, windows: $, say: item => this.#about(item), choice: name => $('arch-choices').querySelector(`[data-choice="${name}"]`),
-      more: item => { if (!item.memory) return null; const view = new (item.store === 'ram' ? RamView : FlashView)(svg.ownerDocument); this.#memories.set(item.id, { memory: item.memory, view }); this.#remember(); return view.element },
+      more: item => { if (!item.memory) return null; const view = new ({ ram: RamView, flash: FlashView, log: LogView }[item.store])(svg.ownerDocument); this.#memories.set(item.id, { memory: item.memory, view }); this.#remember(); return view.element },
       changed: () => this.#mark(), ride: () => $('ride').click(), ready: () => !$('local').hidden,
     })
     for (const link of LINKS) {
@@ -242,7 +243,7 @@ export class Drawing {
   // Whether any card is open, in the page or in a window: it is kept up to date then, also with the panel closed
   get open() { return this.#cards.items.length > 0 }
 
-  // Whether a card with a chip's flash or RAM is open
+  // Whether a card with a chip's flash or RAM, or the external flash, is open
   get remembers() { return this.#cards.items.some(item => item.memory) }
 
   // What lies in the chips' memory now, from the worker (memory.js), and a sentence on the chip that this browser keeps

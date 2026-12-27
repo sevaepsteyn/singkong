@@ -63,7 +63,7 @@ function keep() {
 
 // Power-on: a board with this flash, the display, a pack on each battery line, and the motor between it and the wheel
 function power(flash) {
-  board = new Board(flash); timer = board.machine.parts.timer1
+  board = new Board(flash, { external: board?.external?.contents() }); timer = board.machine.parts.timer1
   show(board, new Display()); for (const line of [3, 4]) plug(board, line, new Pack())
   drive = new Drive(board, { motor, battery, load: wheel })
   audit?.event('power-on', null, ridden)

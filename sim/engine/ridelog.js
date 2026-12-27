@@ -45,10 +45,11 @@ export const rides = chip => log(chip, RIDES, (d, slot) => ({
   motor: d.getInt8(34), battery: d.getInt8(35),
 }))
 
-// The event log: the state at each event
+// The event log: the state at each event. drive is in percent of full, angles in degrees; phase is the motor current in the program's own
+// unit, likely about 0.035 A; the three states are the program's own numbers
 export const events = chip => log(chip, EVENTS, (d, slot) => ({
   slot, time: d.getUint32(4, true), kind: d.getUint8(8), power: d.getUint8(9), motion: d.getUint8(10), motor: d.getUint8(11), warnings: d.getUint32(13, true),
   volts: d.getUint16(18, true) / 100, amps: d.getInt16(20, true) / 100, kmh: d.getInt16(22, true) / 10, drive: d.getUint16(24, true) / 300,
-  phase: d.getInt16(26, true) / 100, roll: d.getInt16(28, true) / 10, pitch: d.getInt16(30, true) / 10,
+  phase: d.getInt16(26, true), roll: d.getInt16(28, true) / 10, pitch: d.getInt16(30, true) / 10,
   electronics: d.getInt8(34), motorTemperature: d.getInt8(35), hallErrors: d.getUint8(38),
 }))

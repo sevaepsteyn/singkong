@@ -264,7 +264,7 @@ stand in for the rest. Done so far:
 | `flash.js` | The flash controller | Unlocking with the two keys, writing half-words to blank places, erasing a page, each with its time and flags. The time counts from the instruction that writes. A write that breaks the rules is refused and counted |
 | `timer.js` again | Timer 3, the Hall timer | A change on a Hall pin keeps the count so far and starts the count again |
 | `timer.js` again | Timer 5 | The program's beat: 2,000 interrupts a second |
-| `spi.js` again | SPI bus 3 | The bus of the display and a memory chip. The display can be [connected](#battery-packs-and-display); the memory chip is not modelled: its bytes read 0 |
+| `spi.js` again | SPI bus 3 | The bus of the display and the external flash. The display can be [connected](#battery-packs-and-display); the [external flash](#the-external-flash) is on every board |
 | `clocks.js` | Clock control | Each clock source is ready when switched on, if the board has its crystal. Works out the speeds the program's settings give |
 | `clocks.js` | The real-time clock | Divider and counter on the slow clock; second, alarm and overflow flags with their interrupt; values change only in set-up mode |
 
@@ -358,8 +358,7 @@ Step 4 of the plan: what sits outside the chip. Done so far:
 - That all readings of one message are from one moment is stated for the MPU-6000 [68]. The ICM-42688-P's datasheet [39] was
   searched and does not say; it is taken to be the same there.
 - Which way the sensor is mounted in the wheel is not known. "Forward" here means along the sensor's x axis.
-- The memory chip on the display's bus is not there: nothing is known of what it holds, so a model would be made up from end
-  to end. The battery packs and the display are [separate devices](#battery-packs-and-display) that a test connects when it
+- The battery packs and the display are [separate devices](#battery-packs-and-display) that a test connects when it
   wants them. The program rides without all three: two seconds after a press its warning word is 0 in every version. What it
   does after a longer silence from the packs was not run.
 - The serial number is made up: `KSSE6100000000001` in the engine's tests, and `KSSE63SIMULATED00` in the page and wherever a real phone can connect, so that it cannot be a real wheel's. The phone is only a way to put bytes on the Bluetooth line.
@@ -369,6 +368,28 @@ switches itself off. With a serial number and that calibration in flash, a press
 balancing, with no warnings and the motor outputs on. Without the factory step it does not balance; lifted, it does not
 balance until put down; with no press it holds its power for a moment and lets go. What this showed about the program is
 under [Switching on](controller/reference.md#switching-on).
+
+### The external flash
+`sim/engine/extflash.js` is the separate flash chip where KingSong's program [keeps its logs](controller/reference.md#the-external-flash). It is on every `Board`, on SPI bus 3
+with pin A15 as its select line; `spi3.second` is where a bus has it beside the display. `sim/engine/ridelog.js` reads the two logs back.
+
+- **What it does:** the commands the program has, `90`, `05`, `06`, `03`, `02`, `D8` and `C7`, and `04`, as the datasheet of Winbond's W25Q64JV ([170] in [sources.md](sources.md#chip-documents)) has them.
+  A write turns 1 bits into 0 inside one page of 256 bytes; an erase sets 64 KB to `FF`; each needs write enable first and makes the chip busy, and a busy chip
+  hears only the status command.
+- **Picked, not known:** that part and its 8 MB; its identity, `EF 16`; and the datasheet's typical times: 0.8 ms for a write, 150 ms for 64 KB (at most 3 ms and 2 s).
+- **Left out:** the family's other commands, write protection, wear, and work half done when the power goes: a write or an erase that has started is taken as done.
+- **It starts erased.** `board.external.contents()` gives a copy for the next life: `new Board(flash, { external })`. `external: null` leaves the chip off the board, as it was before
+  2026-12-27. In the page the logs last from switch-off to switch-on and go with the next new ride; [the kept chip](#the-kept-chip) does not include them. The live wheel behind the Bluetooth helper keeps them until its
+  program ends, also with `--keep`.
+- **What changed for the program:** it finds both logs empty and is done after 32 reads, 0.6 s. Before, with every byte 0, it sent 64 erase commands over 4 s.
+  Riding is untouched: the [benchmark](#speed-of-a-ride) ends as before to the last digit. The bytes were always sent, so the chip adds only their handling.
+- **Tests** (`sim/engine/test/extflash.test.js`): eleven of the chip by itself, with values from the datasheet; then with 2.55: a ride's record against the wheel model's own speed
+  and distance, the events, the 27 seconds before a fall, a second life that goes on in both logs, a phone that reads and clears them, and a board without the chip.
+- **The clock** starts at 2015-01-14 17:42:55 with every new `Board`, as the backup registers start empty, so the times in the page's log are only right after an app has set it.
+
+In the page, a click on the Architecture panel's **External flash** box opens a card (`sim/web/external.js`, `sim/web/externalview.js`): a map of the 128 blocks, the regions,
+the reads, writes and erases of this ride, and both logs as tables, newest first: up to 50 rides and 60 events. Like the Flash and RAM cards it is brought up to date only while it is open.
+An event appears about 27 seconds after it happened, or when the wheel is switched off, because that is when the program writes it.
 
 ### The power
 **How it is known:** what the programs do with the pin is run, in all 20 versions (`test/power.test.js`). That the board's
@@ -413,7 +434,7 @@ difference, 4 cm in 36 m, is what a few changed readings do to a ride in which e
 Figures below that name the old end were measured before.
 
 **Found on the way:** the program [starts without a sensor, but not without the slow crystal](controller/reference.md#board-wiring);
-[how the controller reaches the display](controller/reference.md#board-wiring); a memory chip on the same bus; and a fault in our own transfer
+[how the controller reaches the display](controller/reference.md#board-wiring); the external flash on the same bus; and a fault in our own transfer
 controller. A serial line with nothing on the wire asks for its next byte while the first is still being stored, and got the
 first byte twice. The first 60 bytes to the batteries hid it, being runs of equal bytes. The battery request showed it: its
 second character was wrong and its checksum, which the program had worked out for the right text, did not fit.
@@ -1389,10 +1410,10 @@ the page marks its pages; what each card holds). Seen in Chrome with 2.55 and di
 | Kind | Looks like | Which |
 |---|---|---|
 | KingSong's own program, run as it is | Orange, filled, thick outline | The controller program, with its version. The only one, unless KingSong's display program is chosen: then that one too |
-| An emulated part, or a model of our own | Blue, thin outline | The processor core; the parts of the emulated STM32F103 (serial lines 1, 3 and 4, SPI buses 1 and 3, timers 1, 3 and 5, the two converters, the two transfer controllers, the pins, flash, RAM, the watchdog, the clocks); the emulated ICM-42688-P motion sensor; the emulated display and battery packs; and our own models: the motor, the battery, the wheel and rider, the suspension; the screen and light strips as the page draws them; the power hold, the beeper and the headlight as the page follows them |
+| An emulated part, or a model of our own | Blue, thin outline | The processor core; the parts of the emulated STM32F103 (serial lines 1, 3 and 4, SPI buses 1 and 3, timers 1, 3 and 5, the two converters, the two transfer controllers, the pins, flash, RAM, the watchdog, the clocks); the emulated ICM-42688-P motion sensor; the emulated external flash; the emulated display and battery packs; and our own models: the motor, the battery, the wheel and rider, the suspension; the screen and light strips as the page draws them; the power hold, the beeper and the headlight as the page follows them |
 | An input: yours, made up or fixed | Violet, rounded like a pill | The rider's lean (the keys), the [Wheel settings panel](#the-wheel-settings-panel) (its commands go into serial line 1), the power button, the lift switch, the charger (yours to plug in; made up), the light sensor (from the time of day in the Scene panel; its two levels, dark and bright, are made up), and the converter inputs with nothing behind them (the temperatures and two of unknown use at half of the range, the reference at 1.2 V); with KingSong's display program also the microphone (fixed, made up, or yours) |
 | Real, outside the simulator | Green, long dashes, rounded | The phone app and this computer's own Bluetooth radio, only while the **Phone link** in the Controls panel is on ([bluetooth-feasibility.md](bluetooth-feasibility.md#12-the-wheel-in-the-3d-page-behind-the-radio)) |
-| Not modelled, or not connected | Grey, dashed | The Bluetooth module on serial line 1, unless the **Phone link** is on; the external flash on the display's bus (every byte reads 0), which the [controller's page](controller/reference.md#board-wiring) calls the memory chip, and timers 4 and 8 with the other plain registers |
+| Not modelled, or not connected | Grey, dashed | The Bluetooth module on serial line 1, unless the **Phone link** is on, and timers 4 and 8 with the other plain registers |
 
 **The settings** have two lines of their own: the panel's commands into serial line 1, and, not a wire of the wheel, the look into
 the chip's memory that fills the panel. Each is lit only when that happens.
@@ -1433,9 +1454,9 @@ logarithm of the count a second, or of the size of a current, a torque or a spee
 are picked for the eye and are not the speed of anything. With "reduce motion" set in the system the dashes stand still.
 
 **An arrowhead shows which way things pass:** it lies at the end that receives. A line with one at each end passes something
-each way: serial lines 3 and 4, serial line 1 while the phone link is on (otherwise nothing answers there), the SPI buses to the motion sensor and the display, the charger's port (B12 in, C1 out), the
+each way: serial lines 3 and 4, serial line 1 while the phone link is on (otherwise nothing answers there), the SPI buses to the motion sensor, the display and the external flash, the charger's port (B12 in, C1 out), the
 current between battery and motor (braking gives it back), and the motor and the wheel (torque out, speed back). All others
-go one way. The bus to the external flash does too, because nothing is there to answer; on a wheel the chip would. Each arrowhead lights with its
+go one way. Each arrowhead lights with its
 own way. Each link in `architecture.js` says it with `flow: 'one'` (from its first box to its second) or `flow: 'both'`.
 
 **The lines** are named for what they are: serial lines 1, 3 and 4; SPI bus 1 with its select pin A4, SPI bus 3 with D2
@@ -1454,7 +1475,8 @@ board it rides (`sim/web/counters.js`):
 |---|---|
 | Bytes on each serial line, each way | In front of the line's `sent` and `feed`. "From the far end" is counted when the pack puts its answer on the line, not as each byte arrives |
 | Requests a pack answered, and the last one's command | In front of the pack's `receive` |
-| Bytes on SPI bus 1; bytes on SPI bus 3 while the display is selected, and while it is not; messages the display took, and the last one's kind | In front of each bus's `exchange` and the display's `select` |
+| Bytes, reads, writes and erases of the external flash | Counted by its model, read at each sample |
+| Bytes on SPI bus 1; bytes on SPI bus 3 while the display is selected; messages the display took, and the last one's kind | In front of each bus's `exchange` and the display's `select` |
 | Measurements by the converters, by input | In front of each converter's `input` |
 | Changes of the Hall pins; writes to flash | In front of the board's `hall` and the flash controller's `program` |
 | Instructions run, interrupt handlers started (timer 1, converter, timer 5, transfers), times the watchdog was served | Counts the engine keeps anyway, read at each sample |
@@ -1987,7 +2009,7 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 | 1 | One clock counted in processor cycles; events in order; the same run twice gives the same result | Done |
 | 2 | The chip's core in JavaScript: every instruction, checked against Unicorn; then all interrupts with priorities, and the core, clock and bus joined into one machine | Done |
 | 3 | The chip parts the probe showed are used: PWM timer, converters, transfers, serial lines, SPI, flash, watchdog | Done |
-| 4 | Motion sensor, batteries, display and phone as simple devices; the program reaches "ready" | Done: every version reaches riding, with or without battery packs and display answering. The memory chip on the display's bus is left out |
+| 4 | Motion sensor, batteries, display and phone as simple devices; the program reaches "ready" | Done: every version reaches riding, with or without battery packs and display answering. The external flash followed on 2026-12-27 |
 | 5 | Motor and battery, checked against formulas | Done |
 | 6 | Wheel and rider, forwards and backwards only; the program balances a rider | Done |
 | 7 | Rides with a pass or fail check for each finding; the same ride on all 20 versions | Done: the seven findings of `findings.test.js`, the battery faults at a standstill, and in `limits.test.js` the speed warnings, the low-battery limit, the low-voltage tilt-back and the region limit |
@@ -2028,7 +2050,7 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 - How a real rider changes a ride. The model rider is stiff and does not react, which matters most for tilt-back.
 - How a real tyre turns when leaned. The banked-turn rule is the simplest that keeps a rider upright.
 - Whether the parts of the battery's chip work as those of its sister chips do ([The battery's chip](#the-batterys-chip)), above all how a program asks for a transfer itself.
-- What the memory chip on the display's bus holds, and what the program does with it.
+- Which chip the external flash of a real wheel is: see [the controller's page](controller/reference.md#the-external-flash).
 - What the program does after a long silence from the battery packs or the display, and what it does with the packs' measurements:
   only the fault flags were tried.
 - How a real pack numbers itself in its answers. The controller asks for pack 1 on both lines and takes only answers numbered 1.
