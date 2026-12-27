@@ -2,7 +2,7 @@
 
 **The display half of this plan is built; the battery half is not started: see [Where the work stands](#where-the-work-stands).**
 The owner has answered the [questions](#6-risks-questions-sizes). The [simulator](simulator.md) runs the controller's program,
-and can now run KingSong's display program beside it on a second simulated chip: in the page's Firmware panel, Display can be
+and can now run KingSong's display program beside it on a second simulated chip: at the display's box in the page's Architecture panel, the display can be
 set to "KingSong's program". The battery is still a small model of our own, `sim/engine/pack.js`, made to answer as battery
 program 2.19 does; its "KingSong's program" choice is switched off ("not built yet"). Our display model, `sim/engine/display.js`,
 stays the default. This page says how the rest would be built, and what the display stages found.

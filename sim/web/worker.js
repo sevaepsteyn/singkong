@@ -55,6 +55,18 @@ function power(flash) {
   postMessage({ made: { pack: packs[3].name, display: real ? null : display.version } })       // what the models call themselves; no display model answers when KingSong's program runs
 }
 
+// Stand a fallen wheel up, with everything as at the start of a ride: the wheel upright and still with the rider straight,
+// the motor without current, the suspension at rest, and the controller switched off and on again with a hand on the
+// wheel until it balances. The program's own state after a fall (motor off, alarms) is gone with the restart; what it
+// saved in flash stays. Where the wheel is on the road, the battery's charge and the count of hard hits are kept
+function stand() {
+  Object.assign(wheel, { fallen: false, held: true, pitch: 0, rate: 0, roll: 0, rollRate: 0, yawRate: 0, velocity: 0, acceleration: 0, lean: 0, tip: 0, balancing: true })
+  motor = new Motor(S16.motor); suspension.settle()
+  postMessage({ say: 'Standing it up and switching on…', busy: true })
+  power(board.flash())
+  board.button(true); run(1.5); board.button(false); run(2.5); wheel.held = false
+}
+
 // Let this many seconds of the wheel's time pass: on the controller's chip alone, or on both chips in step
 const run = seconds => { if (rig) rig.run(seconds); else board.run(seconds) }
 
@@ -117,7 +129,7 @@ self.onmessage = ({ data }) => {
     if (data.button && !board.powered) power(board.flash())                      // pressed while off: the chip starts from the beginning
     board.button(data.button)
   }
-  if (data.stand) Object.assign(wheel, { fallen: false, held: true, pitch: 0, rate: 0, roll: 0, rollRate: 0, velocity: 0, lean: 0, tip: 0 })
+  if (data.stand) stand()
   if (data.suspension) Object.assign(suspension, data.suspension)
   if (data.daylight !== undefined) { daylight = data.daylight; board?.daylight(daylight) }
   if (data.road) road = ROADS[data.road] ?? ROADS.smooth
