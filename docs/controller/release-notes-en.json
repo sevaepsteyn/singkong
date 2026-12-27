@@ -1,0 +1,25 @@
+{
+  "about": "This project's own English translation of KingSong's Chinese release notes for the controller. The originals are in firmware/controller/release-notes.json, by list name and version number. No English notes from KingSong were found: its server gave these words when asked for English (lang=en). Terms we are less sure of: 翘板 as tilt-back, 弱磁 as field weakening, 双击停机 as double-tap stop, 频谱 as the spectrum (music) light, 仪表 as the display.",
+  "KS-S16P": {
+    "254": "1. All-new ride modes: each of the 3 ride modes can be adjusted from 0% to 100%, to suit more riders\n2. The tilt-back speed can be switched off\n3. The power alarm can be set as high as 90%; above 85% field weakening is switched on automatically\n4. New: adjustable field-weakening speed boost, which raises the motor's speed and makes riding at high speed safer\n5. New: adjustable acceleration assist, for faster and easier acceleration\nNote: after the firmware update the related settings are reset; please set them again by hand",
+    "250": "Charging alarm information adjusted",
+    "249": "Settings made in the app no longer beep",
+    "247": "Double-tap stop logic improved",
+    "246": "Top speed display improved",
+    "245": "1. S16 charging management improved;\n2. The headlight's manual or automatic choice, set in the app, is remembered.",
+    "244": "Fixes the battery (BMS) being unable to charge",
+    "242": "Total current limit adjusted, for better off-road and hill-climbing performance; in double-tap stop mode the wheel recovers by itself after falling over; the spectrum light switch is now remembered correctly; hard mode settings adjusted.",
+    "240": "1. The display dims when the headlight is on.\n2. The speed screen shows the battery level.\n3. Locking can be silent.\n4. LED light effect 4, riding and idle, takes its colour from the app\n5. Fixes the bug of 0 being shown at 100% in a battery (BMS) update over the backup link\n6. Battery (BMS) update test package adjusted",
+    "239": "1. The display dims when the headlight is on. 2. The speed screen shows the battery level. 3. Locking can be silent. 4. LED light effect 4, riding and idle, takes its colour from the app\n5. Fixes the bug of 0 being shown at 100% in a battery (BMS) update over the backup link",
+    "237": "Battery (BMS) updates support the large-packet version"
+  },
+  "KS-S16Pt": { "253": "Compatible with the new battery" },
+  "KS-S16Pdb": {
+    "248": "Reading of the zero point at power-on delayed",
+    "243": "Fixes the buzzer sometimes not being switched off",
+    "238": "S16 supports large-packet battery (BMS) updates"
+  },
+  "KS-S16PB": { "248": "Large-packet battery (BMS) update test" },
+  "KS-S16Pdig": { "241": "The main board supports large-packet updates of the display, which need the wheel to be unpowered at the motor; the spectrum light switch is remembered" },
+  "KS-S16": { "242": "Total current limit adjusted, for better off-road and hill-climbing performance; in double-tap stop mode the wheel recovers by itself after falling over; the spectrum light switch is now remembered correctly; hard mode settings adjusted." }
+}

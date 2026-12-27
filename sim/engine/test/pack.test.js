@@ -54,3 +54,14 @@ test('it counts the sound requests it gets, by command', () => {
   ask(pack, reference.requests['42'][0]); ask(pack, reference.requests['42'][0]); ask(pack, reference.requests['C1'][0]); ask(pack, '~25014642E00201FD31\r')
   assert.deepEqual([...pack.asked], [[0x42, 2], [0xC1, 1]])
 })
+
+test('a pack can report a battery model\'s state: its volts spread over the cells, a share of its current, its charge', () => {
+  const pack = new Pack({ ampHours: 10 })
+  pack.reads(72, -2.5, 0.5)
+  assert.deepEqual(pack.cells, new Array(20).fill(3.6))
+  assert.equal(pack.volts, 72); assert.equal(pack.amps, -2.5); assert.equal(pack.left, 5)
+  // in the measurements message: cells in mV from byte 3; then, after the eight temperatures, current, volts and charge left in hundredths, and the capacity
+  const text = String.fromCharCode(...pack.measurements()), data = text.slice(13, -5).match(/../g).map(h => parseInt(h, 16)), at = k => data[k] << 8 | data[k + 1]
+  assert.equal(at(3), 3600); assert.equal(at(41), 3600)
+  assert.deepEqual([at(60) << 16 >> 16, at(62), at(64), at(67)], [-250, 7200, 500, 1000])
+})

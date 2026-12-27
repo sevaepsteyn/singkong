@@ -2,7 +2,7 @@
 // lights and display, a soft shadow.
 // Our own small renderer, no library. Axes: x forward, y up, z to the rider's right.
 
-import { parts, pose, RADIUS, DISPLAY } from './model.js'
+import { pose, shadow, RADIUS, DISPLAY } from './model.js'
 import { sky } from './sky.js'
 import { box } from './shapes.js'
 import { multiply, translate, perspective, lookAt } from './matrix.js'
@@ -93,6 +93,7 @@ export class Scene {
   around = 0.9                   // the camera's place: angle around the wheel [rad], 0 = straight behind
   above = 0.22                   // angle above the ground [rad]
   distance = 4.6                 // metres from the wheel
+  aim = 0.95                     // the height the camera looks at [m]
   time = 0
   hour = 17.6                    // the time of day, 0 to 24 (sky.js)
   headlight = 0                  // the headlight's brightness, 0 to 1
@@ -109,11 +110,17 @@ export class Scene {
     this.solid = program(gl, SOLID_VERTEX, SOLID_FRAGMENT, ['model', 'camera', 'colour', 'eye', 'glow', 'sun', 'sunLight', 'low', 'high', 'haze'], ['position', 'normal'])
     this.world = program(gl, WORLD_VERTEX, '#extension GL_OES_standard_derivatives : enable\n' + WORLD_FRAGMENT, ['eye', 'right', 'up', 'ahead', 'lens', 'shadow', 'time', 'sun', 'sunLight', 'haze', 'mid', 'zenith', 'stars', 'ground', 'lamp', 'beam'], ['corner'])
     this.sheet = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.sheet); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
-    this.parts = parts().map(part => ({ ...part, ...this.#load(part.shape) }))
+    this.parts = []
     this.post = { colour: [0.98, 0.45, 0.2], ...this.#load(box(0.06, 0.9, 0.06)) }
     this.dot = { colour: [1, 1, 1], ...this.#load(box(DISPLAY[2] * 0.8, 0.002, DISPLAY[2] * 0.8)) }
     this.bump = { colour: [0.98, 0.45, 0.2], ...this.#load(box(0.5, 0.05, 6.2)) }
     this.lamp = { colour: [1, 0.9, 0.7], ...this.#load(box(0.1, 0.1, 0.1)) }
+  }
+
+  // Draw these parts (wheel.js, rider.js) from now on, in place of the ones shown before
+  show(list) {
+    for (const old of this.parts) for (const name of ['positions', 'normals', 'indices']) this.gl.deleteBuffer(old[name])
+    this.parts = list.map(part => ({ ...part, ...this.#load(part.shape) }))
   }
 
   // Put a shape's numbers on the graphics card
@@ -147,7 +154,7 @@ export class Scene {
     const { x = 0, z = 0, heading = 0 } = state, light = sky(this.hour)
     // the camera circles the wheel, measured from the way the wheel is going
     const angle = this.around + heading, level = Math.cos(this.above) * this.distance
-    const target = [x, 0.95, z], eye = [x - Math.cos(angle) * level, 0.95 + Math.sin(this.above) * this.distance, z - Math.sin(angle) * level]
+    const target = [x, this.aim, z], eye = [x - Math.cos(angle) * level, this.aim + Math.sin(this.above) * this.distance, z - Math.sin(angle) * level]
     eye[1] = Math.max(eye[1], 0.15)
     const fov = 0.8, aspect = wide / high, view = lookAt(eye, target), camera = multiply(perspective(fov, aspect, 0.1, 400), view)
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE)
@@ -159,7 +166,7 @@ export class Scene {
     for (const name of ['sun', 'sunLight', 'haze', 'mid', 'zenith']) gl.uniform3fv(w[name], light[name])
     gl.uniform1f(w.stars, light.stars); gl.uniform1f(w.ground, light.ground); gl.uniform1f(w.lamp, this.headlight)
     gl.uniform4f(w.beam, x, z, Math.cos(heading), Math.sin(heading))
-    gl.uniform4f(w.shadow, x + 0.15, z - 0.2, 0.75, 0.45)
+    gl.uniform4f(w.shadow, ...shadow(state), 0.75, 0.45)
     gl.bindBuffer(gl.ARRAY_BUFFER, this.sheet); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.disableVertexAttribArray(1)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     // solid things
@@ -174,7 +181,7 @@ export class Scene {
       const at = multiply(groups[part.group], part.place)
       // the lights: a strip in its colour or dark, the headlight on or off, the tail light brighter when braking
       if (part.name.endsWith('strip')) { const colour = this.lights?.[part.name.split(' ')[0]]; lit(colour) ? this.#draw(part, at, 1, colour) : this.#draw(part, at, 0, [0.05, 0.05, 0.07]) }
-      else if (part.name === 'headlight') this.#draw(part, at, 0.1 + 0.9 * this.headlight)
+      else if (part.name.endsWith('headlight')) this.#draw(part, at, 0.1 + 0.9 * this.headlight)
       else if (part.name === 'tail light') this.#draw(part, at, this.braking ? 1 : 0.35)
       else this.#draw(part, at)
     }

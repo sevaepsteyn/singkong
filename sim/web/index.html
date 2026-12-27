@@ -13,83 +13,99 @@
 <header>
   <div class="mark"><span class="dot"></span><div><b>S16 Pro simulator</b><small id="subtitle">KingSong's own controller program, on a simulated wheel</small></div></div>
   <nav>
-    <button class="pill" data-panel="programs">Firmware</button>
+    <button class="pill" data-panel="riders">Rider</button>
     <button class="pill" data-panel="live">Controls</button>
     <button class="pill" data-panel="readings">Readings</button>
     <button class="pill" data-panel="shown">Display</button>
     <button class="pill" data-panel="springs">Suspension</button>
+    <button class="pill" data-panel="remote">App settings</button>
     <button class="pill" data-panel="world">Scene</button>
     <button class="pill" data-panel="speed">Performance</button>
     <button class="pill" data-panel="charts">Charts</button>
-    <button class="pill" data-panel="rides">Recorded rides</button>
+    <button class="pill" data-panel="alone">Wheel</button>
+    <button class="pill" data-panel="built">Architecture</button>
+    <button class="pill" data-panel="changes">Changelog</button>
     <button class="pill" data-panel="about">About</button>
   </nav>
 </header>
 
-<section class="panel" id="programs" style="left:24px; top:132px; width:330px">
-  <h2>Firmware <button class="close" aria-label="Close">×</button></h2>
-  <div id="local" hidden>
-    <label class="row">Controller <select id="version" class="pill small"></select></label>
-    <label class="row">Battery <select id="pack-kind" class="pill small"><option value="model">Our model of 2.19</option><option value="real" disabled>KingSong's program (not built yet)</option></select></label>
-    <label class="row sub">reports as <select id="pack" class="pill small"></select></label>
-    <label class="row">Display <select id="screen-kind" class="pill small"><option value="model">Our model of 1.13</option><option value="real" disabled>KingSong's program (not built yet)</option></select></label>
-    <label class="row sub">reports as <select id="screen" class="pill small"></select></label>
-    <p><button class="pill small" id="ride">Start a new ride</button></p>
-    <p class="quiet">The controller's program is KingSong's own and really runs. The battery and the display are our
-    small models, made to answer as battery program 2.19 and display program 1.13 do; the version chosen is only what
-    they report to the controller. Running KingSong's battery and display programs themselves is not built yet.</p>
-  </div>
-  <p class="quiet" id="own">KingSong's programs are not part of this project: choose a decrypted controller file from your own
-  copy (<code>firmware/controller/…-decrypted.bin</code>).</p>
-  <label class="pill small file">Choose a controller file<input type="file" id="firmware" accept=".bin"></label>
-</section>
-
-<section class="panel" id="live" style="left:24px; top:480px; width:330px">
+<section class="panel" id="live" style="left:24px; top:132px; width:330px" hidden>
   <h2>Controls <button class="close" aria-label="Close">×</button></h2>
   <p id="live-state" class="quiet">Nothing loaded.</p>
   <p><button class="pill small" id="power">Power button</button> <button class="pill small" id="lift">Lift switch</button>
-  <button class="pill small" id="stand">Stand it up</button> <button class="pill small" id="sound">Sound</button></p>
+  <button class="pill small" id="stand">Stand it up</button></p>
   <p class="quiet">Lean with <kbd>↑</kbd> <kbd>↓</kbd> or <kbd>W</kbd> <kbd>S</kbd>, steer with <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd>.
-  <kbd>Space</kbd> stands the rider upright. Hold <kbd>P</kbd> or the button for the power button, and <kbd>L</kbd> or
+  The lean forward or back stays when the key is let go. <kbd>Space</kbd> stands the rider upright at once, and brings a wheel that rests on its stand upright. The lift switch, held at a
+  standstill, makes the program stop the motor: the rider steps off and the wheel leans back onto its stand. With no rider the same keys push the wheel. Hold <kbd>P</kbd> or the button for the power button, and <kbd>L</kbd> or
   its button for the switch under the handle. A short press of the power button changes the headlight.</p>
+  <div id="radio"></div>
 </section>
 
-<section class="panel" id="rides" style="left:380px; top:132px; width:300px" hidden>
-  <h2>Recorded rides <button class="close" aria-label="Close">×</button></h2>
-  <p class="quiet">Recorded runs of the simulator. Pick one to watch.</p>
-  <ul id="ride-list"></ul>
+<section class="panel" id="riders" style="left:380px; top:132px; width:300px" hidden>
+  <h2>Rider <button class="close" aria-label="Close">×</button></h2>
+  <label class="row">Rider <select id="rider" class="pill small"></select></label>
+  <dl id="rider-list"></dl>
+  <p id="rider-say" class="quiet"></p>
+  <p><button class="pill small" id="rider-ride">Start a new ride with this rider</button></p>
+  <p class="quiet">The rider's weight and height change the ride: the weight that tilts, how high its centre is, how hard
+  it is to turn, the air's drag, and the load on the suspension. The scaling is simple and made up, and so is the wheel's
+  own weight. The average woman and man are the means of those aged 20 to 29 in the United States (CDC, 2015 to 2018).
+  One figure is drawn for every rider, in different sizes. With no rider only the wheel's own weight is carried, and the
+  simulator still keeps it from falling over sideways, which a real wheel would likely not do.</p>
 </section>
 
-<section class="panel" id="readings" style="right:24px; top:132px; width:250px">
+<section class="panel" id="alone" style="left:380px; top:420px; width:340px" hidden>
+  <h2>Wheel <button class="close" aria-label="Close">×</button></h2>
+  <canvas id="wheel-view"></canvas>
+  <p class="quiet">The wheel alone, in the same ride. Drag to look around, scroll to move closer. The spring at the back
+  and the shell move with the suspension.</p>
+</section>
+
+<section class="panel" id="readings" style="right:24px; top:132px; width:250px" hidden>
   <h2>Readings <button class="close" aria-label="Close">×</button></h2>
   <dl id="reading-list"></dl>
 </section>
 
-<section class="panel" id="shown" style="right:24px; top:420px; width:250px">
+<section class="panel" id="shown" style="right:24px; top:420px; width:250px" hidden>
   <h2>Display <button class="close" aria-label="Close">×</button></h2>
   <canvas id="dots" width="352" height="352"></canvas>
-  <div class="strips"><span id="strip-left"></span><span id="strip-right"></span></div>
+  <div class="strips" id="strips-drawn"><span id="strip-left"></span><span id="strip-right"></span></div>
+  <canvas id="leds" width="320" height="32" hidden></canvas>
   <p id="shown-text" class="quiet"></p>
-  <p class="quiet">What the controller tells the display, drawn our way: not KingSong's font, effects or colours.</p>
+  <p class="quiet" id="shown-how">What the controller tells the display, drawn our way: not KingSong's font, effects or colours.</p>
 </section>
 
 <section class="panel" id="springs" style="right:300px; top:132px; width:300px" hidden>
   <h2>Suspension <button class="close" aria-label="Close">×</button></h2>
-  <label class="row">Spring <output id="stiffness-value"></output><input type="range" id="stiffness" min="10" max="60" step="1" value="25"></label>
-  <label class="row">Preload <output id="preload-value"></output><input type="range" id="preload" min="0" max="900" step="25" value="400"></label>
-  <label class="row">Compression damping <output id="compression-value"></output><input type="range" id="compression" min="0" max="4000" step="100" value="800"></label>
-  <label class="row">Rebound damping <output id="rebound-value"></output><input type="range" id="rebound" min="0" max="6000" step="100" value="1600"></label>
-  <label class="row">Road <select id="road" class="pill small"><option value="smooth">Smooth</option><option value="bumps">A bump every 20 m</option><option value="rough">Rough</option></select></label>
+  <label class="row">Spring <output id="rate-value"></output><input type="range" id="rate" min="400" max="1000" step="50" value="750"></label>
+  <label class="row">Preload, of spring <output id="preload-value"></output><input type="range" id="preload" min="0" max="15" step="0.5" value="0"></label>
+  <label class="row">Compression damping <output id="compression-value"></output><input type="range" id="compression" min="0" max="4000" step="100" value="1100"></label>
+  <label class="row">Rebound damping <output id="rebound-value"></output><input type="range" id="rebound" min="0" max="6000" step="100" value="2200"></label>
   <dl id="spring-list"></dl>
-  <p class="quiet">One spring and one damper with made-up values, not the S16 Pro's parts. The controller's program does
-  not feel it here: it changes the picture, not the ride.</p>
+  <div class="travel" id="travel" role="img" aria-label="How far the suspension is pushed in"><span id="travel-used"></span><i id="travel-rest"></i></div>
+  <div class="travel-ends quiet"><span>fully out</span><span>on the stop</span></div>
+  <p class="quiet">KingSong's figures: 88 mm of travel, a 750 lb spring, and a shock that moves 51 mm (given for the
+  S16). The pounds are taken as pounds an inch: likely, not known. Ours and made up: an even linkage, the damping, the
+  sliders and their ranges; which adjusters the real shock has is not known. Not measured on a wheel. The controller's
+  program does not feel it here: it changes the picture, not the ride.</p>
+</section>
+
+<section class="panel" id="remote" style="left:380px; top:132px; width:340px" hidden>
+  <h2>App settings <button class="close" aria-label="Close">×</button></h2>
+  <p id="remote-say" class="quiet"></p>
+  <div id="remote-list"></div>
+  <p class="quiet">Each control sends the Bluetooth command of KingSong's app to the controller's program in this ride, and shows
+  what the program answers. The wheel keeps them when it is switched off; a new ride starts with a new wheel.
+  Not here: the lock, passwords, the serial number, the ageing test and updates.</p>
 </section>
 
 <section class="panel" id="world" style="right:300px; top:520px; width:300px" hidden>
   <h2>Scene <button class="close" aria-label="Close">×</button></h2>
-  <label class="row">Time of day <output id="hour-value"></output><input type="range" id="hour" min="0" max="24" step="0.25" value="17.5"></label>
+  <label class="row">Time of day <output id="hour-value"></output><input type="range" id="hour" min="0" max="24" step="any" value="17.5"></label>
+  <p class="row"><span class="quiet" id="hour-say"></span> <button class="pill small" id="hour-now" hidden>Follow the clock</button></p>
+  <label class="row">Road <select id="road" class="pill small"><option value="smooth">Smooth</option><option value="bumps">A bump every 20 m</option><option value="rough">Rough</option></select></label>
   <p class="quiet">The headlight is the controller's own doing in a live ride: a short press of the power button steps
-  through its modes. The light sensor it reads follows the time of day, with made-up levels.</p>
+  through its modes. The light sensor it reads follows the time of day set here: dark at night, bright by day (the two levels are made up).</p>
 </section>
 
 <section class="panel" id="speed" style="left:380px; top:132px; width:300px" hidden>
@@ -100,32 +116,116 @@
 
 <section class="panel" id="charts" style="right:24px; top:400px; width:380px" hidden>
   <h2>Charts <button class="close" aria-label="Close">×</button></h2>
-  <p class="quiet">A recorded ride whole, or the last minute of a live one.</p>
+  <p class="quiet">The last minute of the ride.</p>
   <canvas id="chart" width="700" height="420"></canvas>
+</section>
+
+<section class="panel" id="built" style="left:50%; top:84px; width:min(1000px, calc(100vw - 48px)); transform:translateX(-50%)" hidden>
+  <h2>Architecture <button class="close" aria-label="Close">×</button></h2>
+  <svg id="arch" role="img" aria-label="The parts of the simulator and the links between them"></svg>
+  <div id="arch-legend" class="quiet"></div>
+  <!-- The choices that sit on boxes of the drawing (choices.js): each is shown when a box that carries it is clicked -->
+  <div id="arch-choices" hidden>
+    <div class="choice" data-choice="controller" hidden>
+      <label class="row" id="local" hidden>Controller program <select id="version" class="pill small"></select></label>
+      <span class="quiet" id="own">KingSong's programs are not part of this project: choose a controller file from your own
+      copy, as KingSong's update server gives it.</span>
+      <label class="pill small file">Choose a controller file<input type="file" id="firmware" accept=".bin"></label>
+      <button class="pill small" data-changes="controller">Changelog</button>
+      <span class="note" id="note-controller"></span>
+      <span class="quiet more" id="standing"></span>
+    </div>
+    <div class="choice" data-choice="display" hidden>
+      <label class="row">Display <select id="screen-kind" class="pill small"><option value="model">Emulated display 1.13</option><option value="real" disabled>KingSong's program</option></select></label>
+      <label class="row" id="screen-row">reports as <select id="screen" class="pill small"></select></label>
+      <label class="row" id="screen-file-row" hidden>file <select id="screen-file" class="pill small"></select></label>
+      <button class="pill small" data-changes="display">Changelog</button>
+      <span class="note" id="note-display"></span>
+      <span class="quiet more">The emulated display answers as display program 1.13 does; the version chosen is only what it reports to the
+      controller. "KingSong's program" runs the display's own program as well, on a second simulated chip: it takes about
+      twice the computer's time.</span>
+    </div>
+    <div class="choice" data-choice="pack" hidden>
+      <label class="row">Both battery packs <select id="pack-kind" class="pill small"><option value="model">Emulated pack 2.19</option><option value="real" disabled>KingSong's program (not built yet)</option></select></label>
+      <label class="row">report as <select id="pack" class="pill small"></select></label>
+      <button class="pill small" data-changes="bms">Changelog</button>
+      <span class="note" id="note-pack"></span>
+      <span class="quiet more">The emulated packs answer as battery program 2.19 does; the version chosen is only what both packs report to
+      the controller. Running KingSong's battery program is not built yet.</span>
+    </div>
+    <!-- The microphone of KingSong's display program (microphone.js fills the element; it takes effect at once) -->
+    <div class="choice" data-choice="microphone" hidden>
+      <div id="microphone"></div>
+      <span class="note" id="note-microphone"></span>
+    </div>
+    <div class="choice" data-choice="charger" hidden>
+      <button class="pill small" id="charger">Charger</button>
+      <span class="note" id="note-charger"></span>
+      <span class="quiet more">The charger is made up: up to 5 A, less as the battery nears 84 V. It works at once, in the ride
+      that is running. What the controller's program does with it is its own doing: it tells the display, and stops the
+      current above 12 A, above 86 V or at your charge limit. No pack protects anything here.</span>
+    </div>
+    <div class="choice" data-choice="battery" hidden>
+      <label class="row">Battery level <input type="range" id="level" min="0" max="100" value="100"> <span id="level-say">100 %</span></label>
+      <span class="note" id="note-battery"></span>
+      <span class="quiet more">Sets our battery model's level by hand, at once and for the next ride, so that there is something
+      to charge. Nothing on a wheel can do this.</span>
+    </div>
+    <div class="choice" data-choice="sound" hidden>
+      <label class="row"><input type="checkbox" id="sound-on"> Sound</label>
+      <label class="row">Speaker for the beeps <select id="speaker" class="pill small"></select></label>
+      <button class="pill small" id="speaker-ask" hidden>List my speakers</button>
+      <span class="note" id="speaker-say"></span>
+      <span class="note" id="note-sound"></span>
+      <span class="quiet more">The same switch as the speaker in the page's corner. The beeps are the page's own stand-in for the
+      beeper. The voice is the browser's own and always uses this computer's usual speaker. A browser
+      lists other speakers only once it is allowed to use a microphone: "List my speakers" asks for that, listens to nothing and
+      lets the microphone go at once.</span>
+    </div>
+    <button class="pill small" id="ride">Start a new ride</button>
+  </div>
+  <div id="arch-words"></div>
+</section>
+
+<section class="panel" id="changes" style="left:50%; top:96px; width:min(880px, 94vw); transform:translateX(-50%)" hidden>
+  <h2>Changelog <button class="close" aria-label="Close">×</button></h2>
+  <div class="row">
+    <select id="changes-part" class="pill small"><option value="controller">Controller</option><option value="display">Display</option><option value="bms">Battery</option></select>
+    <select id="changes-version" class="pill small"></select>
+  </div>
+  <div id="changes-body">
+    <h3 class="theirs">KingSong's own notes</h3>
+    <p class="quiet">As KingSong published them, word for word, with the day each was written. They are KingSong's
+    claims, not checked here; what the code shows is in the second part.</p>
+    <div id="changes-theirs"></div>
+    <h3 class="ours">What this project found</h3>
+    <p class="quiet">Ours, not KingSong's: read in the decompiled code and, where it says so, run in an emulator.
+    "Likely" marks inference. Nothing was tested on a wheel.</p>
+    <div id="changes-ours"></div>
+  </div>
 </section>
 
 <section class="panel" id="about" style="left:50%; top:120px; width:440px; transform:translateX(-50%)" hidden>
   <h2>About <button class="close" aria-label="Close">×</button></h2>
-  <p>This page plays rides from a simulator that runs KingSong's own controller program, instruction by instruction, on a
+  <p>This page rides a simulator that runs KingSong's own controller program, instruction by instruction, on a
   model of the chip, the board, the motor, the battery, the wheel and a rider.</p>
   <p><b>Nothing here was tested on a wheel.</b> The motor's values are the ones the program itself works with. The rider,
   the tyre, the motor's inductance and the battery's resistance are made up. A ride shows what the program does with
   these inputs, not what a real wheel does.</p>
-  <p>The model of the wheel and rider is our own drawing. <button class="pill small" id="export">Save it as a glTF file</button></p>
-  <p>The page starts a ride with the newest controller program it finds. The display, the light strips and the buttons
-  work in such a ride; a recorded ride holds only the motion.</p>
+  <p>The model of the wheel is our own drawing, made to look like the S16 Pro from KingSong's public pictures; the rider
+  is a simple figure. <button class="pill small" id="export">Save both as a glTF file</button></p>
+  <p>The page starts with the newest controller program it finds, the wheel parked on its stand and switched off. The display, the light strips and the buttons
+  work in the ride.</p>
   <p class="quiet">Drag to look around, scroll to move closer. Details: <code>docs/simulator.md</code>.</p>
 </section>
 
-<footer hidden>
-  <button class="pill round" id="play" aria-label="Play or pause">❚❚</button>
-  <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Place in the ride">
-  <span id="clock">0.0 s</span>
-  <button class="pill small" id="rate">1×</button>
-</footer>
-
 <div id="banner" hidden></div>
 <div id="slow" hidden></div>
+<button id="sound" aria-label="Sound" aria-pressed="false" title="Sound: off"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+  <path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/>
+  <path class="waves" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+  <path class="mute" d="M16 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+</svg></button>
 <script type="module" src="app.js"></script>
 </body>
 </html>

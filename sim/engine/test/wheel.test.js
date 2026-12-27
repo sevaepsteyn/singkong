@@ -82,3 +82,47 @@ test('past the angle where the pedal meets the road it has fallen, and lies stil
   const back = new Wheel({ ...SHAPE, ground: 0.6 }); back.pitch = -0.3; run(back, 3)
   assert.equal(back.fallen, true); assert.equal(back.pitch, -0.6)
 })
+
+// ---- the stand: a wheel with nobody on it and no motor tips back and rests ------------------------------------------------
+
+// A shell alone, near an S16 Pro's: 25 kg with its centre 0.1 m above the axle. Its time constant by hand:
+// M = 25 + 8 + 0.2 / 0.0529 = 36.78, J = 0.6 + 0.25 = 0.85, m l = 2.5; sqrt(2.5 x 9.81 x 36.78 / (36.78 x 0.85 - 6.25)) = 6.006 a second
+const SHELL = { radius: 0.23, wheelMass: 8, wheelInertia: 0.2, bodyMass: 25, height: 0.1, bodyInertia: 0.6 }, DEG = Math.PI / 180
+
+test('let go with nobody on it, an upright wheel tips backwards and comes to rest on its stand, 45 degrees back', () => {
+  const wheel = new Wheel(SHELL); wheel.loose = true
+  // the weight 2 degrees behind the upright line: the tilt is 2 x (cosh(6.006 t) - 1) degrees back, 4.20 after 0.3 s
+  run(wheel, 0.3); near(wheel.pitch, -4.2 * DEG, 0.01, 'pitch after 0.3 s')
+  assert.equal(wheel.parked, false)
+  // by the same formula 45 degrees after 0.64 s; the real pull grows less than the angle, so a little later
+  run(wheel, 0.32); assert.equal(wheel.parked, false)
+  run(wheel, 0.2); assert.equal(wheel.parked, true); assert.equal(wheel.fallen, false)
+  assert.deepEqual([wheel.pitch, wheel.rate, wheel.velocity, wheel.speed], [-Math.PI / 4, 0, 0, 0])
+  // at rest the sensor feels 1 g, sin 45 = 0.7071 of it along the axis that points back
+  const { accel, gyro } = wheel.sensor()
+  near(accel[0], -0.70711, 1e-4, 'x'); near(accel[2], 0.70711, 1e-4, 'z'); assert.deepEqual(gyro, [0, 0, 0])
+  run(wheel, 0.5, 20); assert.equal(wheel.pitch, -Math.PI / 4, 'it stays there')
+})
+
+test('only backwards: tilted well forward it falls on its front, and with a rider or a driving motor falling back is a fall', () => {
+  const ahead = new Wheel(SHELL); ahead.loose = true; ahead.pitch = 5 * DEG; run(ahead, 2)
+  assert.deepEqual([ahead.fallen, ahead.parked, ahead.pitch], [true, false, Math.PI / 2])          // SHELL gives no ground: 90 degrees
+  const ridden = new Wheel({ ...SHAPE, ground: Math.PI / 4 }); ridden.pitch = -5 * DEG; run(ridden, 3)
+  assert.deepEqual([ridden.fallen, ridden.parked], [true, false])
+})
+
+test('a hand brings it upright from the stand at an even rate, the sensor shows the turning, and it is held there', () => {
+  const wheel = new Wheel(SHELL); wheel.loose = true; run(wheel, 1); assert.equal(wheel.parked, true)
+  wheel.raise(45 * DEG); run(wheel, 0.5)
+  near(wheel.pitch, -22.5 * DEG, 1e-3, 'half way after half a second'); assert.equal(wheel.parked, false)
+  near(wheel.sensor().gyro[1], -45, 1e-6, 'turning forward at 45 degrees a second')
+  run(wheel, 0.6); assert.deepEqual([wheel.pitch, wheel.rate, wheel.held, wheel.raising], [0, 0, true, 0])
+  run(wheel, 1); assert.equal(wheel.pitch, 0, 'the hand keeps it')
+})
+
+test('a rider who steps off and on changes the weight that tilts, and nothing of where the wheel is', () => {
+  const wheel = new Wheel(SHAPE); Object.assign(wheel, { position: 3, velocity: 1, pitch: 0.1 })
+  wheel.carry(SHELL); assert.deepEqual([wheel.position, wheel.velocity, wheel.pitch], [3, 1, 0.1])
+  // the balance of a push about the axle: weight x height, 2.5 kg m now
+  near(wheel.arm, 2.5, 1e-12, 'arm'); near(wheel.along, 36.7807, 1e-5, 'what resists a push')
+})

@@ -91,3 +91,30 @@ test('controller 2.55: a state after every branch for the first 2 million instru
     assert.ok(result.states > 300_000, JSON.stringify(result))
   } finally { rmSync(folder, { recursive: true }) }
 })
+
+const DISPLAY = join(ROOT, 'firmware/display/KS-S16DIS_v113_id41.bin')
+
+test('display 1.13: the first 50 million instructions after power-on match the reference, with messages, timers and transfers', { skip: !(existsSync(DISPLAY) && existsSync(PYTHON)) && 'needs the display file and .venv' }, () => {
+  // 1.56 s of the display's time, in the story of sim/display.py: start, live status, speed, alarm, light settings and a version query
+  const folder = mkdtempSync(join(tmpdir(), 'lockstep-'))
+  try {
+    execFileSync(PYTHON, ['-m', 'sim.trace', 'display', '1.13', '50000000', join(folder, 'display.jsonl'), '1000'], { cwd: ROOT })
+    const result = replay(readFileSync(DISPLAY), 0x8004000, read(join(folder, 'display.jsonl')))
+    assert.equal(result.steps, 50_000_000)
+    assert.ok(result.states >= 49_000 && result.interrupts > 10_000 && result.uses > 100_000, JSON.stringify(result))
+  } finally { rmSync(folder, { recursive: true, force: true }) }
+})
+
+
+const BATTERY = join(ROOT, 'firmware/bms')
+const battery = existsSync(BATTERY) ? readdirSync(BATTERY) : [], program = battery.find(f => f.includes('_v219_')), boot = battery.find(f => f.includes('Boot') && f.endsWith('.bin'))
+
+test('battery 2.19: the first 40 million instructions match the reference on a core that has only the Cortex-M0+\'s instructions', { skip: !(program && boot && existsSync(PYTHON)) && 'needs the battery files and .venv' }, () => {
+  // 1.67 s of the battery's time in the probe (sim/battery.py), with a request for the measurements at 1.25 s, which is answered
+  const folder = mkdtempSync(join(tmpdir(), 'lockstep-'))
+  try {
+    execFileSync(PYTHON, ['-m', 'sim.trace', 'battery', '2.19', '40000000', join(folder, 'battery.jsonl'), '1000'], { cwd: ROOT })
+    const below = readFileSync(join(BATTERY, boot)), result = replay(readFileSync(join(BATTERY, program)), 0x8003000, read(join(folder, 'battery.jsonl')), { small: true, below, plain: [0x08500000, 0x1000] })
+    assert.ok(result.steps >= 40_000_000 && result.states > 35_000 && result.interrupts > 1_600 && result.uses > 500_000, JSON.stringify(result))
+  } finally { rmSync(folder, { recursive: true, force: true }) }
+})

@@ -127,7 +127,9 @@ def fallen():
 
 There is no way back from forced tilt-back to normal riding in this code. The wheel has to be stopped so that the motor cuts out.
 
-**Stop mode** (double-tap or sensor) keeps the wheel from engaging. It can only switch the motor off almost at a standstill.
+**Stop mode** (the lift switch, or a double tap) switches the motor off and keeps the wheel from engaging. It works only almost at a
+standstill: pressed while rolling, the switch is refused until it has been let go. The tilt is not looked at. This is how the wheel is
+put on its stand: see [The lift switch and the stand](reference.md#the-lift-switch-and-the-stand).
 
 ## 4. Balance
 This is the heart of the firmware. It adds three things: the lean, the current speed and the current load.
@@ -324,7 +326,7 @@ with KingSong's code: 12,000 balance steps and 400 tilt-back cases, with no diff
 ## Not known
 - The names of the ride modes, and which mode the app shows for each number.
 - The current limits in real amps.
-- Charging, calibration and lights, which were only skimmed.
+- Calibration and lights, which were only skimmed. Charging is now in [reference.md](reference.md#charging).
 
 ## Source
 Our own reading of the files. The method follows nstimofeev's S22 work: [3] in [sources.md](../sources.md#firmware-projects).

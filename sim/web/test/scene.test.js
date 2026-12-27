@@ -5,6 +5,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Scene } from '../scene.js'
 import { text } from '../screen.js'
+import { wheelParts } from '../wheel.js'
+import { riderParts } from '../rider.js'
 
 // A WebGL that does nothing but count its calls, and list for each drawElements the buffers and the colour in use
 function standIn() {
@@ -23,11 +25,13 @@ function standIn() {
   return { gl, counts, draws, clear() { for (const name in counts) delete counts[name]; draws.length = 0 } }
 }
 
-// A scene on the stand-in, with a canvas of a size
+// A scene on the stand-in, with a canvas of a size, showing the wheel and the rider
 function scene() {
   globalThis.devicePixelRatio = 2
   const glass = standIn()
-  return { glass, view: new Scene({ getContext: () => glass.gl, clientWidth: 800, clientHeight: 600 }) }
+  const view = new Scene({ getContext: () => glass.gl, clientWidth: 800, clientHeight: 600 })
+  view.show([...wheelParts(), ...riderParts()])                                    // a scene is empty until it is given its parts
+  return { glass, view }
 }
 const STATE = { x: 3, z: 0.2, heading: 0.1, roll: 0.02, pitch: 0.03, lean: 0.05, spin: 1, ground: 0, rise: 0.04 }
 
@@ -62,4 +66,17 @@ test('a shape drawn many times running hands its numbers over once: the posts, t
   assert.equal(glass.counts.vertexAttribPointer, 1 + 2 * shapes)                   // 1: the sheet for the sky and the ground
   assert.equal(glass.counts.bindBuffer, 1 + 3 * shapes)
   assert.ok(glass.counts.uniform3fv < 20 + shapes + 10, `${glass.counts.uniform3fv} colours and lights sent`)
+})
+
+test('a scene draws the parts it was last given: the wheel alone has no rider, and the old parts\' numbers are let go', () => {
+  const { glass, view } = scene(), both = view.parts.length, old = new Set(view.parts.map(part => part.indices))
+  glass.clear(); view.show(wheelParts())
+  assert.equal(view.parts.length, wheelParts().length); assert.ok(view.parts.length < both)
+  assert.equal(glass.counts.deleteBuffer, 3 * both)
+  view.draw(STATE)
+  assert.ok(view.parts.every(part => part.group !== 'rider') && glass.draws.every(draw => !old.has(draw.indices)))
+  // the four headlights follow the headlight's brightness, each a part whose name ends in "headlight"
+  view.headlight = 1; glass.clear(); view.draw(STATE)
+  const lamps = view.parts.filter(part => part.name.endsWith('headlight')), lit = glass.draws.filter(draw => lamps.some(lamp => lamp.indices === draw.indices))
+  assert.equal(lamps.length, 4); assert.deepEqual(lit.map(draw => draw.glow), [1, 1, 1, 1])
 })

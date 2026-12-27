@@ -170,3 +170,44 @@ test('any change that could let an interrupt through asks the core for attention
     () => system.entered(PENDSV), () => system.returned(PENDSV), () => { system.write(TICK_RELOAD, 4, 9); system.write(TICK_CONTROL, 4, 7); core.attention = false; clock.advance(10) }]
   for (const change of changes) { core.attention = false; change(); assert.equal(core.attention, true, String(change)) }
 })
+
+// The same block as the Cortex-M0+ of the battery's chip has it: ARM's user guide for that processor (docs/sources.md [63]), sections 2.3.5, 4.2 and 4.3
+const smallBlock = () => {
+  const core = { primask: 0, faultmask: 0, basepri: 0, ipsr: 0, vtor: 0, attention: false }
+  return { core, system: new System(new Clock(), core, { small: true }) }
+}
+
+test('small processor: four levels of urgency, and the rest of a priority reads as zero', () => {
+  const { system } = smallBlock()
+  system.write(PRIORITY, 4, 0xFF7F3FC0)
+  assert.equal(system.read(PRIORITY, 4), 0xC04000C0)                 // the guide: writing 255 saves 192
+  system.write(0xE000ED20, 4, 0xFF << 16 | 0x40 << 24)
+  assert.equal(system.read(0xE000ED20, 4), 0x40C00000)
+})
+
+test('small processor: 0x7F and 0x40 are the same level, so neither interrupts the other', () => {
+  const { system } = smallBlock()
+  system.write(PRIORITY, 4, 0x7F | 0x40 << 8 | 0x3F << 16); system.write(ENABLE, 4, 7)
+  system.request(0); system.entered(IRQ)
+  system.request(1); assert.equal(system.next(), 0)
+  system.request(2); assert.equal(system.next(), IRQ + 2)            // level 0
+})
+
+test('small processor: a write to the priority grouping changes nothing; the restart request still works', () => {
+  const { system } = smallBlock()
+  system.write(PRIORITY, 4, 0x80 | 0x40 << 8); system.write(ENABLE, 4, 3)
+  system.write(AIRCR, 4, 0x05FA0700)                                 // on a Cortex-M3: no priority interrupts any other
+  assert.equal(system.read(AIRCR, 4), 0xFA050000)
+  system.request(0); system.entered(IRQ); system.request(1)
+  assert.equal(system.next(), IRQ + 1)
+  system.write(AIRCR, 4, 0x05FA0004); assert.equal(system.resetAsked, true)
+})
+
+test('small processor: 32 interrupts, no list of running handlers, and its own constants', () => {
+  const { system } = smallBlock()
+  for (const a of [ENABLE + 4, DISABLE + 4, PEND + 4, UNPEND + 4, PRIORITY + 32, 0xE000ED18, 0xE000ED14]) system.write(a, 4, 0xC0C0C0C0)
+  for (const a of [ENABLE + 4, PEND + 4, PRIORITY + 32, 0xE000ED18]) assert.equal(system.read(a, 4), 0, a.toString(16))
+  system.request(3); system.entered(IRQ + 3)
+  assert.equal(system.read(0xE000E300, 4), 0)
+  assert.deepEqual([system.read(0xE000ED00, 4), system.read(0xE000ED14, 4)], [0x410CC601, 0x204])
+})

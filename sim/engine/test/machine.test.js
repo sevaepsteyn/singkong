@@ -148,3 +148,138 @@ test('a change of interrupt mask that changes nothing does not stop the processo
   assert.ok(quick.core.r[6] > 50 && quick.core.r[4] > 1000)                // the tick came many times between the changes of mask
   assert.ok(stops > 20 && stops < 500, String(stops))                      // and only then was the processor stopped
 })
+
+// ---- a machine's own speed, and sleeping ----------------------------------------------------------------------------
+
+// ALL with its loop changed to: wait for interrupt; b loop
+const WAITS = hex(TABLE('6b800008', '67800008', '6f800008') + '0c484ff080510024002500260027016000bf00bf00df103607486321416007210160' + '30bf' + 'fde7013570470136704701377047000004ed00e010e000e0')
+// ALL without its two requests, with interrupts masked first, and the loop: wait for interrupt; r4 += 1; b loop
+const WAITS_MASKED = hex(TABLE('6b800008', '67800008', '6f800008') + '0c484ff08051002400250026002700bf72b600bf00bf00bf07486321416007210160' + '30bf0134fce7' + '70470136704701377047000004ed00e010e000e0')
+
+// WAITS with the tick every 10 cycles: the wait then comes one instruction before the next tick
+const WAITS_OFTEN = hex(Buffer.from(WAITS).toString('hex').replace('63214160', '09214160'))
+
+// A machine with this program, which notes the cycle at which each handler starts
+function noting(image, settings) {
+  const machine = new Machine(settings), starts = [], entered = machine.core.watch.entered
+  machine.core.watch.entered = n => { starts.push([n, machine.start + machine.core.steps * machine.cycles]); entered(n) }
+  machine.load(BASE, image); machine.reset(BASE)
+  return { machine, starts }
+}
+
+test('a machine has its own speed: cycles for each instruction, and cycles a second', () => {
+  const usual = new Machine()
+  assert.deepEqual([usual.cycles, usual.hz], [CYCLES_PER_STEP, 72_000_000])
+  const m = new Machine({ cycles: 3, hz: 64_000_000 })
+  m.load(BASE, ALL); m.reset(BASE)
+  m.run(1000)
+  assert.equal(m.clock.now, 3000)
+  assert.equal(m.hz, 64_000_000)
+  // The tick comes every 100 cycles: with 3 cycles an instruction, in 3,000 cycles it comes 29 or 30 times
+  assert.ok(m.core.r[7] === 29 || m.core.r[7] === 30, `${m.core.r[7]} ticks`)
+})
+
+test('a machine that sleeps skips to the next event at "wait for interrupt": every interrupt starts at the same cycle as without', () => {
+  const awake = noting(WAITS), asleep = noting(WAITS, { sleeps: true })
+  assert.equal(awake.machine.run(10_000), 10_000)
+  assert.equal(asleep.machine.run(10_000), 10_000)
+  assert.ok(awake.starts.length >= 99, `${awake.starts.length} handlers`)
+  assert.deepEqual(asleep.starts, awake.starts)
+  assert.equal(asleep.machine.clock.now, awake.machine.clock.now)
+  assert.equal(asleep.machine.core.r[7], awake.machine.core.r[7])
+  assert.equal(awake.machine.slept, 0)
+  // Each tick costs four instructions: the handler's two, the branch and the wait. The rest of the time is skipped
+  assert.ok(asleep.machine.slept > 9_000 && asleep.machine.slept < 10_000 - 4 * 95, `${asleep.machine.slept} skipped`)
+})
+
+test('a machine of three cycles an instruction starts each tick at the first instruction boundary at or after its time', () => {
+  const { machine, starts } = noting(ALL, { cycles: 3 })
+  machine.run(4_000)
+  const ticks = starts.filter(([number]) => number === 15).map(([, cycle]) => cycle)
+  assert.ok(ticks.length >= 118, `${ticks.length} ticks`)
+  assert.ok(ticks.every(cycle => cycle % 3 === 0))
+  // The tick is due every 100 cycles from some cycle on; each start is less than one instruction after its due time
+  assert.ok([0, 1, 2].some(late => ticks.every((cycle, k) => { const after = cycle - (ticks[0] - late + 100 * k); return after >= 0 && after < 3 })), `${ticks.slice(0, 6)}`)
+})
+
+test('a sleep that begins one instruction before the next interrupt skips no further than that', () => {
+  const awake = noting(WAITS_OFTEN), asleep = noting(WAITS_OFTEN, { sleeps: true })
+  awake.machine.run(2_000); asleep.machine.run(2_000)
+  assert.ok(awake.starts.length > 300)
+  assert.deepEqual(asleep.starts, awake.starts)
+  assert.ok(asleep.machine.slept > 0)
+})
+
+test('a sleeping machine sleeps in translated code as well', () => {
+  const stepped = noting(WAITS, { sleeps: true }), translated = noting(WAITS, { sleeps: true })
+  stepped.machine.core.translating = false; translated.machine.core.hot = 2
+  stepped.machine.run(10_000); translated.machine.run(10_000)
+  assert.ok(translated.machine.core.translated > 0)
+  assert.deepEqual(translated.starts, stepped.starts)
+  assert.equal(translated.machine.slept, stepped.machine.slept)
+})
+
+test('a reset wakes a sleeping machine', () => {
+  const { machine } = noting(WAITS, { sleeps: true })
+  machine.run(1_000)
+  const slept = machine.slept
+  assert.ok(slept > 0)
+  machine.reset(BASE)
+  machine.run(3)
+  assert.equal(machine.slept, slept)
+  assert.equal(machine.core.r[15], BASE + 0x40 + 2 + 4 + 2)       // three instructions on from the start: two short ones and a long one
+})
+
+test('a machine that has woken stays awake through events that ask for no interrupt', () => {
+  const awake = noting(WAITS), asleep = noting(WAITS, { sleeps: true })
+  for (const { machine } of [awake, asleep]) machine.clock.every(6, () => {})      // an event every three instructions, for nothing
+  awake.machine.run(2_000); asleep.machine.run(2_000)
+  assert.ok(awake.starts.length >= 19, `${awake.starts.length} handlers`)
+  assert.deepEqual(asleep.starts, awake.starts)
+  assert.deepEqual([...asleep.machine.core.r].slice(0, 15), [...awake.machine.core.r].slice(0, 15))   // all but the place in the waiting loop
+  assert.ok(asleep.machine.slept > 1_500)
+})
+
+test('a sleeping machine run in pieces gives the same as in one run', () => {
+  const whole = noting(WAITS, { sleeps: true }), pieces = noting(WAITS, { sleeps: true })
+  whole.machine.run(5_000)
+  let done = 0
+  for (const n of [1, 7, 49, 50, 51, 300, 1, 1, 4540]) done += pieces.machine.run(n)
+  assert.equal(done, 5_000)
+  assert.deepEqual(pieces.starts, whole.starts)
+  assert.equal(pieces.machine.slept, whole.machine.slept)
+  assert.deepEqual([...pieces.machine.core.r], [...whole.machine.core.r])
+})
+
+test('an interrupt that is asked for but masked ends the sleep without starting its handler', () => {
+  const { machine, starts } = noting(WAITS_MASKED, { sleeps: true })
+  machine.run(1_000)
+  assert.deepEqual(starts, [])
+  // The tick is switched on by instruction 16, which begins at cycle 30, so it comes at cycle 130: instruction time 65.
+  // The wait is instruction 17, so 48 are skipped. After that the tick stays asked for, and the wait no longer sleeps
+  assert.equal(machine.slept, 65 - 17)
+  assert.equal(machine.core.r[4], Math.ceil((1_000 - 65) / 3))
+})
+
+test('what ends a sleep: a request that could start if no mask held every interrupt back; one below the priority floor does not', () => {
+  const { machine } = noting(WAITS, { sleeps: true }), { core, system } = machine
+  assert.equal(system.wakes(), false)                      // nothing is asked for
+  system.write(0xE000ED20, 4, 0x80000000)                    // the tick's priority: 0x80
+  system.write(0xE000ED04, 4, 1 << 26)                       // ask for the tick
+  assert.equal(system.wakes(), true)
+  core.primask = 1
+  assert.deepEqual([system.next(), system.wakes()], [0, true])
+  core.primask = 0; core.basepri = 0x40                    // the floor: only priorities more urgent than 0x40 may start
+  assert.deepEqual([system.next(), system.wakes()], [0, false])
+  core.basepri = 0xC0
+  assert.deepEqual([system.next(), system.wakes()], [15, true])
+})
+
+test('a machine with the small processor joins its parts: a compare-and-branch is refused, and four levels of priority are kept', () => {
+  const m = new Machine({ small: true, sleeps: true, hz: 48_000_000 })
+  m.load(BASE, hex('0010002009800008' + '00b1'))                            // cbz r0
+  m.reset(BASE)
+  assert.throws(() => m.run(1), /not known: b100 at 08008008/)
+  m.system.write(0xE000E400, 4, 0xFF); assert.equal(m.system.read(0xE000E400, 4), 0xC0)
+  assert.equal(m.bus.bands, false)
+})

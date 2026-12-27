@@ -5,14 +5,15 @@
 // Where the files are, seen from this page: sim/web/ → firmware/controller/
 export const FOLDER = new URL('../../firmware/controller/', import.meta.url)
 
-// The files a manifest names, newest version first: [{ file, label }], the label as "2.55 (KS-S16Pt)"
+// The files a manifest names, newest version first: [{ file, label, name }], the label as "2.55 (KS-S16Pt)" and the
+// name that of KingSong's list, "KS-S16Pt"
 export function listed(manifest) {
   const found = []
   for (const line of manifest.split('\n')) {
     const match = line.match(/^((KS-S16\w*)_v(\d)(\d+)-decrypted\.bin),/)
-    if (match) found.push({ file: match[1], label: `${match[3]}.${match[4]} (${match[2]})`, version: Number(match[3] + match[4]) })
+    if (match) found.push({ file: match[1], label: `${match[3]}.${match[4]} (${match[2]})`, name: match[2], version: Number(match[3] + match[4]) })
   }
-  return found.sort((a, b) => b.version - a.version || (a.file < b.file ? -1 : 1)).map(({ file, label }) => ({ file, label }))
+  return found.sort((a, b) => b.version - a.version || (a.file < b.file ? -1 : 1)).map(({ file, label, name }) => ({ file, label, name }))
 }
 
 // The listed files that the server really has. Gives [] when the page is not served from such a copy
@@ -41,6 +42,30 @@ export function released(manifest) {
   }
   return found
 }
+
+// The program files a manifest of this project names, in its order: [{ file, label, name }], the label as "1.13 (KS-S16DIS)".
+// A record starts a line with kind, name and a version number; its words may run over several lines, in quotes
+export function programs(manifest) {
+  const found = []
+  for (const [, name, version, file] of manifest.matchAll(/^\w+,([^,\n]+),(\d+),[^]*?,([\w+.-]+\.bin),[0-9a-f]+,/gm))
+    found.push({ file, label: `${Math.floor(version / 100)}.${String(version % 100).padStart(2, '0')} (${name})`, name })
+  return found
+}
+
+// The display programs this copy of the project really holds (firmware/display/), in the manifest's order. KingSong's
+// programs are not part of the project: [] unless they were fetched
+export async function displayFiles() {
+  try {
+    const folder = new URL('../display/', FOLDER), answer = await fetch(new URL('manifest.csv', folder))
+    if (!answer.ok) return []
+    const files = programs(await answer.text())
+    const there = await Promise.all(files.map(f => fetch(new URL(f.file, folder), { method: 'HEAD' }).then(r => r.ok, () => false)))
+    return files.filter((_, k) => there[k])
+  } catch { return [] }
+}
+
+// One display file's bytes
+export async function displayBytes(file) { return new Uint8Array(await (await fetch(new URL(`../display/${file}`, FOLDER))).arrayBuffer()) }
 
 // The list for one part, 'bms' or 'display'. Gives [] when the page is not served from a copy of the project
 export async function parts(kind) {
