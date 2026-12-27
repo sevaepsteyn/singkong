@@ -1,8 +1,10 @@
-// The App settings panel's pure part: the commands it sends and how it reads the wheel's answers. The expected bytes were
-// written down from KingSong's app 1.3.9 (ConstantBle builds the commands, BleDataParse reads the answers), not from settings.js.
+// The App settings panel's pure part: the commands it sends. Also the tests' own reader of the wheel's answers (answers.js), on which
+// store.test.js leans. The expected bytes were written down from KingSong's app 1.3.9 (ConstantBle builds the commands,
+// BleDataParse reads the answers), not from these files.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { SETTINGS, ACTIONS, GROUPS, setting, action, opening, take, same } from '../settings.js'
+import { SETTINGS, ACTIONS, GROUPS, setting, action, same } from '../settings.js'
+import { take, QUESTIONS } from './answers.js'
 
 const hex = bytes => bytes.map(b => b.toString(16).padStart(2, '0')).join(' ')
 const answer = (number, data, tail = [0, 0]) => [0xAA, 0x55, ...[...data, ...Array(14).fill(0)].slice(0, 12), ...tail, number, 0x14, 0x5A, 0x5A]
@@ -58,13 +60,6 @@ test('what is not a 20-byte answer from the wheel says nothing', () => {
   assert.deepEqual(take([...answer(0x8A, [0, 0, 5, 0]), 0]), {})
 })
 
-test('opening the panel asks for every setting, and first makes the wheel talk', () => {
-  const sent = opening().map(hex)
-  assert.equal(sent[0], 'aa 55 00 00 00 00 00 00 00 00 00 00 00 00 00 00 9b 14 5a 5a')
-  assert.equal(new Set(sent).size, sent.length)
-  for (const s of SETTINGS) assert.ok(!s.read || sent.includes(hex(s.read)), s.id)
-})
-
 test('every setting has a known group, a kind the page can draw, and says so if the program only stores it', () => {
   for (const s of [...SETTINGS, ...ACTIONS]) { assert.ok(GROUPS.includes(s.group), s.id); assert.ok(s.name) }
   for (const s of SETTINGS) assert.ok(['choice', 'range', 'colours'].includes(s.kind), s.id)
@@ -78,6 +73,6 @@ test('two values are compared by what they hold', () => {
 })
 
 test('the side lights are asked for with 0 in byte 17: with the 14 that the app sends, the wheel does not answer (08010350)', () => {
-  assert.equal(hex(setting('ring').read), 'aa 55 00 00 00 00 00 00 00 00 00 00 00 00 00 00 6d 00 5a 5a')
+  assert.equal(hex(QUESTIONS.ring), 'aa 55 00 00 00 00 00 00 00 00 00 00 00 00 00 00 6d 00 5a 5a')
   assert.equal(hex(setting('ring').write(1, {})[0]), 'aa 55 01 00 00 00 00 00 00 00 00 00 00 00 00 00 6c 14 5a 5a')
 })

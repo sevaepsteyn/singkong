@@ -10,7 +10,7 @@ import { dots, lights } from './screen.js'
 import { sky } from './sky.js'
 import { Meter } from './meter.js'
 import { History } from './history.js'
-import { spoken, Heard, Speaker } from './sound.js'
+import { spoken, Heard, Speaker, outputs } from './sound.js'
 import { differs } from './pace.js'
 import { suspended, POUND_INCH } from '../engine/linkage.js'
 import { ridden, RIDERS } from '../engine/rider.js'
@@ -20,11 +20,11 @@ import { Activity } from './activity.js'
 import { thresholds } from './architecture.js'
 import { tag, preferred, WORDS } from './status.js'
 import { changelog } from './changes.js'
-import { CHOICES, carriers, label, plug, told as says, fit } from './choices.js'
+import { CHOICES, carriers, label, plug, played, told as says, fit } from './choices.js'
 import { popouts } from './windows.js'
 import { Radio } from './radio.js'
 import { plain } from './image.js'
-import { Remote } from './remote.js'
+import { Remote, sentence } from './remote.js'
 import { controls } from './remotepanel.js'
 
 // An element of the page by its id. A panel can be in a window of its own (windows.js): its elements are found there
@@ -265,7 +265,7 @@ function drawChart() {
 const drawing = new Drawing($('arch'), $('arch-words'), $('arch-legend'), $('arch-choices')), activity = new Activity({ thresholds: thresholds() })
 let watching = false                               // whether the worker of this ride has been asked for its counts
 // The phone link: off until its switch is on. While the helper is there, the drawing shows the phone as a live link
-const radio = new Radio($('radio'), { send: message => live?.worker.postMessage(message), changed: on => drawing.link(on) })
+const radio = new Radio($('radio'), { send: message => { live?.worker.postMessage(message); return Boolean(live) }, changed: on => drawing.link(on) })
 function showBuilt(now) {
   const open = !$('built').hidden
   if (open !== watching) { watching = open; live?.worker.postMessage({ watch: open }) }
@@ -274,17 +274,18 @@ function showBuilt(now) {
 
 // ---- the settings of KingSong's app --------------------------------------------------------------------------------------
 
-// The App settings panel: remote.js knows what to send and what the wheel said, remotepanel.js draws it
-let line = 'ours'                                  // whether this page has the wheel's Bluetooth line, or a real phone has
-const remote = new Remote(commands => live?.worker.postMessage({ phone: commands }))
+// The App settings panel: remote.js keeps what the wheel holds and what was sent, remotepanel.js draws it. The worker reads the
+// wheel's memory only while the panel is open
+let reading = false, layout                        // whether the worker reads the wheel's settings for the panel; the version it knows the program as
+const remote = new Remote(commands => live?.worker.postMessage({ commands }))
 const showControls = controls($('remote-list'), remote, () => state.time ?? 0)
 function showRemote() {
   const open = !$('remote').hidden, powered = Boolean(live) && state.time !== undefined && state.powered
-  remote.tick(state.time ?? 0, { open: open && line === 'ours', powered })
+  if (open !== reading) { reading = open; live?.worker.postMessage({ settings: open }) }
+  remote.tick(state.time ?? 0, powered)
   if (!open) return
-  showControls(powered && line === 'ours')
-  const words = !live ? 'No ride is running.' : line !== 'ours' ? 'A real phone is connected to this wheel, so the settings are changed there.'
-    : state.time === undefined ? 'The ride is starting…' : !powered ? 'The wheel is switched off. Hold the power button for two seconds to switch it on.' : 'Connected to the wheel in this ride.'
+  showControls(powered)
+  const words = sentence({ riding: Boolean(live), state, version: layout, known: remote.known })
   if ($('remote-say').textContent !== words) $('remote-say').textContent = words
 }
 
@@ -325,6 +326,7 @@ function picks() {
     display: label('display', real ? { kind: 'real', file: $('screen-file').selectedOptions[0]?.dataset.label } : { kind: 'model', version: picked.get($('screen').value)?.version }),
     pack: label('pack', { kind: 'model', version: picked.get($('pack').value)?.version }),
     charger: plug($('charger').classList.contains('on')),
+    sound: played($('sound').classList.contains('on')),
   }
 }
 let running = {}                                   // the same for the ride that is running: what it was started with
@@ -332,8 +334,8 @@ let running = {}                                   // the same for the ride that
 function showChoices() {
   const now = picks()
   for (const choice of Object.keys(CHOICES)) {
-    // the charger's plug works at once: the ride has what is picked
-    const { text, note } = says(choice, { running: choice === 'charger' ? now.charger : running[choice] ?? null, picked: now[choice] ?? null })
+    // the charger's plug and the sound work at once: the ride has what is picked
+    const { text, note } = says(choice, { running: choice === 'charger' || choice === 'sound' ? now[choice] : running[choice] ?? null, picked: now[choice] ?? null })
     if (text !== null) for (const part of carriers(choice)) drawing.name(part.id, part.line, fit(text, part.box[2]))
     $(`note-${choice}`).textContent = note
   }
@@ -349,7 +351,7 @@ function startLive(name, firmware) {
   stopLive(); last = { name, firmware }; mount(chosen()); sayRider()
   state = { ...STANDING, rise: sprung.travel - sprung.sag }      // not the last picture of the ride before
   const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
-  live = { worker, lean: 0, tip: 0 }; pace.clear(); history.clear(); activity.clear(); watching = false; remote.forget(); line = 'ours'
+  live = { worker, lean: 0, tip: 0 }; pace.clear(); history.clear(); activity.clear(); watching = false; remote.forget(); reading = false; layout = undefined
   radio.reset()                                    // a new ride has a new worker, whose link is off
   // the Architecture panel draws the display as this ride has it: our model, or KingSong's program on its own chip,
   // and its boxes show what this ride was started with
@@ -361,8 +363,7 @@ function startLive(name, firmware) {
   $('subtitle').textContent = `Live · ${name}`
   worker.onmessage = ({ data }) => {
     if (data.say) { $('live-state').textContent = data.say; banner(data.busy ? data.say : null) }
-    if (data.heard) remote.heard(data.heard)
-    if (data.line) line = data.line
+    if (data.settings !== undefined) { remote.has(data.settings); layout = data.version }
     if (data.activity) activity.take(data.activity, performance.now() / 1000)
     if (data.radio) radio.take(data.radio)
     if (data.made) {                                 // what the models in this ride call themselves
@@ -433,10 +434,38 @@ $('charger').addEventListener('click', () => { if (live) { const plugged = !$('c
 $('level').addEventListener('input', () => { $('level-say').textContent = `${$('level').value} %`; live?.worker.postMessage({ level: $('level').value / 100 }) })
 $('stand').addEventListener('click', () => { if (live) { live.lean = 0; live.tip = 0; live.worker.postMessage({ stand: true }) } })
 
-// Sound: off until the button is pressed, as browsers ask. Beeps for the beeper's pin, the browser's voice for the messages
+// Sound: off until the speaker in the bottom left corner is pressed, as browsers ask. Beeps for the beeper's pin, the browser's voice for the messages
 let speaker = null
 const heard = new Heard()
-$('sound').addEventListener('click', () => { if (speaker) { speaker.close(); speaker = null } else { speaker = new Speaker(); speaker.beep() } $('sound').classList.toggle('on', Boolean(speaker)) })
+// Sound on or off, from the speaker in the corner or from the beeper's box in the Architecture panel: both show the same
+function setSound(on) {
+  if (on && !speaker) { speaker = new Speaker($('speaker').value); speaker.beep(); speaker.routed.then(ok => { if (!ok) lostSpeaker() }); listSpeakers() }
+  if (!on && speaker) { speaker.close(); speaker = null }
+  $('sound').classList.toggle('on', on); $('sound').setAttribute('aria-pressed', on); $('sound').title = on ? 'Sound: on' : 'Sound: off'
+  $('sound-on').checked = on; showChoices()
+}
+// The speakers this browser offers for the beeps. Their names come only once the browser has been allowed a microphone
+async function listSpeakers() {
+  const can = 'setSinkId' in (globalThis.AudioContext?.prototype ?? {}), before = $('speaker').value
+  const found = outputs(can ? await navigator.mediaDevices?.enumerateDevices().catch(() => []) ?? [] : [])
+  $('speaker').replaceChildren(...found.map(({ id, name }) => { const option = document.createElement('option'); option.value = id; option.textContent = name; return option }))
+  if (found.some(f => f.id === before)) $('speaker').value = before
+  $('speaker').disabled = found.length < 2
+  const unnamed = found.length < 2 || found.some(f => /^Speaker \d+$/.test(f.name))
+  $('speaker-ask').hidden = !can || !unnamed || !navigator.mediaDevices?.getUserMedia
+  $('speaker-say').textContent = !can ? 'This browser cannot send sound to a chosen speaker.' : found.length < 2 ? 'The browser lists no other speaker yet.' : ''
+}
+// The chosen speaker could not be used: back to the usual one, and say so
+function lostSpeaker() { $('speaker').value = ''; speaker?.route(''); $('speaker-say').textContent = 'That speaker could not be used: the beeps go to this computer\'s usual speaker.' }
+$('sound').addEventListener('click', () => setSound(!speaker))
+$('sound-on').addEventListener('change', () => setSound($('sound-on').checked))
+$('speaker').addEventListener('change', async () => { if (speaker && !await speaker.route($('speaker').value)) lostSpeaker(); else if (speaker) speaker.beep() })
+// A browser names the other speakers only once it may use a microphone: ask, let the microphone go at once, and list again
+$('speaker-ask').addEventListener('click', async () => {
+  try { const stream = await navigator.mediaDevices.getUserMedia({ audio: true }); for (const track of stream.getTracks()) track.stop(); await listSpeakers() }
+  catch { $('speaker-say').textContent = 'Not allowed, so the browser lists no other speaker.' }
+})
+navigator.mediaDevices?.addEventListener?.('devicechange', listSpeakers); listSpeakers()
 
 addEventListener('keydown', e => {
   if (!live || e.target.closest?.('input, select')) return

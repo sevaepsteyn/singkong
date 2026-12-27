@@ -51,7 +51,13 @@ test('the three kinds the owner asked for are there, with one more for what is m
   assert.deepEqual(parts('real').filter(p => ['display', 'picture'].includes(p.id)), [])
   assert.deepEqual(parts('model').filter(p => p.dchip || p.id.startsWith('display') && p.id !== 'display'), [])
   assert.match(part('heard').about, /answers nothing/); assert.match(part('microphone').about, /not built/)
-  assert.equal(part('phone').kind, 'model'); assert.match(part('phone').about, /[Nn]ot connected until that panel is first opened/)
+  // the App settings panel is an input of yours, on the line with nothing between; the module is not there
+  assert.deepEqual([part('phone').kind, part('phone').name[1], part('phone').signals], ['absent', 'not connected', undefined]); assert.match(part('phone').about, /unless the phone link .* is on/)
+  assert.equal(part('settings').kind, 'input'); assert.match(part('settings').about, /no Bluetooth module between/)
+  const link = id => LINKS.find(l => l.id === id)
+  assert.deepEqual([link('commands').from[0], link('commands').to[0], link('commands').signals], ['settings', 'serial1', ['settingsSent']])
+  assert.deepEqual([link('remembered').from[0], link('remembered').to[0], link('remembered').signals], ['core', 'settings', ['settingsRead']])
+  assert.ok(!link('line1').signals.includes('serial1In'), 'what the panel sends does not light the line to the module')
 })
 
 test('honest: each part names files of the simulator that exist', () => {
@@ -142,14 +148,14 @@ const onChip = id => Boolean(part(id).chip || part(id).dchip || id === 'plain')
 
 // Which way each count or level passes, seen from the chip: worked out from what counters.js counts, not from the drawing
 const PASSES = {
-  serial1Out: 'out', serial1In: 'in', serial3Out: 'out', serial3In: 'in', serial4Out: 'out', serial4In: 'in',
+  serial1Out: 'out', serial1In: 'in', radioIn: 'in', settingsSent: 'in', serial3Out: 'out', serial3In: 'in', serial4Out: 'out', serial4In: 'in',
   imuBytes: 'both', displayBytes: 'both', otherBytes: 'out', displayMessages: 'out',
   phaseSamples: 'in', batterySamples: 'in', chargeSamples: 'in', lightSamples: 'in', fixedSamples: 'in', micSamples: 'in',
   hallEdges: 'in', button: 'in', lifted: 'in', plugged: 'in',
   driven: 'out', powered: 'out', beeps: 'out', headlight: 'out', chargeStopped: 'out', screenEdges: 'out', stripRounds: 'out',
 }
 // The links between two models of ours, which no chip is part of: each is checked against the engine or the worker below
-const BETWEEN = { told: 'one', words: 'one', lit: 'one', colours: 'one', charge: 'one', reported: 'one', reported3: 'one', current: 'both', torque: 'both', motion: 'one', leaning: 'one', road: 'one' }
+const BETWEEN = { told: 'one', words: 'one', lit: 'one', colours: 'one', charge: 'one', reported: 'one', reported3: 'one', current: 'both', torque: 'both', motion: 'one', leaning: 'one', road: 'one', remembered: 'one' }
 
 test('arrows: every link says whether things pass one way, from its first box to its second, or both ways', () => {
   for (const l of LINKS) assert.ok(['one', 'both'].includes(l.flow), `${l.id}: ${l.flow}`)
@@ -244,6 +250,11 @@ test('arrows, honest: between the models, current goes both ways, torque goes ou
   for (const n of [0, 1, 2, 3, 9, 10]) assert.equal(typeof charged.analog[n], 'number', `input ${n}`)
 })
 
+test('arrows, honest: the settings are only read from memory: nothing in store.js writes, and it is given the board to look at', () => {
+  const store = readFileSync(new URL('../store.js', import.meta.url), 'utf8')
+  assert.doesNotMatch(store, /core\.write|\.program\(|\.phone\(|\.feed\(/); assert.match(worker, /store\.read\(board\)/)
+})
+
 test('arrows, honest: the worker gives the packs the battery\'s state and the suspension the wheel\'s place, and takes nothing back', () => {
   assert.match(worker, /packs\[line\]\.reads\(drive\.volts, [^\n]*battery\.charge\)/); assert.equal(link('reported').from[0], 'battery')
   assert.equal(link('reported3').to[0], 'pack3')                       // the battery's line ends at pack 4; this one carries on from there
@@ -331,12 +342,15 @@ test('the phone: not connected unless the link to a real radio is on; then it is
   // honest about whose it is: the radio is this computer's, the app is the phone's own, and neither is simulated
   assert.match(linked.about, /this computer's (own )?Bluetooth radio/); assert.match(linked.about, /app.*not ours|not ours.*app/); assert.doesNotMatch(linked.about, /[Nn]ot connected/)
   assert.ok(linked.name.length <= 3 && linked.name.length === phone.name.length, 'as many lines, so that the drawing only changes their text')
-  assert.deepEqual(linked.signals, ['radioIn', 'radioOut']); assert.deepEqual(wire.signals, line.signals)
-  assert.match(wire.about, /bridge/); assert.doesNotMatch(wire.about, /nothing is on the line/)
+  assert.deepEqual(linked.signals, ['radioIn', 'radioOut']); assert.deepEqual(wire.signals, ['serial1Out', 'radioIn']); assert.deepEqual([line.flow, wire.flow], ['one', 'both'], 'nothing answers on the line until the link is on')
+  assert.match(wire.about, /bridge/); assert.doesNotMatch(wire.about, /nothing is connected/)
   for (const item of [linked, wire]) { assert.ok(item.about.length <= 420, `${item.id}: ${item.about.length}`); for (const name of [...item.signals ?? [], ...item.also ?? []]) assert.ok(SIGNALS[name], name) }
   // only these two have another face
   assert.deepEqual([...PARTS, ...LINKS].filter(i => i.linked).map(i => i.id).sort(), ['line1', 'phone'])
   // the worker counts the two signals itself, where the link is
   const worker = readFileSync(new URL('../worker.js', import.meta.url), 'utf8')
   assert.match(worker, /note: \(name, by\) => counters\.note\(name, by\)/)
+  // and the settings panel's two; both writers have the one queue, and there is no bridge but the link's
+  assert.match(worker, /inbox\.put\(bytes\); counters\.note\('settingsSent', bytes\.length\)/); assert.match(worker, /counters\.note\('settingsRead'\)/)
+  assert.match(worker, /new Link\(\{[^\n]*\binbox\b/); assert.doesNotMatch(worker, /bridge\.js|\.phone\(/)
 })

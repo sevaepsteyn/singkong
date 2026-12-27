@@ -1,196 +1,51 @@
-# Progress: 3d-models
+# Progress: main
 
-Read [AGENTS.md](AGENTS.md) first.
+Larger work is done on branches, each in its own worktree with its own `PROGRESS.md`: see [AGENTS.md](AGENTS.md#worktrees-and-progress).
 
-## Goal
-Better 3D models for the simulator's page (`sim/web/`): the wheel apart from the rider, and a choice of riders with a
-height and a weight. The owner's answers below say what that means.
+## Branches in progress
+| Branch | Worktree | What it is for | State on 2026-12-26 |
+|---|---|---|---|
+| `rename-app` | `worktrees/rename-app` | Move `app/` to `software/android/softtuner/` | Done and up to date with main at `dd8cec2`. **Parked by the owner**: not important now. Its full verify is owed (a complete run, as the move changes every check's record). After a merge, move the ignored files in the main folder by hand (see its `PROGRESS.md`) |
+| `real-parts` | `worktrees/real-parts` | Running KingSong's battery and display programs in the simulator | Display stages and charging merged. An agent (Opus 5.6, medium) is on the battery program: stage B0, the probe run of battery 2.19, is built and being written up; then B1 |
+| `real-display` | `worktrees/real-display` | The real display: the strip timers' cost, the computer's microphone as its input | The strip-timer speed-up and the microphone input are finished and passed their own full verify at `ba040ff`. Nine files conflict with main now: an agent is bringing the branch up to main, then it can be merged |
+| `bluetooth` | `worktrees/bluetooth` | A real phone app connected to the simulator over Bluetooth | Merged three times (see below). Nothing in hand. Not checked: the changed helper on the real radio; a real phone with the page link or the audit log |
+| `architecture` | `worktrees/architecture` | The Architecture panel; panels that pop out into their own windows | Merged four times (see below). Nothing in hand |
+| `suspension` | `worktrees/suspension` | A fuller suspension: the real hardware as far as public sources show, linkage, adjusters, coupling to the ride, a widget | Stage 1 merged (see below). Stage 2 (the tyre as a spring, bumpers, friction) is drafted outside the branch; it waits for the owner's answers on the adjusters, the spring's marking and the measured sag |
+| `code-reading` | `worktrees/code-reading` | Two open questions read in KingSong's code: the converter input that is never read, the strips' LED counts | Merged (see below). Nothing in hand |
+| `3d-models` | `worktrees/3d-models` | The wheel at 33 kg, the tests' rider brought into line with the riders | Merged three times (see below): the 33 kg wheel, then the fall picture and four riders. Nothing in hand. Open: whether the test rides take the default rider; with its inertia 2.37 to 2.53 swing their pedals at speed, and the page's riders do so today |
+| `app-settings` | `worktrees/app-settings` | An App settings panel | Merged twice (see below). Nothing in hand. Open for the owner: a linked phone also gets the wheel's answers to the panel's commands |
+| `firmware-bugs` | `worktrees/firmware-bugs` | Faults in the controller's program, checked in the emulator and the simulator | Findings committed. **Left out of every merge for now, by the owner's word** |
 
-## The owner's answers (2026-12-26)
-1. The wheel's model: **closer to a real S16 Pro.**
-2. **Our own model files**, loaded by the page with our own small loader; no packages. **The suspension must move** in the
-   model; a small suspension widget is welcome.
-3. Wheel and rider apart in the code, **an extra view of the wheel alone**, and **riders that can be changed**.
-4. **The chosen rider changes the ride's physics**, not only the picture.
-5. Two riders. First answer: the default "average male, aged 25", and a male of 6 ft 1 in and 195 lb. **Changed by the
-   owner later on 2026-12-26: the default is the man of 6 ft 1 in and 195 lb, the second an average woman aged 20 to 29.**
-6. **Simple made-up scaling** for a rider's proportions and values, for now.
-7. A better stance (arms out, knees bending with the suspension): liked, but **a future feature**. Write it down.
-8. **Recorded rides are switched off in the page for now**: no panel, no bar, no playback. The recording code, its tests and
-   the files stay. Write it down as a future feature.
+The checking rules are loosened for now ([AGENTS.md](AGENTS.md#rules)): a branch is merged once `--changed` passes on it
+with main merged in, run by whoever merges; agents run only the tests of the files they touched; no full run is made
+unless the owner asks. Worktrees and
+branches stay after a merge, for more work. Branches stay on this computer; only main is pushed. New agents run on
+Opus 5.6 at medium effort, by the owner's word.
 
-## Plan
-All six steps are done and committed. Nothing is pushed or merged.
+## Merged
+- `second-opinion` on 2026-12-26: the rp2040js second opinion on the interrupt rules and the notes on Unicorn. Checked before the merge: its engine test (12 pass), its new probe test, the doc links.
+- `verify-speed` on 2026-12-26: `verify.py` runs only what a change calls for, remembers passes, limits its processes, and lets one heavy run go at a time. See [Checking](docs/tools.md#checking).
+- `web-performance` on 2026-12-26: the 3D view draws in fewer calls, the worker posts a state per step and gives way between steps. Its worktree stays for more work.
+- `sim-performance` on 2026-12-26: hot code is translated to JavaScript functions; a ride runs about 1.9 times faster in Node. Its worktree stays for more work.
+- `bluetooth` on 2026-12-26: the study, a Swift helper that makes this Mac the radio, and the live simulated wheel a phone app can connect to (`sim/bluetooth/run.sh live`). KingSong's iPhone app connected to the replay in the owner's test; the live version was not yet tried with a phone. Its worktree stays for more work.
+- `3d-models` on 2026-12-26: the wheel and the rider as two drawings, an S16 Pro-like wheel stored as a model file, two riders whose weight and height change the physics, a wheel-only view, a suspension travel bar; recorded rides are off in the page for now. Its worktree stays for more work.
+- `architecture` on 2026-12-26: an Architecture panel in the 3D view: the simulated parts by kind, the links between them, lit from counts taken in the running simulator. Its worktree stays for more work; the owner has four questions open on how it looks.
+- `real-parts`, the display stages, on 2026-12-26: KingSong's display program runs on its own simulated chip beside the controller and drives the screen and strips; the page's Display choice "KingSong's program"; the Architecture panel draws that chip when it is chosen. The default stays our model.
+- On 2026-12-26, evening, seven branches in one batch, at the owner's word without a full run for each: `code-reading` (the
+  converter input that is never read; what the strips' LED counts are), `real-parts` charging (a made-up charger, the battery
+  level, what the controller does with a charger), `suspension` stage 1 (the shock behind a linkage, KingSong's published
+  figures), `architecture` (the last stable version by default, the Changelog panel; then arrows on every link and parts named
+  as what they emulate), `bluetooth` (the phone link in the 3D page, the audit log, what survives in flash), `3d-models` (the
+  wheel weighs 33 kg under the page's riders), `app-settings` (the App settings panel). The conflicts were resolved by hand
+  on main; where two branches met, the join is the coordinator's: the 33 kg wheel on the new linkage (sag 25.2 mm), and the
+  real phone link making the App settings stand-in give up the Bluetooth line (no test of its own; being replaced).
+- `3d-models` on 2026-12-26, late: after a fall the wheel lies on its side with no rider; four riders to choose from, with the average US man of 20 to 29 and "No rider". Its `--changed` passed (33 checks) with main merged in.
+- `app-settings` and `bluetooth` on 2026-12-26, late: the App settings panel reads the settings from the chip's memory and writes through one queue on serial line 1, shared with the phone link (no stand-in module, and none is needed: all 20 versions take commands with nothing answering); the helper's replay mode is gone and `run.sh` and the page's Phone link say plainly what to run. Checked on main after both merges: every "3D view" and Bluetooth check, 40 of 40.
 
-| Step | What | State |
-|---|---|---|
-| A | Wheel and rider apart | Done: `sim/web/model.js` (shared sizes, colours, pose), `wheel.js`, `rider.js`. The view, the pose and the glTF writer take either list or both |
-| B | Riders from a height and a weight; the engine gives `Wheel`'s values and the suspension's load | Done: `sim/engine/rider.js`, `test/rider.test.js`. `RIDDEN`, `SPRUNG` and the rides on the 20 versions are unchanged |
-| C | Page: choice of rider, view of the wheel alone, suspension bar | Done: the Rider and Wheel panels, the bar in the Suspension panel (`gauge.js`) |
-| D | A wheel like the S16 Pro, as our own model file with a loader | Done: drawn in `wheel.js`, written by `models/build.mjs` to `models/s16-pro.gltf`, read by `read()` in `gltf.js`. New shapes: prism, arc, coil. A spring that moves |
-| E | Recorded rides off in the page | Done. The recording code, tests and files stay |
-| F | Documents | Done: `docs/simulator.md` ("Wheel and rider", "Recordings and the 3D view", "Future", "Not known"), `docs/sources.md` [54] to [56], README, `docs/tools.md` |
+## On main itself
+Main is the copy the owner tests in the browser: keep it committed and passing. Only small fixes are made here directly.
 
-## Being done now
-**2026-12-26 21:22** **Done and ready to merge.** Nothing is running. With main (`439aa95`) merged in, `verify.py --changed --jobs 8` passed: 33 checks, 31 run and 2 passed before. No full run was made, by the owner's word.
-
-## In hand: the fall picture and two more riders (2026-12-26)
-The owner's words: **"on a fall show the wheel on the side and no rider, also enable no rider and average male rider"**.
-The coordinator's reading:
-1. After a fall the 3D view shows the wheel lying on its side and no rider. "Stand it up" (main: `stand()` in
-   `sim/web/worker.js`, `sim/web/test/stand.test.js`) restarts the wheel upright: the rider comes back then.
-2. Two more riders to choose: "No rider" (physics with only the wheel's own mass, the suspension carrying only the shell,
-   no figure drawn) and an average man (United States, aged 20 to 29, same source as the woman). The default stays the
-   man of 6 ft 1 in and 195 lb. Check that KingSong's program balances the wheel with no rider; say so if it does not.
-3. Rules: test first where it fits; documents in `docs/simulator.md`; **one verify run, not two** (when about to run the
-   full `verify.py`, skip `--changed`); no push, no merge into main, no co-author lines; report when ready to merge.
-
-**Done and committed (tests pass: `rider.test.js` 11, `sim/web/test/model.test.js` 19):**
-- `sim/engine/rider.js`: `RIDERS` is now four, in this order (the tests use the indexes): the man of 6 ft 1 in, the
-  average woman, **the average man of 20 to 29 (85.5 kg, 1.758 m: tables 5 and 11 of source [55], which is already in
-  `docs/sources.md` and was opened by this branch's agent, so no new source is needed)**, and **No rider (mass 0, height
-  0)**. A mass of 0 means no rider everywhere. `ridden()` gives the shell alone for it: 25 kg, centre 0.1 m up,
-  0.6 kg m², drag `BODY.shellDrag` = 0.1 (made up). The average man: 110.5 kg, 0.7457 m, 30.59 kg m², drag 0.4145.
-- `sim/engine/test/rider.test.js`: those figures by hand; 2.55 carries the three riders; 2.55 with no rider stays
-  upright and holds a small push.
-- `sim/web/rider.js`: `riderParts()` gives no parts for a rider with no mass.
-- `sim/web/model.js`: `lying(state, list)`: a fallen wheel's state for drawing: on its side (roll 1.4 rad, to the side
-  it leaned to, right if it fell straight), not pitched, no lean, lifted so that the lowest point of `list` is on the
-  road. A wheel that has not fallen comes back as it is. Tested in `model.test.js`.
-
-**Run once by hand, not a test** (`ridden` job, all 20 versions): **with no rider every version stays upright**, and with
-the weight put 2° ahead and 3° behind creeps at 0.2 and -0.5 km/h, never tilted more than 0.3°, no fault. The average
-man rides on all 20 (2.9 to 3.4 km/h after 3 s on a 2° lean).
-
-**Done since the handover:**
-1. Main merged in (`5a13895`). Only `PROGRESS.md` conflicted. Main's suspension figures and model file stand; the file
-   rebuilt from the drawing is the same, byte for byte.
-2. The page: `aboard(state, rider)` in `sim/web/rider.js` says whose figure is drawn (nobody after a fall or with no
-   rider); `dress()` in `app.js` changes the figure only when that changes; both views draw `lying(state, wheelModel)`.
-   Tests: `model.test.js`, and `stand.test.js` has a third case, a fall and a stand-up with no rider, and checks what
-   the suspension carries.
-
-3. Looked at in Chrome with 2.54, on a busy computer (0.1 to 0.8 of real time), no page errors: all four choices of rider; forward falls with the
-   default and the average man, a sideways fall with no rider; "Stand it up" after the default man's fall. **Two things
-   found and mended:** the fallen wheel was propped on its pedal in the air (now `toppled()` in `model.js` folds the pedal
-   under it, and the shadow follows a leaning wheel); and "Stand it up" pressed while the wheel is up left its notice on
-   the page for good (`said` in `worker.js`; that fault was there before; test in `stand.test.js`).
-4. `docs/simulator.md` and `docs/sources.md` [55].
-
-After the second merge of main: the average woman's fall and stand-up, no errors.
-
-**Not checked:** a stand-up after a fall with no rider in the browser (the worker's test covers it); the Rider panel's text on a small window; the ride at full speed.
-
-**Scratch files, outside the repository, may be gone:** `/private/tmp/claude-501/s/201266315565/scratchpad/rides/`:
-`norider.mjs` (the 20-version run above: `node norider.mjs <worktree path>`), and the files of the 33 kg work below.
-
-## The 33 kg wheel and the test rides' rider (2026-12-26)
-The owner's words: "bring the tests' rider into line with the new riders", "change the wheel's own weight from 30 kg to
-33 kg", "keep the US average as the 'average woman'".
-
-| Asked | State |
-|---|---|
-| The wheel weighs 33 kg | **Done, for the page's riders.** `BODY` in `sim/engine/rider.js`: 8 kg turn, the shell is 25 kg (was 22). The man: 113.5 kg, centre 0.793 m, 35.0 kg m², sag 28.5 mm. The woman: 99.9 kg, 0.670 m, 23.8 kg m², 23.2 mm. The drawing's resting height `REST` went from 53 to 51 mm and the model file was rebuilt |
-| The test rides carry the default rider | **Tried, and held back: stopped to report, as told.** `RIDDEN` and `SPRUNG` are the old ones. See below |
-| The average woman stays the United States' | Nothing to change. The owner's decision is written in `docs/simulator.md` |
-
-**Why the test rides were held back.** With `RIDDEN` and `SPRUNG` worked out from the default rider, all 20 versions were
-run through the ride jobs and compared with the old results. No version dropped the rider or raised a fault, but **2.37
-to 2.53 swing their pedals at speed** (2.40: over 2° to 5° each half second from 18 km/h), and the rides behind the
-findings move: the pedals begin to come back at 18 to 25 km/h (was 23 to 25), 2.37 to 2.41 reach 40 km/h on a 6° lean
-(was 35), 15 of 20 versions beep with the voice on at a 30 km/h setting (none did), 2.37 to 2.41's first beep with the
-voice off is at 18.2 km/h (was 19.2). 2.54 and 2.55 ride smoothly. **The inertia alone does it** (12 to 35 kg m², tried on
-2.40); the weight, height and drag do not. The page's two riders do the same in the page. All of it is in
-`docs/simulator.md`, "Wheel and rider". By the recorded results, `findings.test.js` and `limits.test.js` would fail with
-the new values (pedals back before 22.5 km/h; top speed over 37; a voice alarm past 20.8 and 31.2; the first beep of
-2.37 to 2.41 outside 19 to 19.5); the tests themselves were not run with them.
-
-**To take it up again:** the change is three lines: in `wheel.js` `export const RIDDEN = ridden(RIDERS[0]).wheel`, in
-`suspension.js` `mass: ridden(RIDERS[0]).carried`, each importing `ridden` and `RIDERS` from `rider.js` (which already
-takes nothing from them), and the test in `rider.test.js` that now says they are unchanged. The records of the rides
-before and after, the script that made them and the half-second traces are outside the repository and may be gone:
-`/private/tmp/claude-501/s/201266315565/scratchpad/rides/` (`before.json`, `before-region.json`, `after.json`,
-`dump.mjs`, `compare.py`, `trace.mjs`, `derived.diff`). They take about 10 minutes to make again.
-
-**Not touched:** the recorded rides in `sim/web/rides/` and `sim/bluetooth/recording.json` (made with `RIDDEN`, which has
-not changed), `sim/bench.js`, the findings in `docs/controller/reference.md`.
-
-## Done since the six steps
-- **2026-12-26 14:49: the riders changed.** Default: man, 6 ft 1 in, 195 lb (88.5 kg, 1.854 m). Second: average woman, 20–29
-  (74.9 kg, 1.626 m: CDC tables 3 and 9, United States, 2015 to 2018). The average man of 20 to 29 is taken out; the owner
-  asked for two. The tests' expected values were changed first and seen to fail. The drawing's resting height went from
-  54 to 53 mm for the new default's sag, and the model file was rebuilt. 2.55 carries both: figures in `docs/simulator.md`.
-  Looked at in Chrome: her figure at her height, standing on the pedals, and riding forward on a lean.
-
-## Done since the six steps: the merge of main
-- **2026-12-26 15:38: main merged in** (`f42717f`). Conflicts only in `docs/simulator.md` and `docs/tools.md`: both sides kept,
-  recorded rides stay off in the page. The code merged by itself. **One thing broke:** `sim/web/test/scene.test.js`, new on
-  main, took a scene to make its own parts; a scene is now empty until `show(list)` gives it some. The test's scene is
-  given the wheel and the rider, and a test of `show()` was added (the wheel alone, the old parts' buffers let go, four
-  headlights). A style rule for the bar at the bottom, which is gone, was taken out.
-- Sources renumbered [54] to [56].
-
-## Next
-1. The coordinator merges this branch into main.
-2. The owner looks at the wheel in a browser and says what to change.
-
-## Checked, and how
-- **`.venv/bin/python tools/verify.py --jobs 8`: all 69 checks passed** on 2026-12-26 at `f42717f`, in 6.7 min: 23 run, 46
-  passed before with the same files. Run again after the last notes: see the bottom of this page.
-- `node --test sim/web/test/`: 45 tests pass.
-- One file at a time in `sim/engine/test/`: `rider.test.js` (new: 7 tests, about 30 s, with 2.55), `ride.test.js` (the
-  20 versions, whose job now takes other wheel values only when given them), `wheel`, `suspension`, `recording`: all pass.
-- Step A: the two new lists together were compared with the old `parts()` list, number for number, before any shape changed.
-- In Chrome after the merge, with 2.55: both views, both riders riding, the bar moving over the bumps, no errors. The
-  computer was busy with the verify run, so the ride was in slow motion (0.1 to 0.6 of real time): its speed was not judged.
-- In Chrome before the merge (served to this computer only) with 2.55: the page loads the model file; the wheel was looked at in the Wheel
-  panel from four sides; both riders rode; the suspension bar moved over the bumps; a change of rider waits for the next
-  ride; with no firmware in reach the page says so and offers the file chooser. No errors in the console.
-
-## Not checked
-- How fast the merged page rides in a browser on a quiet computer.
-- **How good the likeness to the S16 Pro is.** It is about 45 simple shapes, sized by eye from KingSong's pictures. For the
-  owner's eyes.
-- The page's riders on the other versions, as tests: 2.55 is tested; all 20 were run once by hand with the man (see above), 2.40 with the woman.
-- Saving the glTF file from the page, and opening any of our glTF files in another 3D program.
-- Firefox, Safari, a phone.
-
-## Open: for the owner
-1. **The test rides' rider.** Three ways on: (a) leave the tests on their own rider, as now; (b) take the default rider's
-   weight, height and drag into the tests but keep the inertia at 12: 2.40 rode smoothly so, the other versions were not
-   tried; (c) take all of it, accept that 2.37 to 2.53 swing at speed in the simulator, and make the findings' rides
-   again, with new numbers in the tests and in `docs/controller/reference.md`. A fourth, larger: a rider whose ankles
-   give, so that the pedals do not have to turn all of the rider.
-2. **The page's riders swing on 2.37 to 2.53 at speed** today, for the same reason. The average man (30.6 kg m²) is between the other two. Leave it, or give the page's riders
-   a smaller inertia until the rider is modelled better?
-3. **KingSong's page says "32 × 32 Ride Display";** the display program keeps 16 x 16 dots. Written under "Not known".
-
-## Future, written in `docs/simulator.md`
-A better stance (arms out, knees bending with the suspension); recorded rides in the page again; more riders.
-
-## Where things are
-| What | Where |
-|---|---|
-| Sizes, colours, groups, poses shared by both models | `sim/web/model.js` |
-| The wheel's drawing; its model file and the script that writes it | `sim/web/wheel.js`; `sim/web/models/s16-pro.gltf`, `models/build.mjs` |
-| The rider's figure | `sim/web/rider.js` |
-| Shapes | `sim/web/shapes.js` |
-| Drawing | `sim/web/scene.js` |
-| Writing and reading glTF | `sim/web/gltf.js` |
-| The page and its controls; the travel bar | `sim/web/index.html`, `sim/web/app.js`; `sim/web/gauge.js` |
-| The live ride | `sim/web/worker.js` |
-| Riders and what they make of the wheel's values | `sim/engine/rider.js` |
-| The test rides' own rider, set by hand | `sim/engine/wheel.js` (`RIDDEN`), `sim/engine/suspension.js` (`SPRUNG`) |
-| Tests | `sim/web/test/`, `sim/engine/test/rider.test.js` |
-| What is written about it | `docs/simulator.md`: "Wheel and rider", "Recordings and the 3D view", "Future" |
-
-Commands, from the top folder:
-
-    node --test sim/web/test/                                        # the 3D view's own tests: short
-    node --test sim/engine/test/rider.test.js                        # one engine test file at a time
-    node --test --test-concurrency=3 sim/engine/test/ sim/web/test/  # all the JavaScript tests: minutes. On hold for now
-    .venv/bin/python tools/verify.py                                 # everything. On hold for now
-    node sim/web/models/build.mjs                                    # after changing sim/web/wheel.js
-    python3 -m http.server 8000 --bind 127.0.0.1                     # then open http://localhost:8000/sim/web/
-
-**Last `verify.py` result on this branch:** `--changed --jobs 8`, all 33 chosen checks passed, 2026-12-26 21:22, at the second merge of main (`439aa95`). The last full run on the branch was at `8665ce4`.
+- **Last full verify:** 103 of 105 checks passed on 2026-12-26 after the batch of seven merges (24.8 minutes, the computer busy). The two that failed, "3D view, worker" and "linkage", still expected the 30 kg wheel; both were corrected and pass when run by name, with the Architecture checks. No full run has been made since those fixes, the second `architecture` merge, or the page fixes below.
+- **Pushed:** `66102a1` is on GitHub (2026-12-26). The commits after it are local only.
+- **Small fixes made on main on 2026-12-26:** standing a fallen wheel up restarts it still and upright; the Road choice is in the Scene panel; a run on main goes ahead of waiting worktree runs; a choice on the Architecture drawing starts a new ride at once; the scene's time follows the computer's clock until set by hand; a controller file is taken as KingSong publishes it or already readable (`sim/web/image.js`), and the page no longer speaks of the cipher. Seen in Chrome: the choice and the clock. Not seen: a file picked by hand. Later the same day: sound is a speaker button in the bottom left corner and at the Beeper's box, with a choice of speaker; `tools/serve.py` serves the page at the bare address and lets the browser keep no copy; KingSong's Chinese release notes have our English beside them in the Changelog panel.
+- **The 3D view** (`sim/web/`) starts a live ride by default. Looked at in Chrome by the `3d-models` agent with 2.55 on its branch after merging main; not looked at on main itself since the last three merges.

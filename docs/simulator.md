@@ -643,8 +643,8 @@ the ride do not feel it, and the road's bumps do not slow the wheel.
 ## Recordings and the 3D view
 Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
 
-    python3 -m http.server 8000 --bind 127.0.0.1     # in the top folder of the repository
-    # then open http://localhost:8000/sim/web/
+    python3 tools/serve.py     # in the top folder of the repository
+    # then open http://localhost:8000/
 
 - **What it shows:** the wheel and a rider on a road, with readings, charts, and a camera to drag around. Our own small
   WebGL renderer, no library. The wheel is our own drawing made to look like the S16 Pro; see "The models" below.
@@ -657,7 +657,8 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   `tools/decrypt_controller.py`, and does not ask which: `sim/web/image.js` undoes the cipher in the browser
   ([encryption.md](controller/encryption.md)), checked against the Python tool's output for 2.55. The page's words do not
   mention the cipher. The program stays in the
-  browser. **Serve it only to your own computer** (`--bind 127.0.0.1`): the server gives out the whole folder, KingSong's
+  browser. **Serve it only to your own computer** (`tools/serve.py` listens on 127.0.0.1 only, and tells the browser to keep no
+  copy of the files, so that a changed page is never mixed with old scripts): the server gives out the whole folder, KingSong's
   files included.
 - **Recorded rides are set aside for now, and will come back.** It used to play three recorded rides of 2.55 and showed them
   when it found no firmware. The panel, the bar at the bottom and the playback are taken out. `sim/record.mjs`,
@@ -698,7 +699,11 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   steps through on, half, off. The light sensor follows the time of day with two made-up levels, dark and bright, so in
   the automatic mode the light comes on at night.
 - **Chart:** the last minute of the ride, from the same readings.
-- **Sound:** off until the Sound button is pressed. A beep for each time the beeper's pin goes high, and the browser's own
+- **Sound:** off until the speaker in the page's bottom left corner is pressed; pressing it again turns it off. The same
+  switch is at the Beeper's box in the Architecture panel, with a choice of speaker for the beeps (Chrome and Edge only; the
+  browser lists other speakers only after it has been allowed a microphone: "List my speakers" asks, listens to nothing and
+  lets the microphone go at once). The voice always uses the computer's usual speaker.
+  Seen in Chrome: the switch in both places. Not tried: a second speaker. A beep for each time the beeper's pin goes high, and the browser's own
   voice for a voice message. Both are stand-ins: the beeper's pitch is not known, and the wheel's speech is not in
   KingSong's programs, so the voice says the message's number and what it is for.
 - **Suspension:** the **Suspension** panel has the spring in pounds an inch, its preload in millimetres of spring, and
@@ -743,7 +748,8 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
 - **Architecture:** a drawing of what the simulator is made of, lit where something passes: see
   [The Architecture panel](#the-architecture-panel).
 - **Phone link** (in the Controls panel, off unless switched on): joins the wheel's Bluetooth line to a real radio on this
-  computer, so that a phone app talks to the wheel in the page. It needs `sim/bluetooth/run.sh page` running: see
+  computer, so that a phone app talks to the wheel in the page. It needs `sim/bluetooth/run.sh page` running, which prints the key to
+  paste; the panel gives the steps. No phone has been tried with it: see
   [bluetooth-feasibility.md](bluetooth-feasibility.md#12-the-wheel-in-the-3d-page-behind-the-radio). With it off, the page opens no socket.
 - **The models.** The wheel and the rider are two lists of parts (`wheel.js`, `rider.js`); the view, the pose and the
   saved file take either or both. Each part moves with one of five groups: the tyre's turning, the fork that stays on the
@@ -826,10 +832,13 @@ file by hand in the browser (the chooser needs a person).
 | Kind | Looks like | Which |
 |---|---|---|
 | KingSong's own program, run as it is | Orange, filled, thick outline | The controller program, with its version. The only one, unless KingSong's display program is chosen: then that one too |
-| An emulated part, or a model of our own | Blue, thin outline | The processor core; the Bluetooth module on serial line 1 (nothing is connected there until the [App settings panel](#the-app-settings-panel) is opened); the parts of the emulated STM32F103 (serial lines 1, 3 and 4, SPI buses 1 and 3, timers 1, 3 and 5, the two converters, the two transfer controllers, the pins, flash, the watchdog, the clocks); the emulated ICM-42688-P motion sensor; the emulated display and battery packs; and our own models: the motor, the battery, the wheel and rider, the suspension; the screen and light strips as the page draws them; the power hold, the beeper and the headlight as the page follows them |
-| An input: yours, made up or fixed | Violet, rounded like a pill | The rider's lean (the keys), the power button, the lift switch, the charger (yours to plug in; made up), the light sensor (from the time of day in the Scene panel; its two levels, dark and bright, are made up), and the converter inputs with nothing behind them (the temperatures and two of unknown use at half of the range, the reference at 1.2 V) |
+| An emulated part, or a model of our own | Blue, thin outline | The processor core; the parts of the emulated STM32F103 (serial lines 1, 3 and 4, SPI buses 1 and 3, timers 1, 3 and 5, the two converters, the two transfer controllers, the pins, flash, the watchdog, the clocks); the emulated ICM-42688-P motion sensor; the emulated display and battery packs; and our own models: the motor, the battery, the wheel and rider, the suspension; the screen and light strips as the page draws them; the power hold, the beeper and the headlight as the page follows them |
+| An input: yours, made up or fixed | Violet, rounded like a pill | The rider's lean (the keys), the [App settings panel](#the-app-settings-panel) (its commands go into serial line 1), the power button, the lift switch, the charger (yours to plug in; made up), the light sensor (from the time of day in the Scene panel; its two levels, dark and bright, are made up), and the converter inputs with nothing behind them (the temperatures and two of unknown use at half of the range, the reference at 1.2 V) |
 | Real, outside the simulator | Green, long dashes, rounded | The phone app and this computer's own Bluetooth radio, only while the **Phone link** in the Controls panel is on ([bluetooth-feasibility.md](bluetooth-feasibility.md#12-the-wheel-in-the-3d-page-behind-the-radio)) |
-| Not modelled, or not connected | Grey, dashed | The memory chip on the display's bus (every byte reads 0), and timers 4 and 8 with the other plain registers |
+| Not modelled, or not connected | Grey, dashed | The Bluetooth module on serial line 1, unless the **Phone link** is on; the memory chip on the display's bus (every byte reads 0), and timers 4 and 8 with the other plain registers |
+
+**The settings** have two lines of their own: the panel's commands into serial line 1, and, not a wire of the wheel, the look into
+the chip's memory that fills the panel. Each is lit only when that happens.
 
 **What the names say.** "Emulated" and a part number means that the part's registers or signals are followed, from its maker's
 document. It does not mean that the wheel has that part:
@@ -846,7 +855,7 @@ document. It does not mean that the wheel has that part:
 What we made ourselves is not called emulated: "our physics" (motor, wheel and rider, suspension) and "made-up model" (battery).
 
 **An arrowhead shows which way things pass:** it lies at the end that receives. A line with one at each end passes something
-each way: the three serial lines, the SPI buses to the motion sensor and the display, the charger's port (B12 in, C1 out), the
+each way: serial lines 3 and 4, serial line 1 while the phone link is on (otherwise nothing answers there), the SPI buses to the motion sensor and the display, the charger's port (B12 in, C1 out), the
 current between battery and motor (braking gives it back), and the motor and the wheel (torque out, speed back). All others
 go one way. The bus to the memory chip does too, because nothing is there to answer; on a wheel the chip would. The arrowheads light with their
 line. Each link in `architecture.js` says it with `flow: 'one'` (from its first box to its second) or `flow: 'both'`.
@@ -987,6 +996,10 @@ Seen in Chrome (2026-12-26): the page started with "Live · 2.54 (KS-S16P)", wit
 The **Changelog** button, and a button of that name at each box's choice in the Architecture panel, opens a panel with
 two parts that are never mixed, for the controller, the display or the battery:
 
+Most of KingSong's controller notes are in Chinese. Under each such note's heading the panel gives this project's own
+English first, marked "(our translation)", then KingSong's words as written
+(`docs/controller/release-notes-en.json`; `test/notes.test.js` checks that every Chinese note has one).
+
 - **KingSong's own notes** (orange bar): word for word as KingSong published them, mostly in Chinese for the controller,
   with the list's name and the day of each note. The controller's come from `firmware/controller/release-notes.json`
   (the note's own time on the server, as a day in UTC; it can differ from the upload day in the file's address), the
@@ -1009,41 +1022,56 @@ tried: the links to other pages, which open the Markdown file itself in a new ta
 
 ### The App settings panel
 The settings that KingSong's app offers, for the wheel in the ride: pedal angle, ride mode, speed alarms and tilt-back, lights and
-their colours, voice, units, idle time, the lift switch, the level calibration and the factory settings. Each control sends the
-app's own Bluetooth command to KingSong's program on its serial line 1. The panel shows what the program answers and never assumes
-that a change was taken: after each change it asks again, and if the new value has not come within 1.5 s of the wheel's time it says
-so and puts the control back.
+their colours, voice, units, idle time, the lift switch, the level calibration and the factory settings. No Bluetooth is involved:
 
+- **Read from memory.** What the panel shows is read straight from the simulated chip's memory, ten times a second while the panel is
+  open: the program's working copy while the wheel is on, the copy in flash while it is off. So a change by a real phone on the
+  [phone link](bluetooth-feasibility.md#12-the-wheel-in-the-3d-page-behind-the-radio), or a factory reset, shows up here too.
+- **Written by KingSong's program.** Each control puts the app's own 20-byte command on the input of serial line 1, so the
+  program's own checks and side effects apply. If the new value is not in memory within 1.5 s of the wheel's time, the panel says that the wheel
+  did not take it and puts the control back. The panel never writes in memory or flash itself.
+- **One queue into the line.** The panel and the phone link share it (`sim/bluetooth/inbox.js`). It puts whole messages on the line one
+  after another, so both can be used at once. A linked phone also gets the program's answers to the panel's commands.
+- **Nothing answers in the Bluetooth module's place.** The program does not need it to take commands: see
+  [Settings from the app](controller/reference.md#settings-from-the-app).
+- **Which versions:** the place of the settings in memory was checked for all 20 controller files, 2.37 to 2.55. A file is known by its
+  checksum. For any other file, a changed one included, the panel says that it does not know where the settings are: the controls stay grey and only the buttons
+  work. Pedal strength, acceleration assist and tilt-back by motor load exist only in 2.54 and 2.55; the panel says so in the others.
+- **Lock and password** are not controls here, but the panel says if the wheel is locked or has a connection password. With a
+  password the program takes no changes after a power-on until a phone has logged in
+  ([more](bluetooth-feasibility.md#10-what-a-phones-commands-change-and-what-survives)).
 - **Many settings are taken only at a standstill,** as on the program's own terms: see
   [Settings from the app](controller/reference.md#settings-from-the-app). Tilt the pedals with an upright rider and the wheel rolls
   away: after that, it takes no more of these until it is stopped.
+- **A new wheel refuses high speeds** for the alarms and tilt-back: 2.37 and 2.45 refused 35 km/h, 2.46 refused 45 and 2.55 refused 55 (run).
 - **The settings are kept** in the simulated wheel's flash when it is switched off and on during a ride, except the headlight's mode and flashing. A new ride starts with a new wheel.
 - **The level calibration** restarts the controller's chip. The page restarts it when the program asks, and a hand holds the wheel.
   Then hold the power button: the program calibrates and switches off after about 9 s. Hold it once more to ride. With KingSong's
   display program running, the display is restarted too: a simplification.
-- **Nothing is on the Bluetooth line until the panel is first opened** in a ride, so other rides are as before.
 - **Left out on purpose:** the lock, passwords, the serial number, the ageing test and updates.
 - **Not in app 1.3.9:** pedal strength, acceleration assist, load tilt-back, headlight brightness, the two light styles and miles. Controller 2.55
   takes the commands; the newer app sends the same command numbers, but its screens were not matched to them one by one.
-- **Other controller versions:** the tests use 2.55. An older one may not answer everything; what it does not answer stays greyed out.
 
-**Code:** `sim/web/settings.js` (the bytes of each command and answer), `remote.js` (what is known, what to ask, whether a change was
-taken), `remotepanel.js` (the controls), `phone.js` (the phone's end of the line, over `sim/bluetooth/bridge.js`; `leave()` and
-`back()` let a real phone have the line instead).
+**Code:** `sim/web/settings.js` (the bytes of each command), `store.js` (where each setting is in memory, for each version), `remote.js` (what
+is known and whether a change was taken), `remotepanel.js` (the controls), `sim/bluetooth/inbox.js` (the queue).
 
-**How it is checked** (`sim/web/test/`): `settings.test.js` compares the bytes with ones taken by hand from the app's code. `phone.test.js` gives all
-26 settings to 2.55, reads them back, looks in the program's own memory, and does it again after a power cycle.
-`phone-display.test.js` checks what the program then tells the display. `worker-phone.test.js` takes the level calibration the whole way
-in the page's worker. `remote.test.js` covers the panel's state.
+**How it is checked** (`sim/web/test/`): `store.test.js` runs all 20 versions with nothing on the Bluetooth line. It compares what the store reads
+with what the program answers when a phone asks for the same setting, before and after changing every one, and looks again when the wheel is
+off. `settings-program.test.js` gives all 26 settings to 2.55, looks at the addresses read in its code, and does it again after a power
+cycle. `settings.test.js` compares the bytes with ones taken by hand from the app's code. `settings-display.test.js` checks what the program
+then tells the display. `worker-settings.test.js` takes the level calibration the whole way in the page's worker. `remote.test.js` covers the
+panel's state. `sim/bluetooth/test/inbox.test.js` and `worker-link.test.js` have a phone and the panel write at the same time.
 
 **Found on the way:** in Node, a ride that was behind the clock kept messages to the worker waiting, once for 58 s of the wheel's time, so
 the worker's tests failed on a busy computer. The worker's "go on at once" (`soon` in `pace.js`) now uses Node's own call there.
 In Chrome, messages came through at a tenth of real time as it was.
 
-Seen in Chrome (2026-12-26, with 2.55, the computer very busy, so the ride ran at about a tenth of real time): the panel filled in; the third
-alarm, a colour, the headlight, the pedal angle and the side angle were changed and shown back; the headlight lit and the pedals tilted;
-the pedal angle was refused at 4 km/h, and the panel said so. **Not checked:** the panel in a window of its own, the calibration button
-pressed in the page (its steps are tested in the worker), Firefox, Safari and a phone. The light strips drawn for our own display model do
+Seen in Chrome (2026-12-26, the computer very busy, so the ride ran at about a tenth of real time). With 2.54: the panel filled in; the third alarm,
+the headlight, the idle time and a colour were changed and shown back; factory settings put them back; after "Switch off" the panel showed what the
+wheel kept, greyed out. With 2.41: an alarm was changed, 45 km/h was refused, and the panel said so; pedal strength was marked as not in that version. With
+a 2.54 file changed in one byte the panel said that it does not know where the settings are. The Architecture drawing showed the panel, its two lines and
+the module that is not connected. **Not checked:** a real phone beside the panel, the panel in a window of its own, the calibration button
+pressed in the page (its steps are tested in the worker), Firefox and Safari. The light strips drawn for our own display model do
 not use the chosen colours; KingSong's display program does get them, but the strips were not looked at with it.
 
 ### Panels in windows of their own
