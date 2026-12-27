@@ -36,6 +36,17 @@ export function fromServer(json) {
   return notes.sort((a, b) => Number(b.version) - Number(a.version) || (b.date < a.date ? -1 : 1))
 }
 
+// The same notes with this project's own English beside KingSong's words where it has one (docs/controller/release-notes-en.json,
+// by list name and version number as the server gives it): each such note gets `english`. Anything else in that file is passed over
+export function translated(notes, json) {
+  let english
+  try { english = JSON.parse(json) } catch { return notes }
+  return notes.map(note => {
+    const words = english?.[note.list]?.[note.version.replace('.', '').replace(/^0+/, '')]
+    return typeof words === 'string' && words ? { ...note, english: words } : note
+  })
+}
+
 // The battery's or display's notes from this project's list of that part, in the list's order (newest first)
 export function fromList(csv) {
   return table(csv).filter(row => /^\d+$/.test(row.version)).map(row => ({ version: dotted(Number(row.version)), list: row.name, date: (row.created ?? '').slice(0, 10), text: row.intro ?? '' }))

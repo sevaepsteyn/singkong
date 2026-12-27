@@ -4,7 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { carriers, label, plug, told, fit, CHOICES } from '../choices.js'
+import { carriers, label, plug, played, told, fit, CHOICES } from '../choices.js'
 import { PARTS } from '../architecture.js'
 
 const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), script = readFileSync(new URL('../app.js', import.meta.url), 'utf8')
@@ -75,6 +75,15 @@ test('the charger works at once: its box says whether it is plugged in, and noth
   const box = PARTS.find(p => p.id === 'charger')
   for (const state of [true, false]) assert.equal(fit(plug(state).short, box.box[2]), plug(state).short)
   assert.equal(box.name[box.line], plug(false).short)
+})
+
+test('the sound works at once: the beeper\'s box says whether its beeps are played or only counted, and the words fit', () => {
+  assert.deepEqual(carriers('sound').map(p => p.id), ['beeper'])
+  assert.deepEqual(told('sound', { running: played(true), picked: played(true) }), { text: 'played here', note: '' })
+  assert.deepEqual(told('sound', { running: played(false), picked: played(false) }), { text: 'counted', note: '' })
+  const box = PARTS.find(p => p.id === 'beeper')
+  for (const on of [true, false]) assert.equal(fit(played(on).short, box.box[2]), played(on).short)
+  assert.equal(box.name[box.line], played(false).short)
 })
 
 test('fit: a text too long for its box is cut, with a mark that it was', () => {

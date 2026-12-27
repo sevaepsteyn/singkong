@@ -16,6 +16,9 @@ function make(parent, name, attributes = {}, text) {
   return parent.appendChild(element)
 }
 
+// The two shapes of a link as SVG paths: its line and its arrowheads
+const shapes = link => [trace(drawn(link)), heads(link).map(head => `${trace(head)}Z`).join('')]
+
 export class Drawing {
   #lights = []                   // { glow: the element to light, names: its signals, step: the last step written }
   #lines = new Map()             // part id -> the text elements of its name
@@ -33,7 +36,7 @@ export class Drawing {
   constructor(svg, words, legend, choices = null) {
     this.#svg = svg; this.#choices = choices
     for (const link of LINKS) {
-      const group = make(svg, 'g', { class: 'link' }), path = trace(drawn(link)), tips = heads(link).map(head => `${trace(head)}Z`).join('')
+      const group = make(svg, 'g', { class: 'link' }), [path, tips] = shapes(link)
       make(group, 'path', { class: 'wire', d: path }); make(group, 'path', { class: 'tip', d: tips })
       const glow = make(group, 'g', { class: 'glow' })                // the line and its arrowheads light as one
       make(glow, 'path', { class: 'run', d: path }); make(glow, 'path', { class: 'tips', d: tips })
@@ -106,6 +109,11 @@ export class Drawing {
       if (!item.linked) continue
       const now = as(item, on), group = this.#groups.get(item.id)
       if (item.kind) { group.classList.remove(...Object.keys(KINDS)); group.classList.add(now.kind); for (const box of group.querySelectorAll('rect')) box.setAttribute('rx', CORNER[now.kind]) }
+      else {                                                         // a link can pass things both ways then: other arrowheads
+        const [path, tips] = shapes(now)
+        for (const line of group.querySelectorAll('.wire, .run, .hit')) line.setAttribute('d', path)
+        for (const head of group.querySelectorAll('.tip, .tips')) head.setAttribute('d', tips)
+      }
       this.#lines.get(item.id)?.forEach((line, k) => { line.textContent = now.name[k] ?? '' })
       for (const light of this.#lights) if (light.item === item) light.names = now.signals ?? []
     }

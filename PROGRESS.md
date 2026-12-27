@@ -67,7 +67,7 @@ The owner answered the plan's eight questions (they are in the plan with the ans
   (`test/lockstep.test.js`). Broken on purpose in 24 places (`scratch/scripts/break-b1.py`). Source [63].
 
 ## Being done now (26 December 2026, 21:35)
-Nothing is running. B0 and B1 are ready to merge, with main merged in at `1ffc722`. By the loosened rule only the tests of the touched
+Nothing is running. B0 and B1 are ready to merge, with main merged in at `41a2364`. By the loosened rule only the tests of the touched
 files were run, one file at a time, on the merged tree, and all pass: engine `core` 17, `system` 19, `machine` 25, `bus` 15, `fuzz` 6, `lockstep` 11,
 `translate` 9, `packs` 6; Python `test_fuzz` 8, `test_trace` 6, `test_battery_probe` 13; the documentation links. `--changed` was
 started, then stopped when the rule changed; whoever merges runs it. `node sim/bench.mjs 255 20` ends at the same digits as main.

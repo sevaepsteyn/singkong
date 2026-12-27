@@ -138,7 +138,7 @@ def engine(file, threads):
 
 
 def bluetooth_helper():
-    """The Bluetooth helper's replay logic passes its own tests, built with the Swift on this computer. No radio is used."""
+    """The Bluetooth helper's own logic passes its tests, built with the Swift on this computer. No radio is used."""
     r = subprocess.run(['sh', 'sim/bluetooth/run.sh', 'test'], capture_output=True, text=True, cwd=R)
     return [] if r.returncode == 0 else (r.stdout + r.stderr).strip().split('\n')[-12:]
 
@@ -264,7 +264,7 @@ def engine_checks(jobs, py, scripts):
             needs = [*L.js_needs(R, [file]), *other('sim/engine'), *DATA, *COMMON]
             if prefix: needs += other('sim/bluetooth' if 'bluetooth' in folder else 'sim/web')
             if '.venv' in text: needs += probe
-            starts = jobs if re.search(r"import \{[^}]*\beach\b[^}]*\} from '\./versions\.js'", text) else 6 if 'sim.trace' in text else 1
+            starts = jobs if re.search(r"import \{[^}]*\beach\b[^}]*\} from '[./a-z]*/versions\.js'", text) else 6 if 'sim.trace' in text else 1
             found.append(Check(f'Simulator engine: {prefix}{p.name.removesuffix(".test.js")}', lambda file=file: engine(file, jobs), needs, starts, about=f'{py} node {node} {file}', code=[engine]))
     # the files that no test loads, such as the page's own script, get the one check that can be made without a browser
     loaded = {n for c in found for n in c.needs}

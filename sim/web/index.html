@@ -33,9 +33,9 @@
   <h2>Controls <button class="close" aria-label="Close">×</button></h2>
   <p id="live-state" class="quiet">Nothing loaded.</p>
   <p><button class="pill small" id="power">Power button</button> <button class="pill small" id="lift">Lift switch</button>
-  <button class="pill small" id="stand">Stand it up</button> <button class="pill small" id="sound">Sound</button></p>
+  <button class="pill small" id="stand">Stand it up</button></p>
   <p class="quiet">Lean with <kbd>↑</kbd> <kbd>↓</kbd> or <kbd>W</kbd> <kbd>S</kbd>, steer with <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd>.
-  <kbd>Space</kbd> stands the rider upright. Hold <kbd>P</kbd> or the button for the power button, and <kbd>L</kbd> or
+  <kbd>Space</kbd> stands the rider upright. With no rider the same keys push the wheel. Hold <kbd>P</kbd> or the button for the power button, and <kbd>L</kbd> or
   its button for the switch under the handle. A short press of the power button changes the headlight.</p>
   <div id="radio"></div>
 </section>
@@ -48,8 +48,9 @@
   <p><button class="pill small" id="rider-ride">Start a new ride with this rider</button></p>
   <p class="quiet">The rider's weight and height change the ride: the weight that tilts, how high its centre is, how hard
   it is to turn, the air's drag, and the load on the suspension. The scaling is simple and made up, and so is the wheel's
-  own weight. The average woman is the mean of women aged 20 to 29 in the United States (CDC, 2015 to 2018). One
-  figure is drawn for both riders, in two sizes.</p>
+  own weight. The average woman and man are the means of those aged 20 to 29 in the United States (CDC, 2015 to 2018).
+  One figure is drawn for every rider, in different sizes. With no rider only the wheel's own weight is carried, and the
+  simulator still keeps it from falling over sideways, which a real wheel would likely not do.</p>
 </section>
 
 <section class="panel" id="alone" style="left:380px; top:420px; width:340px" hidden>
@@ -164,6 +165,17 @@
       <span class="quiet more">Sets our battery model's level by hand, at once and for the next ride, so that there is something
       to charge. Nothing on a wheel can do this.</span>
     </div>
+    <div class="choice" data-choice="sound" hidden>
+      <label class="row"><input type="checkbox" id="sound-on"> Sound</label>
+      <label class="row">Speaker for the beeps <select id="speaker" class="pill small"></select></label>
+      <button class="pill small" id="speaker-ask" hidden>List my speakers</button>
+      <span class="note" id="speaker-say"></span>
+      <span class="note" id="note-sound"></span>
+      <span class="quiet more">The same switch as the speaker in the page's corner. The beeps are the page's own stand-in for the
+      beeper. The voice is the browser's own and always uses this computer's usual speaker. A browser
+      lists other speakers only once it is allowed to use a microphone: "List my speakers" asks for that, listens to nothing and
+      lets the microphone go at once.</span>
+    </div>
     <button class="pill small" id="ride">Start a new ride</button>
   </div>
   <div id="arch-words"></div>
@@ -203,6 +215,11 @@
 
 <div id="banner" hidden></div>
 <div id="slow" hidden></div>
+<button id="sound" aria-label="Sound" aria-pressed="false" title="Sound: off"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+  <path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/>
+  <path class="waves" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+  <path class="mute" d="M16 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+</svg></button>
 <script type="module" src="app.js"></script>
 </body>
 </html>

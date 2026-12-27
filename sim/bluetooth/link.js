@@ -25,8 +25,9 @@ export class Link {
 
   // open(url): gives a socket. tell(status): called when the state changes, and a few times a second while bytes pass.
   // note(name, by): counts for the Architecture panel, radioIn and radioOut. about: what the session's line in the audit
-  // log should say of the wheel (controller, serial)
-  constructor({ open, tell = null, note = null, clock = () => new Date(), about = {} }) { Object.assign(this, { open, tell, note, clock, about }) }
+  // log should say of the wheel (controller, serial). inbox: the queue into the wheel's line, if others write there too (inbox.js):
+  // whoever made it attaches it to the board and steps it, after this link's step()
+  constructor({ open, tell = null, note = null, clock = () => new Date(), about = {}, inbox = null }) { Object.assign(this, { open, tell, note, clock, about, inbox }) }
 
   // The board, at each power-on
   attach(board) {
@@ -44,14 +45,14 @@ export class Link {
   connect(url) {
     this.disconnect(true)
     if (!this.#board) { Object.assign(this.status, { state: 'off', why: 'start a ride first' }); return this.#say() }
-    if (!url) { Object.assign(this.status, { state: 'no helper', why: 'that is not a key: run.sh page prints one, like 8377. and 32 letters and digits' }); return this.#say() }
+    if (!url) { Object.assign(this.status, { state: 'no helper', why: 'that is not a key. Paste the one that sim/bluetooth/run.sh page printed, then switch Phone link off and on.' }); return this.#say() }
     Object.assign(this.status, { state: 'connecting', name: null, phones: 0, writes: 0, held: 0, fromPhone: 0, toPhone: 0, last: '', why: '' }); this.#say()
     let socket
     try { socket = this.open(url) } catch (error) { return this.#lost('the socket could not be opened') }
     this.#socket = socket
     socket.onopen = () => {
       if (socket !== this.#socket) return
-      this.#bridge = new Bridge(this.#board, { wire: false, report: (what, bytes) => {
+      this.#bridge = new Bridge(this.#board, { wire: false, inbox: this.inbox, report: (what, bytes) => {
         if (what === 'held back') { this.status.held++; this.status.last = `Held back, not passed to the wheel: ${hex(bytes).slice(32, 34).toUpperCase()}, the command that starts a controller update` }
         else if (what.startsWith('dropped')) this.status.last = 'A write was dropped: too many were waiting'
       } })
@@ -61,7 +62,7 @@ export class Link {
     }
     socket.onmessage = ({ data }) => { if (socket === this.#socket) this.#line(data) }
     socket.onerror = () => {}
-    socket.onclose = () => { if (socket === this.#socket) this.#lost(this.#bridge ? 'the helper went away' : 'no helper answers there, or it refused: is run.sh page running, and is the key this run\'s?') }
+    socket.onclose = () => { if (socket === this.#socket) this.#lost(this.#bridge ? 'the helper went away' : 'nothing answers, or it refused the key. Check that sim/bluetooth/run.sh page is still running and that no other page uses it, paste the key it printed last, then switch Phone link off and on.') }
   }
 
   // Close the link: the wheel's line is as it was before, with nothing on it
@@ -72,13 +73,13 @@ export class Link {
       this.#socket = null
       try { socket.close() } catch {}
     }
-    this.#bridge = this.#audit = null; this.#phones.clear()
+    this.#bridge?.close(); this.#bridge = this.#audit = null; this.#phones.clear()
     Object.assign(this.status, { state: 'off', phones: 0, why: '' })
     if (!quiet) this.#say()
   }
 
   #lost(why) {
-    this.#socket = null; this.#bridge = this.#audit = null; this.#phones.clear()
+    this.#socket = null; this.#bridge?.close(); this.#bridge = this.#audit = null; this.#phones.clear()
     Object.assign(this.status, { state: 'no helper', phones: 0, why }); this.#say()
   }
 

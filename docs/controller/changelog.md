@@ -23,7 +23,10 @@ tested on a wheel. "Likely" marks inference.
 - **No note mentions that tilt-back starts 4 km/h late.** No version changes that: see [controller/tilt-back.md](tilt-back.md).
 
 ## Version by version
-KingSong's notes are translated from Chinese where needed. The originals are in `firmware/controller/release-notes.json`.
+KingSong's notes are translated from Chinese where needed; the translation is this project's own. The originals are in
+`firmware/controller/release-notes.json`, and the full translations in [release-notes-en.json](release-notes-en.json),
+which the page's Changelog panel shows beside KingSong's words. No English notes from KingSong were found: its server
+gave Chinese for 18 of the 21 notes when `tools/fetch_release_notes.py` asked for English (`lang=en`). Other places were not searched.
 Upload dates are in [controller/versions.md](versions.md#all-versions-in-upload-order).
 
 | Version | KingSong says | The code shows | Match |
