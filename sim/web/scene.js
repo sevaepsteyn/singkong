@@ -39,7 +39,7 @@ void main() { vCorner = corner; gl_Position = vec4(corner, 0.9999, 1.0); }`
 
 const WORLD_FRAGMENT = `
 precision highp float;
-uniform vec3 eye, right, up, ahead, sun, sunLight, haze, mid, zenith; uniform vec2 lens; uniform vec4 shadow, beam;
+uniform vec3 eye, right, up, ahead, sun, sunLight, haze, mid, zenith; uniform vec2 lens; uniform vec4 shadow, beam; uniform vec2 other;
 uniform float time, stars, ground, lamp;
 varying vec2 vCorner;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -81,7 +81,7 @@ void main() {
   // metre marks along the edge, and the wheel's shadow
   c = mix(c, vec3(0.98, 0.45, 0.2), smoothstep(width, 0.0, abs(fract(p.x / 10.0 + 0.5) - 0.5) * 10.0 - 0.05) * step(3.2, side) * step(side, 3.6));
   vec2 from = (p.xz - shadow.xy) / shadow.zw;
-  c *= ground * (1.0 - 0.55 * smoothstep(1.0, 0.2, length(from)));
+  c *= ground * (1.0 - 0.55 * smoothstep(1.0, 0.2, min(length(from), length((p.xz - other) / vec2(0.85, 0.85)))));
   // the headlight's pool of light on the ground ahead of the wheel
   vec2 out2 = p.xz - beam.xy; float along = dot(out2, beam.zw), across = abs(dot(out2, vec2(-beam.w, beam.z)));
   float pool = lamp * smoothstep(0.2, 1.2, along) * smoothstep(0.3 + 0.4 * along, 0.0, across) * exp(-along / 6.0);
@@ -118,7 +118,7 @@ export class Scene {
     gl.getExtension('OES_standard_derivatives')
     this.canvas = canvas
     this.solid = program(gl, SOLID_VERTEX, SOLID_FRAGMENT, ['model', 'camera', 'colour', 'eye', 'glow', 'sun', 'sunLight', 'low', 'high', 'haze'], ['position', 'normal'])
-    this.world = program(gl, WORLD_VERTEX, '#extension GL_OES_standard_derivatives : enable\n' + WORLD_FRAGMENT, ['eye', 'right', 'up', 'ahead', 'lens', 'shadow', 'time', 'sun', 'sunLight', 'haze', 'mid', 'zenith', 'stars', 'ground', 'lamp', 'beam'], ['corner'])
+    this.world = program(gl, WORLD_VERTEX, '#extension GL_OES_standard_derivatives : enable\n' + WORLD_FRAGMENT, ['eye', 'right', 'up', 'ahead', 'lens', 'shadow', 'time', 'sun', 'sunLight', 'haze', 'mid', 'zenith', 'stars', 'ground', 'lamp', 'beam', 'other'], ['corner'])
     this.sheet = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.sheet); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
     this.parts = []
     this.post = { colour: [0.98, 0.45, 0.2], ...this.#load(box(0.06, 0.9, 0.06)) }
@@ -156,16 +156,17 @@ export class Scene {
     gl.drawElements(gl.TRIANGLES, item.count, gl.UNSIGNED_SHORT, 0)
   }
 
-  // Draw one picture of the ride in this state (see model.js for the state)
+  // Draw one picture of the ride in this state (see model.js for the state). In a crash the page also gives (fallen.js) `groups`: where the parts
+  // are; `view`: what the camera looks at; and `shades`: where the shadows of the wheel and the rider are
   draw(state) {
     const gl = this.gl, canvas = this.canvas
     const wide = Math.round(canvas.clientWidth * devicePixelRatio), high = Math.round(canvas.clientHeight * devicePixelRatio)
     if (canvas.width !== wide || canvas.height !== high) { canvas.width = wide; canvas.height = high }
     gl.viewport(0, 0, wide, high)
-    const { x = 0, z = 0, heading = 0 } = state, light = sky(this.hour)
+    const { x = 0, z = 0, heading = 0, further = 0, lower = 0 } = state.view ?? state, aim = this.aim - lower, distance = this.distance + further, light = sky(this.hour)
     // the camera circles the wheel, measured from the way the wheel is going
-    const angle = this.around + heading, level = Math.cos(this.above) * this.distance
-    const target = [x, this.aim, z], eye = [x - Math.cos(angle) * level, this.aim + Math.sin(this.above) * this.distance, z - Math.sin(angle) * level]
+    const angle = this.around + heading, level = Math.cos(this.above) * distance
+    const target = [x, aim, z], eye = [x - Math.cos(angle) * level, aim + Math.sin(this.above) * distance, z - Math.sin(angle) * level]
     eye[1] = Math.max(eye[1], 0.15)
     const fov = 0.8, aspect = wide / high, view = lookAt(eye, target), camera = multiply(perspective(fov, aspect, 0.1, 400), view)
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE)
@@ -177,7 +178,8 @@ export class Scene {
     for (const name of ['sun', 'sunLight', 'haze', 'mid', 'zenith']) gl.uniform3fv(w[name], light[name])
     gl.uniform1f(w.stars, light.stars); gl.uniform1f(w.ground, light.ground); gl.uniform1f(w.lamp, this.headlight)
     gl.uniform4f(w.beam, x, z, Math.cos(heading), Math.sin(heading))
-    gl.uniform4f(w.shadow, ...shadow(state), 0.75, 0.45)
+    const [shade, other] = state.shades ?? [shadow(state)]
+    gl.uniform4f(w.shadow, ...shade, 0.75, 0.45); gl.uniform2f(w.other, ...(other ?? [0, 1e4]))
     gl.bindBuffer(gl.ARRAY_BUFFER, this.sheet); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.disableVertexAttribArray(1)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     // solid things
@@ -186,7 +188,7 @@ export class Scene {
     gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1)
     gl.uniformMatrix4fv(this.solid.at.camera, false, camera); gl.uniform3fv(this.solid.at.eye, eye)
     for (const name of ['sun', 'sunLight', 'low', 'high', 'haze']) gl.uniform3fv(this.solid.at[name], light[name])
-    const groups = pose(state)
+    const groups = state.groups ?? pose(state)
     const lit = colour => colour && colour.some(v => v > 0.02)
     for (const part of this.parts) {
       const at = multiply(groups[part.group], part.place)

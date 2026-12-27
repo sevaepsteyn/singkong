@@ -280,7 +280,7 @@ export class Crash {
   // What the page draws: the axle, the shell's three axes (ahead, up, right), the tyre in it, the pedals' folds, and the rider
   shown() {
     const up = this.#axes[1]
-    return { axle: this.place.map((p, k) => p - this.up * up[k]), axes: this.#axes, spin: this.turned, folds: [...this.folds], heading: this.heading, rider: this.faller?.shown() ?? null, done: this.done }
+    return { axle: this.place.map((p, k) => p - this.up * up[k]), axes: this.#axes, spin: this.turned, folds: [...this.folds], heading: this.heading, time: this.time, rider: this.faller?.shown() ?? null, done: this.done }
   }
 
   // What happened, in words, once both are still
