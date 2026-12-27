@@ -41,3 +41,10 @@ test('beside: a card lies next to its box and does not cover it while there is r
   assert.deepEqual(beside([-900, -900, 10, 10], card, room), { left: 8, top: 8 })
   const { left, top } = beside([20, 20, 300, 200], { width: 320, height: 230 }, { width: 340, height: 250 }); assert.ok(left >= 0 && top >= 0 && left + 320 <= 340 && top + 230 <= 250)
 })
+
+test('beside: a second card goes where it covers no other, and as little as it can if there is no such place', () => {
+  const card = { width: 300, height: 200 }, room = { width: 1000, height: 500 }, lying = (left, top) => ({ left, top, width: 300, height: 200 })
+  assert.deepEqual(beside([400, 50, 100, 40], card, room, [lying(600, 300)]), { left: 508, top: 50 })                     // not in the way
+  assert.deepEqual(beside([400, 50, 100, 40], card, room, [lying(508, 50)]), { left: 92, top: 50 })                       // the other side
+  assert.deepEqual(beside([400, 50, 100, 40], card, room, [lying(508, 50), lying(92, 50)]), { left: 508, top: 258 })      // past the first: 50 + 200 + 8
+})
