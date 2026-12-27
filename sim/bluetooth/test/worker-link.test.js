@@ -1,6 +1,6 @@
 // The phone link in the page's own worker (sim/web/worker.js), run whole in a Node thread with controller 2.55: the
 // worker opens a socket only when asked and only to this computer, KingSong's iPhone app's opening writes are answered by
-// the wheel that the page shows, and what a phone does is seen in the page's own state: the beeper and the power.
+// the wheel that the page shows, and what a phone does is seen in the page's own state: the padlock and the power.
 // The socket is a stand-in (page-host.js). Takes about half a minute. Run: node --test sim/bluetooth/test/worker-link.test.js
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -27,7 +27,9 @@ test('the page\'s worker joins its wheel to the socket: a phone is answered, cou
     if (data.activity) got.samples.push(data.activity)
     check?.()
   })
-  const failed = new Promise((_, fail) => worker.on('error', fail)), wait = met => Promise.race([failed, until(met)])
+  const failed = new Promise((_, fail) => worker.on('error', fail))
+  // Wait for something, but not for ever: say what did not come
+  const wait = (met, what = String(met)) => { let timer; return Promise.race([failed, until(met), new Promise((_, fail) => { timer = setTimeout(() => fail(new Error(`never came: ${what}; radio ${JSON.stringify(got.radio.map(r => [r.state, r.why]))}, sockets ${got.sockets.length}, states ${got.states}`)), 60_000) })]).finally(() => clearTimeout(timer)) }
   const sends = () => got.sent.filter(l => l.startsWith('send ')).map(l => l.slice(5).match(/../g).map(h => parseInt(h, 16)))
   const kind = n => sends().filter(m => m.length === 20 && m[16] === n)
   try {
@@ -56,16 +58,20 @@ test('the page\'s worker joins its wheel to the socket: a phone is answered, cou
     assert.deepEqual([session.event, session.mode, session.controller, session.serial], ['session', 'page', file, 'KSSE61SIMULATED00'])
 
     // the same bytes are counted for the Architecture panel
-    await wait(() => got.samples.length >= 2 && got.samples.at(-1).counts.radioOut > 0)
+    await wait(() => got.samples.length >= 2 && got.samples.at(-1).counts.radioOut > 0 && got.samples.at(-1).counts.radioIn >= 28 * 20 && got.samples.at(-1).counts.serial1In >= 28 * 20)
+    await wait(() => got.radio.at(-1).writes === 28 && got.radio.at(-1).toPhone > 0)
     const sample = got.samples.at(-1), status = got.radio.at(-1)
     assert.ok(sample.counts.radioIn >= 28 * 20 && sample.counts.serial1In >= 28 * 20, `${sample.counts.radioIn}, ${sample.counts.serial1In}`)
-    assert.ok(status.fromPhone === 28 * 20 && status.toPhone > 0 && status.writes === 28)
-    assert.ok(sample.counts.serial1Out > sample.counts.radioOut, 'the line carries more than the phone gets: the talk with the module stays on this side')
+    assert.deepEqual([status.fromPhone, status.writes], [28 * 20, 28])
+    assert.ok(sample.counts.serial1Out > sample.counts.radioOut, `${sample.counts.serial1Out}, ${sample.counts.radioOut}: ` + 'the line carries more than the phone gets: the talk with the module stays on this side')
 
-    // the phone beeps the wheel, tries an update, and switches the wheel off: the page's own state shows it
-    const beeps = got.state.beeps
-    worker.postMessage({ socketIn: `write 1 ${command('88')}` })
-    await wait(() => got.state.beeps > beeps)
+    // the phone locks the wheel, tries an update, and switches the wheel off: the page's own state shows it
+    assert.equal(got.state.shown.padlock, false)
+    worker.postMessage({ lifted: true })                                        // by the handle: the motor stops, as the lock wants
+    await wait(() => got.state.driven === false, 'the motor off after lifting')
+    worker.postMessage({ socketIn: `write 1 ${command('5d', '01')}` })
+    await wait(() => got.state.shown?.padlock === true, 'the padlock on the page\'s display')
+    assert.equal(got.state.driven, false, 'a locked wheel does not drive its motor')
     worker.postMessage({ socketIn: `write 1 ${command('70')}` })
     await wait(() => got.radio.at(-1).held === 1)
     assert.match(got.radio.at(-1).last, /Held back/)
