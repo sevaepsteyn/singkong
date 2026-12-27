@@ -33,7 +33,7 @@
   <h2>Controls <button class="close" aria-label="Close">×</button></h2>
   <p id="live-state" class="quiet">Nothing loaded.</p>
   <p><button class="pill small" id="power">Power button</button> <button class="pill small" id="lift">Lift switch</button>
-  <button class="pill small" id="stand">Stand it up</button> <button class="pill small" id="sound">Sound</button></p>
+  <button class="pill small" id="stand">Stand it up</button></p>
   <p class="quiet">Lean with <kbd>↑</kbd> <kbd>↓</kbd> or <kbd>W</kbd> <kbd>S</kbd>, steer with <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd>.
   <kbd>Space</kbd> stands the rider upright. With no rider the same keys push the wheel. Hold <kbd>P</kbd> or the button for the power button, and <kbd>L</kbd> or
   its button for the switch under the handle. A short press of the power button changes the headlight.</p>
@@ -204,6 +204,11 @@
 
 <div id="banner" hidden></div>
 <div id="slow" hidden></div>
+<button id="sound" aria-label="Sound" aria-pressed="false" title="Sound: off"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+  <path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/>
+  <path class="waves" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+  <path class="mute" d="M16 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+</svg></button>
 <script type="module" src="app.js"></script>
 </body>
 </html>

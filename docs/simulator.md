@@ -698,7 +698,7 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   steps through on, half, off. The light sensor follows the time of day with two made-up levels, dark and bright, so in
   the automatic mode the light comes on at night.
 - **Chart:** the last minute of the ride, from the same readings.
-- **Sound:** off until the Sound button is pressed. A beep for each time the beeper's pin goes high, and the browser's own
+- **Sound:** off until the speaker in the page's bottom left corner is pressed; pressing it again turns it off. A beep for each time the beeper's pin goes high, and the browser's own
   voice for a voice message. Both are stand-ins: the beeper's pitch is not known, and the wheel's speech is not in
   KingSong's programs, so the voice says the message's number and what it is for.
 - **Suspension:** the **Suspension** panel has the spring in pounds an inch, its preload in millimetres of spring, and

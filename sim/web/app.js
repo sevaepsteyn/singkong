@@ -433,10 +433,10 @@ $('charger').addEventListener('click', () => { if (live) { const plugged = !$('c
 $('level').addEventListener('input', () => { $('level-say').textContent = `${$('level').value} %`; live?.worker.postMessage({ level: $('level').value / 100 }) })
 $('stand').addEventListener('click', () => { if (live) { live.lean = 0; live.tip = 0; live.worker.postMessage({ stand: true }) } })
 
-// Sound: off until the button is pressed, as browsers ask. Beeps for the beeper's pin, the browser's voice for the messages
+// Sound: off until the speaker in the bottom left corner is pressed, as browsers ask. Beeps for the beeper's pin, the browser's voice for the messages
 let speaker = null
 const heard = new Heard()
-$('sound').addEventListener('click', () => { if (speaker) { speaker.close(); speaker = null } else { speaker = new Speaker(); speaker.beep() } $('sound').classList.toggle('on', Boolean(speaker)) })
+$('sound').addEventListener('click', () => { if (speaker) { speaker.close(); speaker = null } else { speaker = new Speaker(); speaker.beep() } $('sound').classList.toggle('on', Boolean(speaker)); $('sound').setAttribute('aria-pressed', Boolean(speaker)); $('sound').title = speaker ? 'Sound: on' : 'Sound: off' })
 
 addEventListener('keydown', e => {
   if (!live || e.target.closest?.('input, select')) return
