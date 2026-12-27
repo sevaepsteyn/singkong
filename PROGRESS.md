@@ -5,7 +5,7 @@ lift switch is at the back. Take the parked angle from 45° to 64° everywhere, 
 real, over most of the flat top. The new drawing itself is in main.
 
 ## Being done now (2026-12-27)
-Main with `crash-physics` (`7d21802`) merged in; `verify.py --changed` on it.
+Nothing in hand: ready to merge. `verify.py --changed` passed with main at `7d21802` (with the crash) merged in: 60 checks.
 
 ## Done
 - `STAND` (64°) in `sim/engine/wheel.js` is the only place that holds the angle; the drawing's stand is where the manual has it.
