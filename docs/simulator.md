@@ -1630,6 +1630,24 @@ the module that is not connected. **Not checked:** a real phone beside the panel
 pressed in the page (its steps are tested in the worker), Firefox and Safari. The light strips drawn for our own display model do
 not use the chosen colours; KingSong's display program does get them, but the strips were not looked at with it.
 
+### The program's own readings
+The last three rows of the Readings panel are not the simulator's measurements but what KingSong's program itself works with:
+
+| Row | What it says |
+|---|---|
+| Speed limit now | The limit in force, and the one that is set if it is higher. Only while the wheel balances: the program does not work it out at other times |
+| Motor drive | How hard the motor is driven, in % of its full drive, and from where the pedals tilt back for it |
+| Warnings | The error numbers that are on now, also while riding, when the wheel's own screen shows none |
+
+- **Under the rows the same in full words,** only when there is something to say: why the limit is lower and from what speed the pedals tilt back, and for each
+  warning what it means and how it sounds. They are here and not in the Wheel settings panel, so that a rider has them in one place.
+- **Read from the chip's memory,** by `dials()` in `sim/web/store.js`, because the program sends them on its Bluetooth line only to a connected
+  phone. Works in all 20 versions; for any other file, and while the wheel is off, the rows show a dash.
+  Addresses: [reference.md](controller/reference.md#the-limit-now-the-motor-drive-and-the-warning-bits).
+- **The cause "likely for a cold battery"** is what is left when neither a low battery nor the Hall sensor nor the version's own top explains it.
+- **Speed alarms are not warnings here:** their beeps set no bit. For older versions some warnings are given without their sound, as it was read in 2.55 only.
+- **Code:** `sim/web/dials.js` (the words). Tests: `dials.test.js`, `dials-ride.test.js`.
+
 ### Where panels lie
 Every panel is a heading and a body, and only the body scrolls, so the × and the ↗ stay in sight. `sim/web/panels.js` puts a panel
 below the header as high as that is now, moves it up if it is too tall for its place, and cuts it to the room there is. A panel can be
