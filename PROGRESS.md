@@ -1,7 +1,7 @@
 # Progress: code-reading
 
-Branch `code-reading`, worktree `worktrees/code-reading`, main at `bb5b94e` merged in on 2026-12-27.
-**Being done now (2026-12-27):** how fast the controller takes its tilt-back away again (the owner: "it feels a bit off now ... let's read
+Branch `code-reading`, worktree `worktrees/code-reading`, main at `5a61f83` merged in on 2026-12-27.
+**Finished (2026-12-27), ready to merge:** how fast the controller takes its tilt-back away again (the owner: "it feels a bit off now ... let's read
 the code"). On the page 2.55's pedals were still about 8° back at a standstill and came level at about 0.5° a second.
 
 ## Plan
@@ -17,4 +17,4 @@ the code"). On the page 2.55's pedals were still about 8° back at a standstill 
 - Nothing in the engine, the wheel, the rider or the worker needed a change. Docs: `reference.md`, `overview.md`, `tilt-back.md`, `simulator.md`.
 
 ## Now
-Committed; `verify.py --changed` is running with main merged in.
+Nothing in progress. `verify.py --changed` passed with main at `5a61f83` merged in: 13 checks, 6 of them remembered from the same files.
