@@ -31,7 +31,8 @@ program 2.55 was run in the simulator. "Source" means someone else's page, with 
   power-on it sends six bytes, `BC 01 00 00 13 00`, every 0.8 s. It expects an answer that starts `BC`, has `13` as its fifth
   byte, and the module's name after that. If the name is not the one it wants, it sends `BC 09 00 00 12` and the name
   **`KSN-S16P-`**. With the right name it asks twice and then stays quiet. With no answer it asks ten times, then sends the text
-  `AT+ULKTE` every 2.4 s, up to 20 times. What that text does is not known; it is likely meant for another kind of module.
+  `AT+ULKTE` every 2.4 s, up to 20 times. It takes a phone's commands all the same while nothing answers
+  ([run in all 20 versions](controller/reference.md#settings-from-the-app)). What that text does is not known; it is likely meant for another kind of module.
 - For some wheels the program puts `Pro` into the name (`KSN-S16PPro`); a stored byte at `20003223` decides (read). With the
   simulator's made-up serial number it does not.
 - So **the simulator only has to pass the bytes of serial line 1 on**, and can answer the name question itself. Which module
@@ -299,7 +300,7 @@ the battery, a pack on each battery line, the display and a rider. Its Bluetooth
 
 | File | What it is |
 |---|---|
-| `bridge.js` | Joins the controller's serial line 1 to a radio. Out: gathers the controller's bytes into messages, cut where the line goes quiet. Plays the Bluetooth module: answers the name question, and keeps that talk from the phone. In: feeds the phone's writes whole, one at a time, 10 ms of the wheel's time apart. Holds back command `70`. No Node needed, so a page can use it |
+| `bridge.js` | Joins the controller's serial line 1 to a radio. Out: gathers the controller's bytes into messages, cut where the line goes quiet. Plays the Bluetooth module: answers the name question, and keeps that talk from the phone. In: feeds the phone's writes whole, one at a time, 10 ms of the wheel's time apart, through `inbox.js`: in the page, the App settings panel's commands go through the same queue. Holds back command `70`. No Node needed, so a page can use it |
 | `live.mjs` | The wheel, the clock, the keys, and the pipe to the helper |
 | `helper/main.swift --pipe` | The helper as a plain radio: the phone's writes come out as lines `write <hex>`, lines `send <hex>` go to the phone in pieces of 20 bytes. It stops when the other program closes the pipe, so it is never left on the air |
 | `test/bridge.test.js`, `test/live.test.js`, `test/fake-helper.mjs` | 13 checks of the bridge, three of them with controller 2.55, one being the iPhone app's opening writes; and the whole live program against a stand-in for the radio |

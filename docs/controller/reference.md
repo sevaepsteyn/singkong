@@ -184,6 +184,24 @@ flash before and after each command: [bluetooth-feasibility.md](../bluetooth-fea
   at power-on, `080188d8` sets the defaults.
 - **Places in the block:** alarm speeds and tilt-back speed `4E`, serial number `62`, lock `90`, connection password `92`
   (plain text; `FF FF FF FF` for none), idle time before power-off `A0`, speed password `A6`.
+- **More places in the block** (run in all 20 versions: each held what the program answers a phone, before and after a change; `sim/web/test/store.test.js`):
+  pedal angle `12`, side angle `14`, ride mode `1E`, Bluetooth music `56`, voice `5C`, language `74`, side lights `76`, light mode `78`,
+  headlight flashing `7A` (low four bits), headlight brightness `7B`, four colours `80`, `84`, `88`, `8C`, lift switch `A2`, music
+  spectrum `A4`, spectrum mode `AC`, miles `AF`, display styles at a standstill `C0` and riding `C3`. Only from 2.54: pedal strength `46`,
+  acceleration assist `48`, tilt-back by motor load `4A`; before it those places hold 0.
+- **Marks:** the block starts with `5465` and its last four bytes, at `104`, are `20220430` (read, `08018e88` and `080188d8` in 2.55; run in all 20).
+- **Where the working copy is in RAM** (read in each version's defaults; run). The headlight's mode is kept outside the block:
+
+| Versions | Block | Headlight's mode |
+|---|---|---|
+| 2.37, 2.38, 2.40 | `2000315C` | `20000378` |
+| 2.39 | `20003160` | `20000378` |
+| 2.41 | `20003164` | `20000378` |
+| 2.42 to 2.44 | `20003178` | `2000037C` |
+| 2.45 to 2.53, both 2.48 | `20003184` | `20000388` |
+| 2.54 | `200031B8` | `200003A8` |
+| 2.55 | `200031BC` | `200003AC` |
+
 - **A changed setting is in both copies within a second** (run: `85`, `3F`, `5D`, `41`). It survives a power-off.
 - **Factory settings (`66`, `0800d938`)** writes the defaults to the block and erases `0803A000`. Alarms, idle time, lock and
   password go back; the serial number stays (run).
@@ -199,7 +217,7 @@ The commands KingSong's app uses, and the messages the controller sends back, ar
 
 ### Settings from the app
 Controller 2.55, handler `08010350`. "Run" means run in the simulator, where all 26 settings of the page's
-[App settings panel](../simulator.md#the-app-settings-panel) were set, read back and found in memory (`sim/web/test/phone.test.js`).
+[App settings panel](../simulator.md#the-app-settings-panel) were set, read back and found in memory (`sim/web/test/settings-program.test.js`).
 
 | Command | Setting | Kept at | Allowed |
 |---|---|---|---|
@@ -212,6 +230,11 @@ Controller 2.55, handler `08010350`. "Run" means run in the simulator, where all
 | `50` with byte 3 = 3 or 6 | Style of the display's idle or riding effect | `0x2000327A` + effect − 1 | 0 to 9 |
 | `3F` | Idle time before switching off, s | `0x2000325C` | 60 to 14,400, or 0 for never |
 
+- **No Bluetooth module is needed.** With nothing on serial line 1 the program goes on asking for the module's name, and takes phone
+  commands all the same, also ones sent during that question or right after it. It was so in all 20 versions, 2.37 to 2.55 (run,
+  `sim/web/test/store.test.js`; the question is `0800a0f8` in 2.55).
+- **Only in 2.54 and 2.55:** pedal strength (`87`, `9C`), acceleration assist (`87`, `65`) and tilt-back by motor load (`8A`, `0C`). The 18 versions
+  before them gave no answer to these and changed nothing (run).
 - **When they are taken** (read): `8A` only when stopped, `85` and `87` only up to 3 km/h. `89`, the level calibration, needs
   under 1 km/h with little motor current for a moment. `85` must carry the speed password. A command that is refused changes nothing.
 - **The app cannot see whether the side lights are on.** The program answers `6D` only when byte 17 is 0. App 1.3.9 sends `14` there, as
