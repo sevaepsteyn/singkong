@@ -510,7 +510,7 @@ function startLive(name, firmware) {
       state = data.state; live.ready = true          // the wheel is made: from now on its buttons work
       offer3()
       pace.add(performance.now() / 1000, state.time); history.add(state)
-      const fresh = heard.take({ beeps: state.beeps, voice: state.shown?.voice })
+      const fresh = heard.take({ beeps: state.beeps, voice: state.voice })
       if (speaker) { if (fresh.beeps) speaker.beep(fresh.beeps); if (fresh.voice) speaker.say(fresh.voice) }
       // with the sound off the speaker's button blinks once for each beep, so that a beep is not missed
       else if (fresh.beeps) $('sound').animate([{ color: '#ff7a3d', borderColor: '#ff7a3d', offset: 0 }, { color: '#ff7a3d', borderColor: '#ff7a3d', offset: 0.5 }, { offset: 0.51 }, { offset: 1 }], { duration: 260, iterations: Math.min(fresh.beeps, 12) })

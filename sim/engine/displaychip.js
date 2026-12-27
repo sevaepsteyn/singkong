@@ -7,8 +7,8 @@
 // Three blocks stay plain registers that only keep what is written: the backup registers, the power control and the
 // pin remap. No register has a made-up answer.
 // The speed: the program sets the clocks for 64 MHz from the chip's own oscillator, and the machine is built for that.
-// Not here: the voice chip behind pins PA0 and PA1 and the Find My pins PA7 and PA8 are only pins to watch. connect()
-// joins the SPI wire to a controller board in a rig (rig.js).
+// A stand-in for the voice chip listens on pins PA0 and PA1 (voicechip.js). Pins PA7 and PA8, which the program drives for a Find My
+// module, lead nowhere: the S16 Pro has none (the owner's word). connect() joins the SPI wire to a controller board in a rig (rig.js).
 
 import { Machine } from './machine.js'
 import { Registers } from './bus.js'
@@ -23,6 +23,7 @@ import { Screen, StripDecoder } from './leds.js'
 import { SpiWire } from './rig.js'
 import { Display } from './display.js'
 import { feeds } from './feed.js'
+import { listen } from './voicechip.js'
 
 export const BASE = 0x8004000                        // where the display program sits in the chip
 export const HZ = 64_000_000                         // processor cycles a second, as the program sets the clocks
@@ -148,18 +149,19 @@ export function connect(rig, board, machine) {
 //   machine, wire   the display's machine and the SPI wire
 //   heard           our display model (display.js), which only listens on the wire: it answers nothing
 //   status          what the controller last told the display, as our model reads the message (display.js): for words, not dots
+//   voice           the voice chip's stand-in on the display's pins: the last number it heard, and how many (voicechip.js)
 //   picture()       { supply, rows, strips }: whether the program holds the supply pin on; the 16 rows of 16 dots the LED
 //                   drivers show; the four strips' LEDs, 3 bytes each in the order green, red, blue. With the supply off
 //                   everything is dark: that the pin switches the supply of the screen and the strips is likely, not known
 // The display loses its power together with the controller (board.js): likely too, as nothing else is known to feed it
 export function attach(rig, board, image, options) {
-  const machine = rig.add(display(image, options)), wire = connect(rig, board, machine), heard = new Display()
+  const machine = rig.add(display(image, options)), wire = connect(rig, board, machine), heard = new Display(), voice = listen(machine)
   // The controller may be up to a whole call of rig.run() ahead when its power goes: the display first runs up to that moment
   board.follows.push({ cut() { rig.until(machine, rig.time(board.machine)); machine.cut() } })
   wire.select = level => heard.select(level)
   wire.watch = out => { heard.exchange(out) }
   return {
-    machine, wire, heard,
+    machine, wire, heard, voice,
     get status() { return heard.status },
     picture() {
       const supply = !machine.off && machine.supply()

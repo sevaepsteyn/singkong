@@ -13,6 +13,7 @@ import { LAYOUTS, START } from './layouts.js'
 import { whole, nearer, shifted, spot } from './viewport.js'
 import { Cards, words } from './cards.js'
 import { FlashView, RamView } from './memoryview.js'
+import { numbers } from './voiceview.js'
 import { LogView } from './externalview.js'
 
 const SVG = 'http://www.w3.org/2000/svg'
@@ -65,7 +66,7 @@ export class Drawing {
     this.#parts = { svg, ...Object.fromEntries(names.map(name => [name, $(`arch-${name}`)])) }
     this.#cards = new Cards({
       home: svg.ownerDocument, windows: $, say: item => this.#about(item), choice: name => $('arch-choices').querySelector(`[data-choice="${name}"]`),
-      more: item => { if (!item.memory) return null; const view = new ({ ram: RamView, flash: FlashView, log: LogView }[item.store])(svg.ownerDocument); this.#memories.set(item.id, { memory: item.memory, view }); this.#remember(); return view.element },
+      more: item => { if (item.table === 'voice') return numbers(svg.ownerDocument); if (!item.memory) return null; const view = new ({ ram: RamView, flash: FlashView, log: LogView }[item.store])(svg.ownerDocument); this.#memories.set(item.id, { memory: item.memory, view }); this.#remember(); return view.element },
       changed: () => this.#mark(), ride: () => $('ride').click(), ready: () => !$('local').hidden,
     })
     for (const [kind, text] of [...Object.entries(LEGEND), ...LEGENDS]) add(this.#parts.legend, 'span', `key ${kind}`, text)

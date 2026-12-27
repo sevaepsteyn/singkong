@@ -18,7 +18,7 @@ const NEW = {
     leds: [-200, 500, 150, 44], strips: [-27, 500, 150, 44], drawn: [180, 500, 136, 44], picture: [180, 500, 136, 44], headlight: [330, 500, 110, 44], hold: [450, 500, 116, 44], beeper: [576, 500, 110, 44],
     motor: [694, 500, 192, 44], wheel: [960, 493, 150, 58], suspension: [1180, 518, 110, 44],
     // between the two chips, and at the right
-    memory: [190, 66, 110, 42], heard: [180, 180, 116, 42], phone: [166, 243, 150, 44], voice: [166, 330, 150, 42],
+    memory: [190, 66, 110, 42], heard: [180, 180, 116, 42], phone: [166, 243, 150, 44], voice: [166, 330, 150, 44],
     pack3: [1090, 179, 150, 44], pack4: [1090, 237, 150, 44], imu: [1090, 303, 150, 42], battery: [1290, 120, 120, 70],
     // the controller's chip: its pins in a column, inputs into the top and outputs out of the bottom
     chip: [396, 110, 604, 328], spi3: [428, 144, 90, 28], serial1: [428, 246, 86, 38], plain: [418, 374, 106, 34], pins: [534, 136, 116, 272],
@@ -51,6 +51,8 @@ const NEW = {
     tap: { from: ['left', 19.5 / 28], to: ['right'], via: [[346, 163.5], [346, 201]] },
     words: { from: ['left'], to: ['top'], via: [[153, 201], [153, 470], [248, 470]] },
     told: { from: ['bottom'], to: ['top'], via: [[-41, 470], [248, 470]], label: [-35, 464, 'start'] },
+    voicePins: { from: ['top', 110 / 130], to: ['left', 33.5 / 44], via: [[-80, 363.5]] },
+    voiceTold: { from: ['bottom', 161 / 200], to: ['left', 21 / 44], via: [[20, 351]] },
     dots: { from: ['bottom'], to: ['top'], label: [-119, 478, 'start'] },
     pulses: { from: ['bottom'], to: ['top', 75 / 150], label: [54, 478, 'start'] },
     lit: { from: ['bottom'], to: ['bottom'], via: [[-125, 566], [248, 566]], label: [-119, 562, 'start'] },

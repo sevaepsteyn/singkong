@@ -206,7 +206,10 @@ def press_tracker_button():                          # new in 1.13
     a few short presses, then one long one, as the message asks
 ```
 
-The voice number likely goes to a separate voice chip. The tracker is likely a separate "Find My" module; the display only presses its button or resets it.
+The voice number likely goes to a separate voice chip, which holds the recordings or has them beside it: they are in none of the three programs.
+
+The tracker is likely a separate "Find My" module; the display only presses its button or resets it. **The S16 Pro has no such module** (the owner's word, 2026-12-27), so on this wheel
+those two pins likely lead nowhere. The program drives them all the same.
 
 ## 7. Updating
 ```python

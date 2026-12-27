@@ -151,12 +151,13 @@ test('a voice message is spoken as its number and what it is for, and an unknown
 
 test('new beeps and voice messages are told apart from old ones', () => {
   const heard = new Heard()
-  assert.deepEqual(heard.take({ beeps: 0, voice: 0 }), { beeps: 0, voice: 0 })
-  assert.deepEqual(heard.take({ beeps: 2, voice: 11 }), { beeps: 2, voice: 11 })
-  assert.deepEqual(heard.take({ beeps: 2, voice: 11 }), { beeps: 0, voice: 0 })             // the same message still showing
-  assert.deepEqual(heard.take({ beeps: 3, voice: 0 }), { beeps: 1, voice: 0 })
-  assert.deepEqual(heard.take({ beeps: 3, voice: 11 }), { beeps: 0, voice: 11 })            // the same number again after a gap
-  assert.deepEqual(heard.take({ beeps: 0, voice: 0 }), { beeps: 0, voice: 0 })              // a new power-on counts from 0
+  const message = (count, number) => ({ count, number })
+  assert.deepEqual(heard.take({ beeps: 0 }), { beeps: 0, voice: 0 })
+  assert.deepEqual(heard.take({ beeps: 2, voice: message(1, 11) }), { beeps: 2, voice: 11 })
+  assert.deepEqual(heard.take({ beeps: 2, voice: message(1, 11) }), { beeps: 0, voice: 0 })             // no new message
+  assert.deepEqual(heard.take({ beeps: 3, voice: message(1, 11) }), { beeps: 1, voice: 0 })
+  assert.deepEqual(heard.take({ beeps: 3, voice: message(2, 11) }), { beeps: 0, voice: 11 })            // the same number again, as a new message
+  assert.deepEqual(heard.take({ beeps: 0, voice: message(0, 0) }), { beeps: 0, voice: 0 })              // a new ride counts from 0
   assert.deepEqual(heard.take({ beeps: 1 }), { beeps: 1, voice: 0 })
 })
 
