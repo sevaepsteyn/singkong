@@ -69,6 +69,7 @@ export class Timer extends Part {
   // update: the number of the update interrupt. plain: a timer without the main-output switch (all but timers 1 and 8)
   constructor({ clock, system, update, plain = false }) {
     super()
+    this.#since = this.#next = 0.5; this.#since = this.#next = 0      // see clock.js, made()
     this.clock = clock; this.system = system; this.update = update; this.plain = plain
     this.#r[ARR >> 2] = 0xFFFF
   }

@@ -67,7 +67,7 @@ export class Machine {
 
   #start = 0                                         // the clock's time when the processor was last reset
   #asleep = false                                    // stopped at a "wait for interrupt"
-  #due = -1                                          // the time of the next event when the processor was last set running
+  #due = -0.5                                         // the time of the next event when the processor was last set running
 
   // Stop for good after the present instruction, for a reason: the chip would restart here, which is not modelled
   stop(why) { this.stopped ??= why; this.core.attention = true }

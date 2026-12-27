@@ -154,7 +154,8 @@ export function connect(rig, board, machine) {
 // The display loses its power together with the controller (board.js): likely too, as nothing else is known to feed it
 export function attach(rig, board, image, options) {
   const machine = rig.add(display(image, options)), wire = connect(rig, board, machine), heard = new Display()
-  board.follows.push(machine)
+  // The controller may be up to a whole call of rig.run() ahead when its power goes: the display first runs up to that moment
+  board.follows.push({ cut() { rig.until(machine, rig.time(board.machine)); machine.cut() } })
   wire.select = level => heard.select(level)
   wire.watch = out => { heard.exchange(out) }
   return {

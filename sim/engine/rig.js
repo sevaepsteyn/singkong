@@ -6,6 +6,8 @@
 // than one instruction.
 // Order: time is cut into beats (0.1 ms unless another is given), always at the same moments, whatever the caller asks for.
 // In each beat the machines run one after another, in the order they were added. So the run is the same for any slice size.
+// Beats are only there for wires of the second kind below. Without one, each machine runs in one go to the time asked for: it
+// stands and answers the same however its run is cut up, and stopping two chips 10,000 times a second is not free.
 // Wires are of two kinds:
 //   - One machine leads (an SPI master, or the driver of a pin). When it uses the wire in the middle of its run, the rig first
 //     brings the other machine up to that very time, so the other end answers with what it had then. This is exact. The
@@ -20,6 +22,7 @@ const gcd = (a, b) => { while (b) [a, b] = [b, a % b]; return a }
 export class Rig {
   now = 0                        // the rig's time, in its own unit
   unit = 1                       // units a second
+  beats = false                  // does anything wait for a beat? SerialWire sets it; so must anyone else who uses post()
   #members = new Map()           // machine -> { per: units in one of its cycles, running }
   #posted = []                   // what waits for the next beat
   #beat = 0                      // units in a beat; 0 until the rig starts
@@ -56,12 +59,13 @@ export class Rig {
   }
 
   // Do this at the next beat, when every machine stands at the same time
-  post(run) { this.#posted.push(run) }
+  post(run) { if (!this.beats) throw new Error('nothing is handed over at a beat until rig.beats is set'); this.#posted.push(run) }
 
   // Run every machine up to this time, in the rig's unit
   to(time) {
     if (!this.#beat) this.#beat = Math.max(1, Math.round(this.#quantum * this.unit))
     const beat = this.#beat
+    if (!this.beats) { if (time > this.now) { for (const machine of this.#members.keys()) this.until(machine, time); this.now = time } return }
     while (this.now < time) {
       const edge = Math.min(time, (Math.floor(this.now / beat) + 1) * beat)
       for (const machine of this.#members.keys()) this.until(machine, edge)
@@ -130,6 +134,7 @@ export class SerialWire {
 
   constructor(rig, a, b) {
     for (const end of [a, b]) if (rig.order(end.machine) < 0) throw new Error('both machines must be added to the rig first')
+    rig.beats = true
     const join = (from, to, direction) => {
       from.serial.sent = byte => rig.post(() => {
         const sent = from.serial.byteTime / from.machine.hz, heard = to.serial.byteTime / to.machine.hz

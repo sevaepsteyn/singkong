@@ -79,6 +79,8 @@ export class Core {
 
   // small: a Cortex-M0+ and not a Cortex-M3
   constructor(bus, { small = false } = {}) {
+    this.steps = 0.5; this.steps = 0                 // a hint for the browser's compiler: this number grows past 32 bits (clock.js)
+
     this.bus = bus; this.small = small
     this.flash = new DataView(new ArrayBuffer(FLASH_SIZE)); this.ram = new DataView(new ArrayBuffer(RAM_SIZE))
     new Uint8Array(this.flash.buffer).fill(0xFF)

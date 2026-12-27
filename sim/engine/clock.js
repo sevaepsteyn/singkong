@@ -10,17 +10,28 @@ function whole(t) {
   if (!Number.isSafeInteger(t)) throw new RangeError(`a time must be a whole number of cycles, not ${t}`)
 }
 
+// An event. `time` first holds a fraction: V8, the engine of Chrome and Node, keeps a whole number that fits in 32 bits in a
+// form of its own until a larger one comes, half a minute into a run, and then makes all the compiled code that used it again.
+// The same is done for `now` below, for core.steps, and in timer.js
+function made(time, order, run, world) {
+  const event = { time: 0.5, order, run, period: 0, cancelled: false, world }
+  event.time = time
+  return event
+}
+
 export class Clock {
   now = 0          // cycles since the start
   #heap = []       // waiting events as a binary heap: the next one is first
   #added = 0       // how many events were ever added: breaks ties between events for the same time
   #dead = false    // the chip has lost its power: only the world's events are taken
 
+  constructor() { this.now = 0.5; this.now = 0 }
+
   // Fire run() when the clock reaches this time. Returns the event, for cancel(). world: it is not the chip's (see the top)
   at(time, run, world = false) {
     whole(time)
     if (time < this.now) throw new RangeError(`cannot add an event in the past: ${time} is before ${this.now}`)
-    const event = { time, order: this.#added++, run, period: 0, cancelled: false, world }
+    const event = made(time, this.#added++, run, world)
     return this.#dead && !world ? event : this.#push(event)
   }
 
