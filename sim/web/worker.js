@@ -185,7 +185,7 @@ function ride() {
       step(); ran++; postMessage({ state: state() })
       if (++since < SAMPLE) continue
       since = 0
-      if (shown !== null && !asleep) tell()
+      if (shown !== null) tell()                    // also before the first power-on: what the made chip has in flash
       if (watched) postMessage({ activity: counters.sample(ridden) })
     }
     const refused = lift && timer.drives(1) && Math.abs(wheel.velocity) > 0.3        // the switch is held and the program rides on
