@@ -16,7 +16,8 @@ export const COUNTS = [
   'pack3Requests', 'pack4Requests',                  // whole, sound requests that the pack on that line answered
   'imuBytes',                                        // bytes exchanged on SPI bus 1, the motion sensor's
   'displayBytes', 'displayMessages',                 // bytes on SPI bus 3 while the display is selected, and sound messages it took
-  'otherBytes',                                      // bytes on SPI bus 3 while the display is not selected: nothing answers them
+  'otherBytes',                                      // bytes on SPI bus 3 while the display is not selected: for the external flash, but for one at the start
+  'externalReads', 'externalPrograms', 'externalErases',   // commands the external flash did: counted by the chip's model (engine/extflash.js)
   'phaseSamples', 'batterySamples', 'lightSamples', 'fixedSamples',     // measurements by the two converters, by what is behind the input
   'chargeSamples',                                   // converter 1's measurements of input 10, the charger's current
   'spareSamples',                                    // converter 2's measurements of input 0: a list the program starts in every PWM period and does not read (2.55)
@@ -129,6 +130,8 @@ export class Counters {
     const { machine } = this.#now.board
     this.#grown('steps', machine.core.steps)
     this.#grown('watchdogServed', machine.parts.watchdog.served)
+    const { external } = this.#now.board
+    if (external) for (const [name, value] of [['otherBytes', external.bytes], ['externalReads', external.reads], ['externalPrograms', external.programs], ['externalErases', external.erases]]) this.#grown(name, value)
     for (const name of SAMPLES) this.totals[name] = 0
     for (const k of [0, 1]) for (let n = 0; n < 18; n++) this.totals[INPUTS[k][n]] += this.#measured[k][n]
     for (const [name, numbers] of Object.entries(HANDLERS)) this.#grown(name, numbers.reduce((sum, n) => sum + machine.taken[FIRST + n], 0))
