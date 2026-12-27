@@ -3,8 +3,7 @@
 **Goal** (the owner, 2026-12-27): the panel is called "Wheel settings"; it shows the odometer and lets the owner change it, so that the
 speed limits can be raised; a list of what the wheel knows that the page does not use.
 
-**State on 2026-12-27 01:28:** built and written up. Being done now: the new test over all 20 versions, a look in Chrome, then main merged in and
-`verify.py --changed` once.
+**State on 2026-12-27 01:46:** finished; main merged in. The last `verify.py --changed` is given in the report to the coordinator. The odometer's test passed on all 20 versions (`KS_VERSIONS=all`, 44 of 44). Nothing in hand; ready to merge.
 
 ## Done
 - What the odometer is, where it is kept, what it unlocks, the table of unused information: `docs/controller/reference.md`, "The odometer" and the section after it.
