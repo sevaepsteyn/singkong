@@ -1,7 +1,7 @@
 # Progress: code-reading (engine review, second job on this branch)
 
 Branch `code-reading`, worktree `worktrees/code-reading`, at main `3fd777a` on 2026-12-26.
-**State (2026-12-26, 23:58):** all five points are done and committed. The long tests are running, by name.
+**State (2026-12-27, 00:07):** all five points are done and committed. Nothing is being done now. Not merged, not pushed.
 
 ## Goal
 Five points a code review found in `sim/engine/` (the owner's word: "implement these, starting with verify fixes").
@@ -21,11 +21,13 @@ Written up in `docs/simulator.md`: "The power", "Two faults of time", "Speed of 
 **`3.885876 km/h, 35.944176 m, pitch -0.013271735`** (was 3.909044, 35.984297, -0.013232633); with display 1.13
 `3.893531 km/h, 35.959417 m, pitch -0.013263277`. `test/ahead.test.js` holds the new ones. Points 1, 3, 4 and 5 leave the end as it is.
 
-## Being done
-The long tests through `verify.py`, by name.
+## Not run
+The owner stopped all `verify.py` runs. Mine ended after `limits`, `charging` and `findings` had passed. **Not run with this code:**
+`ahead` as a test (the benchmark gave its figures by hand), the two long tests of `translate` over all versions, `lockstep`, `packs`,
+`realdisplay`, `shown`, `ride`, `rider`, `turning`, `microphone`, `fuzz`. The long tests of `translate` matter most: they compare the quick way with `step()`.
 
 ## Next
-Nothing planned after that. The merge, with `verify.py --changed`, is for whoever merges.
+The tests above, once the owner allows it. The merge is for whoever merges.
 
 ## Open
 - That the board's power hangs on PA12, and that the display goes off with it, is likely, not known.
