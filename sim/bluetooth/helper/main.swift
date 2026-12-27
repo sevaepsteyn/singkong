@@ -5,7 +5,11 @@
 //   build/wheel --check        only says whether macOS lets this program use Bluetooth; uses no Bluetooth
 //   build/wheel --pipe         another program is the wheel (sim/bluetooth/live.mjs starts the helper this way): the phone's
 //                              writes go out as lines "write <hex>", lines "send <hex>" come in and go to the phone, and the
-//                              helper stops when its input closes. Other lines out: advertising, subscribed N, unsubscribed
+//                              helper stops when its input closes. Other lines out: see --events
+// --events    with a recording: also write what the phone does as lines on the normal output, for the audit log
+//             (replay.mjs reads them), and the log on the error output. The lines, with P the phone's number in this run:
+//             advertising NAME, subscribed P MOST, unsubscribed P, read P, write P HEX, answer HEX (the recording's answer)
+//             The phone's own identifier is in no line and in no log: phones are numbered in the order they are first seen
 // --log FILE  also write the log to this file (run.sh gives build/helper.log)
 // --unasked   start the status messages when a phone switches notifications on, without waiting for its model request
 // --piece N   the most bytes in one notification (20, as a phone that has not asked for more would get)
@@ -18,16 +22,17 @@ let began = ProcessInfo.processInfo.systemUptime
 // Seconds on a clock that only goes forward
 func now() -> Double { ProcessInfo.processInfo.systemUptime }
 let piped = CommandLine.arguments.contains("--pipe")
+let events = piped || CommandLine.arguments.contains("--events")
 var logFile: FileHandle? = nil
 // One line of the log, with the seconds since the start: to the screen (the error output with --pipe, where the normal
 // output belongs to the other program) and to the log file if there is one
 func say(_ text: String) {
     let line = String(format: "%8.3f  ", now() - began) + text + "\n"
-    (piped ? FileHandle.standardError : FileHandle.standardOutput).write(Data(line.utf8))
+    (events ? FileHandle.standardError : FileHandle.standardOutput).write(Data(line.utf8))
     logFile?.write(Data(line.utf8))
 }
 // A line for the program on the other end of the pipe
-func tell(_ line: String) { if piped { FileHandle.standardOutput.write(Data((line + "\n").utf8)) } }
+func tell(_ line: String) { if events { FileHandle.standardOutput.write(Data((line + "\n").utf8)) } }
 
 // The value after an option, or nothing
 func option(_ name: String) -> String? {
@@ -73,6 +78,14 @@ final class Wheel: NSObject, CBPeripheralManagerDelegate {
     var replay: Replay
     var outbox = Outbox(size: pieceSize)
     var subscribers = 0
+    var phones: [UUID: Int] = [:]
+
+    // The number of this phone in this run: 1 for the first one seen, and so on. Its identifier goes nowhere else
+    func number(_ central: CBCentral) -> Int {
+        if let n = phones[central.identifier] { return n }
+        phones[central.identifier] = phones.count + 1
+        return phones.count
+    }
     var sent = 0, lastReport = 0.0
 
     init(_ recording: Recording) { replay = Replay(recording) }
@@ -110,28 +123,31 @@ final class Wheel: NSObject, CBPeripheralManagerDelegate {
     func peripheralManagerDidStartAdvertising(_ peripheral: CBPeripheralManager, error: Error?) {
         if let error { say("could not advertise: \(error.localizedDescription)"); exit(5) }
         say("Advertising as \"\(name)\" with service FFE0, characteristic FFE1 (read, write, write without response, notify)")
-        if piped { say("The wheel is the program on the other end of the pipe"); tell("advertising \(name)") }
+        tell("advertising \(name)")
+        if piped { say("The wheel is the program on the other end of the pipe") }
         else { say("Status messages start \(unasked ? "when a phone switches notifications on" : "when a phone sends the model request (9B), as on the controller"). Ctrl-C stops") }
     }
 
     // A phone switched notifications on
     func peripheralManager(_ peripheral: CBPeripheralManager, central: CBCentral, didSubscribeTo characteristic: CBCharacteristic) {
         subscribers += 1
-        say("A phone switched notifications on: \(central.identifier), takes up to \(central.maximumUpdateValueLength) bytes in one")
-        tell("subscribed \(central.maximumUpdateValueLength)")
+        say("Phone \(number(central)) switched notifications on: takes up to \(central.maximumUpdateValueLength) bytes in one")
+        tell("subscribed \(number(central)) \(central.maximumUpdateValueLength)")
         if unasked && !piped { replay.start(at: now()); say("Status messages started, unasked") }
     }
 
     // A phone switched notifications off, or went away
     func peripheralManager(_ peripheral: CBPeripheralManager, central: CBCentral, didUnsubscribeFrom characteristic: CBCharacteristic) {
         subscribers = max(0, subscribers - 1)
-        say("A phone switched notifications off or left: \(central.identifier). \(sent) bytes were sent")
-        if subscribers == 0 { replay.stop(); outbox = Outbox(size: pieceSize); tell("unsubscribed") }
+        say("Phone \(number(central)) switched notifications off or left. \(sent) bytes were sent")
+        tell("unsubscribed \(number(central))")
+        if subscribers == 0 { replay.stop(); outbox = Outbox(size: pieceSize) }
     }
 
     // A phone read the characteristic: a wheel has nothing to give that way
     func peripheralManager(_ peripheral: CBPeripheralManager, didReceiveRead request: CBATTRequest) {
-        say("A phone read FFE1: answered with nothing")
+        say("Phone \(number(request.central)) read FFE1: answered with nothing")
+        tell("read \(number(request.central))")
         request.value = Data()
         peripheral.respond(to: request, withResult: .success)
     }
@@ -141,11 +157,13 @@ final class Wheel: NSObject, CBPeripheralManagerDelegate {
         for request in requests {
             let write = [UInt8](request.value ?? Data())
             let number = commandNumber(write).map { String(format: "command %02X", $0) } ?? "not a 20-byte command"
-            if piped { say("Phone wrote \(write.count) bytes (\(number)): \(hex(write))"); tell(pipeLine("write", write)); continue }
+            let phone = self.number(request.central)
+            tell(pipeLine("write \(phone)", write))
+            if piped { say("Phone \(phone) wrote \(write.count) bytes (\(number)): \(hex(write))"); continue }
             let wasRunning = replay.running
             let answers = replay.received(write, at: now())
-            say("Phone wrote \(write.count) bytes (\(number)): \(hex(write))" + (answers.isEmpty ? "   no recorded answer" : ""))
-            for answer in answers { say("  answer: \(hex(answer))"); outbox.add(answer) }
+            say("Phone \(phone) wrote \(write.count) bytes (\(number)): \(hex(write))" + (answers.isEmpty ? "   no recorded answer" : ""))
+            for answer in answers { say("  answer: \(hex(answer))"); tell(pipeLine("answer", answer)); outbox.add(answer) }
             if replay.running && !wasRunning { say("Status messages started") }
         }
         if let first = requests.first { peripheral.respond(to: first, withResult: .success) }

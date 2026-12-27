@@ -8,7 +8,8 @@ import { pose, lying, RADIUS, PEDAL, SHOCK, REST, DISPLAY } from '../model.js'
 import { BODY } from '../../engine/rider.js'
 import { wheelParts } from '../wheel.js'
 import { riderParts, crown } from '../rider.js'
-import { RIDERS } from '../../engine/rider.js'
+import { RIDERS, ridden } from '../../engine/rider.js'
+import { suspended } from '../../engine/linkage.js'
 import { gltf, read } from '../gltf.js'
 import { readFileSync } from 'node:fs'
 
@@ -214,8 +215,8 @@ test('the wheel is drawn to the figures it stands for: a 3 inch tyre, the engine
   near(bounds(find('tyre').shape)[1][2] * 2, 3 * 0.0254, 1e-3)
   near(top('left pedal', 'shell') - RADIUS, BODY.pedal, 1e-9); near(PEDAL, BODY.pedal - REST, 1e-12)
   near(top('display', 'shell'), top('top', 'shell') + 0.004, 1e-6); near(DISPLAY[1] + REST, 0.427, 1e-12)
-  // the drawing's resting height is the default rider's: 80 mm less the sag of 113.5 kg, (113.5 x 9.81 - 400) / 25000 = 28.5 mm, to the millimetre
-  near(REST, 0.051, 1e-12)
+  // the drawing's resting height is the default rider's: 88 mm less the sag of 113.5 kg on KingSong's spring, 1113.4 N / 44.115 N/mm = 25.2 mm, to the millimetre
+  near(REST, 0.063, 1e-12); near(REST, 0.088 - 1113.435 / 44115.3, 5e-4); near(REST, 0.088 - suspended(ridden(RIDERS[0]).carried).sag, 5e-4)
   // pushed right in, the mudguard still clears the tyre, and every part of the shell is above the road
   assert.ok(Math.hypot(...find('mudguard').shape.positions.slice(0, 2)) > RADIUS + 0.01)
   for (const p of list) { const [low] = bounds(p.shape), at = pose()
@@ -224,7 +225,7 @@ test('the wheel is drawn to the figures it stands for: a 3 inch tyre, the engine
 
 test('the spring is as long as the shock: from its lower end on the fork to its upper end on the shell, whatever the rise', () => {
   const spring = wheelParts().find(p => p.name === 'spring'), [low, high] = bounds(spring.shape); near(low[1], 0, 2e-3); near(high[1], 1, 2e-3)
-  for (const rise of [0, 0.03, 0.08]) {
+  for (const rise of [0, 0.03, 0.088]) {
     const at = pose({ rise }), foot = apply(at.spring, [0, 0, 0]), head = apply(at.spring, [0, 1, 0])
     nearAll(foot, apply(at.fork, [SHOCK.x, SHOCK.low, 0])); nearAll(head, apply(at.shell, [SHOCK.x, SHOCK.high, 0]))
     near(head[1] - foot[1], SHOCK.high - SHOCK.low + rise)
@@ -232,6 +233,6 @@ test('the spring is as long as the shock: from its lower end on the fork to its 
   // tilted, it stays between its two ends
   const tilted = pose({ rise: 0.05, pitch: 0.4, roll: 0.2 }); nearAll(apply(tilted.spring, [0, 1, 0]), apply(tilted.shell, [SHOCK.x, SHOCK.high, 0]))
   // the rod from the shell still reaches into the shock's body on the fork with the suspension fully out
-  const list = wheelParts(), rod = list.find(p => p.name === 'shock rod'), body = list.find(p => p.name === 'shock body'), out = pose({ rise: 0.08 })
+  const list = wheelParts(), rod = list.find(p => p.name === 'shock rod'), body = list.find(p => p.name === 'shock body'), out = pose({ rise: 0.088 })
   assert.ok(apply(multiply(out.shell, rod.place), [0, 0, 0])[1] < apply(multiply(out.fork, body.place), [0, 0.09, 0])[1])
 })

@@ -8,7 +8,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { KINDS, PARTS, LINKS, SIGNALS, VIEWS, shows, anchor, route, trace, facts, shown, thresholds } from '../architecture.js'
+import { KINDS, PARTS, LINKS, SIGNALS, VIEWS, shows, anchor, route, trace, facts, shown, thresholds, as } from '../architecture.js'
 import { COUNTS, LEVELS } from '../counters.js'
 import { Activity } from '../activity.js'
 import { Board } from '../../engine/board.js'
@@ -38,8 +38,8 @@ test('every part and link has what the panel needs, and each id is used once', (
 })
 
 test('the three kinds the owner asked for are there, with one more for what is missing', () => {
-  assert.deepEqual(Object.keys(KINDS), ['kingsong', 'model', 'input', 'absent'])
-  for (const kind of Object.keys(KINDS)) assert.ok(PARTS.some(p => p.kind === kind), kind)
+  assert.deepEqual(Object.keys(KINDS), ['kingsong', 'model', 'input', 'absent', 'outside'])
+  for (const kind of Object.keys(KINDS)) assert.ok(PARTS.some(p => p.kind === kind || p.linked?.kind === kind), kind)
   // only the controller's program is KingSong's own in the page, and the display's when that is chosen
   assert.deepEqual(parts('model').filter(p => p.kind === 'kingsong').map(p => p.id), ['program'])
   assert.deepEqual(parts('real').filter(p => p.kind === 'kingsong').map(p => p.id).sort(), ['displayProgram', 'program'])
@@ -47,7 +47,7 @@ test('the three kinds the owner asked for are there, with one more for what is m
   assert.deepEqual(parts('real').filter(p => ['display', 'picture'].includes(p.id)), [])
   assert.deepEqual(parts('model').filter(p => p.dchip || p.id.startsWith('display') && p.id !== 'display'), [])
   assert.match(part('heard').about, /answers nothing/); assert.match(part('microphone').about, /not built/)
-  assert.equal(part('phone').kind, 'absent'); assert.match(part('phone').about, /[Nn]ot connected in the page/)
+  assert.equal(part('phone').kind, 'model'); assert.match(part('phone').about, /[Nn]ot connected until that panel is first opened/)
 })
 
 test('honest: each part names files of the simulator that exist', () => {
@@ -166,4 +166,24 @@ test('thresholds: small currents, torques and speeds do not count as flowing', (
   const t = thresholds()
   assert.ok(t.amps > 0 && t.torque > 0 && t.kmh > 0)
   for (const name of Object.keys(t)) assert.ok(LEVELS.includes(name), name)
+})
+
+test('the phone: not connected unless the link to a real radio is on; then it is drawn as what it is, real and outside', () => {
+  const phone = part('phone'), line = LINKS.find(l => l.id === 'line1')
+  assert.equal(as(phone, false), phone); assert.equal(as(line, false), line)
+  assert.equal(as(part('program'), true), part('program'), 'nothing else changes with the link')
+  const linked = as(phone, true), wire = as(line, true)
+  assert.deepEqual([linked.id, linked.box, linked.kind], ['phone', phone.box, 'outside'])
+  assert.match(KINDS.outside, /[Rr]eal.*outside the simulator/)
+  // honest about whose it is: the radio is this computer's, the app is the phone's own, and neither is simulated
+  assert.match(linked.about, /this computer's (own )?Bluetooth radio/); assert.match(linked.about, /app.*not ours|not ours.*app/); assert.doesNotMatch(linked.about, /[Nn]ot connected/)
+  assert.ok(linked.name.length <= 3 && linked.name.length === phone.name.length, 'as many lines, so that the drawing only changes their text')
+  assert.deepEqual(linked.signals, ['radioIn', 'radioOut']); assert.deepEqual(wire.signals, line.signals)
+  assert.match(wire.about, /bridge/); assert.doesNotMatch(wire.about, /nothing is on the line/)
+  for (const item of [linked, wire]) { assert.ok(item.about.length <= 420, `${item.id}: ${item.about.length}`); for (const name of [...item.signals ?? [], ...item.also ?? []]) assert.ok(SIGNALS[name], name) }
+  // only these two have another face
+  assert.deepEqual([...PARTS, ...LINKS].filter(i => i.linked).map(i => i.id).sort(), ['line1', 'phone'])
+  // the worker counts the two signals itself, where the link is
+  const worker = readFileSync(new URL('../worker.js', import.meta.url), 'utf8')
+  assert.match(worker, /note: \(name, by\) => counters\.note\(name, by\)/)
 })

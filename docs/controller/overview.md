@@ -324,7 +324,7 @@ with KingSong's code: 12,000 balance steps and 400 tilt-back cases, with no diff
 ## Not known
 - The names of the ride modes, and which mode the app shows for each number.
 - The current limits in real amps.
-- Charging, calibration and lights, which were only skimmed.
+- Calibration and lights, which were only skimmed. Charging is now in [reference.md](reference.md#charging).
 
 ## Source
 Our own reading of the files. The method follows nstimofeev's S22 work: [3] in [sources.md](../sources.md#firmware-projects).

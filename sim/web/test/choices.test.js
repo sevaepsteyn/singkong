@@ -1,0 +1,88 @@
+// The choices that sit on the Architecture drawing's boxes: which box carries which choice, what a box shows for each
+// state of a choice, and what is said when a choice waits for the next ride or when no controller file was found.
+// Run: node --test sim/web/test/
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { carriers, label, plug, told, fit, CHOICES } from '../choices.js'
+import { PARTS } from '../architecture.js'
+
+const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), script = readFileSync(new URL('../app.js', import.meta.url), 'utf8')
+
+test('which box carries which choice: the program its version, the display its kind, each pack what it reports as', () => {
+  assert.deepEqual(carriers('controller').map(p => p.id), ['program'])
+  assert.deepEqual(carriers('display').map(p => p.id), ['display', 'displayProgram'])        // one in each way the display is drawn
+  assert.deepEqual(carriers('pack').map(p => p.id), ['pack3', 'pack4'])
+  assert.deepEqual(carriers('charger').map(p => p.id), ['charger']); assert.deepEqual(carriers('battery').map(p => p.id), ['battery'])
+  assert.deepEqual([...new Set(PARTS.flatMap(p => p.choice ?? []))].sort(), Object.keys(CHOICES).sort())
+  // the line of the box's name that shows the choice is one the box has
+  for (const p of PARTS) if (p.choice) assert.ok(p.line >= 1 && p.line < p.name.length, p.id)
+})
+
+test('the page has the controls of every choice in the Architecture panel, under the ids the page\'s code uses', () => {
+  const panel = page.slice(page.indexOf('id="built"'), page.indexOf('</section>', page.indexOf('id="built"')))
+  for (const [choice, { controls }] of Object.entries(CHOICES)) {
+    assert.match(panel, new RegExp(`class="choice" data-choice="${choice}"`), choice)
+    assert.match(panel, new RegExp(`id="note-${choice}"`), choice)
+    for (const id of controls) assert.match(panel, new RegExp(`id="${id}"`), `${choice}: ${id}`)
+  }
+  assert.match(panel, /id="ride"/)
+  // the Firmware panel is gone, with its button
+  assert.doesNotMatch(page, /data-panel="programs"|id="programs"/); assert.doesNotMatch(script, /programs'\)|panel=programs/)
+})
+
+test('label: a choice in a few words for the box, and in full for a sentence', () => {
+  assert.deepEqual(label('controller', { name: '2.55 (KS-S16Pt)' }), { short: '2.55 (KS-S16Pt)', long: '2.55 (KS-S16Pt)' })
+  assert.deepEqual(label('display', { kind: 'model', version: [1, 13] }), { short: 'our model, as 1.13', long: 'our model, reporting as 1.13' })
+  assert.deepEqual(label('display', { kind: 'model', version: [1, 7] }), { short: 'our model, as 1.07', long: 'our model, reporting as 1.07' })
+  assert.deepEqual(label('display', { kind: 'model' }), { short: 'our model', long: 'our model' })      // no list of versions in reach
+  assert.deepEqual(label('display', { kind: 'real', file: '1.13 (KS-S16DIS)' }), { short: '1.13 (KS-S16DIS)', long: "KingSong's program 1.13 (KS-S16DIS)" })
+  assert.deepEqual(label('pack', { kind: 'model', version: [2, 19] }), { short: 'our model, as 2.19', long: 'our model, reporting as 2.19' })
+  assert.equal(label('controller', {}), null); assert.equal(label('display', { kind: 'real' }), null)   // nothing chosen yet
+})
+
+test('told: with a ride running the box shows what the ride has', () => {
+  const now = label('controller', { name: '2.55 (KS-S16Pt)' })
+  assert.deepEqual(told('controller', { running: now, picked: now }), { text: '2.55 (KS-S16Pt)', note: '' })
+  assert.deepEqual(told('controller', { running: now, picked: null }), { text: '2.55 (KS-S16Pt)', note: '' })
+})
+
+test('told: a choice that differs from the ride is said to wait for the next new ride, and the box still shows the ride', () => {
+  const now = label('display', { kind: 'model', version: [1, 13] }), next = label('display', { kind: 'real', file: '1.13 (KS-S16DIS)' })
+  assert.deepEqual(told('display', { running: now, picked: next }), { text: 'our model, as 1.13', note: "Chosen: KingSong's program 1.13 (KS-S16DIS). It applies from the next new ride." })
+  assert.deepEqual(told('display', { running: next, picked: now }), { text: '1.13 (KS-S16DIS)', note: 'Chosen: our model, reporting as 1.13. It applies from the next new ride.' })
+})
+
+test('told: before any ride the box shows the choice; with nothing to choose from it keeps its own words', () => {
+  const next = label('pack', { kind: 'model', version: [2, 19] })
+  assert.deepEqual(told('pack', { running: null, picked: next }), { text: 'our model, as 2.19', note: 'It applies when a ride starts.' })
+  assert.deepEqual(told('pack', { running: null, picked: null }), { text: null, note: '' })
+})
+
+test('told: with no controller file found, the controller\'s box says so and asks for one', () => {
+  const none = told('controller', { running: null, picked: null })
+  assert.equal(none.text, 'no file yet: click here'); assert.match(none.note, /No controller program was found here/); assert.match(none.note, /decrypted controller file/)
+  // a file chosen by hand is a ride like any other
+  const own = label('controller', { name: 'KS-S16Pt_v255-decrypted.bin' })
+  assert.deepEqual(told('controller', { running: own, picked: null }), { text: 'KS-S16Pt_v255-decrypted.bin', note: '' })
+})
+
+test('the charger works at once: its box says whether it is plugged in, and nothing waits for a new ride; the battery\'s box keeps its words', () => {
+  assert.deepEqual(told('charger', { running: plug(true), picked: plug(true) }), { text: 'plugged in', note: '' })
+  assert.deepEqual(told('charger', { running: plug(false), picked: plug(false) }), { text: 'not plugged in', note: '' })
+  assert.deepEqual(told('battery', { running: null, picked: null }), { text: null, note: '' })
+  // the words fit the charger's box, and the box starts with the words for "not plugged in"
+  const box = PARTS.find(p => p.id === 'charger')
+  for (const state of [true, false]) assert.equal(fit(plug(state).short, box.box[2]), plug(state).short)
+  assert.equal(box.name[box.line], plug(false).short)
+})
+
+test('fit: a text too long for its box is cut, with a mark that it was', () => {
+  assert.equal(fit('2.55 (KS-S16Pt)', 200), '2.55 (KS-S16Pt)')
+  assert.equal(fit('our model, as 1.13', 120), 'our model, as 1.13')                       // 18 letters in the display's box
+  const cut = fit('a-very-long-file-name-of-a-controller-program-decrypted.bin', 200)
+  assert.equal(cut.length, 32); assert.ok(cut.endsWith('…')); assert.ok(cut.length * 5.9 <= 200 - 6)
+  // every box that carries a choice of program or model has room for the shortest thing it may have to show
+  // (the charger's box is checked with its own words above; the battery's box keeps its words)
+  for (const p of PARTS) if (['controller', 'display', 'pack'].includes(p.choice)) assert.equal(fit('our model, as 1.13', p.box[2]), 'our model, as 1.13', p.id)
+})

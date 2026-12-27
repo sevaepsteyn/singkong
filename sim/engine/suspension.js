@@ -4,8 +4,11 @@
 //   force up on the weight = preload + stiffness x used + damping x rate        (the damping differs in and out)
 //   used: how far it is pushed in [m], from 0 (fully out) to `travel` (on the stop). rate: how fast it is pushed in [m/s]
 //
-// Both stops are hard and do not bounce. None of the numbers are KingSong's: what spring and damper the S16 Pro has was not
-// looked up. The controller's program knows nothing of the suspension, and in this simulator the suspension does not
+// Given a `spring` (linkage.js: the shock behind its linkage), the spring's part of the force is what that says, in place
+// of preload + stiffness x used.
+//
+// Both stops are hard and do not bounce. SPRUNG's numbers are not KingSong's; the ones KingSong publishes are in
+// linkage.js. The controller's program knows nothing of the suspension, and in this simulator the suspension does not
 // change what the motion sensor shows or how the wheel rides: it is for the picture and for trying settings.
 
 export class Suspension {
@@ -16,13 +19,17 @@ export class Suspension {
   #rate = 0; #down = false
 
   // mass [kg] carried; travel [m]; stiffness [N/m]; preload [N]: the spring's push when fully out;
-  // compression, rebound [N s/m]: the damper's force for each m/s while going in, and while coming out
-  constructor({ mass, travel, stiffness, preload = 0, compression = 0, rebound = 0, gravity = 9.81 }) {
-    Object.assign(this, { mass, travel, stiffness, preload, compression, rebound, gravity })
+  // compression, rebound [N s/m]: the damper's force for each m/s while going in, and while coming out;
+  // spring: anything with force(used) [N] and sag(weight) [m], in place of stiffness and preload
+  constructor({ mass, travel, stiffness = 0, preload = 0, compression = 0, rebound = 0, gravity = 9.81, spring = null }) {
+    Object.assign(this, { mass, travel, stiffness, preload, compression, rebound, gravity, spring })
   }
 
   // How far it sits pushed in with the weight at rest [m]
-  get sag() { return Math.max(0, Math.min(this.travel, (this.mass * this.gravity - this.preload) / this.stiffness)) }
+  get sag() {
+    if (this.spring) return this.spring.sag(this.mass * this.gravity)
+    return Math.max(0, Math.min(this.travel, (this.mass * this.gravity - this.preload) / this.stiffness))
+  }
 
   // How fast it is being pushed in [m/s]; negative while it comes out
   get rate() { return this.#rate }
@@ -38,10 +45,10 @@ export class Suspension {
 
   // Move on by dt seconds, with the road under the wheel now at this height [m]. Steps of a millisecond at most
   step(dt, height = 0) {
-    const steps = Math.max(1, Math.ceil(dt / 0.001 - 1e-9)), h = dt / steps, climb = (height - this.#height) / dt
+    const steps = Math.max(1, Math.ceil(dt / 0.001 - 1e-9)), h = dt / steps, climb = (height - this.#height) / dt, spring = this.spring
     for (let k = 0; k < steps; k++) {
       const rate = climb - this.#speed
-      const force = this.preload + this.stiffness * this.used + (rate > 0 ? this.compression : this.rebound) * rate
+      const force = (spring ? spring.force(this.used) : this.preload + this.stiffness * this.used) + (rate > 0 ? this.compression : this.rebound) * rate
       this.#speed += (force / this.mass - this.gravity) * h
       this.used += (climb - this.#speed) * h
       if (this.used >= this.travel) { this.used = this.travel; this.#speed = Math.max(this.#speed, climb); if (!this.#down) this.hits++; this.#down = true }

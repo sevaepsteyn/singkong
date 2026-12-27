@@ -186,16 +186,37 @@ def fitting(waiting, used, jobs):
 # One lock for the whole computer, as a file that all worktrees share. The system drops the lock when the process that
 # holds it ends, however it ends, so a run that is killed cannot leave it locked. The file's text says who holds it
 class Lock:
-    def __init__(self, path, where=''):
-        self.path, self.where, self.file = pathlib.Path(path), str(where), None
+    # `first` marks a run that goes ahead of the others that wait: the one on the main folder, which merges wait for
+    def __init__(self, path, where='', first=False):
+        self.path, self.where, self.file, self.first, self.mark = pathlib.Path(path), str(where), None, first, None
+        self.ahead = self.path.with_name(self.path.name + '.first')
+
+    # Whether a run that goes first is waiting. It holds a lock on a second file while it waits, which the system drops
+    # if that run ends, so a run that is killed holds nobody back
+    def passed_over(self):
+        if self.first: return False
+        try: f = open(self.ahead, 'a+')
+        except OSError: return False
+        try: fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB); return False
+        except OSError: return True
+        finally: f.close()
+
+    # Say that this run goes first, for as long as it waits. If another such run already says so, the two take their chance
+    def announce(self):
+        if not self.first or self.mark: return
+        f = open(self.ahead, 'a+')
+        try: fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB); self.mark = f
+        except OSError: f.close()
 
     # Try once: true if the lock is now ours
     def attempt(self):
+        if self.passed_over(): return False
         f = open(self.path, 'a+')
         try: fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError: f.close(); return False
+        except OSError: f.close(); self.announce(); return False
         f.seek(0); f.truncate(); f.write(json.dumps({'pid': os.getpid(), 'where': self.where, 'started': time.time()})); f.flush()
         self.file = f
+        if self.mark: self.mark.close(); self.mark = None
         return True
 
     # Who wrote the file last: {'pid', 'where', 'started'}, or None if that cannot be read
@@ -209,7 +230,9 @@ class Lock:
     def take(self, wait=True, say=print, every=1.0):
         told = None
         while not self.attempt():
-            if not wait: return False
+            if not wait:
+                if self.mark: self.mark.close(); self.mark = None
+                return False
             who = self.holder()
             if who and who['pid'] != told: told = who['pid']; say(self.describe(who))
             time.sleep(every)

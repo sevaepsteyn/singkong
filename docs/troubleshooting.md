@@ -46,7 +46,7 @@ The screen shows the number and, every 5 seconds, "Er" for a moment. The two bar
 | [22](#21-and-22-too-hot) | Motor electronics too hot | After cooling down |
 | [23](#23-24-and-25-charging-stopped) | Charging stopped: too much current or voltage | Not before a check |
 | [24](#23-24-and-25-charging-stopped) | Charging stopped: your charge limit is reached | Yes, this is normal |
-| [25](#23-24-and-25-charging-stopped) | Charging stopped: a battery cell is too full | Not before a check |
+| [25](#23-24-and-25-charging-stopped) | Charging stopped: a battery is too hot to charge | Not before a check |
 | [26](#26-battery-warning) | Battery warning | No |
 | [27](#27-a-battery-does-not-answer) | A battery does not answer | No |
 | [28](#28-serial-number) | Serial number not valid | It will not start |
@@ -115,14 +115,16 @@ speed. 21 does both only below 6 km/h.\
 ### 23, 24 and 25: charging stopped
 | Number | Means |
 |---|---|
-| 23 | The charger gave more than 12 A for 1 second, or the battery went above 86.0 V |
+| 23 | The charger gave more than 12 A for 1 second, or the battery went above 86.0 V for 0.4 seconds |
 | 24 | **Normal.** The charge limit you set in the app is reached |
-| 25 | A battery reports a cell above its limit (4.30 V unless changed) |
+| 25 | A battery reports that it is too hot to charge (65 °C in battery 2.19). It comes together with 26. Likely also a fault of a battery's charge switch (read, not run) |
 
 **The wheel:** 23 and 25: 2 beeps every 3 seconds, or voice message 10. 24 is silent.\
-**Could be:** 23: a wrong or broken charger. A full S16 Pro battery is 84 V. 25: the cells are out of balance, or a cell is ageing.\
-**Try:** 23: unplug, and use only the right charger. 24: raise the limit if you want more range. 25: unplug, ride a little, and charge again. If 25 keeps coming back, have the battery
-checked.
+**Could be:** 23: a wrong or broken charger. A full S16 Pro battery is 84 V. 25: a hot battery, or a hot place.\
+**Try:** 23: unplug, and use only the right charger. 24: raise the limit if you want more range. 25: unplug and let the wheel cool before charging again. If 25 keeps coming back in a cool room, have the battery
+checked.\
+**Also:** a battery that reports a cell too full makes controller 2.53 to 2.55 stop charging with **no number at all**; up to 2.49 it only showed 26. Both were
+run on the [simulator](simulator.md#charging), not on a wheel: [controller/reference.md](controller/reference.md#charging).
 
 ### 26: battery warning
 **Means:** at least one battery reports a problem. The number does not say which. KingSong's newer app (1.4.173) has a page for each battery that can: see [its texts](app.md#battery-faults-in-the-newer-app). The old 1.3.9
