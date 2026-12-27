@@ -1,6 +1,6 @@
 # Plan: run KingSong's battery and display programs in the simulator
 
-**The display half of this plan is built; the battery half is not started: see [Where the work stands](#where-the-work-stands).**
+**The display half of this plan is built. Of the battery half, stage B0 is done: the program starts in the boot probe, not yet in the simulator: see [Where the work stands](#where-the-work-stands).**
 The owner has answered the [questions](#6-risks-questions-sizes). The [simulator](simulator.md) runs the controller's program,
 and can now run KingSong's display program beside it on a second simulated chip: at the display's box in the page's Architecture panel, the display can be
 set to "KingSong's program". The battery is still a small model of our own, `sim/engine/pack.js`, made to answer as battery
@@ -25,7 +25,7 @@ repository), **counted** (in the firmware file, on 26 December 2026, by pattern,
 | D5 | **Done,** with gaps listed [below](#what-the-page-still-needs). The page's Display choice "KingSong's program", the file list, the dots and the four strips; `sim/web/real.js`, `sim/web/test/real.test.js`; looked at in headless Chrome |
 | B0, reading only | **Done:** the chip documents were opened and the "Not known" list below corrected. The battery chip is likely a BAT32G157, not a BAT32G139 |
 | Charging in our own models | **Done.** A made-up charger (`sim/engine/charger.js`), the board's charging pins, its current into the battery model, the stand-in packs reporting that model; what all 20 controllers do with it (`charging.test.js`, [controller reference](controller/reference.md#charging)); the plug and the level on the Architecture drawing. See [simulator.md](simulator.md#charging) |
-| B0 (the probe run) | **Run, write-up half done** (see `PROGRESS.md`). `sim/battery.py`, `sim/tests/test_battery_probe.py`: 2.19 starts from power-on in the probe and answers the controller's four requests; 1.91 and the bootloader start. The wiring is in [bms/reference.md](bms/reference.md#chip-wiring). **Worth going on:** the program needs few chip parts, and talks to the battery chip by moving two pins itself |
+| B0 (the probe run) | **Done.** `sim/battery.py`, `sim/tests/test_battery_probe.py`: 2.19 starts from power-on in the probe and answers the controller's four requests; 1.91 and the bootloader start. The wiring is in [bms/reference.md](bms/reference.md#chip-wiring). The controller's battery lines and the battery's unit 1 run at the same speed. **Worth going on:** the program needs few chip parts, and talks to the battery chip by moving two pins itself |
 | B1 to B7 | Not started |
 
 **Broken on purpose.** After the stages the new code was changed in one place at a time, and the tests run: 19 places in the
@@ -135,13 +135,13 @@ the strips. The messages are made up, not the controller's.
 | Battery chip, older packs | Four chained SPI chips, PEC15 check, not identified | Read |
 | Other devices | A humidity and temperature sensor (task `AHT_Scan`), a clock, a separate memory chip for 500 log entries, a fault light, a charger input, a load input, a button | Read: [bms/overview.md](bms/overview.md), [bms/reference.md](bms/reference.md#tasks) |
 | Serial | Text frames `~ … CR`. Two send routines in 2.19, `0x08004BB0` and `0x08004C10`. KingSong's file name for the bootloader says "Uart0_Uart1" | Run (`tools/battery_link.py` replaces both); read in `firmware/bms/manifest.csv` |
-| Speed of the line | The controller starts both lines at 9,600 baud. The battery changelog says packs from 2.88 on use 115,200 | Run; read. **They disagree** |
+| Speed of the line | The controller sends 60 bytes at 9,600 baud, then changes both lines to 115,200 before its first request, in all 20 versions. The battery's serial unit 1 runs at 115,200 too | Run; read: [controller/reference.md](controller/reference.md#board-wiring). They agree |
 | Who talks to whom | The controller has two battery lines and asks for pack 1 on both. The battery program passes messages on to a second pack | Run; read. Wiring not known |
 | Versions | 20 programs and one bootloader. Two families: old (8 files) and new (12). Eight new ones have DVC1124 code: 2.14, 2.17, 2.18, 2.19, 3.14, 3.16, 3.17, 3.18 | Read: [bms/versions.md](bms/versions.md) |
 
-**How far it already runs.** Not far. `tools/battery_link.py` and `tools/bms_model.py` call single functions of 2.19 (and one of
+**How far it already runs.** `tools/battery_link.py` and `tools/bms_model.py` call single functions of 2.19 (and one of
 1.91), with memory filled in as at power-on from `analysis/bms/<version>/ram.bin`, all registers as plain memory, and the send and
-restart routines replaced. **No battery program has been started from power-on.** `sim/engine/test/pack-frames.json` holds what
+restart routines replaced. **Since B0 the whole of 2.19 also starts from power-on** in the boot probe (`sim/battery.py`), on a chip whose answers are made up. `sim/engine/test/pack-frames.json` holds what
 those calls sent: four replies with every reading zero, and the status with each of 17 fault flags.
 
 ### Not known
@@ -152,13 +152,11 @@ those calls sent: four replies with every reading zero, and the status with each
   expects. This is still the largest gap in the plan, though smaller than before.
 - Whether the chip really is a BAT32G157: it is the only one of six CMSemicon chips looked at whose addresses fit, but no board
   was seen. Which package, and whether the plain or the "-S" kind. What `0x40082120` and its neighbours are.
-- How the firmware's pin numbers, such as P3.4, map to the BAT32G157's ports A to D and H.
-- The speed the battery program sets. The chip can run at up to 64 MHz ([60], [61]).
 - The DVC1124's register list. The datasheet [17] has none; the meanings in [bms/chips.md](bms/chips.md#dvc1124) come from the firmware.
   A model made from them answers what the program expects, which is not proof of what the chip does.
 - What the SPI battery chips are. The DVC1006 is a candidate; no datasheet could be opened.
 - Which humidity sensor, clock and memory chip the pack has, and on which pins. "AHT" in the task name suggests a kind; not checked.
-- The baud rate and wiring between the controller and the two packs (above), and how a pack learns its number.
+- The wiring between the controller and the two packs, how a pack learns its number, and what a pack's second serial unit (9,600 baud) is joined to.
 - The LED driver chip's marking. The signals are those of the TM1629A datasheet [58], three wires; it is not the two-wire
   TM1640 [57] that this plan first named. [display/reference.md](display/reference.md#screen-and-light-outputs)
 - The light strips' LED type. The scheme and colour order are the WS2812B's [59], but three of the program's four times are at or
@@ -192,7 +190,7 @@ those calls sent: four replies with every reading zero, and the status with each
 **New**
 - `sim/engine/rig.js`, **a scheduler for two to four machines. Built,** a little differently from the first plan. Each machine
   keeps its own `Clock` in its own cycles. The rig keeps one time in a unit that every chip's cycle divides (72 and 64 MHz give
-  576 MHz; the battery's speed is not known yet). As built:
+  576 MHz, which the battery's 48 MHz divides too). As built:
   1. Time is cut into beats of 0.1 ms that always fall at the same moments. In each beat the rig runs every machine up to the
      beat's end, in the order they were added.
   2. When the master of an SPI wire ends a byte or moves its select pin, the rig first brings the slave up to that same time.
@@ -295,10 +293,8 @@ strip colours on the page early. The battery needs a chip manual nobody has open
 ## 6. Risks, questions, sizes
 **Risks**
 - The battery chip's manual may not be found, or may not say enough. Then B2 is guesswork and should stop.
-- The chip may not be a BAT32G139. B0 would show it: registers used that the manual does not have.
+- The chip may not be a BAT32G157 either. The parts used in B0's runs fit its register list, but a few addresses named in the program do not, and no board was seen.
 - A DVC1124 model built from the firmware agrees with the firmware by construction. It cannot show a firmware mistake about the chip.
-- The baud rates may really differ. Then a real pack and a real controller would not hear each other in the simulator, and
-  finding out why (a speed change we have not traced, or other packs) is its own piece of work.
 - Riders may read a simulated pack cutting power as a fact about their wheel. Every screen and page must say what is made up.
 - Speed: three or four chips may be too slow for a browser even with idle time skipped.
 - The display's times differ from Unicorn's by design (interrupts come when due, not when idle), so D3 compares pictures, not moments.

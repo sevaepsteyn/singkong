@@ -137,7 +137,7 @@ firmware the page asks for a decrypted controller file. Details and limits: [sim
 | **KingSong's app:** error texts, Bluetooth messages, what it sends to KingSong | [app.md](docs/app.md) |
 | Rebuilding the firmware from source | [rebuilding.md](docs/rebuilding.md) |
 | Simulator: KingSong's controller program riding a simulated wheel, with a 3D view | [simulator.md](docs/simulator.md) |
-| Running the display's own program in the simulator, on a second simulated chip (built); the battery's (plan, not built) | [simulator.md](docs/simulator.md#the-display-on-its-own-chip), [real-parts-plan.md](docs/real-parts-plan.md) |
+| Running the display's own program in the simulator, on a second simulated chip (built); the battery's (it starts and answers in the boot probe; not in the simulator yet) | [simulator.md](docs/simulator.md#the-display-on-its-own-chip), [real-parts-plan.md](docs/real-parts-plan.md) |
 | A simulated wheel that a phone app can connect to over Bluetooth: the study, the helper, and what KingSong's iPhone app wrote to it | [bluetooth-feasibility.md](docs/bluetooth-feasibility.md) |
 | **Tools,** and where the files came from | [tools.md](docs/tools.md) |
 | **Sources and credits** | [sources.md](docs/sources.md) |

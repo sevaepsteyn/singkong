@@ -256,7 +256,7 @@ to the serial lines or to SPI bus 3 yet: what the program sends can be seen, and
   1,600 timer interrupts (1,200 before 2.42), the two current results must be those of the two inputs in the program's list, and the nine levels given to
   converter 1 must be in the program's table, in the order the program asked for.
 - The same 20 runs check the newer parts: the pins end up set the same way in every version, the motion sensor gets the same
-  first bytes as in the probe, always with its select pin low, and both battery lines first send the same 60 bytes at 9,600 baud. On a blank chip the program
+  first bytes as in the probe, always with its select pin low, and both battery lines first send the same 60 bytes at 9,600 baud (they [change to 115,200](controller/reference.md#board-wiring) before their first request). On a blank chip the program
   erases seven settings pages and writes its first settings with no write refused. A change on a Hall pin is seen by timer 3.
   The display gets a well-formed message every 20 ms, and the watchdog is served.
 - Clock control and the real-time clock have 13 tests from the manual: the speeds KingSong's settings give, a count of exactly

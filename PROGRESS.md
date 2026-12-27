@@ -6,9 +6,9 @@ Branch `real-parts`, worktree `worktrees/real-parts`. Rules for these notes: [AG
 Run KingSong's own battery and display programs in the simulator, each on its own simulated chip, next to the controller's
 program, so that the page can offer "our model" or "KingSong's program" for each.
 
-## Where it stands (26 December 2026, 20:57): handed over in B0
+## Where it stands
 The owner answered the plan's eight questions (they are in the plan with the answers). Main is merged in at `794d674`
-(`sim-performance`, Bluetooth, the 3D models), and again at `890b66c` (the Architecture panel). The battery stages are not to be started without word from the coordinator.
+(`sim-performance`, Bluetooth, the 3D models), and again at `890b66c` (the Architecture panel). The coordinator has given word to go on with the battery stages.
 
 - **Done, D1:** `python -m sim.probe --part display` runs all 11 display files through one message of each kind
   (`sim/display.py`, `sim/tests/test_display_probe.py`); `python -m sim.display_boot` writes
@@ -54,53 +54,32 @@ The owner answered the plan's eight questions (they are in the plan with the ans
   is not compared yet. The worker test now also waits for both packs' levels on the display, which came 9 to 25 s after
   the level was set (two runs, 2.55); why so long is not looked into.
 - **Merged:** charging in our own models (`decf7e2`) is in main.
-- **HANDED OVER (26 December 2026, 20:57), in the middle of B0, the probe run of the battery program.** Nothing of mine is
-  running. A fresh agent can carry on from here:
+- **Done, B0, the battery program in the boot probe:** `sim/battery.py`, `--part battery` in `sim/probe.py`,
+  `sim/tests/test_battery_probe.py` (13 tests). Written up in `docs/bms/reference.md` "Chip wiring", `docs/simulator.md`
+  "The battery in the probe", `docs/bms/chips.md`, `docs/bms/bootloader.md`, the plan. 2.19 starts from power-on and answers
+  the controller's four requests on its serial unit 1.
+- **Done, the line speed:** all 20 controllers send 60 bytes at 9,600 baud and change both battery lines to 115,200 before the first
+  request (`sim/engine/test/packs.test.js`, job `lineSpeeds`; read in 2.55 at `080139c0`, `08009030`, `0800fc5c`). Written in
+  `docs/controller/reference.md`; the old "speeds disagree" question is removed everywhere.
 
-  **Done and committed in B0**
-  - `sim/probe.py`: the memory map comes from the class (`plain`, `devices`, `bits`), and `--part battery` is a third part.
-  - `sim/battery.py`: `BatteryProbe` for the chip that is likely a BAT32G157, every answer made up from the maker's register
-    list and driver code (sources [60]; the files are in `scratch/docs/bat32g157-pack/x/`, ignored by git): flash, the
-    interrupt flags and masks, the converter, serial units 0 and 1 (send through the transfer controller, `receive()` to
-    give bytes), timer unit 1, pins, the tick counter. `probe_of('2.19' | '1.91' | 'boot')`.
-  - `sim/tests/test_battery_probe.py`: 13 tests, all pass (`.venv/bin/python -m unittest sim.tests.test_battery_probe`, 2 min).
-  - Written up: `docs/bms/reference.md` "Chip wiring" (parts, the table of pins the test compares, what the run showed),
-    `docs/simulator.md` "The battery in the probe", `docs/tools.md`, the plan's table.
-  - Findings there: 2.19 starts from power-on and answers the controller's four requests; 48 MHz and a 1 ms tick; serial
-    unit 1 at 115,200 takes plain frames as pack 1, unit 0 at 9,600 takes frames with `A5` before them as pack 2; replies
-    go out through the transfer controller; the battery chip is talked to by moving pins PD05 and PD06, with no bus part of
-    the chip; the firmware's port numbers 0 to 3 are the list's A to D.
+## Being done now (26 December 2026, 21:00)
+Merging main into the branch, then one full `verify.py`, then B0 is reported. After that B1.
 
-  **Half done: found in runs, NOT yet in `docs/` and with no test**
-  1. **All 20 controller versions change their battery lines from 9,600 to 115,385 baud** between 0.40 and 0.65 s after
-     power-on (`node scratch/scripts/baud2.mjs`, 0.05 s steps; the 60 bytes go out at 9,600). This answers a "Not known" in
-     `docs/controller/reference.md` (the bullet "Which battery pack is on which serial line… both lines start at 9,600")
-     and the rows "Serial 3" and "Serial 4" of its wiring table, the row "Speed of the line" and a "Not known" bullet in
-     `docs/real-parts-plan.md`, and `docs/bms/changelog.md` line 82. To do: write it there, with a test in
-     `sim/engine/test/` (a byte's time on serial 3 and 4 before and after), then state that the controller's lines fit the
-     pack's unit 1 (likely).
-  2. `docs/bms/chips.md` "Microcontroller" still says the pin names are not matched and gives no clock: add 48 MHz, the
-     port letters, the software bus. `docs/real-parts-plan.md` "Not known" still lists the pin mapping and the chip's
-     speed as open: remove them. `docs/bms/bootloader.md`: port 0 pin 3 is PA03; its banner ` ff ff Ver=1c` on unit 1.
-  3. README: nothing added yet for B0 (one line under the simulator is enough).
-  4. `verify.py` was NOT run after the B0 work (only the two unittest files above, which pass). Run
-     `.venv/bin/python tools/verify.py` once, after merging main.
+## Next
+1. B1: the engine's core and interrupt rules for an M0+ (`docs/real-parts-plan.md`, stages). The battery's interrupts are
+   64 sources on 32 handlers with a flag and a mask byte each; the processor's own switch for each handler is on from the start.
+2. B2: the chip parts in JavaScript, in the order `sim/battery.py` has them (it is the specification to copy: every part
+   there is marked as taken from names and driver code).
+3. B3: the DVC1124 as a device on two pins (PD05 clock, PD06 data, address `40`/`41`, CRC-8 after each byte: `0x08003BF0` in
+   2.19), and charging in the real battery program.
 
-  **Next three steps**
-  1. Finish the write-up above (items 1 to 3), merge main, one full `verify.py`, report B0 to the coordinator.
-  2. B1: the engine's core and interrupt rules for an M0+ (`docs/real-parts-plan.md`, stages). The battery's interrupts are
-     64 sources on 32 handlers with a flag and a mask byte each; the processor's own switch for each handler is on from the start.
-  3. B2: the chip parts in JavaScript, in the order `sim/battery.py` has them (it is the specification to copy: every part
-     there is marked as taken from names and driver code). Then B3: the DVC1124 as a device on two pins (PD05 clock, PD06
-     data, address `40`/`41`, CRC-8 after each byte: `0x08003BF0` in 2.19), and charging in the real battery program.
-
-  **Where things are**
+## Where things are
   - Exploring scripts (ignored by git): `scratch/scripts/explore.py` (a probe with the names of the maker's register
-    list), `baud.mjs`, `baud2.mjs` (the controller's line speeds); charging scripts `charge-probe.mjs`, `charged*.mjs`.
+    list), `baud.mjs` to `baud4.mjs` (the controller's line speeds); charging scripts `charge-probe.mjs`, `charged*.mjs`.
   - The maker's files: `scratch/docs/bat32g157-pack/x/` (`SVD/BAT32G157.svd`, `Driver/src/*.c`, `Device/Include/*.h`).
   - Decompiled 2.19: `.venv/bin/python tools/showfn.py analysis/bms/2.19 <address>`.
 
-  **Open questions** (none blocks; for the owner or the next agent)
+**Open questions** (none blocks; for the owner or the next agent)
   - What serial unit 0 of a pack (9,600 baud, `A5`/`AA` before each frame, pack number 2) is joined to on an S16 Pro: the
     controller asks for pack 1 on both of its lines.
   - What devices sit on the pins marked "Not traced" in the wiring table, and what the extra status flag of a pack with

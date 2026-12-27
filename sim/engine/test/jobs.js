@@ -244,6 +244,22 @@ export function packed(file, faults) {
   return { version: version(file), faults: faults.map(([fault, line]) => once(fault, line)) }
 }
 
+// The first 1.3 s after switching on with nobody on the battery lines: every byte each line sends and when its last bit
+// left [cycles], and each change of the line's speed as [seconds, cycles for one byte]
+export function lineSpeeds(file) {
+  const board = new Board(prepared(file).flash), lines = {}
+  for (const name of ['serial3', 'serial4']) {
+    const line = lines[name] = { sent: [], speeds: [] }
+    board.machine.parts[name].sent = byte => line.sent.push([board.machine.clock.now, byte])
+  }
+  board.hall(1, 0, 1); board.button(true)
+  for (let i = 1; i <= 130; i++) {
+    board.run(0.01)
+    for (const name in lines) { const now = board.machine.parts[name].byteTime, { speeds } = lines[name]; if (now !== (speeds.at(-1)?.[1] ?? 0)) speeds.push([i / 100, now]) }
+  }
+  return { version: version(file), lines }
+}
+
 // Standing switched on with a display answering, in music mode so that its answer is easy to tell. Returns the program's
 // state, what the display was told, and whether the display's answer (10 bytes and their sum) lies in the program's memory
 export function shown(file) {
