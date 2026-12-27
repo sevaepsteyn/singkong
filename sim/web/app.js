@@ -583,12 +583,12 @@ async function offerLocal() {
   const [files, packs, screens, programs, batteries] = await Promise.all([available(), parts('bms'), parts('display'), displayFiles(), batteryFiles()])
   // KingSong's display program can be chosen if this copy of the project holds display files
   // a program's option says its standing and how that is known (status.js); the page starts with the newest controller program and the newest display program (the owner's choices)
-  const offer = (id, list, start = preferred) => { list.forEach(item => { const option = new Option(`${item.label} · ${tag(item.name)}`, item.file); option.dataset.label = item.label; $(id).append(option) }); $(id).selectedIndex = start(list) }
+  const offer = (id, list, start = preferred, words = item => ` · ${tag(item.name)}`) => { list.forEach(item => { const option = new Option(item.label + words(item), item.file); option.dataset.label = item.label; $(id).append(option) }); $(id).selectedIndex = start(list) }
   // the display runs KingSong's newest display program from the start, if this copy holds one (the owner's choice); else our emulated display
   offer('screen-file', programs, list => list.length ? 0 : -1)
   if (programs.length) { $('screen-kind').querySelector('[value=real]').disabled = false; $('screen-kind').value = 'real'; await chooseDisplay() }
   // the battery's program is only offered, with 2.19 first: a ride starts with the emulated packs
-  offer('pack-file', batteries, list => list.length ? 0 : -1); $('pack-kind').querySelector('[value=real]').disabled = !batteries.length
+  offer('pack-file', batteries, list => list.length ? 0 : -1, () => ''); $('pack-kind').querySelector('[value=real]').disabled = !batteries.length
   const fill = (id, list, key) => list.forEach((item, k) => { const option = document.createElement('option'); option.value = key(item, k); option.textContent = item.label; $(id).append(option) })
   offer('version', files, () => $('version').length ? 0 : -1)      // a file chosen by hand meanwhile is the first entry
   $('standing').textContent = Object.values(WORDS).join(' ')

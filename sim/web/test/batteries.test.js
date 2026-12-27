@@ -48,3 +48,7 @@ test('with KingSong\'s battery program: started on the stand, switched on, off a
   send({ charger: 'stock' }); await until(s => s.charging > 1, 10); await pass(1); last().batteries.forEach(b => assert.ok(b.amps < -0.5))
   send({ charger: null }); await pass(4); assert.equal(last().charging, 0); assert.ok(last().batteries.every(b => b.on))
 }, false, {}, start(programs[0])))
+
+test('a pack whose chip stops for good is said so on the page, and the ride goes on', real, () => ride(RIDER, async ({ send, pass, last, says }) => {
+  send({ breakPack: true }); await pass(2); assert.match(says.at(-1), /^The chip of the pack on line 3 stopped: stopped by the test/); await pass(1); assert.equal(last().fallen, false); assert.ok(last().driven)
+}, true, { breakable: true }, start(programs[0])))

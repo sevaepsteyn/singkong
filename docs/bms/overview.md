@@ -248,6 +248,9 @@ def check_sleep():                    # 4 times a second
         deep_sleep()                                 # sooner if the average cell is below 2.0 V
 ```
 
+**Two pins must be high before a pack counts as idle** (2.19, `0800c36c`; run and read): PA03 and PC10. What they are wired to is not known. With both high and nothing else going on, the count rises four
+times a second and the program goes to sleep after about 63 s. If either is low it stays awake. In the simulator both are low, so a pack there never sleeps; its sleep also uses a part that is not modelled (the edges of outside pins, `INTM`).
+
 The switch-off for low cells at rest was also run in the emulator: it happened at rest, and did not happen while in use.
 
 During sleep the battery chip's current limit is lowered to 15 A, so that a sudden load wakes the BMS. In normal use its limits are likely 100 A for 75 ms, and

@@ -3,9 +3,8 @@
 **The display half of this plan is built. Of the battery half, stages B0 to B5 are done: the battery program runs on a simulated chip of its own with a simulated battery chip and cells, on the controller's line, and two packs feed the wheel. The page's choice is not done: see [Where the work stands](#where-the-work-stands).**
 The owner has answered the [questions](#6-risks-questions-sizes). The [simulator](simulator.md) runs the controller's program,
 and can now run KingSong's display program beside it on a second simulated chip: at the display's box in the page's Architecture panel, the display can be
-set to "KingSong's program". The battery is still a small model of our own, `sim/engine/pack.js`, made to answer as battery
-program 2.19 does; its "KingSong's program" choice is switched off ("not built yet"). Our display model, `sim/engine/display.js`,
-stays the default. This page says how the rest would be built, and what the display stages found.
+set to "KingSong's program". The battery packs start as a small model of our own, `sim/engine/pack.js`, made to answer as battery
+program 2.19 does; KingSong's battery program can be chosen in its place. This page says how the rest would be built, and what the display stages found.
 
 How each thing below is known is marked: **read** (in our docs or code), **run** (in the Unicorn emulator, by a script in this
 repository), **counted** (in the firmware file, on 26 December 2026, by pattern, so data can be miscounted as code), **from memory**
@@ -31,7 +30,8 @@ repository), **counted** (in the firmware file, on 26 December 2026, by pattern,
 | B3 | **Done.** `cells.js`, `i2c.js`, `dvc1124.js`; `dvc1124.test.js` by hand from the datasheet [17]. Which register holds what is not in the datasheet and was read in 2.19 ([bms/chips.md](bms/chips.md#dvc1124)) |
 | B4 | **Done.** `realpack.js`: 2.19 with those parts, on controller 2.55's line. `realpack.test.js`: its replies against our `Pack` and `pack-frames.json`, eight faults caused physically, balancing, the "in use" rule, the controller's reactions; all eight programs with DVC1124 code start. The idle loop is passed over in one go, so that a pack costs little. See [simulator.md](simulator.md#a-real-pack) |
 | B5 | **Done.** `supply.js`: two packs in place of the small `Battery`, each with its own switches; `supply.test.js`. The start through the bootloader; the slow line between the packs; the charger's pin. The motor's current comes from the packs, and with no output on the wheel loses its power. A hard ride on one battery passes a pack's current limit while in use, and the power stays. The small packs now have a battery each too, and either can be taken out. See [simulator.md](simulator.md#the-wheels-two-batteries) |
-| B6, B7 | Not started |
+| B6 | **Done,** without the faults. The page's choice "Battery firmware" for both packs, off when the page opens; the eight programs with DVC1124 code in a list; it keeps up with real time in Chrome together with display 1.13. Not built: controls to cause faults, the fault light. See [simulator.md](simulator.md#in-the-page) |
+| B7 | Not started |
 
 **Broken on purpose.** After the stages the new code was changed in one place at a time, and the tests run: 19 places in the
 machine's sleeping and its helpers (`machine.js`, `system.js`, `core.js`, `translate.js`), 26 in `rig.js`, 23 in
@@ -282,7 +282,7 @@ strip colours on the page early. The battery needs a chip manual nobody has open
 | B7 | More versions: first the eight with DVC1124 code, then a model of the SPI chips as the firmware uses them (needed for the other 12, and to see 3.16 to 3.18 replace a temperature) | All versions start and answer; the limits of [bms/versions.md](bms/versions.md) seen by raising a value past each | Our own tables | Large |
 
 ### Page, worker and speed
-- **The choice.** `screen-kind` in `sim/web/index.html` is switched on (D5); `pack-kind` waits for B6.
+- **The choice.** `screen-kind` in `sim/web/index.html` is switched on (D5); so is `pack-kind` (B6).
   With "Our model" the version picker keeps its present meaning: only the name reported. With "KingSong's program" it lists files.
 - **Files.** Battery and display files need no decrypting. `sim/web/firmware.js` already reads `firmware/bms/manifest.csv` and
   `firmware/display/manifest.csv`; it gains a check for which files the server really has, as `available()` does for the

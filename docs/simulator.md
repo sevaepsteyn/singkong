@@ -828,7 +828,7 @@ humidity sensor, the clock and the log memory. A pack alone has its current set 
 
 ### The wheel's two batteries
 The wheel has two batteries, each behind a pack of its own, on the controller's lines 3 and 4. `supply.js`: `new Supply(batteries, rig)` stands where a single `Battery` can stand in a `Drive`.
-Each battery has its own charge, volts, ohms and current. It is either a `Battery` of `motor.js`, for the small packs that the page rides with, or a real pack, whose program can switch it off.
+Each battery has its own charge, volts, ohms and current. It is either a `Battery` of `motor.js`, for the small packs that the page starts with, or a real pack, whose program can switch it off.
 
 - **`halves()`** gives the two small ones: each half the size of the single one (10 Ah) with twice its resistance (0.24 ohm). When both have the same charge they do exactly what the one did: the 20 s benchmark
   ends at the same digits.
@@ -862,9 +862,33 @@ switch, and its current is shared equally by the packs that take it; the control
 | Our display model | 2.7 to 3.2 s | 2.9 to 3.7 s |
 | KingSong's display program 1.13 | 3.3 to 3.8 s | 3.5 to 4.3 s: **2.4 to 2.9 times real time** |
 
-So a real pack costs a few hundredths of one processor core. With a load of 30 and more everything took two to three times as long. Not measured yet: a browser.
+So a real pack costs a few hundredths of one processor core. With a load of 30 and more everything took two to three times as long. A browser: next section.
 Before the idle loop was passed over, a pack alone cost 8.5 to 10% of a core.
 With real packs the 20 s benchmark ends elsewhere, 3.881570 km/h and 35.939453 m, as their answers come at other moments; without them it ends at the same digits as before.
+
+#### In the page
+At a battery pack's box of the Architecture drawing, "Battery firmware" runs KingSong's battery program in both packs, in place of the small ones. **It is off when the page opens.**
+
+- **Which programs:** the eight that know the simulated battery chip, 2.19 first (`batteryFiles()` in `firmware.js`), if this copy of the project holds them and the bootloader. The other 12 cannot be chosen.
+- **The packs start before the wheel is there.** A pack needs about 15 s of its own time until it is settled. When a ride is made ready, the worker lets both run that long on their own, as fast as the
+  computer can, and the page says so meanwhile. In Chrome that took about 0.2 s more than a ride without them.
+- **They live on** when the wheel is switched off and on, stood up again or restarted: each new board joins the same two packs. Before the first power-on of a ride their time stands still.
+- **The level, the charger and taking a battery out** work as with the small packs. If a pack's chip stops, the page says so and the ride goes on; if its program uses a part that
+  is not modelled, the whole ride stops with a message, as with the controller's program.
+- **Not on the page:** a way to cause a fault in a pack, such as heat; what a pack has in its memory; the pack's fault light.
+
+**It keeps up with real time**, with KingSong's display program 1.13 riding too. Chrome 159 without a window, on the page itself (3D picture at 60 a second), 27 December 2026, load near 6 at the start:
+
+| Battery packs, with display program 1.13 | Ride against the clock | Work for 20 ms of the ride |
+|---|---|---|
+| Emulated, two rides | 1.00 | 4.1 and 4.5 ms |
+| Battery firmware 2.19, two rides | 1.00 | 6.4 and 5.7 ms |
+
+Each is the middle of 21 readings, one a second, of the Performance panel while riding at the tilt-back speed; the highest work seen was 7 ms. `bench.html?version=255&seconds=20&display=113` ran at 4.6 times real time, and
+with `&packs=1` at 4.0. Not measured: a slower computer, or a browser with a window.
+
+**How it is checked:** `sim/web/test/batteries.test.js` rides in the worker with each of the eight programs (2.19 only, unless started with `KS_VERSIONS=all`): both packs feed the motor and answer the controller, nothing is warned of, and one taken out
+falls silent. Another ride starts on the stand and is switched on, off and on, then charged. A pack's chip that stops is reported. The choice was made, and ridden with, in Chrome.
 
 ## Motor and battery
 Step 5 of the plan.
@@ -1630,7 +1654,7 @@ the box with the choice: the lists of programs are written out, so a second clic
 |---|---|---|
 | KingSong's own controller program | The version riding, such as "2.55 (KS-S16Pt)" | The version, from the files found; or a controller file chosen by hand, which starts a ride at once and then is an entry of the same list, "your file": every new ride has it until another is chosen (`sim/web/programs.js`) |
 | The emulated display, or KingSong's display program when that rides | "emulated, as 1.13", or the program's version | The emulated display or KingSong's program; what the emulated display reports as; for KingSong's program, which file |
-| Each battery pack | "emulated, as 2.19" | What both packs report as. KingSong's battery program is listed but cannot be chosen: it is not built |
+| Each battery pack | "emulated, as 2.19", or the battery program's version | The emulated packs or KingSong's battery program, for both; what the emulated ones report as; for KingSong's program, which file. See [In the page](#in-the-page) |
 | The battery, the charger, the beeper | "level 60 %", "not plugged in", "counted" | The battery model's level, the charger, the page's sound. They work at once |
 | The microphone, only with KingSong's display program | "a fixed level", "a test tone", "a test sweep" or "yours: listening" | [The sound the display hears](#the-microphone), and the wheel's music light. Works at once, in the ride that is running |
 

@@ -1,7 +1,7 @@
 // One battery pack run by KingSong's own program: its computer (batterychip.js), its battery chip (dvc1124.js) and its cells (cells.js).
 // The battery chip hangs on pins PD05 (clock) and PD06 (data), and pin PD04 is low, which tells the program that it is this kind of pack.
 // Not here: the other two-wire buses (a humidity sensor, a clock, a memory for the log: nothing answers), the button and the
-// load's input.
+// load's input. Pins PA03 and PC10 rest low, which keeps the program awake (docs/bms/overview.md, "Sleep"): its sleep uses parts that are not here.
 
 import { battery, BOOT, HZ } from './batterychip.js'
 import { SerialWire } from './rig.js'

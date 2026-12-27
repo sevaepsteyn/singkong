@@ -139,7 +139,7 @@ chip itself was not seen. The devices on the pins were all silent in this run.
 
 | Pin | Set up as | Set or cleared | Read one at a time | Use |
 |---|---|---|---|---|
-| `PA03` | in | No | Yes | Not traced. The bootloader waits on this pin ([bootloader.md](bootloader.md)) |
+| `PA03` | in | No | Yes | Not traced to a part. Low keeps the pack awake ([overview.md](overview.md#8-sleep)). The bootloader waits on this pin ([bootloader.md](bootloader.md)) |
 | `PA04` | out | Yes | No | Not traced |
 | `PB00` | out | Yes | No | Serial unit 0, send (pin function 5) |
 | `PB04` | out | Yes | No | Not traced |
@@ -151,7 +151,7 @@ chip itself was not seen. The devices on the pins were all silent in this run.
 | `PC07` | in | No | Yes | Likely the load: going high after a cut brings the output back (run) |
 | `PC08` | out | Yes | No | Not traced |
 | `PC09` | out | Yes | No | Not traced |
-| `PC10` | in | No | Yes | Not traced |
+| `PC10` | in | No | Yes | Not traced to a part. Low keeps the pack awake ([overview.md](overview.md#8-sleep)) |
 | `PD03` | in+pull-up | No | No | Not known ([changelog.md](changelog.md#pin-p33)) |
 | `PD04` | in+pull-up | No | Yes | Read once at start: low means a DVC1124 pack ([chips.md](chips.md)) |
 | `PD05` | open-drain out | Yes | No | Battery chip, clock |
