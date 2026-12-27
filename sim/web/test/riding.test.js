@@ -1,5 +1,5 @@
 // What a rider at the keyboard can count on, ridden through the page's worker with KingSong's program and a heavy rider,
-// 88.5 kg and 1.854 m, the hardest to carry that was tried; 2.55 also with the page's default rider:
+// 88.5 kg and 1.854 m, the hardest to carry that was tried; that one only with the KS_VERSIONS setting, and otherwise the newest with the page's default rider:
 // upright means that the wheel gains no more speed, and comes to rest; tilt-back at speed slows the ride and does not throw
 // it into reverse; and one can ride, stop, park with the lift switch, stand the wheel up and ride again.
 // Needs a controller file. Run: node --test sim/web/test/riding.test.js
@@ -42,7 +42,9 @@ async function ride(file, rider, body) {
 const tilt = seen => Math.max(...seen.map(s => Math.abs(s.pitch))) * DEGREES
 
 const HEAVY = { mass: 88.5, height: 1.854 }
-for (const [file, rider] of [...tried.map(f => [f, HEAVY]), ...tried.slice(-1).map(f => [f, RIDERS[0]])]) {
+// one version chosen: only the page's default rider; with KS_VERSIONS each version carries the heavy one as well as the newest the default
+const rides = [...(process.env.KS_VERSIONS ? tried.map(f => [f, HEAVY]) : []), ...tried.slice(-1).map(f => [f, RIDERS[0]])]
+for (const [file, rider] of rides) {
   const name = `${file.match(/v(\d)(\d+)/).slice(1).join('.')}, ${rider.mass} kg`, more = { timeout: 120_000 }
 
   test(`${name}: two taps forward speed it up evenly; upright, it gains no more speed; braked and upright, it comes to rest`, more, () => ride(file, rider, async ({ until, pass, hold, last }) => {
