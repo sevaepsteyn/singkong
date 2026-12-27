@@ -644,7 +644,7 @@ the ride do not feel it, and the road's bumps do not slow the wheel.
 Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
 
     python3 tools/serve.py     # in the top folder of the repository
-    # then open http://localhost:8000/sim/web/
+    # then open http://localhost:8000/
 
 - **What it shows:** the wheel and a rider on a road, with readings, charts, and a camera to drag around. Our own small
   WebGL renderer, no library. The wheel is our own drawing made to look like the S16 Pro; see "The models" below.

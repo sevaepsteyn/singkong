@@ -106,7 +106,7 @@ The documentation and the decompiled code of the battery and display can be read
 After the commands above, in the top folder:
 
     python3 tools/serve.py
-    # then open http://localhost:8000/sim/web/
+    # then open http://localhost:8000/
 
 The page starts a ride with the newest controller program on KingSong's main list that it finds: 2.54, not 2.55, which
 is on a side list that is likely for tests (a guess). A Changelog panel shows KingSong's notes and, apart from them, what the code shows. Lean with the arrow keys; hold `P` for the power
