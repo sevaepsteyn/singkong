@@ -1,6 +1,6 @@
 # Progress: architecture
 
-The Architecture panel, after the owner's review of it at a window of 1363 x 732 (2026-12-26). Main is merged in at `da30fd3`.
+The Architecture panel, after the owner's review of it at a window of 1363 x 732 (2026-12-26). Main is merged in at `0db7756`.
 
 ## State (2026-12-27)
 The owner's review and the independent cards are merged. The Memory cards are merged too. **Done since, ready to merge:** the owner's request to separate them: a Flash and a RAM
@@ -14,7 +14,7 @@ part on each emulated chip, each with its own box and card (`sim/web/memory.js` 
 5. Live numbers on boxes and lines; each way lit by itself, with dashes that run faster for more.
 
 ## Checked
-`node --test`, all pass: `memory`, `cards`, `architecture`, `counters`, `viewport`, `choices`. `verify.py --changed`: all 29 checks passed (2026-12-27), before the rename to "External flash"; run again for that.
+`node --test`, all pass: `memory`, `cards`, `architecture`, `counters`, `viewport`, `choices`. `verify.py --changed`: all 29 checks passed (2026-12-27), on `fbc7969`, with the rename to "External flash". Ready to merge.
 
 ## Open
 - Not checked: Firefox, Safari, a phone, touch, a screen reader; how the panel's own window looks; frame rate on a quiet computer.
