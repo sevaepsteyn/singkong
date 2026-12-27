@@ -9,6 +9,7 @@ import { Banner } from './banner.js'
 import { gltf, read } from './gltf.js'
 import { riderParts, aboard } from './rider.js'
 import { lying, toppled } from './model.js'
+import { STAND } from '../engine/wheel.js'
 import { available, bytes, parts, displayFiles, displayBytes } from './firmware.js'
 import { sides, drawStrips } from './real.js'
 import { dots, lights } from './screen.js'
@@ -51,12 +52,12 @@ const wheelModel = read(await (await fetch(new URL('./models/s16-pro.gltf', impo
 // The wheel alone, in its own small view: a second picture of the same ride, looked at from nearer and lower
 const alone = Object.assign(new Scene($('wheel-view')), { aim: 0.32, distance: 1.7, around: 2.3, above: 0.3 })
 let rider = RIDERS[0]                              // the rider on the wheel now
-let figure, down                                   // what the main view has: the rider's figure (null for nobody), and the side a fallen wheel lies on (0: up)
+let figure, down                                   // what the main view has: the rider's figure (null for nobody), and the list of the wheel's parts it shows
 const DEGREES = 180 / Math.PI
 
 let live = null                  // the worker that runs a controller program, and its latest state
 // A wheel on its stand and switched off: how a ride starts, and what is shown before one does
-const RESTING = { x: 0, z: 0, heading: 0, roll: 0, pitch: -Math.PI / 4, parked: true, aboard: false, lean: 0, spin: 0, kmh: 0, torque: 0, amps: 0, volts: 84, driven: false, fallen: false, ground: 0, rise: 0.0824 }      // rise: on its stand, with nobody on it
+const RESTING = { x: 0, z: 0, heading: 0, roll: 0, pitch: -STAND, parked: true, aboard: false, lean: 0, spin: 0, kmh: 0, torque: 0, amps: 0, volts: 84, driven: false, fallen: false, ground: 0, rise: 0.0824 }      // rise: on its stand, with nobody on it
 let state = { ...RESTING }
 
 // The panels: open and close from the buttons, drag by the heading, and stay in the window (panels.js)
@@ -218,13 +219,12 @@ function mount(who) {
   rider = who; sprung.mass = ridden(rider).carried
   if (!live) state = { ...RESTING }
 }
-// Give the views the parts that belong in them now: after a fall the wheel with a pedal folded under it and no figure, and
-// no figure with no rider. Only on a change
+// Give the views the parts that belong in them now: after a fall the wheel with a pedal folded under it and no figure, on its
+// stand with both pedals folded (toppled gives the same list again while nothing changes), and no figure with no rider. Only on a change
 function dress() {
-  const who = aboard(state, rider), side = !state.fallen ? 0 : state.roll < 0 ? -1 : 1
-  if (who === figure && side === down) return
-  const parts = toppled(state, wheelModel)
-  figure = who; down = side; alone.show(parts); scene.show([...parts, ...(who ? riderParts(who) : [])]); sayRider()
+  const who = aboard(state, rider), parts = toppled(state, wheelModel)
+  if (who === figure && parts === down) return
+  figure = who; down = parts; alone.show(parts); scene.show([...parts, ...(who ? riderParts(who) : [])]); sayRider()
 }
 const showRider = readout('rider-list', [
   ['Weight', () => chosen().mass ? `${chosen().mass.toFixed(1)} kg` : 'none'], ['Height', () => chosen().mass ? `${(chosen().height * 100).toFixed(1)} cm` : 'none'],

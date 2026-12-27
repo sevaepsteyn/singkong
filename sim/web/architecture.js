@@ -190,7 +190,7 @@ export const PARTS = [
   // ---- on the pins and the converter inputs ----
   { id: 'button', kind: 'input', box: [10, 456, 116, 44], name: ['Power button:', 'yours to press'], title: 'The power button', signals: ['button'],
     source: [M + 'board.js', W + 'worker.js'], about: 'Your input: the power button in the Controls panel, or the P key. It drives pin C13 high for as long as it is held. What the press does is the program\'s own doing.' },
-  { id: 'lift', kind: 'input', box: [136, 456, 116, 44], name: ['Lift switch:', 'yours to hold'], title: 'The switch under the handle', signals: ['lifted'],
+  { id: 'lift', kind: 'input', box: [136, 456, 116, 44], name: ['Lift switch:', 'yours to hold'], title: 'The switch at the back of the wheel', signals: ['lifted'],
     source: [M + 'board.js', W + 'worker.js'], about: 'Your input: the lift switch in the Controls panel, or the L key. It drives pin A11 high for as long as it is held, as when the wheel is lifted by its handle. If the program then stops the motor, which it does only at a standstill, the rider steps off and the wheel leans back onto its stand.' },
   { id: 'hold', kind: 'model', box: [262, 456, 116, 44], name: ['Power hold:', 'pin A12, watched'], title: 'The pin that holds the power on', signals: ['powered'],
     source: [M + 'board.js', W + 'worker.js'], about: 'The program keeps pin A12 high while it wants to stay on; likely this holds the board\'s power. The power circuit is not modelled. When the pin goes low the page calls the wheel switched off, and the next press of the button starts the chip from the beginning with the same flash.' },
