@@ -112,6 +112,18 @@ body.popped #dots { width: min(60vw, calc(100vh - 220px)); height: auto; aspect-
 .key.input::before { border-color: var(--input); border-radius: 8px; }
 .key.absent::before { border: 1.3px dashed var(--absent); }
 .key.lit::before { height: 0; border: 0; border-top: 3.5px solid var(--lit); border-radius: 0; vertical-align: 3px; }
+#arch .mark { font-size: 15px; fill: var(--ink); }
+#built:has(#arch-choices:not([hidden])) #arch { max-height: calc(100vh - 400px); }
+body.popped #built:has(#arch-choices:not([hidden])) #arch { max-height: calc(100vh - 335px); }
+#arch-choices { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 14px; font-size: 13px; }
+#arch-choices[hidden], .choice[hidden] { display: none; }
+.choice { display: contents; }
+.choice .row { display: inline-flex; gap: 8px; margin: 0; white-space: nowrap; }
+.choice .row[hidden], .choice .row:has(select:empty) { display: none; }
+.choice .note { color: var(--accent); }
+.choice .note:empty { display: none; }
+.choice > .more { flex-basis: 100%; }
+#arch-choices:has(#local[hidden]) #ride { display: none; }
 #arch-words { min-height: 104px; font-size: 13px; }
 #arch-words p { margin: 3px 0; color: var(--quiet); }
 #arch-words .facts { color: var(--ink); font-variant-numeric: tabular-nums; }
