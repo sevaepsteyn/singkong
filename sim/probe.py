@@ -65,12 +65,19 @@ class Probe:
 
     answers: register address -> function(probe, value) giving the value the program reads.
     effects: register address -> function(probe, value written), for a write that should do something.
-    start: register address -> value after reset. A register not listed starts as 0."""
+    start: register address -> value after reset. A register not listed starts as 0.
+    A subclass for another chip changes where things are: `plain` is kept memory (flash first; all of it starts as FF but the
+    last, the RAM), `devices` are the ranges of registers, `bits` the bit-band ranges with the range each stands for."""
+    plain = (FLASH, RAM)
+    devices = (DEVICES, SYSTEM, CHIP_ID)
+    bits = ((RAM_BITS, RAM), (DEVICE_BITS, DEVICES))
+
     def __init__(self, image, base, answers=None, effects=None, start=None):
         u = self.u = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
-        for first, size in (FLASH, RAM): u.mem_map(first, size)
-        for first, size in (DEVICES, SYSTEM, CHIP_ID, RAM_BITS, DEVICE_BITS): u.mmio_map(first, size, self.read, first, self.write, first)
-        u.mem_write(FLASH[0], b'\xff' * FLASH[1]); u.mem_write(base, image)
+        for first, size in self.plain: u.mem_map(first, size)
+        for first, size in (*self.devices, *(alias for alias, _ in self.bits)): u.mmio_map(first, size, self.read, first, self.write, first)
+        for first, size in self.plain[:-1]: u.mem_write(first, b'\xff' * size)
+        u.mem_write(base, image)
         self.answers, self.effects, self.used, self.log, self.steps, self.limit = answers or {}, effects or {}, set(), {}, 0, 0
         self.sizes, self.same, self.stop, self.at, self.registers = {}, collections.Counter(), None, 0, dict(start or {})
         self.pending, self.active, self.next_tick, self.enabled = set(), 0, None, set()
@@ -81,8 +88,7 @@ class Probe:
         u.reg_write(UC_ARM_REG_SP, stack); self.pc = reset & ~1
 
     # True for flash and RAM, which Unicorn keeps; everything else is a register, kept here
-    @staticmethod
-    def memory(a): return FLASH[0] <= a < FLASH[0] + FLASH[1] or RAM[0] <= a < RAM[0] + RAM[1]
+    def memory(self, a): return any(first <= a < first + size for first, size in self.plain)
 
     # A word of memory, or the value a register holds
     def word(self, a): return struct.unpack('<I', self.u.mem_read(a, 4))[0] if self.memory(a) else self.registers.get(a, 0)
@@ -101,9 +107,8 @@ class Probe:
         self.log[register] = a._replace(reads=a.reads + read, writes=a.writes + (not read))
 
     # A bit-band address stands for one bit of a word elsewhere: returns that word's address and the bit, or None
-    @staticmethod
-    def bit_of(address):
-        for (alias, size), (start, _) in ((RAM_BITS, RAM), (DEVICE_BITS, DEVICES)):
+    def bit_of(self, address):
+        for (alias, size), (start, _) in self.bits:
             if alias <= address < alias + size: return start + ((address - alias) // 32 & ~3), (address - alias) // 4 % 32
 
     # The program reads 1, 2 or 4 bytes of a register: give a made-up answer if we have one, log it, and notice waiting
@@ -196,8 +201,8 @@ class Probe:
     # The interrupts the program has switched on, as number and name
     def interrupts(self): return [f'{n} {IRQS[n] if n < len(IRQS) else "?"}' for n in sorted(self.enabled)]
 
-    def report(self):
-        """The log as text: one line for each register, in address order."""
+    def report(self, name_of=name_of):
+        """The log as text: one line for each register, in address order. name_of: the chip's names, if not the controller's."""
         lines = [f'{"register":14}{"address":10}{"reads":>8}{"writes":>8}  {"first at":10}{"now":10}values written']
         for register, a in sorted(self.log.items()):
             values = ' '.join(f'{v:x}' for v in a.values) + (' ...' if len(a.values) == 8 else '')
@@ -213,8 +218,8 @@ def controller_image(version):
 
 
 # Print what a run found
-def show(p, r, seconds):
-    print(p.report())
+def show(p, r, seconds, name_of=name_of):
+    print(p.report(name_of))
     where = r.register if not isinstance(r.register, int) else name_of(r.register) if r.register >= 0x1000 else r.register
     print(f'\nstopped: {r.why} at {r.pc:08x}' + (f' ({where})' if r.register is not None else '')
           + f' after {r.steps:,} instructions, {r.steps / max(seconds, 1e-9) / 1e6:.1f} million a second')
@@ -236,4 +241,11 @@ if __name__ == '__main__':
         version, steps = (args + ['2.55'])[0], int((args[1:] + [3_000_000])[0])
         from sim.controller import ANSWERS, BASE, EFFECTS, START
         p = Probe(controller_image(version), BASE, ANSWERS, EFFECTS, START); t = time.time(); r = p.run(steps); show(p, r, time.time() - t)
-    else: raise SystemExit(f'no part called {part}: controller or display')
+    elif part == 'battery':
+        from sim.battery import probe_of, name_of as battery_name, HZ as BATTERY_HZ
+        version, steps = (args + ['2.19'])[0], int((args[1:] + [48_000_000])[0])
+        p = probe_of(version); t = time.time(); r = p.run(steps); show(p, r, time.time() - t, battery_name)
+        print(f'{p.cycles() / BATTERY_HZ:.2f} s of the battery\'s time; sources that asked: {p.sources()}; conversions: {p.conversions} on inputs {sorted(p.inputs)}; '
+              f'bytes sent on the serial units: {", ".join(f"{n}: {len(b)}" for n, b in p.sent.items())}')
+        print(f'pins now: {p.modes()}\npins set or cleared: {p.driven}\npins read one at a time: {p.looked}')
+    else: raise SystemExit(f'no part called {part}: controller, display or battery')

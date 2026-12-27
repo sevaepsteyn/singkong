@@ -25,7 +25,8 @@ repository), **counted** (in the firmware file, on 26 December 2026, by pattern,
 | D5 | **Done,** with gaps listed [below](#what-the-page-still-needs). The page's Display choice "KingSong's program", the file list, the dots and the four strips; `sim/web/real.js`, `sim/web/test/real.test.js`; looked at in headless Chrome |
 | B0, reading only | **Done:** the chip documents were opened and the "Not known" list below corrected. The battery chip is likely a BAT32G157, not a BAT32G139 |
 | Charging in our own models | **Done.** A made-up charger (`sim/engine/charger.js`), the board's charging pins, its current into the battery model, the stand-in packs reporting that model; what all 20 controllers do with it (`charging.test.js`, [controller reference](controller/reference.md#charging)); the plug and the level on the Architecture drawing. See [simulator.md](simulator.md#charging) |
-| B0 (the probe run) to B7 | The owner gave the word. Not started yet |
+| B0 (the probe run) | **Run, write-up half done** (see `PROGRESS.md`). `sim/battery.py`, `sim/tests/test_battery_probe.py`: 2.19 starts from power-on in the probe and answers the controller's four requests; 1.91 and the bootloader start. The wiring is in [bms/reference.md](bms/reference.md#chip-wiring). **Worth going on:** the program needs few chip parts, and talks to the battery chip by moving two pins itself |
+| B1 to B7 | Not started |
 
 **Broken on purpose.** After the stages the new code was changed in one place at a time, and the tests run: 19 places in the
 machine's sleeping and its helpers (`machine.js`, `system.js`, `core.js`, `translate.js`), 26 in `rig.js`, 23 in

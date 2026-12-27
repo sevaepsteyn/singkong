@@ -34,6 +34,25 @@ wire (a message is put straight into the program's memory), the microphone reads
 pins of a screen refresh and the strips' compare values, in `sim/engine/test/display-boot.json`.
 This is the first stage of [running the display's own program](real-parts-plan.md) in the simulator.
 
+### The battery in the probe
+`python -m sim.probe --part battery [2.19 | 1.91 | boot | another version]` starts a battery program on what is likely its
+chip, a CMSemicon BAT32G157 (`sim/battery.py`). **No manual for that chip was found.** Where a register is and what its
+bits are called is from the maker's register list; how it is used is from the maker's driver code, which KingSong's
+program repeats nearly word for word ([sources](sources.md) [60]). Every answer below is made up from those two, and
+none says how the chip behaves in time:
+
+- flash reports "finished" at once; the converter finishes at once and gives half of its range for every input;
+- each interrupt source has a flag byte and a mask byte, and asks for its handler when flagged and not masked;
+- a serial unit's speed is worked out by the driver code's formula; bytes can be given to a unit from outside;
+- the transfer controller sends a block of bytes to a serial unit, one byte's time apart;
+- timer unit 1's channels ask after (count + 1) x divider cycles; the tick counter counts down;
+- pins read 0 unless set; **no device on the pins answers**: not the battery chip, not the sensors, not the memory.
+
+Program 2.19 is given the bootloader's bytes below it, as in a pack, because its clock comes from an option byte there.
+It starts at its own first instruction, not through the bootloader. What the runs showed is in
+[bms/reference.md](bms/reference.md#chip-wiring); `sim/tests/test_battery_probe.py` holds it. The probe class takes its
+memory map from a subclass now (`plain`, `devices`, `bits`), so that the same code serves both chips.
+
 ### What is made up
 - **The hardware.** A register keeps what was written to it and does nothing. The exceptions are six answers in `sim/controller.py`,
   each with its reason: clocks are ready at once, flash is never busy and erases a page when asked, converter calibration ends at
