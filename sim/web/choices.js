@@ -28,7 +28,7 @@ const version = ([whole, hundredths]) => `${whole}.${String(hundredths).padStart
 // controller: { name }. display and pack: { kind: 'model', version: [whole, hundredths] or none } or { kind: 'real', file: its label }
 export function label(choice, pick) {
   if (choice === 'controller') return pick.name ? { short: pick.name, long: pick.name } : null
-  if (pick.kind === 'real') return pick.file ? { short: pick.file, long: `KingSong's program ${pick.file}` } : null
+  if (pick.kind === 'real') return pick.file ? { short: pick.file, long: `${choice === 'pack' ? 'Battery' : 'Display'} firmware ${pick.file}` } : null
   return pick.version ? { short: `emulated, as ${version(pick.version)}`, long: `emulated, reporting as ${version(pick.version)}` } : { short: 'emulated', long: 'emulated' }
 }
 
