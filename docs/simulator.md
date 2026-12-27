@@ -4,7 +4,7 @@ KingSong's whole controller program, run instruction by instruction on a model o
 battery, wheel and rider, so that findings such as [late tilt-back](controller/tilt-back.md) can be watched and tested as rides.
 
 **All nine steps of the [plan](#plan) exist.** Every one of the 20 controller versions starts, balances a model rider,
-rides, turns and is recorded for a [3D view](#recordings-and-the-3d-view) in the browser. **Nothing here says how a real
+rides, turns and is shown in a [3D view](#recordings-and-the-3d-view) in the browser. **Nothing here says how a real
 wheel behaves:** the rider, the tyre and several values of the motor and battery are made up, and nothing was tested on
 a wheel. What the rides do show is what the program does with given inputs.
 
@@ -395,7 +395,7 @@ KingSong's display program can run too, on a second simulated chip next to the c
 
 **What it showed** is in [display/reference.md](display/reference.md#messages-data-byte-0-is-the-type): when the reply goes out, what 1.04 and 1.05 answer, and when the screen lights.
 
-**The page.** In the Firmware panel, Display can be set to "KingSong's program" with a file from `firmware/display/`, if this
+**The page.** At the display's box in the Architecture panel's drawing, the display can be set to "KingSong's program" with a file from `firmware/display/`, if this
 copy holds them; it applies from the next new ride. The worker then builds a rig. The Display panel draws the dots the LED
 drivers were sent and the four strips LED by LED; the wheel's two strips in the 3D view show the average colour of all four,
 because where each strip sits is not known. The words under the picture still come from the controller's message. `sim/web/real.js`, `sim/web/test/real.test.js`.
@@ -531,11 +531,12 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
 - **Ride it yourself** is what the page starts with: it runs a controller program live, in a worker, with the motor, the
   battery, a battery pack on each line, the display, the wheel, a rider and the suspension. KingSong's programs are not in
   this repository. Served from the top folder of a copy that has fetched and decrypted them, the page lists the versions it
-  finds in `firmware/controller/` (from `manifest-decrypted.csv`) in the **Firmware** panel and rides the newest. Otherwise
-  it says that no controller program was found and asks for a decrypted controller file. The program stays in the
+  finds in `firmware/controller/` (from `manifest-decrypted.csv`) at the controller program's box in the **Architecture**
+  panel and rides the newest. Otherwise it says that no controller program was found, opens that panel at that box and
+  asks there for a decrypted controller file. The program stays in the
   browser. **Serve it only to your own computer** (`--bind 127.0.0.1`): the server gives out the whole folder, KingSong's
   files included.
-- **Recorded rides are switched off in the page for now.** It used to play three recorded rides of 2.55 and showed them
+- **Recorded rides are set aside for now, and will come back.** It used to play three recorded rides of 2.55 and showed them
   when it found no firmware. The panel, the bar at the bottom and the playback are taken out. `sim/record.mjs`,
   `engine/recording.js`, their tests and the three files in `sim/web/rides/` stay; they were made with the test rides'
   rider. See [Future](#future).
@@ -655,9 +656,38 @@ now catches it. One miss made no difference to any result. One is a guard in the
 The **Architecture** button opens a drawing of the simulator as the page runs it: 37 boxes and 23 lines
 (`sim/web/architecture.js`). It is there so that nobody takes a model for the real thing.
 
-**The display is drawn as the ride has it.** With "Our model" chosen in the Firmware panel, which is the default, the
+**The display is drawn as the ride has it.** With "Our model" chosen at the display's box, which is the default, the
 drawing is as described below. With "KingSong's program" it changes from the next new ride: 50 boxes and 29 lines, with a
 second chip drawn above the first. See [With KingSong's display program](#with-kingsongs-display-program).
+
+**The firmware choices are on the drawing,** at the part each one changes. There is no Firmware panel any more. A box
+marked ▾ carries a choice and shows what the ride has now; a click on it shows the choice under the drawing's key.
+
+| Box | Shows | Choice |
+|---|---|---|
+| KingSong's own controller program | The version riding, such as "2.55 (KS-S16Pt)" | The version, from the files found; or a decrypted controller file chosen by hand, which starts a ride at once |
+| The display (our model), or KingSong's display program when that rides | "our model, as 1.13", or the program's version | Our model or KingSong's program; what our model reports as; for KingSong's program, which file |
+| Each battery pack | "our model, as 2.19" | What both packs report as. KingSong's battery program is listed but cannot be chosen: it is not built |
+
+A choice made during a ride does not change that ride. The box goes on showing what rides, and an orange note says
+what is chosen and that it applies from the next new ride; the **Start a new ride** button is beside it. When the ride
+starts, the box shows the new choice, and the drawing changes to the matching view. If the page finds no controller
+file, the Architecture panel opens with the controller program's box chosen, the box says "no file yet: click here",
+and the file chooser is under the drawing.
+
+The selects are the Firmware panel's own, moved with their ids; the code that reads them is unchanged. Which box
+carries which choice, and what a box says, is in `sim/web/choices.js` (tests: `test/choices.test.js`). **To put
+another control on a box** that already has a choice, add it inside that box's `<div class="choice" data-choice="…">`
+in `index.html`. For a box with no choice yet: give the part `choice: '<name>'` and `line: <which line of the box shows
+it>` in `architecture.js`; add a `.choice` div with that name and a `<span id="note-<name>">`; add the name to
+`CHOICES` in `choices.js`; and, if the box should show the choice as text, a case in `label()` and in `picks()` in `app.js`.
+
+Seen in Chrome with 2.55 and display 1.13 (2026-12-26): each box's choice opened; choosing KingSong's display program
+and controller 2.54 gave the two notes, and after "Start a new ride" the notes went, the drawing changed to the view
+with the display's chip, the choice stayed open at the display program's box, and the controller's box read 2.54. With
+the page served without the firmware folders, the panel opened at the controller's box with the file chooser. With
+the panel in a window of its own, the display's choice and "Start a new ride" worked the same. Not tried: choosing a
+file by hand in the browser (the chooser needs a person).
 
 **Four kinds of box,** told apart by colour and by outline, with a key under the drawing:
 
@@ -773,6 +803,35 @@ from the page in the console.
 
 **Found on the way** (2.55 and 2.37, run in the simulator): converter 2 measures input 0 sixteen times in every PWM
 period and the program does not read the result: see [Board wiring](controller/reference.md#board-wiring).
+
+### Panels in windows of their own
+Every panel's heading has a small ↗ button beside the ×: it opens the panel in a browser window of its own, sized to
+the panel, which can be resized and moved to another screen. The panel leaves the page while it is out. It comes back
+when the window is closed or its ↙ button is pressed. Several can be out at once, and the ride goes on in the page.
+
+- **How:** the panel's own elements are moved into the new window (`sim/web/windows.js`), an empty page of the same
+  origin opened by the click, and the page's style sheet is linked there too. Nothing is rebuilt and no panel's code
+  is copied: the page's code goes on filling the same elements, so a panel out in a window is as live as one in the
+  page, and what works for one panel works for all. The other way, a second page that builds the panel again and is
+  sent the numbers, would need each panel's code twice, or a rewrite of all of them. The button is added by one piece
+  of code to every `.panel` with an id; no panel is named, so a new panel gets it without more work.
+- **Sizes:** `sim/web/popout.js` (pure; `test/popout.test.js`) works out the window's place and size from the panel's,
+  allowing for the browser's zoom, and keeps which panels are out. In a window the Architecture drawing and the Wheel
+  view grow with the window.
+- **Keys:** with a popped-out window in front, the keys work as in the page (lean, P, L and the rest): the window
+  passes them on, except while typing in a field or using a select. Keys held when the window loses the focus are let go.
+- **"Draw only while open"** counts a panel in a window as open. Its nav button brings its window to the front.
+- **Closing or reloading the page** closes the windows. Which were out, and where, is kept in the browser's storage
+  for this page only (`ks-sim-windows`: panel names and window places, checked when read). After a reload the page
+  does not open windows by itself, as browsers block that: a **Restore N windows** button appears among the nav
+  buttons, with a × to forget them. Chrome allows one window for each click, so each click restores one, and the page says so.
+- **A blocked pop-up** is said in the page's banner, and the panel stays where it was.
+
+Seen in Chrome (2026-12-26, with 2.55): Architecture, Wheel, Charts and Controls each in a window, live (lit lines,
+the 3D wheel, the chart); the arrow keys and the Lift button worked from the Controls window; putting back, closing,
+and restoring after a reload worked. **Not checked:** how the windows look, as the testing tool cannot take a picture
+of them, so sizes and styles were read from the page instead; the other seven panels, which use the same code;
+Firefox and Safari, where moving a WebGL canvas between windows may not keep its picture; a second screen; a phone.
 
 ## Future
 Wanted, not built:

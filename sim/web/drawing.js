@@ -6,7 +6,7 @@ import { KINDS, PARTS, LINKS, VIEWS, shows, route, trace, facts } from './archit
 const SVG = 'http://www.w3.org/2000/svg'
 const STEPS = 10                                     // a light has this many steps between dark and full
 const CORNER = { kingsong: 9, model: 9, input: 24, absent: 9 }       // an input's box is rounded like a pill
-const HELP = 'Point at a part or a line, or click one to keep it. A line lights when something passes along it in the running simulator, a box when that part is at work; both fade in under a second.'
+const HELP = 'Point at a part or a line, or click one to keep it. A box marked ▾ carries a choice: click it to change the program or the model there. A line lights when something passes along it in the running simulator, a box when that part is at work; both fade in under a second.'
 
 // A new SVG element with these attributes, inside a parent
 function make(parent, name, attributes = {}, text) {
@@ -23,12 +23,14 @@ export class Drawing {
   #details = new Map()           // id -> one more sentence for its words, set by the page
   #pointed = null; #chosen = null
   #svg; #variant = null
+  #choices                       // the element that holds the controls of the choices, or none
   #said = ''
   #title; #kind; #about; #facts
 
-  // svg: the element to draw in. words: the element for the words under it. legend: the element for the list of kinds
-  constructor(svg, words, legend) {
-    this.#svg = svg
+  // svg: the element to draw in. words: the element for the words under it. legend: the element for the list of kinds.
+  // choices: the element with a `.choice` for each choice a box can carry (choices.js)
+  constructor(svg, words, legend, choices = null) {
+    this.#svg = svg; this.#choices = choices
     for (const link of LINKS) {
       const group = make(svg, 'g', { class: 'link' }), path = trace(route(link))
       make(group, 'path', { class: 'wire', d: path })
@@ -46,6 +48,7 @@ export class Drawing {
       // the name: its lines in the middle of the box, or for the chip's frame at the place given
       const [left, top] = part.label ?? [x + width / 2, y + height / 2 - (part.name.length - 1) * 6.5 + 4]
       this.#lines.set(part.id, part.name.map((line, k) => make(group, 'text', { x: left, y: top + k * 13, 'text-anchor': part.label ? 'start' : 'middle', class: k ? 'second' : '' }, line)))
+      if (part.choice) make(group, 'text', { class: 'mark', x: x + width - 5, y: y + 13, 'text-anchor': 'end' }, '▾')
       this.#listen(group, part)
       if (glow) this.#lights.push({ glow, names: part.signals ?? [], step: 0 })
     }
@@ -65,7 +68,8 @@ export class Drawing {
     this.#variant = variant
     this.#svg.setAttribute('viewBox', VIEWS[variant].join(' '))
     for (const item of [...PARTS, ...LINKS]) this.#groups.get(item.id).style.display = shows(item, variant) ? '' : 'none'
-    if (this.#chosen && !shows(this.#chosen, variant)) this.#choose(null)
+    // a chosen box that is not in this picture hands over to the box that carries the same choice here
+    if (this.#chosen && !shows(this.#chosen, variant)) this.#choose(PARTS.find(part => this.#chosen.choice && part.choice === this.#chosen.choice && shows(part, variant)) ?? null)
     this.#pointed = null
   }
 
@@ -81,7 +85,14 @@ export class Drawing {
     if (this.#chosen) this.#groups.get(this.#chosen.id).classList.remove('chosen')
     this.#chosen = item
     if (item) this.#groups.get(item.id).classList.add('chosen')
+    // the controls of the choice this box carries, if it carries one
+    if (!this.#choices) return
+    for (const choice of this.#choices.querySelectorAll('.choice')) choice.hidden = choice.dataset.choice !== item?.choice
+    this.#choices.hidden = !item?.choice
   }
+
+  // Keep a part's words and controls shown, as a click on its box does
+  choose(id) { this.#choose(PARTS.find(part => part.id === id) ?? null) }
 
   // Change one line of a part's name: the controller program's version
   name(id, line, text) { this.#lines.get(id)[line].textContent = text }

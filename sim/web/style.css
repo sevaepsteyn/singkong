@@ -73,6 +73,18 @@ select.pill option { color: #15132f; }
 .travel i { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ink); }
 .travel-ends { display: flex; justify-content: space-between; font-size: 12px; }
 
+/* A panel in a window of its own (windows.js): it fills the window, and what it draws takes the room */
+.pop { font: inherit; font-size: 15px; line-height: 1; color: var(--quiet); background: none; border: 0; cursor: pointer; padding: 0 6px 0 2px; margin-left: auto; }
+.pop:hover { color: var(--ink); }
+.restore { display: inline-flex; gap: 4px; }
+body.popped { overflow: auto; }
+body.popped .panel { position: static !important; transform: none !important; width: auto !important; max-width: none; max-height: none !important; min-height: 100vh;
+  border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; background: none; }
+body.popped .panel h2 { cursor: default; }
+body.popped #arch { max-height: calc(100vh - 235px); }
+body.popped #wheel-view { height: calc(100vh - 120px); min-height: 160px; }
+body.popped #dots { width: min(60vw, calc(100vh - 220px)); height: auto; aspect-ratio: 1; }
+
 /* The Architecture panel: boxes and lines. A part's kind is told by its colour and by its outline: KingSong's own is
    filled and thick, our models are thin, inputs are rounded like pills, and what is missing is dashed */
 #built { --kingsong: #ff7a3d; --model: #8ad7ff; --input: #c9a8ff; --absent: #fff9f08c; --lit: #fff0b8; max-height: calc(100vh - 100px); }
@@ -100,6 +112,18 @@ select.pill option { color: #15132f; }
 .key.input::before { border-color: var(--input); border-radius: 8px; }
 .key.absent::before { border: 1.3px dashed var(--absent); }
 .key.lit::before { height: 0; border: 0; border-top: 3.5px solid var(--lit); border-radius: 0; vertical-align: 3px; }
+#arch .mark { font-size: 15px; fill: var(--ink); }
+#built:has(#arch-choices:not([hidden])) #arch { max-height: calc(100vh - 400px); }
+body.popped #built:has(#arch-choices:not([hidden])) #arch { max-height: calc(100vh - 335px); }
+#arch-choices { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 14px; font-size: 13px; }
+#arch-choices[hidden], .choice[hidden] { display: none; }
+.choice { display: contents; }
+.choice .row { display: inline-flex; gap: 8px; margin: 0; white-space: nowrap; }
+.choice .row[hidden], .choice .row:has(select:empty) { display: none; }
+.choice .note { color: var(--accent); }
+.choice .note:empty { display: none; }
+.choice > .more { flex-basis: 100%; }
+#arch-choices:has(#local[hidden]) #ride { display: none; }
 #arch-words { min-height: 104px; font-size: 13px; }
 #arch-words p { margin: 3px 0; color: var(--quiet); }
 #arch-words .facts { color: var(--ink); font-variant-numeric: tabular-nums; }
