@@ -182,6 +182,8 @@ body.popped #built:has(#arch-choices:not([hidden])) #arch { max-height: calc(100
 #sound { position: fixed; left: 18px; bottom: 18px; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: #15132fa8;
   color: #ffffffb0; display: grid; place-items: center; cursor: pointer; backdrop-filter: blur(10px); }
 #sound:hover { color: #fff; }
+/* The wheel's own buttons beside it, for a page with every panel closed */
+#near { position: fixed; left: 74px; bottom: 24px; display: flex; gap: 8px; }
 #sound .waves { display: none; }
 #sound.on { color: #ff7a3d; }
 #sound.on .waves { display: inline; }

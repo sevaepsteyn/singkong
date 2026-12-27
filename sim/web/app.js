@@ -452,7 +452,7 @@ function startLive(name, firmware) {
   const parts = chosenParts()
   running = { ...picks(), controller: label('controller', { name }) }
   drawing.show(parts.displayFile ? 'real' : 'model'); showChoices()
-  for (const id of ['power', 'lift']) $(id).classList.remove('held')
+  for (const id of ['power', 'lift', 'power-near', 'lift-near']) $(id).classList.remove('held')
   $('subtitle').textContent = `Live · ${name}`
   worker.onmessage = ({ data }) => {
     if (data.say) { if (live?.worker === worker) live.busy = Boolean(data.busy); $('live-state').textContent = data.say; banner(data.busy || data.hint ? data.say : null) }
@@ -519,13 +519,18 @@ async function offerLocal() {
 }
 
 // The wheel's buttons: the power button and the switch under the handle both work only while they are held
+// Each has a button in the Controls panel and one in the corner by the speaker (`-near`), which work and show as one
 function hold(id, message) {
-  const set = down => { if (!live?.ready || $(id).classList.contains('held') === down) return; $(id).classList.toggle('held', down); live.worker.postMessage({ [message]: down }) }
-  $(id).addEventListener('pointerdown', () => set(true))
-  for (const end of ['pointerup', 'pointerleave', 'pointercancel']) $(id).addEventListener(end, () => set(false))
+  const both = [$(id), $(`${id}-near`)]
+  const set = down => { if (!live?.ready || both[0].classList.contains('held') === down) return; for (const button of both) button.classList.toggle('held', down); live.worker.postMessage({ [message]: down }) }
+  for (const button of both) {
+    button.addEventListener('pointerdown', () => set(true))
+    for (const end of ['pointerup', 'pointerleave', 'pointercancel']) button.addEventListener(end, () => set(false))
+  }
   return set
 }
 const press = hold('power', 'button'), lift = hold('lift', 'lifted')
+$('stand-near').addEventListener('click', () => $('stand').click())
 // The battery's level is ours to set, at the start of a ride and during it: in the Charger panel and at the Battery box, the two alike
 for (const id of ['level', 'fill']) $(id).addEventListener('input', () => {
   const percent = $(id).value

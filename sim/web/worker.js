@@ -214,14 +214,14 @@ function ride() {
     const refused = lift && timer.drives(1) && Math.abs(wheel.velocity) > 0.3        // the switch is held and the program rides on
     const say = board.machine.stopped ? `The chip stopped: ${board.machine.stopped}`
       : wheel.parked && charger.plugged ? 'The charger is in, and the motor is off. Take the charger out before you stand the wheel up.'
-      : wheel.parked && !board.powered ? 'The wheel is off, resting on its stand. Hold P for two seconds to switch it on.'
-      : wheel.parked ? `The wheel is on its stand. ${lift ? 'Let go of the lift switch (L), then press' : 'Press'} Space to stand it up.`
-      : wheel.held && picked && !board.powered ? 'The wheel is off, and a hand holds it upright. Hold P for two seconds to switch it on.'
-      : wheel.held && picked && lift ? 'A hand holds the wheel upright. Let go of the lift switch (L), and it balances.'
+      : wheel.parked && !board.powered ? 'The wheel is off, resting on its stand. Hold the power button for two seconds to switch it on.'
+      : wheel.parked ? `The wheel is on its stand. ${lift ? 'Let go of the lift switch, then stand it up' : 'Stand it up'} to ride.`
+      : wheel.held && picked && !board.powered ? 'The wheel is off, and a hand holds it upright. Hold the power button for two seconds to switch it on.'
+      : wheel.held && picked && lift ? 'A hand holds the wheel upright. Let go of the lift switch, and it balances.'
       : wheel.held && picked ? 'A hand holds the wheel until it balances…'
       : refused ? 'The lift switch is held, but the program keeps driving: it stops the motor only if the switch is pressed at a standstill.'
       : wheel.fallen ? 'The wheel is down. "Stand it up" starts again.'
-      : !board.powered ? 'The wheel is off. Hold P for two seconds to switch it on, or the lift switch (L) to put it on its stand.'
+      : !board.powered ? 'The wheel is off. Hold the power button for two seconds to switch it on, or the lift switch to put it on its stand.'
       : timer.drives(1) ? 'Riding. Lean with the arrow keys.' : 'Switched on, the motor is off.'
     if (say !== said) { said = say; postMessage({ say, hint: !wheel.fallen && (wheel.parked || !board.powered || refused || (wheel.held && picked)) }) }       // hint: what to do next, shown even with every panel closed
     if (board.machine.stopped) return

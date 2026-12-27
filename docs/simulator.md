@@ -982,6 +982,8 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   glass buttons and floating panels. Only its style sheet was looked at; no code or pictures were copied.
 - **The camera** starts a quarter of the way round from straight behind the wheel (0.45 rad; it was 0.9 until 2026-12-26, the owner's choice).
   The Wheel panel has buttons for the front, top, rear and side views, and "3D" for the slanted view it opens with; a view turned by hand counts as 3D.
+- **The wheel's buttons are also in the bottom left corner,** beside the speaker: Power, Lift switch and Stand it up (the owner's wish,
+  2026-12-26). They are the same buttons as in the Controls panel. The page's messages name the button, not a key: "Hold the power button", not "Hold P".
 - **Out of sight, the ride waits** (the owner's choice, 2026-12-26): when the page's tab is hidden the worker stops stepping, and goes on from
   where it was when the page is seen again (`test/pause.test.js`). A phone linked to the page hears nothing meanwhile, and panels
   popped out into their own windows stand still too. Not tried in a browser yet, only in Node.
