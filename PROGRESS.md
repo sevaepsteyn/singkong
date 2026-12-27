@@ -1,11 +1,12 @@
 # Progress: architecture
 
-The Architecture panel, after the owner's review of it at a window of 1363 x 732 (2026-12-26). Main is merged in at `3f13062`.
+The Architecture panel, after the owner's review of it at a window of 1363 x 732 (2026-12-26). Main is merged in at `60ce745`.
 
 ## State (2026-12-27)
-**Being done (2026-12-27), two requests of the owner:**
-1. The Wheel settings box and its three lines come off the drawing; serial line 1, RAM and Flash say what the panel does there. Reported first, to be merged by itself.
-2. Then a second layout to try: inputs along the top, outputs along the bottom, chips in the middle, other components at the sides. Today's layout stays, with a switch on the panel.
+**Done, ready to merge (2026-12-27), three requests of the owner:**
+1. The Wheel settings box and its three lines are off the drawing; serial line 1, RAM and Flash say what the panel does there. Merged into main at `60ce745`.
+2. A second layout to try (`sim/web/layouts.js`): inputs along the top, outputs along the bottom. The button "Layout: new" / "Layout: old" in the heading goes between them. Waits for the owner's choice.
+3. No box moves when the display is changed, in both layouts.
 
 The owner's review and the independent cards are merged. The Memory cards are merged too, and so are their two halves: a Flash and a RAM
 part on each emulated chip, each with its own box and card (`sim/web/memory.js` reads, `memoryview.js` draws). The box "Memory chip" is now called "External flash"; branch `external-flash` takes that part over (ids `memory` and `memoryBus`). How it works now: [docs/simulator.md](docs/simulator.md#the-architecture-panel), and
@@ -18,7 +19,7 @@ part on each emulated chip, each with its own box and card (`sim/web/memory.js` 
 5. Live numbers on boxes and lines; each way lit by itself, with dashes that run faster for more.
 
 ## Checked
-`node --test`, all pass: `memory`, `cards`, `architecture`, `counters`, `store`, `viewport`, `choices`, `worker-settings`. `verify.py --changed`: all 33 checks passed (2026-12-27), on `8a33015`, with main at `7d21802`. Main has moved on since; it merges without a conflict but for this file, not run together.
+`node --test`, all pass (2026-12-27): `architecture`, `cards`, `choices`, `viewport`, `memory`, `panels`. `verify.py --changed` was not run for the layouts: that is for the merge. Last run: 33 checks passed on `8a33015`.
 
 ## Open
 - Not checked: Firefox, Safari, a phone, touch, a screen reader; how the panel's own window looks; frame rate on a quiet computer.

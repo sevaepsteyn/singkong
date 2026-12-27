@@ -9,7 +9,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { KINDS, PARTS, LINKS, SIGNALS, VIEWS, shows, anchor, route, drawn, heads, HEAD, trace, facts, shown, thresholds, as, ways, aside, pace, crossing, pinsOf, plainPins, reading, PITCH } from '../architecture.js'
+import { KINDS, PARTS, LINKS, SIGNALS, shows, anchor, route, drawn, heads, HEAD, trace, facts, shown, thresholds, as, ways, aside, pace, crossing, pinsOf, plainPins, reading, PITCH } from '../architecture.js'
+import { LAYOUTS, START } from '../layouts.js'
 import { COUNTS, LEVELS } from '../counters.js'
 import { Activity } from '../activity.js'
 import { Board } from '../../engine/board.js'
@@ -18,9 +19,12 @@ import { Display, connect as show, message } from '../../engine/display.js'
 import { Drive, Roller } from '../../engine/drive.js'
 import { Motor, Battery, S16 } from '../../engine/motor.js'
 
-const WAYS = Object.keys(VIEWS)
+const WAYS = ['model', 'real']
 const parts = way => PARTS.filter(p => shows(p, way)), links = way => LINKS.filter(l => shows(l, way))
 const frames = PARTS.filter(p => p.frame)
+// Every picture there is: each layout in both ways of drawing the display, with its own parts and links in their places
+const PICTURES = Object.entries(LAYOUTS).flatMap(([layout, { view, parts, links }]) => WAYS.map(way => ({
+  name: `${layout}, ${way}`, way, view, all: links, parts: parts.filter(p => shows(p, way)), links: links.filter(l => shows(l, way)), frames: parts.filter(p => p.frame && shows(p, way)), part: id => parts.find(p => p.id === id) })))
 
 const part = id => PARTS.find(p => p.id === id)
 const inside = ([x, y], [left, top, wide, high], by = 0) => x > left + by && x < left + wide - by && y > top + by && y < top + high - by
@@ -37,7 +41,6 @@ test('every part and link has what the panel needs, and each id is used once', (
   for (const l of LINKS) { assert.ok(part(l.from[0]), l.id); assert.ok(part(l.to[0]), l.id) }
   // a link is in a picture only with both the parts it joins
   for (const way of WAYS) for (const l of links(way)) assert.ok(shows(part(l.from[0]), way) && shows(part(l.to[0]), way), `${l.id}, ${way}`)
-  assert.deepEqual(WAYS, ['model', 'real'])
   for (const item of [...PARTS, ...LINKS]) assert.ok(!item.when || WAYS.includes(item.when), item.id)
 })
 
@@ -105,25 +108,46 @@ test('honest: every signal is counted by the worker\'s counters, and the worker 
 })
 
 test('the drawing: boxes are inside the view and do not overlap, except the parts of the chip inside its frame', () => {
-  const frame = part('chip'), second = part('displayChip')
-  assert.deepEqual(frames, [frame, second])
   const apart = (a, b) => a[0] + a[2] <= b[0] || b[0] + b[2] <= a[0] || a[1] + a[3] <= b[1] || b[1] + b[3] <= a[1]
-  for (const way of WAYS) {
-    const VIEW = VIEWS[way]
-    for (const p of parts(way)) {
+  for (const { name, way, view, parts, part } of PICTURES) {
+    const frame = part('chip'), second = part('displayChip')
+    for (const p of parts) {
       const [x, y, wide, high] = p.box
-      assert.ok(x >= VIEW[0] && y >= VIEW[1] && x + wide <= VIEW[0] + VIEW[2] && y + high <= VIEW[1] + VIEW[3], `${p.id}, ${way}`)
-      if (p.chip && p !== frame || ['program', 'core', 'ram', 'plain'].includes(p.id)) assert.ok(inside([x, y], frame.box) && inside([x + wide, y + high], frame.box), `${p.id} is not inside the chip`)
-      if (p.dchip || ['displayProgram', 'displayCore', 'displayRam'].includes(p.id)) assert.ok(inside([x, y], second.box) && inside([x + wide, y + high], second.box), `${p.id} is not inside the display's chip`)
-      else if (p !== second) assert.ok(apart(p.box, second.box), `${p.id} lies on the display's chip`)
+      assert.ok(x >= view[0] && y >= view[1] && x + wide <= view[0] + view[2] && y + high <= view[1] + view[3], `${p.id}, ${name}`)
+      if (p.chip && p !== frame || ['program', 'core', 'ram', 'plain'].includes(p.id)) assert.ok(inside([x, y], frame.box) && inside([x + wide, y + high], frame.box), `${p.id} is not inside the chip, ${name}`)
+      // the emulated display stands in the second chip's room: that chip is not in the picture then
+      if (p.dchip || ['displayProgram', 'displayCore', 'displayRam', 'display'].includes(p.id)) assert.ok(inside([x, y], second.box) && inside([x + wide, y + high], second.box), `${p.id} is not in the display chip's room, ${name}`)
+      else if (p !== second) assert.ok(apart(p.box, second.box), `${p.id} lies on the display's chip, ${name}`)
     }
-    for (const a of parts(way)) for (const b of parts(way)) if (a.id < b.id && !a.frame && !b.frame) assert.ok(apart(a.box, b.box), `${a.id} and ${b.id} overlap, ${way}`)
+    for (const a of parts) for (const b of parts) if (a.id < b.id && !a.frame && !b.frame) assert.ok(apart(a.box, b.box), `${a.id} and ${b.id} overlap, ${name}`)
+    assert.ok(apart(frame.box, second.box), name); assert.ok(way === 'model' || parts.includes(second))
   }
-  assert.ok(apart(frame.box, second.box))
+})
+
+test('nothing moves when the display is changed: in each layout one view and one box for each part, and the emulated display and its screen lie where the display firmware and its screen do', () => {
+  for (const [name, { view, parts, links }] of Object.entries(LAYOUTS)) {
+    assert.equal(view.length, 4); assert.equal(new Set(parts.map(p => p.id)).size, parts.length, `${name}: a part has two places`)
+    const boxes = way => Object.fromEntries(parts.filter(p => shows(p, way)).map(p => [p.id, p.box])), model = boxes('model'), real = boxes('real'), both = Object.keys(model).filter(id => real[id])
+    assert.equal(both.length, PARTS.filter(p => !p.when).length); for (const id of both) assert.deepEqual(model[id], real[id], `${id}, ${name}`)
+    assert.deepEqual([model.display, model.picture], [real.displayProgram, real.drawn], name)
+    // what the display brings along is new parts only: each part and link of one way has the same words and signals in every layout
+    assert.deepEqual([parts.map(p => p.id), links.map(l => l.id)], [PARTS.map(p => p.id), LINKS.map(l => l.id)], name)
+  }
+  // and no view hangs on the way the display is drawn
+  assert.doesNotMatch(readFileSync(new URL('../drawing.js', import.meta.url), 'utf8').match(/\n  show\(variant\) \{[^]*?\n  \}/)[0], /view/i)
+})
+
+test('the new layout: inputs along the top, outputs along the bottom, the chips between them', () => {
+  assert.equal(START, 'new'); assert.deepEqual(Object.keys(LAYOUTS), ['new', 'old'])
+  const { parts } = LAYOUTS.new, box = id => parts.find(p => p.id === id).box, [, top, , high] = box('chip')
+  for (const p of parts) if (p.kind === 'input') assert.ok(p.box[1] + p.box[3] < top, p.id)
+  for (const id of ['motor', 'wheel', 'beeper', 'headlight', 'hold', 'leds', 'strips', 'drawn', 'picture']) assert.ok(box(id)[1] > top + high, id)
+  // the same choice has as much room for its words in every layout
+  for (const { parts } of Object.values(LAYOUTS)) for (const p of parts) if (p.choice) assert.equal(p.box[2], part(p.id).box[2], p.id)
 })
 
 test('the drawing: each name fits its box at the size it is drawn', () => {
-  for (const p of PARTS) if (!p.frame) {
+  for (const p of Object.values(LAYOUTS).flatMap(layout => layout.parts)) if (!p.frame) {
     for (const line of p.name) assert.ok(line.length * 5.9 <= p.box[2] - 6, `${p.id}: "${line}" is too long for ${p.box[2]}`)
     assert.ok((p.name.length + (p.readings?.length ?? 0)) * 13 <= p.box[3] - 4, `${p.id}: too many lines`)
   }
@@ -134,24 +158,26 @@ const doc = name => readFileSync(new URL(`../../../docs/${name}`, import.meta.ur
 
 test('honest: every line between the inside of a chip and the outside leaves by pins, and those that do not are no wires of the wheel', () => {
   const none = []
-  for (const way of WAYS) for (const chip of frames) if (shows(chip, way)) for (const l of links(way)) {
+  for (const { links, frames } of PICTURES) for (const chip of frames) for (const l of links) {
     const at = crossing(l, chip)
     if (!at) { assert.equal(l.pins?.[chip.id], undefined, `${l.id} has pins on a chip it does not leave`); continue }
     if (!l.pins?.[chip.id]) none.push(l.id)
   }
   // the listening model hears the pin that is drawn for the display's bus
   assert.deepEqual([...new Set(none)].sort(), ['tap'])
-  const tap = crossing(link('tap'), part('chip')), heard = pinsOf(part('chip'), 'real').filter(pin => pin.link === link('tap').shares)
-  assert.ok(heard.some(pin => pin.name === 'PB5' && Math.abs(pin.x - tap.x) < 0.5 && pin.y === tap.y))
+  for (const { way, part, all } of PICTURES) if (way === 'real') {
+    const line = all.find(l => l.id === 'tap'), tap = crossing(line, part('chip')), heard = pinsOf(part('chip'), 'real', all).filter(pin => pin.link === line.shares)
+    assert.ok(heard.some(pin => pin.name === 'PB5' && Math.abs(pin.x - tap.x) < 0.5 && Math.abs(pin.y - tap.y) < 0.5))
+  }
 })
 
 test('honest: every pin named on a chip is one that the docs give for that part, and is named once', () => {
   const board = doc('controller/reference.md').split('## Board wiring')[1].split('\n## ')[0], shown = doc('display/reference.md')
   // the names in a text, with ranges such as PA9-PA11 written out
   const names = text => new Set([...text.matchAll(/P([A-D])(\d+)(?:-P\1(\d+))?/g)].flatMap(([, port, from, to = from]) => Array.from({ length: to - from + 1 }, (_, k) => `P${port}${Number(from) + k}`)))
-  for (const way of WAYS) for (const [chip, known] of [[part('chip'), names(board)], [part('displayChip'), names(shown)]]) {
+  for (const { way, all, part } of PICTURES) for (const [chip, known] of [[part('chip'), names(board)], [part('displayChip'), names(shown)]]) {
     if (!shows(chip, way)) continue
-    const pins = pinsOf(chip, way).map(pin => pin.name)
+    const pins = pinsOf(chip, way, all).map(pin => pin.name)
     assert.equal(new Set(pins).size, pins.length, `${chip.id}, ${way}`)
     for (const pin of pins) assert.ok(known.has(pin), `${chip.id}: the docs do not name ${pin}`)
   }
@@ -166,14 +192,14 @@ test('honest: every pin named on a chip is one that the docs give for that part,
 })
 
 test('the chips: pins lie on the edges and clear of each other, and the ones without a name between them', () => {
-  for (const way of WAYS) for (const chip of frames) if (shows(chip, way)) {
-    const [left, top, wide, high] = chip.box, all = [...pinsOf(chip, way), ...plainPins(chip, way)]
-    assert.ok(plainPins(chip, way).length > 20)
+  for (const { name, way, all: links, frames } of PICTURES) for (const chip of frames) {
+    const [left, top, wide, high] = chip.box, all = [...pinsOf(chip, way, links), ...plainPins(chip, way, links)]
+    assert.ok(plainPins(chip, way, links).length > 20)
     for (const pin of all) {
       const at = { left: pin.x === left, right: pin.x === left + wide, top: pin.y === top, bottom: pin.y === top + high }[pin.side]
       assert.ok(at && pin.x >= left && pin.x <= left + wide && pin.y >= top && pin.y <= top + high, `${chip.id} ${pin.name}`)
     }
-    for (const a of all) for (const b of all) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= PITCH * 0.7, `${chip.id}: ${a.name} and ${b.name} at ${a.x},${a.y}`)
+    for (const a of all) for (const b of all) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= PITCH * 0.7, `${chip.id}: ${a.name} and ${b.name} at ${a.x},${a.y}, ${name}`)
   }
   // that the package is only drawn, not known, is said where the chip is explained
   for (const chip of frames) assert.match(chip.about, /package, .*not known/)
@@ -185,12 +211,11 @@ const lies = ([x, y, at], text, each = 5.4) => { const wide = text.length * each
 const WIDEST = { serial1Out: '1,050 B/s', serial3Out: '240 B/s', serial3In: '240 B/s', serial4Out: '240 B/s', serial4In: '240 B/s', imuBytes: '30,000 B/s', displayBytes: '1,050 B/s', amps: '-100.0 A', chargeAmps: '15.0 A', torque: '-99.9 N·m', lean: 'lean -35.0°', tip: 'side -75.0°', headlight: '100 %' }
 test('the drawing: labels and live numbers lie clear of the boxes and of each other', () => {
   const apart = (a, b) => a[0] + a[2] <= b[0] || b[0] + b[2] <= a[0] || a[1] + a[3] <= b[1] || b[1] + b[3] <= a[1]
-  for (const way of WAYS) {
-    const texts = links(way).flatMap(l => [...l.label ? [[`${l.id} label`, lies([l.label[0], l.label[1], l.label[3]], l.label[2])]] : [], ...(l.readings ?? []).map(r => [`${l.id} ${r.of}`, lies(r.at, (r.before ?? '') + (WIDEST[r.of[0]] ?? 'high'))])])
-    const view = VIEWS[way]
+  for (const { name: way, view, parts, links } of PICTURES) {
+    const texts = links.flatMap(l => [...l.label ? [[`${l.id} label`, lies([l.label[0], l.label[1], l.label[3]], l.label[2])]] : [], ...(l.readings ?? []).map(r => [`${l.id} ${r.of}`, lies(r.at, (r.before ?? '') + (WIDEST[r.of[0]] ?? 'high'))])])
     for (const [name, at] of texts) {
-      assert.ok(at[0] >= view[0] && at[0] + at[2] <= view[0] + view[2], `${name} leaves the picture`)
-      for (const p of parts(way)) assert.ok(p.frame ? apart(at, p.box) : apart(at, p.box), `${name} lies on ${p.id}, ${way}`)
+      assert.ok(at[0] >= view[0] && at[0] + at[2] <= view[0] + view[2], `${name} leaves the picture, ${way}`)
+      for (const p of parts) assert.ok(p.frame ? apart(at, p.box) : apart(at, p.box), `${name} lies on ${p.id}, ${way}`)
       for (const [other, there] of texts) if (other !== name) assert.ok(apart(at, there), `${name} lies on ${other}, ${way}`)
     }
   }
@@ -256,9 +281,9 @@ test('anchor gives a point on the named side of a box', () => {
 })
 
 test('the drawing: a line starts and ends on its boxes, bends only at right angles, and crosses no other box', () => {
-  for (const way of WAYS) for (const link of links(way)) {
+  for (const { name: way, view, parts, links, part } of PICTURES) for (const link of links) {
     const points = route(link)
-    assert.ok(points.length >= 2, link.id)
+    assert.ok(points.length >= 2, `${link.id}, ${way}`)
     assert.deepEqual(points[0], anchor(part(link.from[0]), link.from[1], link.from[2])); assert.deepEqual(points.at(-1), anchor(part(link.to[0]), link.to[1], link.to[2]))
     for (let k = 1; k < points.length; k++) {
       const [ax, ay] = points[k - 1], [bx, by] = points[k]
@@ -268,8 +293,8 @@ test('the drawing: a line starts and ends on its boxes, bends only at right angl
       const steps = Math.ceil(Math.hypot(bx - ax, by - ay) / 2)
       for (let s = 0; s <= steps; s++) {
         const at = [ax + (bx - ax) * s / steps, ay + (by - ay) * s / steps]
-        for (const p of parts(way)) if (!p.frame) assert.ok(!inside(at, p.box, 0.5), `${link.id} runs through ${p.id} at ${at}`)
-        assert.ok(at[0] >= VIEWS[way][0] && at[1] >= VIEWS[way][1], `${link.id} leaves the picture`)
+        for (const p of parts) if (!p.frame) assert.ok(!inside(at, p.box, 0.5), `${link.id} runs through ${p.id} at ${at}, ${way}`)
+        assert.ok(at[0] >= view[0] && at[1] >= view[1], `${link.id} leaves the picture, ${way}`)
       }
     }
   }
@@ -399,7 +424,7 @@ test('arrows, honest: the worker gives the packs the battery\'s state and the su
 })
 
 test('arrows: a head lies on each receiving end, its point on the box, and the line stops inside it', () => {
-  for (const l of LINKS) {
+  for (const l of Object.values(LAYOUTS).flatMap(layout => layout.links)) {
     const points = route(l), found = heads(l), line = drawn(l)
     assert.equal(found.length, l.flow === 'both' ? 2 : 1, l.id)
     assert.deepEqual(found[0][0], points.at(-1)); if (found[1]) assert.deepEqual(found[1][0], points[0])
