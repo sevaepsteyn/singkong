@@ -82,6 +82,9 @@ export class Feed {
     return o < first + copies && o + size > first
   }
 
+  // Is any of these pieces of the fence ours?
+  covers(first, last) { const m = this.#marked; return m !== null && first <= m[1] && last >= m[0] }
+
   // Take our pieces of the fence away
   clear() {
     if (this.#marked === null) return
@@ -94,6 +97,7 @@ export class Feed {
 // measurements until something looks. The place is marked for reads (core.glass) and for writes (core.fence)
 class Drip {
   #marked = null                 // the pieces marked now: [first, last], or null
+  first = 0; end = 0             // while they are: the bytes the transfer writes, as offsets into RAM. Else no bytes at all
 
   constructor({ converter, transfers, channel, core }) { this.converter = converter; this.transfers = transfers; this.channel = channel; this.core = core; converter.coast = this }
 
@@ -119,11 +123,12 @@ class Drip {
 
   hold() {
     const [first, end] = this.#place()
+    this.first = first - RAM; this.end = end - RAM
     this.#marked = [Math.max(0, first - RAM - 3) >>> FENCE, (end - 1 - RAM) >>> FENCE]
     for (let i = this.#marked[0]; i <= this.#marked[1]; i++) { this.core.fence[i]++; this.core.glass[i]++ }
   }
 
-  release() { for (let i = this.#marked[0]; i <= this.#marked[1]; i++) { this.core.fence[i]--; this.core.glass[i]-- } this.#marked = null }
+  release() { for (let i = this.#marked[0]; i <= this.#marked[1]; i++) { this.core.fence[i]--; this.core.glass[i]-- } this.#marked = null; this.first = this.end = 0 }
 }
 
 // Join feeds to their machine: its processor's fence, and the transfer controller's hooks. Returns the feeds, with
@@ -135,10 +140,12 @@ export function feeds(machine, transfers, wiring, window, drip = null) {
   const all = wiring.map(([timer, channel]) => new Feed({ timer, transfers, channel, fence, bytes: new Uint8Array(core.ram.buffer), window }))
   all.hits = 0
   const converter = drip?.converter ?? null
+  let held = null
   if (converter) {
     core.glass = new Uint8Array(core.ram.byteLength >>> FENCE)
-    new Drip({ ...drip, transfers, core })
-    core.looked = () => converter.settle(Math.max(clock.now, machine.start + (core.steps - 1) * machine.cycles))
+    held = new Drip({ ...drip, transfers, core })
+    // The program's own variables lie next to the converter's result, in the same 64 bytes: a look at those is none at the result
+    core.looked = (o, size) => { if (o < held.end && o + size > held.first) converter.settle(Math.max(clock.now, machine.start + (core.steps - 1) * machine.cycles)) }
     // At the end of a run RAM is as it should be: anyone may look at it, and the sound may change. Without power it is over
     machine.rested = cut => { converter.settle(clock.now); if (cut) converter.halt() }
   }
@@ -146,13 +153,17 @@ export function feeds(machine, transfers, wiring, window, drip = null) {
   // what the write brings, and nothing need be done
   // A write to fenced RAM: by an instruction, which began at the time worked out here, or by a transfer, at the clock's time
   core.fenced = (o, size) => {
-    const time = Math.max(clock.now, machine.start + (core.steps - 1) * machine.cycles)
     all.hits++
+    if (held !== null && o < held.end && o + size > held.first) converter.settle(Math.max(clock.now, machine.start + (core.steps - 1) * machine.cycles))
+    const piece = o >>> FENCE, last = o + size - 1 >>> FENCE
+    let ours = false
+    for (const feed of all) if (feed.covers(piece, last)) ours = true
+    if (!ours) return
+    const time = Math.max(clock.now, machine.start + (core.steps - 1) * machine.cycles)
     for (const feed of all) {
       const owed = feed.timer.owed(time)
       if (owed > 0 && feed.reads(o, size, owed)) feed.timer.catchUp(time)
     }
-    converter?.settle(time)
   }
   // May these bytes be written, all of them, up to the instruction with this number, with nobody told? strips.js asks
   core.free = (o, size, steps) => {

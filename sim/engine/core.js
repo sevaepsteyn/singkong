@@ -61,7 +61,7 @@ export class Core {
   fenced = null
   // free(offset, bytes, steps): may all these bytes be written, by instructions up to the one numbered `steps`, without telling fenced()?
   free = null
-  // The same for reads, for a part that puts off a write into RAM until somebody looks: a read of a marked piece first calls looked()
+  // The same for reads, for a part that puts off a write into RAM until somebody looks: a read of a marked piece first calls looked(offset, bytes)
   glass = null
   looked = null
   masked = null                  // asked when the program has changed an interrupt mask: true if run() must stop for it. Not set: it must
@@ -120,7 +120,7 @@ export class Core {
 
   read8(a) {
     a >>>= 0
-    let o = (a - RAM) >>> 0; if (o < RAM_SIZE) { if (this.glass !== null && this.glass[o >>> FENCE] !== 0) this.looked(); return this.ram.getUint8(o) }
+    let o = (a - RAM) >>> 0; if (o < RAM_SIZE) { if (this.glass !== null && this.glass[o >>> FENCE] !== 0) this.looked(o, 1); return this.ram.getUint8(o) }
     o = (a - FLASH) >>> 0; if (o < FLASH_SIZE) return this.flash.getUint8(o)
     return this.bus.read(a, 1) & 0xFF
   }
@@ -128,7 +128,7 @@ export class Core {
   read16(a) {
     a >>>= 0
     if (a & 1 && this.small) this.unaligned(a, 2)
-    let o = (a - RAM) >>> 0; if (o < RAM_SIZE - 1) { if (this.glass !== null && (this.glass[o >>> FENCE] | this.glass[(o + 1) >>> FENCE]) !== 0) this.looked(); return this.ram.getUint16(o, true) }
+    let o = (a - RAM) >>> 0; if (o < RAM_SIZE - 1) { if (this.glass !== null && (this.glass[o >>> FENCE] | this.glass[(o + 1) >>> FENCE]) !== 0) this.looked(o, 2); return this.ram.getUint16(o, true) }
     o = (a - FLASH) >>> 0; if (o < FLASH_SIZE - 1) return this.flash.getUint16(o, true)
     return this.bus.read(a, 2) & 0xFFFF
   }
@@ -136,7 +136,7 @@ export class Core {
   read32(a) {
     a >>>= 0
     if (a & 3 && this.small) this.unaligned(a, 4)
-    let o = (a - RAM) >>> 0; if (o < RAM_SIZE - 3) { if (this.glass !== null && (this.glass[o >>> FENCE] | this.glass[(o + 3) >>> FENCE]) !== 0) this.looked(); return this.ram.getUint32(o, true) }
+    let o = (a - RAM) >>> 0; if (o < RAM_SIZE - 3) { if (this.glass !== null && (this.glass[o >>> FENCE] | this.glass[(o + 3) >>> FENCE]) !== 0) this.looked(o, 4); return this.ram.getUint32(o, true) }
     o = (a - FLASH) >>> 0; if (o < FLASH_SIZE - 3) return this.flash.getUint32(o, true)
     return this.bus.read(a, 4) >>> 0
   }
