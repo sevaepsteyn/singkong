@@ -452,7 +452,6 @@ function startLive(name, firmware) {
   running = { ...picks(), controller: label('controller', { name }) }
   drawing.show(parts.displayFile ? 'real' : 'model'); showChoices()
   for (const id of ['power', 'lift', 'power-near', 'lift-near']) $(id).classList.remove('held')
-  $('subtitle').textContent = `Live · ${name}`
   worker.onmessage = ({ data }) => {
     if (data.say) { if (live?.worker === worker) live.busy = Boolean(data.busy); $('live-state').textContent = data.say; banner(data.busy || data.hint ? data.say : null) }
     if (data.swapped && live?.worker === worker) swapped(data.swapped)
