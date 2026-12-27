@@ -922,7 +922,8 @@ values worked by hand. `worker.test.js` runs the page's worker whole with 2.55, 
 is closed, a sample every 0.1 s when asked, the rates above, nothing heard on the phone's line, and Hall changes once
 the rider leans. It needs the controller files. How the panel looks was judged by eye in Chrome at one window size
 (1339 x 783) with 2.55: the drawing, the key, pointing and clicking, the keys for lean, lift and power, and no errors
-from the page in the console.
+from the page in the console. The arrowheads and the new names were looked at there too, with 2.54 (1339 x 732), in both ways the
+display is drawn. In a window of its own the panel's lines and heads were read from the page, lit; the window itself was not seen.
 
 **Not shown, or not checked**
 - The links inside the chip, between the program and each part: the frame stands for them. The clocks never light:

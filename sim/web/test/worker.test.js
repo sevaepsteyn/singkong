@@ -25,8 +25,8 @@ test('a ride in the worker: samples come only when asked for, and show what the 
     worker.postMessage({ firmware: new Uint8Array(image(file)), rider: { mass: 80, height: 1.75 } })
     await Promise.race([failed, until(() => got.states >= 20)])
     assert.equal(got.samples.length, 0)                               // the panel is closed: nothing is sent for it
-    // the suspension rests on KingSong's spring behind the linkage: 102 kg x 9.81 / 44.115 N/mm = 22.68 mm of the 88 mm
-    assert.ok(Math.abs(got.state.used - 0.022682) < 1e-5, `${got.state.used}`); assert.ok(Math.abs(got.state.rise - (0.088 - 0.022682)) < 1e-5)
+    // the suspension rests on KingSong's spring behind the linkage: the 80 kg rider and the 25 kg shell, 105 kg x 9.81 / 44.115 N/mm = 23.349 mm of the 88 mm
+    assert.ok(Math.abs(got.state.used - 0.023349) < 1e-5, `${got.state.used}`); assert.ok(Math.abs(got.state.rise - (0.088 - 0.023349)) < 1e-5)
     assert.deepEqual(got.made, { pack: 'KSS16+A-3062-2.19', display: [1, 13] })
 
     worker.postMessage({ watch: true })

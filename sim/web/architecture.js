@@ -269,7 +269,7 @@ export const LINKS = [
     about: "The wheel's place along the road gives the height of the road under the suspension. Lit when the suspension has moved by more than 0.02 mm since the last look." },
   { id: 'pressed', flow: 'one', from: ['button', 'top'], to: ['pins', 'bottom', 0.1], via: [[72, 470], [262, 470]], label: [267, 462, 'C13', 'start'], title: 'The power button, pin C13', signals: ['button'],
     about: 'Pin C13, high while the button is held. Lit for as long as it is held.' },
-  { id: 'lifting', flow: 'one', from: ['lift', 'top'], to: ['pins', 'bottom', 0.29], via: [[198, 484], [300, 484]], label: [305, 462, 'A11', 'start'], title: 'The lift switch, pin A11', signals: ['lifted'],
+  { id: 'lifting', flow: 'one', from: ['lift', 'top'], to: ['pins', 'bottom', 0.29], via: [[198, 484], [300, 484]], label: [303, 462, 'A11', 'start'], title: 'The lift switch, pin A11', signals: ['lifted'],
     about: 'Pin A11, high while the wheel is lifted. Lit for as long as the switch is held.' },
   { id: 'holding', flow: 'one', from: ['pins', 'bottom', 0.41], to: ['hold', 'top'], label: [329, 488, 'A12', 'start'], title: 'The power hold, pin A12', signals: ['powered'],
     about: 'Pin A12, an output of the program. Lit while the program holds it high, which is all the time the wheel is on.' },
@@ -279,7 +279,7 @@ export const LINKS = [
     about: "No signal is modelled here: the simulator reads the compare value and the top value the program wrote to timer 4's registers. Lit while they give a brightness above nothing." },
   { id: 'daylight', flow: 'one', from: ['light', 'top'], to: ['converters', 'bottom', 0.25], via: [[639, 486], [597, 486]], label: [591, 474, 'input 15', 'end'], title: 'The light level, converter input 15', signals: ['lightSamples'], also: ['light'],
     about: 'Converter input 15, pin C5. Lit when the program measures it, which it does all the time.' },
-  { id: 'levels', flow: 'one', from: ['fixed', 'top'], to: ['converters', 'bottom', 0.75], via: [[760, 468], [639, 468]], label: [700, 462, 'five inputs', 'middle'], title: 'Five fixed converter inputs', signals: ['fixedSamples'],
+  { id: 'levels', flow: 'one', from: ['fixed', 'top'], to: ['converters', 'bottom', 0.75], via: [[760, 468], [639, 468]], label: [700, 480, 'five inputs', 'middle'], title: 'Five fixed converter inputs', signals: ['fixedSamples'],
     about: 'Converter inputs 8, 11, 13, 16 and 17. Lit when the program measures them, which it does all the time; what it reads never changes.' },
 ]
 
