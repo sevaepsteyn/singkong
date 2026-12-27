@@ -15,6 +15,11 @@ Larger work is done on branches, each in its own worktree with its own `PROGRESS
 | `3d-models` | `worktrees/3d-models` | The wheel at 33 kg, the tests' rider brought into line with the riders | Merged three times (see below): the 33 kg wheel, then the fall picture and four riders. Nothing in hand. Open: whether the test rides take the default rider; with its inertia 2.37 to 2.53 swing their pedals at speed, and the page's riders do so today |
 | `app-settings` | `worktrees/app-settings` | An App settings panel | Merged twice (see below). Nothing in hand. Open for the owner: a linked phone also gets the wheel's answers to the panel's commands |
 | `music` | `worktrees/music` | A Music panel: SoundCloud's own player, its sound to the display's microphone input | Merged (see below). Nothing in hand |
+| `found-fixes` | `worktrees/found-fixes` | Faults found by the state-machine models, fixed | Merged (`dbe79f7`, with `state-machines`). Nothing in hand |
+| `battery-firmware` | `worktrees/battery-firmware` | KingSong's battery program on its own emulated chip | B2 to B6 merged (last `64ba1a2`): cells and battery chip, two batteries in parallel, the page's choice (off by default). Left: B7, the older battery files; fault controls |
+| `display-speed` | `worktrees/display-speed` | The display's chip made cheaper | Merged (`223d866`): 4 to 5 times, not 10; the owner said that is enough. Nothing in hand |
+| `crash-physics` | `worktrees/crash-physics` | Wheel and rider after a crash | Merged twice (`7d21802`, `0d8a4d4`). Open for the owner: do the turns and distances look right |
+| `external-flash` | `worktrees/external-flash` | The external flash: what it is, emulated, its logs shown | Merged (`bb0dd28`). Open for the owner: keep the logs between visits; the chip's marking |
 | `firmware-bugs` | `worktrees/firmware-bugs` | Faults in the controller's program, checked in the emulator and the simulator | Findings committed. **Left out of every merge for now, by the owner's word** |
 
 The checking rules are loosened for now ([AGENTS.md](AGENTS.md#rules)): agents may run `verify.py --changed` again (the owner, 2026-12-27, after its fixes), but only after merging main into their branch; a branch is merged on the nearest test files, run once for the batch; agents run only the tests of the files they touched; no full run is made
@@ -51,6 +56,15 @@ Opus 5.6 at medium effort, by the owner's word.
   SoundCloud's own player frame), `code-reading` (flash write time, sensor readings of one moment, no running without power,
   speed-ups; **the benchmark now ends 3.885876 km/h, 35.944176 m, pitch -0.013271735**), `3d-models` (the rider's lean from the
   vertical, Space held brakes, switched off at a standstill the wheel parks).
+- **2026-12-27, later (each merge checked with its nearest tests and the benchmark only; the agents ran `--changed` on their
+  branches):** `crash-physics` (the fall; then shorter runs and tipping over, the owner's description), `suspension` (desert and
+  dunes right of the dirt road; soft sand patches; grass, hills and moguls to the left), `battery-firmware` (B3 to B6),
+  `3d-models` (the stand at 64 degrees, lift switch at the back, larger display), `display-speed`, `external-flash`,
+  `architecture` (RAM and Flash boxes; Wheel settings box removed; a second layout with a switch; boxes stay in place; the
+  voice chip as a live part, Find My out of its box; two battery boxes). On main itself: "Default speaker", the side lean in
+  the drawing, the display firmware as the page's starting choice (the owner's word).
+- **Open for the owner (2026-12-27):** the larger display cannot be read from the starting camera (raise the camera, or move
+  the display to the roof's rear slope); crash turns and distances; the logs between visits; the sixth character of the serial.
 - **Owed on main:** no `verify.py` run of any kind since these merges, and none until the owner says. Not run on the new engine
   code: `lockstep`, `packs`, `realdisplay`, `shown`, `ride`, `rider`, `turning`, `microphone`, `fuzz`. Not seen in a browser by
   the coordinator: the merged page as a whole; the new rider balance on the dirt road; the real track on the display's bars.
@@ -59,6 +73,6 @@ Opus 5.6 at medium effort, by the owner's word.
 Main is the copy the owner tests in the browser: keep it committed and passing. Only small fixes are made here directly.
 
 - **Last full verify:** 103 of 105 checks passed on 2026-12-26 after the batch of seven merges (24.8 minutes, the computer busy). The two that failed, "3D view, worker" and "linkage", still expected the 30 kg wheel; both were corrected and pass when run by name, with the Architecture checks. No full run has been made since those fixes, the second `architecture` merge, or the page fixes below.
-- **Pushed:** `66102a1` is on GitHub (2026-12-26). The commits after it are local only.
+- **Pushed:** `bb0dd28` is on GitHub (2026-12-27, the owner's word). The commits after it are local only.
 - **Small fixes made on main on 2026-12-26:** standing a fallen wheel up restarts it still and upright; the Road choice is in the Scene panel; a run on main goes ahead of waiting worktree runs; a choice on the Architecture drawing starts a new ride at once; the scene's time follows the computer's clock until set by hand; a controller file is taken as KingSong publishes it or already readable (`sim/web/image.js`), and the page no longer speaks of the cipher. Seen in Chrome: the choice and the clock. Not seen: a file picked by hand. Later the same day: sound is a speaker button in the bottom left corner and at the Beeper's box, with a choice of speaker; `tools/serve.py` serves the page at the bare address and lets the browser keep no copy; KingSong's Chinese release notes have our English beside them in the Changelog panel.
 - **The 3D view** (`sim/web/`) starts a live ride by default. Looked at in Chrome by the `3d-models` agent with 2.55 on its branch after merging main; not looked at on main itself since the last three merges.
