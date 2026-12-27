@@ -18,8 +18,8 @@ test('spoken: the number, and what it is for when that is known', () => {
 test('outputs: the speakers among the devices, the default first, and a plain name when the browser gives none', () => {
   const devices = [{ kind: 'audioinput', deviceId: 'm', label: 'Mic' }, { kind: 'audiooutput', deviceId: 'default', label: 'Default - Desk' },
     { kind: 'audiooutput', deviceId: 'a1', label: 'Desk' }, { kind: 'audiooutput', deviceId: 'b2', label: '' }, { kind: 'audiooutput', deviceId: '', label: '' }]
-  assert.deepEqual(outputs(devices), [{ id: '', name: "This computer's usual speaker" }, { id: 'a1', name: 'Desk' }, { id: 'b2', name: 'Speaker 2' }])
-  assert.deepEqual(outputs([]), [{ id: '', name: "This computer's usual speaker" }])
+  assert.deepEqual(outputs(devices), [{ id: '', name: "Default speaker" }, { id: 'a1', name: 'Desk' }, { id: 'b2', name: 'Speaker 2' }])
+  assert.deepEqual(outputs([]), [{ id: '', name: "Default speaker" }])
 })
 
 test('a speaker sends its beeps where it is told, and says so when the browser cannot', async () => {

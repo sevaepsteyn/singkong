@@ -627,7 +627,7 @@ async function listSpeakers() {
   $('speaker-say').textContent = !can ? 'This browser cannot send sound to a chosen speaker.' : found.length < 2 ? 'The browser lists no other speaker yet.' : ''
 }
 // The chosen speaker could not be used: back to the usual one, and say so
-function lostSpeaker() { $('speaker').value = ''; speaker?.route(''); $('speaker-say').textContent = 'That speaker could not be used: the beeps go to this computer\'s usual speaker.' }
+function lostSpeaker() { $('speaker').value = ''; speaker?.route(''); $('speaker-say').textContent = 'That speaker could not be used: the beeps go to the default speaker.' }
 $('sound').addEventListener('click', () => setSound(!speaker))
 $('sound-on').addEventListener('change', () => setSound($('sound-on').checked))
 $('speaker').addEventListener('change', async () => { if (speaker && !await speaker.route($('speaker').value)) lostSpeaker(); else if (speaker) speaker.beep() })
