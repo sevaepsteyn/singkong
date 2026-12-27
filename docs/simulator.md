@@ -885,10 +885,10 @@ At a battery pack's box of the Architecture drawing, "Battery firmware" runs Kin
 
 | Battery packs, with display program 1.13 | Ride against the clock | Work for 20 ms of the ride |
 |---|---|---|
-| Emulated, two rides | 1.00 | 4.1 and 4.5 ms |
-| Battery firmware 2.19, two rides | 1.00 | 6.4 and 5.7 ms |
+| Emulated, three rides | 1.00 | 4.1, 4.5 and 6.6 ms |
+| Battery firmware 2.19, four rides | 1.00 | 6.4, 5.7, 4.7 and 7.0 ms |
 
-Each is the middle of 21 readings, one a second, of the Performance panel while riding at the tilt-back speed; the highest work seen was 7 ms. `bench.html?version=255&seconds=20&display=113` ran at 4.6 times real time, and
+Each is the middle of 21 readings, one a second, of the Performance panel while riding at the tilt-back speed; the highest work seen was 8.6 ms. `bench.html?version=255&seconds=20&display=113` ran at 4.6 times real time, and
 with `&packs=1` at 4.0. Not measured: a slower computer, or a browser with a window.
 
 **How it is checked:** `sim/web/test/batteries.test.js` rides in the worker with each of the eight programs (2.19 only, unless started with `KS_VERSIONS=all`): both packs feed the motor and answer the controller, nothing is warned of, and one taken out
