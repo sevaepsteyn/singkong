@@ -1284,6 +1284,7 @@ stands the wheel up where it lies. The state has `crash` while the wheel is down
 the motor, but for the counted push that tips a wheel standing on an edge; no flip at 5 km/h and at least half a turn at 50; a runaway after a fall backwards that is down within 1.2 s, off to one side, and to different sides in different falls; no more than 6 m at 30 km/h and 12 m at 60; rest on a side within 25 s from 35 starts between 0 and 60 km/h; the sensor in free fall and at rest; a rider at 5 km/h who stays up and one at 30 who slides about
 speed² / (2 × friction × g). `engine/test/crashride.test.js`: four crashes with KingSong's program, each no longer than a quarter of a metre for each km/h. `web/test/crash.test.js`: the drawing, and a crash and a Reset in the page's worker.
 **Looked at in Chrome** on 2026-12-27 with 2.55, driven by a script. With the wheel's present shape: a forward fall at speed and a Reset, and stills of falls forward, back and sideways without the program.
+With the shorter runs, a fall forwards at 44 km/h from a lean with the Shift key: the wheel went 7.6 m and lay behind the rider, who slid 14 m.
 With an earlier shape of it: a forward fall at 50 km/h, the average female thrown off by the 58 cm bump at 16 km/h, and a sideways fall at 3 km/h. The computer was busy, so they ran at 0.3 to 1.0 of real time. No errors.
 
 ## Recordings and the 3D view

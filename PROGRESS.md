@@ -14,7 +14,7 @@ the same, sometime i've seen unicycles flip before they stop for example".
 
 ## State
 - The crash was merged into main at 7d21802.
-- 2026-12-27, second round, after the owner tried it: a wheel with nobody on it has to curve off and fall over soon, and must not go far in any direction. Main at 3f13062 (64 degree stand) is merged in. Both are done: `VEER` and `SOFT` in `crash.js`, and the docs. The motor is about half of the distance that is left. **Being done:** main merged in again, `verify.py --changed`, a look in Chrome.
+- 2026-12-27, second round, after the owner tried it: a wheel with nobody on it has to curve off and fall over soon, and must not go far in any direction. Main at 3f13062 (64 degree stand) is merged in. Both are done: `VEER` and `SOFT` in `crash.js`, and the docs. The motor is about half of the distance that is left. **Ready to merge:** main at 20dbd2e is merged in, `verify.py --changed` passed (61 checks), and a crash was looked at in Chrome. Nothing is being done now. Open for the owner: how often a wheel turns over in a fast fall.
 
 ## Where things are
 - Engine: `sim/engine/crash.js` (wheel), `sim/engine/faller.js` (rider); hooks in `wheel.js` (`crash`: `speed`, `step`, `#down`, `sensor`).
