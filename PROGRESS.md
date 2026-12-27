@@ -12,8 +12,10 @@ The App settings panel no longer goes through a stand-in Bluetooth module. Appro
 4. The stand-in (`phone.js`) and the hand-over of the line (`leave`, `back`, `told`, `{ line }`) go.
 5. The Architecture panel says what is really there. 6. No tool that writes bytes in flash.
 
-## Being done now (2026-12-26, 21:30 PST)
-- The tests of the touched files, one at a time, with main at `e3d2672` merged in. The coordinator runs `verify.py --changed` at merge time (the owner's rule for now).
+## Being done now (2026-12-26, 21:36 PST)
+- Nothing. Ready to merge. The tests of the touched files pass, run one at a time with main at `e3d2672` merged in: 9 files in `sim/web/test/` and
+  6 in `sim/bluetooth/test/`, and through `verify.py` by name: the store in all 20 versions, the documentation links, choosing the checks.
+  `verify.py --changed` has not passed on this last state: the coordinator runs it at merge time.
 
 ## Done
 - **Point 3, settled:** with nothing on the line, all 20 versions take phone commands, also during and right after their question for the module's
