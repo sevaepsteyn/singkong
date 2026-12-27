@@ -32,8 +32,60 @@ All six steps are done and committed. Nothing is pushed or merged.
 | F | Documents | Done: `docs/simulator.md` ("Wheel and rider", "Recordings and the 3D view", "Future", "Not known"), `docs/sources.md` [54] to [56], README, `docs/tools.md` |
 
 ## Being done now
-**2026-12-26 20:05** The full `verify.py` is running (or waiting its turn) on the state below. After it: report to the
-coordinator. Nothing else is in hand.
+**2026-12-26 20:55 Handed over** at the coordinator's word (the agents move to another model). Nothing is running. The
+work in hand is the next section; everything in it that is committed is sound, and what is not built is listed.
+
+## In hand: the fall picture and two more riders (2026-12-26)
+The owner's words: **"on a fall show the wheel on the side and no rider, also enable no rider and average male rider"**.
+The coordinator's reading:
+1. After a fall the 3D view shows the wheel lying on its side and no rider. "Stand it up" (main: `stand()` in
+   `sim/web/worker.js`, `sim/web/test/stand.test.js`) restarts the wheel upright: the rider comes back then.
+2. Two more riders to choose: "No rider" (physics with only the wheel's own mass, the suspension carrying only the shell,
+   no figure drawn) and an average man (United States, aged 20 to 29, same source as the woman). The default stays the
+   man of 6 ft 1 in and 195 lb. Check that KingSong's program balances the wheel with no rider; say so if it does not.
+3. Rules: test first where it fits; documents in `docs/simulator.md`; **one verify run, not two** (when about to run the
+   full `verify.py`, skip `--changed`); no push, no merge into main, no co-author lines; report when ready to merge.
+
+**Done and committed (tests pass: `rider.test.js` 11, `sim/web/test/model.test.js` 19):**
+- `sim/engine/rider.js`: `RIDERS` is now four, in this order (the tests use the indexes): the man of 6 ft 1 in, the
+  average woman, **the average man of 20 to 29 (85.5 kg, 1.758 m: tables 5 and 11 of source [55], which is already in
+  `docs/sources.md` and was opened by this branch's agent, so no new source is needed)**, and **No rider (mass 0, height
+  0)**. A mass of 0 means no rider everywhere. `ridden()` gives the shell alone for it: 25 kg, centre 0.1 m up,
+  0.6 kg m², drag `BODY.shellDrag` = 0.1 (made up). The average man: 110.5 kg, 0.7457 m, 30.59 kg m², drag 0.4145.
+- `sim/engine/test/rider.test.js`: those figures by hand; 2.55 carries the three riders; 2.55 with no rider stays
+  upright and holds a small push.
+- `sim/web/rider.js`: `riderParts()` gives no parts for a rider with no mass.
+- `sim/web/model.js`: `lying(state, list)`: a fallen wheel's state for drawing: on its side (roll 1.4 rad, to the side
+  it leaned to, right if it fell straight), not pitched, no lean, lifted so that the lowest point of `list` is on the
+  road. A wheel that has not fallen comes back as it is. Tested in `model.test.js`.
+
+**Run once by hand, not a test** (`ridden` job, all 20 versions): **with no rider every version stays upright**, and with
+the weight put 2° ahead and 3° behind creeps at 0.2 and -0.5 km/h, never tilted more than 0.3°, no fault. The average
+man rides on all 20 (2.9 to 3.4 km/h after 3 s on a 2° lean).
+
+**Not done, in order:**
+1. **Merge main into this branch, once main's full verify has passed** (the coordinator's condition: see main's
+   `PROGRESS.md`, "Last full verify", and `git log main -1`; at 20:53 main was `62d2d43` and its verify was still
+   running). Keep this `PROGRESS.md`. Main already has this branch up to `9f77f6b`; the coordinator changed things in
+   that merge: `REST` is 0.063 on main (88 mm of travel less 25.2 mm of sag, from the `suspension` branch's linkage),
+   `model.test.js`, the sag figures in `docs/simulator.md`, and the model file are main's. Expect conflicts in
+   `sim/web/model.js` and `sim/web/test/model.test.js` (this branch added `lying` and tests there): take main's `REST`
+   and keep `lying`. The sag test in `rider.test.js` may need main's spring.
+2. **The page** (`sim/web/app.js`, after the merge; read `mount()`, `frame()` and the "Stand it up" button there):
+   - draw with `lying(state, wheelModel)` in both views (`scene.draw`, `alone.draw`), and when `state.fallen` turns
+     true call `scene.show(wheelModel)` (no figure); when it turns false again (stand up, new ride) `mount(rider)`;
+   - `mount()` with "No rider": `riderParts` already gives nothing; check `showRider`, `sayRider`, the travel bar and
+     saving the glTF file with no rider; the worker takes `{ mass: 0, height: 0 }` through `carrying()` as it is;
+   - what the keys do with no rider is open: the lean is the rider's. Simplest: leave them, as a push on the wheel.
+   - test first what can be tested without a browser; look at the rest in Chrome (serve with `--bind 127.0.0.1`).
+3. **Documents:** `docs/simulator.md`, "Wheel and rider": the two riders in the table (with the sag from main's
+   spring), no rider on the 20 versions (run by hand, in the simulator), the fall picture under "Recordings and the 3D
+   view"; `docs/sources.md` [55]: its entry says the men's tables "were used for a rider that has since been taken
+   out": they are in use again.
+4. One full `.venv/bin/python tools/verify.py`, then report to the coordinator.
+
+**Scratch files, outside the repository, may be gone:** `/private/tmp/claude-501/s/201266315565/scratchpad/rides/`:
+`norider.mjs` (the 20-version run above: `node norider.mjs <worktree path>`), and the files of the 33 kg work below.
 
 ## The 33 kg wheel and the test rides' rider (2026-12-26)
 The owner's words: "bring the tests' rider into line with the new riders", "change the wheel's own weight from 30 kg to
@@ -144,4 +196,4 @@ Commands, from the top folder:
     node sim/web/models/build.mjs                                    # after changing sim/web/wheel.js
     python3 -m http.server 8000 --bind 127.0.0.1                     # then open http://localhost:8000/sim/web/
 
-**Last `verify.py` result on this branch:** all 69 checks passed, 2026-12-26 15:38, after the merge of main and these notes.
+**Last `verify.py` result on this branch:** all 69 checks passed, 2026-12-26 15:38, at `8665ce4`. **Nothing since has had a full run:** `9f77f6b` (the 33 kg wheel) was merged into main at the owner's word without one, and the two commits after it had only their own test files run.
