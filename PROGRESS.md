@@ -1,10 +1,11 @@
 # Progress: suspension
 
-**Now (2026-12-27, 03:50):** the hills with moguls, left of a strip of grass (below). The patches of soft sand in the desert are ready to merge: written up ("Soft patches" in `docs/simulator.md`), looked at in Chrome.
-- `desert.js` (the pattern, `bed`, `ploughs`), `dirt.js` (`#sink`, `stuck`), `track.js` (`bog`), `scene.js` (`bog` in LAND, one texture), few lines in `worker.js`, `app.js`, `index.html`.
-- `crash.js`: `SAND`, `WRENCH`, `bog`, `stands`, `#sand`, a few lines in `begin`, `#rest`, `done`, `story`. The branch crash-physics has VEER in `#move`: it must not act on a wheel in soft sand (`this.bog(...)` above 0), or none stays standing.
+**Now (2026-12-27, 04:05):** left of the paved road, a strip of level grass (to 12 m), then hills with moguls, real ground (the owner's words: "to the left of the road is a bit of grass and then it goes into hills and moguls").
+- Done: `sim/engine/hills.js` (the shape, the grass's hold), `track.js`, `sim/web/land.js` and `scene.js` (one more sheet), tests `hills.test.js`, `land.test.js`.
+- Being done: a look in Chrome, day and night.
+- Next: docs ("The hills" in `docs/simulator.md`), the page's help line, `verify.py --changed`, report.
 
-**After that:** left of the grass strip, hills with moguls (the owner's words: "to the left of the road is a bit of grass and then it goes into hills and moguls"): real ground, slopes said, 2.55 up and down them.
+The soft patches are ready to merge at 7a7493b (coordinator told).
 
 The desert and the grass are merged into main (bc29682).
 

@@ -176,11 +176,12 @@ export class Crash {
   #touching(met) {
     const [ahead, up, right] = this.#axes, [px, py, pz] = this.place, lift = this.up
     const axle = [px - lift * up[0], py - lift * up[1], pz - lift * up[2]]
-    if (axle[1] > 5) return
+    const floor = this.ground(axle[0], axle[2])[0]
+    if (axle[1] > floor + 5) return
     // a point of the shell, by its place from the axle; nothing is made of one that is above the ground
     const look = (x, y, z, kind, side = 0) => {
       const high = axle[1] + x * ahead[1] + y * up[1] + z * right[1]
-      if (high > 1) return                           // no ground is as high as that
+      if (high > floor + 1) return                   // no ground so near is as high as that
       const ax = x * ahead[0] + y * up[0] + z * right[0], az = x * ahead[2] + y * up[2] + z * right[2], ground = this.ground(axle[0] + ax, axle[2] + az)
       if (high < ground[0]) met([axle[0] + ax, high, axle[2] + az], [ax, high - axle[1], az], kind, ground, side)
     }

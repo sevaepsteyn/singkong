@@ -8,7 +8,8 @@ import { box } from './shapes.js'
 import { standing } from './dirtroad.js'
 import { FIRST, PERIOD, PAVED, DIRT } from '../engine/track.js'
 import { EDGE, FIRM, CELL, CELLS, WIDEST, RIM, PATCHES, desert } from '../engine/desert.js'
-import { sand, grass, stones, bushes, middle } from './land.js'
+import { START, hills as hilly } from '../engine/hills.js'
+import { sand, hills, grass, stones, bushes, middle } from './land.js'
 import { multiply, translate, perspective, lookAt } from './matrix.js'
 
 const SOLID_VERTEX = `
@@ -125,7 +126,8 @@ void main() {
   // (where the sand's hills are drawn over this sheet, which is for more than 100 m, its colour is not worked out here as well)
   float fine = fwidth(p.x) + fwidth(p.z);
   if (p.z > ${(EDGE + 0.4).toFixed(1)} && t < 100.0) c = vec3(0.28, 0.21, 0.13);
-  else if (side > ${PAVED.toFixed(1)}) c = land(p.xz, fine);          // grass to the left for ever; to the right grass, the dirt road, and the desert
+  else if (p.z < ${(START - 0.4).toFixed(1)} && t < 100.0) c = vec3(0.065, 0.12, 0.04);
+  else if (side > ${PAVED.toFixed(1)}) c = land(p.xz, fine);          // to the left grass, for ever; to the right grass, the dirt road, and the desert
   // metre marks along the edge
   c = mix(c, vec3(0.98, 0.45, 0.2), smoothstep(width, 0.0, abs(fract(p.x / 10.0 + 0.5) - 0.5) * 10.0 - 0.05) * step(3.2, side) * step(side, 3.6));
   gl_FragColor = vec4(lit(c, p), 1.0);
@@ -143,7 +145,7 @@ function program(gl, vertex, fragment, names, inputs) {
 }
 
 // The land's shapes, and the colour of each: red, green, blue and 1, or 0 for the land's own colour
-const LAND_PARTS = [{ make: sand, tint: [0, 0, 0, 0] }, { make: grass, tint: [0.085, 0.16, 0.045, 1] }, { make: stones, tint: [0.2, 0.165, 0.135, 1] }, { make: bushes, tint: [0.13, 0.12, 0.06, 1] }]
+const LAND_PARTS = [{ make: sand, tint: [0, 0, 0, 0] }, { make: hills, tint: [0, 0, 0, 0] }, { make: grass, tint: [0.085, 0.16, 0.045, 1] }, { make: stones, tint: [0.2, 0.165, 0.135, 1] }, { make: bushes, tint: [0.13, 0.12, 0.06, 1] }]
 
 export class Scene {
   around = 0.45                  // the camera's place: angle around the wheel [rad], 0 = straight behind
@@ -247,9 +249,9 @@ export class Scene {
     const { x = 0, z = 0, heading = 0, further = 0, lower = 0 } = state.view ?? state, aim = this.aim - lower, distance = this.distance + further, light = sky(this.hour)
     // the camera circles the wheel, measured from the way the wheel is going
     const angle = this.around + heading, level = Math.cos(this.above) * distance
-    const base = z > EDGE ? desert(x, z, 2)[0] : 0                            // it goes up and down with the dunes, not with every bump
+    const base = z > EDGE ? desert(x, z, 2)[0] : hilly(x, z, true)[0]                            // it goes up and down with the dunes and the hills, not with every bump
     const target = [x, base + aim, z], eye = [x - Math.cos(angle) * level, base + aim + Math.sin(this.above) * distance, z - Math.sin(angle) * level]
-    eye[1] = Math.max(eye[1], 0.15 + (eye[2] > EDGE ? desert(eye[0], eye[2])[0] : 0))
+    eye[1] = Math.max(eye[1], eye[2] > EDGE ? 0.15 + desert(eye[0], eye[2])[0] : 0.15 + hilly(eye[0], eye[2], true)[0] + 0.5 * Math.min(1, hilly(eye[0], eye[2], true)[0]))      // over the hills by half a metre more: they are steep
     const fov = 0.8, aspect = wide / high, view = lookAt(eye, target), camera = multiply(perspective(fov, aspect, 0.1, 400), view)
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE)
     // sky and ground

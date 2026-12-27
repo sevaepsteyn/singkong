@@ -2,9 +2,10 @@
 // Run: node --test sim/web/test/land.test.js
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { sand, grass, stones, bushes, middle, GRID } from '../land.js'
+import { sand, hills as slopes, grass, stones, bushes, middle, GRID } from '../land.js'
 import { track, PAVED, DIRT, height } from '../../engine/track.js'
 import { EDGE, FIRM, CELL, desert, bog, patch } from '../../engine/desert.js'
+import { START, hills } from '../../engine/hills.js'
 import { RIDERS } from '../../engine/rider.js'
 import { ride, more, DEGREES } from './riding.js'
 
@@ -28,6 +29,23 @@ test('the sand is drawn at the heights the wheel rides on (in a soft patch it si
   }
 })
 
+test('the hills are drawn at the heights the wheel rides on, moguls and all: at every corner, and within 3 cm between them near the wheel', () => {
+  for (const at of [[0, -14], [437, -60], [-123, -90]]) {
+    const s = slopes(...middle(...at)), all = corners(s); let looked = 0
+    for (const [k, [x, y, z]] of all.entries()) {
+      const [high, ahead, right] = track.ground(x, z), n = s.normals.slice(3 * k, 3 * k + 3); assert.ok(z <= START && Math.abs(y - high) < 1e-4, `${x} ${z}: ${y} ${high}`)
+      assert.ok(Math.abs(n[0] + ahead * n[1]) < 1e-4 && Math.abs(n[2] + right * n[1]) < 1e-4)
+    }
+    for (let k = 0; k < s.indices.length; k += 3) {
+      const [a, b, c] = [0, 1, 2].map(i => all[s.indices[k + i]]), [x, y, z] = [0, 1, 2].map(d => (a[d] + b[d] + c[d]) / 3)
+      assert.ok((b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]) > 0, 'face up')
+      if (Math.abs(x - at[0]) < 4 && Math.abs(z - at[1]) < 4) { looked++; assert.ok(Math.abs(y - hills(x, z)[0]) < 0.03, `${x} ${z}`) }
+    }
+    if (at[1] < -30) assert.ok(looked > 400); assert.ok(all.length < 65536)
+  }
+  assert.equal(slopes(...middle(0, 300)), null)
+})
+
 test('one sheet without holes, small enough for the graphics card\'s 16-bit counting, and none when the desert is far away', () => {
   const s = sand(...middle(50, 60)), n = s.positions.length / 3; assert.ok(n < 12000 && Math.max(...s.indices) === n - 1, `${n}`)
   // seen from above the triangles cover all of it exactly once: their areas add up to the whole
@@ -47,7 +65,7 @@ test('it stays put while the wheel rolls: the same for every place in one square
 
 test('grass grows on the grass, and stones and bushes lie on the sand, on the ground and off the roads', () => {
   const blades = corners(grass(...middle(60, 0))); assert.ok(blades.some(p => p[2] < -15) && blades.some(p => p[2] > PAVED))
-  assert.ok(blades.every(([, y, z]) => y >= 0 && y < 0.3 && (z < -PAVED - 0.3 || z > PAVED + 0.3 && z < DIRT.middle - DIRT.half - 0.3)))
+  assert.ok(blades.every(([x, y, z]) => y >= height(x, z, () => 0) - 0.1 && y < height(x, z, () => 0) + 0.3 && (z < -PAVED - 0.3 || z > PAVED + 0.3 && z < DIRT.middle - DIRT.half - 0.3)))
   for (const make of [stones, bushes]) { const all = corners(make(...middle(60, 30))); assert.ok(all.length > 50 && all.every(([x, y, z]) => z > EDGE + 0.6 && y > height(x, z, () => 0) - 0.25 && y < height(x, z, () => 0) + 1)) }
 })
 
@@ -83,4 +101,12 @@ test('a rider who comes fast into deep sand goes on without the wheel; Reset sta
   await until(s => s.crash.done, 30); assert.ok(last().crash.rider); await until(() => says.some(say => /Soft sand stopped the wheel/.test(say)))
   send({ lean: 0, tip: 0, stand: true }); await until(s => !s.fallen && s.driven && s.aboard, 20); const here = last()
   send({ lean: 8 / DEGREES }); await until(s => Math.hypot(s.x - here.x, s.z - here.z) > 3 && !s.fallen, 20)
+}))
+
+test('in the page\'s worker: from the paved road over the strip of grass up into the hills and back, and the rider stays on', more, () => ride(RIDERS[0], async ({ send, until, last, states }) => {
+  const go = async (side, met) => { const end = last().time + 70; while (!met(last())) { const s = last(), t = s.time; assert.ok(t < end && !s.fallen, JSON.stringify(s))
+    const want = Math.max(-0.5, Math.min(0.5, (side - s.z) * 0.1)); send({ lean: Math.max(-0.17, Math.min(0.17, (12 - s.kmh) / 3.6 * 0.08 + 0.04)), pushing: true, tip: Math.max(-0.25, Math.min(0.25, (want - s.heading) * 0.5)) }); await until(s => s.time > t + 0.09) } }
+  await go(-70, s => s.z < -60); const high = Math.max(...states.map(s => s.ground)); assert.ok(high > 2, `${high}`)
+  assert.ok(states.filter(s => s.z < -5).every(s => Math.abs(s.ground - track.ground(s.x, s.z)[0]) < 1e-9 || s.air > 0)); assert.equal(last().obstacle, null)
+  await go(0, s => Math.abs(s.z) < 2); assert.equal(last().ground, 0)
 }))
