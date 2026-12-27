@@ -176,3 +176,24 @@ test('the charger: whether it is in, its current, and whether the program stops 
   const bare = made(), d = new Counters(); d.attach(bare.board, bare)   // a ride without a charger model
   assert.deepEqual((({ plugged, chargeAmps }) => [plugged, chargeAmps])(d.sample(0).levels), [0, 0])
 })
+
+// A live-status message with this voice number
+const speaks = number => message([1, 0, 0, 0, 0, 0, 0, number, 0, 0, 0, 0, 0, 0, 0, 0])
+test('voice messages with the emulated display: each message of the controller that carries a number is one, and its number is kept', () => {
+  const m = made(), c = new Counters(); c.attach(m.board, m)
+  const send = data => { m.display.select(0); for (const byte of data) m.parts.spi3.exchange(byte); m.display.select(1) }
+  for (const number of [0, 23, 0, 11, 11, 0]) send(speaks(number))
+  send(message([0x23])); assert.deepEqual(c.voice, { number: 11, count: 3 })
+  const s = c.sample(0); assert.equal(s.counts.voiceMessages, 3); assert.equal(s.counts.voicePulses, 0, 'no pins, so no pulses'); assert.equal(s.levels.voiceNumber, 11)
+})
+
+test('voice messages with the display\'s own chip: only what its pins say counts, not the controller\'s message, so nothing counts twice', () => {
+  const m = twoChips(), c = new Counters(); c.attach(m.board, m)
+  m.display.select(0); for (const byte of speaks(6)) m.parts.spi3.exchange(byte); m.display.select(1)
+  assert.equal(m.display.status.voice, 6); assert.deepEqual(c.voice, { number: 0, count: 0 }, 'the listening model heard it; the chip on the pins has not')
+  let now = 0; const { voice } = m.real; voice.seconds = () => now
+  voice.enable(1); for (let k = 0; k < 3; k++) { voice.data(1); now += 0.012; voice.data(0); now += 0.012 } voice.enable(0)
+  assert.deepEqual(c.voice, { number: 6, count: 1 }); assert.equal(c.sample(0).counts.voicePulses, 8)
+  // a power-on brings a new chip; the count goes on
+  const next = twoChips(); c.attach(next.board, next); next.real.voice.played(8); assert.deepEqual(c.voice, { number: 8, count: 2 })
+})

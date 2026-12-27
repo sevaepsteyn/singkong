@@ -149,6 +149,10 @@ body.popped #arch-stage { flex: 1 0 200px; aspect-ratio: auto; min-height: 200px
 .card .kind { display: block; font-size: 12px; font-weight: 400; color: var(--model); }
 .card .kind.kingsong { color: var(--kingsong); } .card .kind.input { color: var(--input); } .card .kind.absent { color: var(--absent); } .card .kind.outside { color: var(--outside); }
 .card.wide { width: min(460px, calc(100vw - 16px)); max-height: min(560px, calc(100vh - 16px)); }
+/* The voice chip's numbers (voiceview.js) */
+.voices { margin: 6px 0; padding: 6px 0; border: solid var(--line); border-width: 1px 0; }
+.voices table { width: 100%; margin: 6px 0; border-collapse: collapse; font-size: 12px; } .voices th { color: var(--quiet); font-weight: 500; }
+.voices th, .voices td { padding: 3px 8px 3px 0; text-align: left; } .voices td { border-top: 1px solid #ffffff1a; font-variant-numeric: tabular-nums; } .card .voices .legend { font-size: 12px; }
 /* What lies in a chip's memory (memoryview.js): a square for each page of flash, filled as far as it is used, and one for every 256 bytes of RAM */
 .memory { --boot: #8d8aa8; --program: #ff7a3d; --hours: #ffd166; --values: #f78fb3; --settings: #6ee7a8; --odometer: #8ad7ff; --mark: #c9a8ff; --free: #ffffff30; margin: 6px 0; padding: 6px 0; border: solid var(--line); border-width: 1px 0; }
 .memory h3 { margin: 10px 0 6px; font-size: 13px; font-weight: 600; } .memory h3:first-child { margin-top: 0; }
