@@ -16,7 +16,7 @@ emulator and in the simulator, public datasheets and one repair video. "Likely" 
   KingSong's own release notes.
 - **A simulator:** KingSong's controller program runs instruction by instruction on a model of its chip, with a motor,
   a battery, a wheel and a rider. All 20 versions start and ride in it. The motor, the rider and the tyre are made up, so
-  it shows what the program does, not what a real wheel does. A made-up charger can be plugged in. See [simulator.md](docs/simulator.md).
+  it shows what the program does, not what a real wheel does. Parked, it can be charged with one or two stock chargers or a fast one. See [simulator.md](docs/simulator.md).
 - **A 3D view in the browser:** ride any controller version with the arrow keys and watch the display, the light strips,
   the headlight and the readings. The wheel is our own drawing made to look like the S16 Pro, and the rider can be
   chosen. An Architecture panel shows which parts are KingSong's program, which are our models and which are made-up

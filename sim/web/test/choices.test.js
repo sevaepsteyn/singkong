@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { carriers, label, plug, played, told, fit, CHOICES } from '../choices.js'
 import { PARTS } from '../architecture.js'
+import { CHARGERS } from '../../engine/charger.js'
 
 const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), script = readFileSync(new URL('../app.js', import.meta.url), 'utf8')
 
@@ -67,13 +68,13 @@ test('told: with no controller file found, the controller\'s box says so and ask
   assert.deepEqual(told('controller', { running: own, picked: null }), { text: 'KS-S16Pt_v255-decrypted.bin', note: '' })
 })
 
-test('the charger works at once: its box says whether it is plugged in, and nothing waits for a new ride; the battery\'s box keeps its words', () => {
-  assert.deepEqual(told('charger', { running: plug(true), picked: plug(true) }), { text: 'plugged in', note: '' })
+test('the charger works at once: its box says which is plugged in, or none, and nothing waits for a new ride; the battery\'s box keeps its words', () => {
+  assert.deepEqual(told('charger', { running: plug(true, CHARGERS[0]), picked: plug(true, CHARGERS[0]) }), { text: 'stock: in', note: '' })
   assert.deepEqual(told('charger', { running: plug(false), picked: plug(false) }), { text: 'not plugged in', note: '' })
   assert.deepEqual(told('battery', { running: null, picked: null }), { text: null, note: '' })
   // the words fit the charger's box, and the box starts with the words for "not plugged in"
   const box = PARTS.find(p => p.id === 'charger')
-  for (const state of [true, false]) assert.equal(fit(plug(state).short, box.box[2]), plug(state).short)
+  for (const words of [plug(false).short, ...CHARGERS.map(kind => plug(true, kind).short)]) assert.equal(fit(words, box.box[2]), words)
   assert.equal(box.name[box.line], plug(false).short)
 })
 

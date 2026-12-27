@@ -3,7 +3,8 @@
 // then the rider's lean, the buttons and the settings; this sends back the state of the ride. If the page also sends a
 // display file, KingSong's display program runs too, on a second simulated chip joined to the controller's by their wire
 // (engine/rig.js, engine/displaychip.js), in place of our small model of the display. The rider's weight and
-// height come with the controller file, and the battery's level; a charger can be plugged in and out (engine/charger.js),
+// height come with the controller file, and the battery's level; one of the chargers can be plugged in and out (engine/charger.js),
+// { charger: its id, or null for out }, but only while the wheel is parked on its stand, and with one in it cannot be stood up;
 // and the two packs report the battery model's state. The rider's weight and height: the wheel and the suspension's load are made for that rider when a ride starts.
 // With KingSong's display program, the page may also choose the sound on the display chip's microphone input: a test tone, a sweep, or
 // samples from the computer's microphone, which the page sends as they come (engine/microphone.js). They are kept for a
@@ -29,7 +30,7 @@ import { Pack, connect as plug } from '../engine/pack.js'
 import { ROADS } from '../engine/suspension.js'
 import { suspended } from '../engine/linkage.js'
 import { Rig } from '../engine/rig.js'
-import { Charger } from '../engine/charger.js'
+import { Charger, CHARGERS } from '../engine/charger.js'
 import { attach } from '../engine/displaychip.js'
 import { Microphone } from '../engine/microphone.js'
 import { soon } from './pace.js'
@@ -39,11 +40,12 @@ import { Inbox } from '../bluetooth/inbox.js'
 import { Store } from './store.js'
 
 let board, wheel, drive, timer, display, motor, battery, packs
-const charger = new Charger()                      // the page's charger: made up, 84 V and 5 A
+const charger = new Charger()                      // what is in the charging ports, or was last
 let rig = null, real = null                        // with a display file: the rig that runs both chips, and the real display on it
 let who = RIDERS[0], aboard = true                 // the ride's rider (a mass of 0: nobody), and whether they are on the wheel now
 let lift = false, picked = false                   // the lift switch is held; the wheel was brought upright by hand since it was last pressed
 let asleep = false                                 // the chip is ready and has not been started yet: the wheel is switched off since the ride began
+let fault = 0                                      // why the program stopped the charging: the last error it showed since, 0 for none
 let calm = 0                                       // seconds that the motor has hardly pushed against that hand
 let ridden = 0                                     // seconds the wheel has lived through, over every power-on
 let cost = 0                                       // milliseconds of this computer's time for 20 ms of the wheel's, smoothed
@@ -66,11 +68,11 @@ const link = new Link({ open: url => new WebSocket(url), tell: status => postMes
 
 // The state the 3D view draws
 const state = () => ({ x: wheel.place[0], z: wheel.place[1], heading: wheel.heading, roll: wheel.roll, pitch: wheel.pitch, lean: wheel.lean,
-  spin: wheel.position / wheel.radius, kmh: wheel.velocity * 3.6, torque: drive.torque, amps: drive.current, volts: drive.volts,
+  spin: wheel.position / wheel.radius, kmh: wheel.velocity * 3.6, torque: drive.torque, amps: drive.current, volts: asleep ? battery.volts(0) : drive.volts,
   driven: timer.drives(1) && timer.drives(2) && timer.drives(3), fallen: wheel.fallen, parked: wheel.parked, aboard, held: wheel.held, time: ridden, cost,
   powered: board.powered, shown: board.powered ? display.status : null, real: real && board.powered ? real.picture() : null, headlight: board.powered ? board.headlight : 0, beeps,
   ground: road(wheel.place[0]), rise: suspension.rise, used: suspension.used, hits: suspension.hits,
-  plugged: charger.plugged, charging: drive.charging, level: battery.charge })
+  plugged: charger.plugged, charging: drive.charging, stopped: !board.charging, fault, level: battery.charge })
 
 // Power-on: a board with this flash, the display and a pack on each battery line, the motor between it and the wheel,
 // the light sensor at the page's daylight, and a count of the beeper's beeps
@@ -97,8 +99,18 @@ function mount(on) {
   aboard = on && who.mass > 0; wheel.carry(load.wheel); suspension.mass = load.carried; wheel.lean = 0; wheel.tip = 0
 }
 
-// Bring a wheel that rests on its stand, or is on its way there, upright by hand. The program is left as it is: it starts to balance by itself if it will
-function upright() { if (wheel.parked || wheel.loose) { picked = true; wheel.loose = false; wheel.raise() } }
+// Bring a wheel that rests on its stand, or is on its way there, upright by hand, but not with the charger's cable in it. The program is left as it is: it starts to balance by itself if it will
+function upright() { if (!charger.plugged && (wheel.parked || wheel.loose)) { picked = true; wheel.loose = false; wheel.raise() } }
+
+// Plug in one of the chargers by its id, or take it out with null. In only on the stand: nobody rides off with a cable in.
+// This is the page's rule; KingSong's program goes on balancing when a charger is plugged in (docs/controller/reference.md, "Charging")
+function supply(id) {
+  const kind = CHARGERS.find(k => k.id === id)
+  if (!kind) { charger.plugged = false; return }
+  if (!wheel.parked || charger.plugged) return
+  charger.become(kind); charger.plugged = true; fault = 0
+  if (!board.powered) { if (asleep) asleep = false; else power(board.flash()) }                     // a charger wakes a wheel that is off: likely the board gets its supply from it
+}
 
 // Who holds the wheel, after each step: the motor, a hand, or nobody, and then it goes onto its stand
 function handle() {
@@ -149,6 +161,8 @@ function step() {
   link.step(ridden); if (!asleep) inbox.step()                    // the link first: its answer to the program's question for the module's name goes ahead
   cost += (performance.now() - began - cost) * 0.1
   handle()
+  // the program takes an error off the display for about a second in every ten: it is kept while the current stays stopped
+  fault = !charger.plugged ? 0 : (board.powered && display.status?.error) || (board.charging ? 0 : fault)
 }
 
 // While the page's App settings panel is open: tell the page what the wheel's memory holds, when that has changed
@@ -175,6 +189,7 @@ function ride() {
     }
     const refused = lift && timer.drives(1) && Math.abs(wheel.velocity) > 0.3        // the switch is held and the program rides on
     const say = board.machine.stopped ? `The chip stopped: ${board.machine.stopped}`
+      : wheel.parked && charger.plugged ? 'The charger is in, and the motor is off. Take the charger out before you stand the wheel up.'
       : wheel.parked && !board.powered ? 'The wheel is off, resting on its stand. Hold P for two seconds to switch it on.'
       : wheel.parked ? `The wheel is on its stand. ${lift ? 'Let go of the lift switch (L), then press' : 'Press'} Space to stand it up.`
       : wheel.held && picked && !board.powered ? 'The wheel is off, and a hand holds it upright. Hold P for two seconds to switch it on.'
@@ -183,7 +198,6 @@ function ride() {
       : refused ? 'The lift switch is held, but the program keeps driving: it stops the motor only if the switch is pressed at a standstill.'
       : wheel.fallen ? 'The wheel is down. "Stand it up" starts again.'
       : !board.powered ? 'The wheel is off. Hold P for two seconds to switch it on, or the lift switch (L) to put it on its stand.'
-      : charger.plugged && !timer.drives(1) ? 'The charger is in. The motor is off.'
       : timer.drives(1) ? 'Riding. Lean with the arrow keys.' : 'Switched on, the motor is off.'
     if (say !== said) { said = say; postMessage({ say, hint: !wheel.fallen && (wheel.parked || !board.powered || refused || (wheel.held && picked)) }) }       // hint: what to do next, shown even with every panel closed
     if (board.machine.stopped) return
@@ -229,10 +243,7 @@ self.onmessage = ({ data }) => {
     if (data.button && !board.powered) { if (asleep) asleep = false; else power(board.flash()) }      // pressed while off: the chip starts from the beginning
     board.button(data.button)
   }
-  if (data.charger !== undefined) {
-    charger.plugged = data.charger
-    if (data.charger && !board.powered) { if (asleep) asleep = false; else power(board.flash()) }                     // a charger wakes a wheel that is off: likely the board gets its supply from it
-  }
+  if (data.charger !== undefined) supply(data.charger)
   if (data.level !== undefined && !data.firmware) battery.charge = data.level     // the battery's level set by hand: nothing a wheel can do
   if (data.stand) { if (wheel.parked || wheel.loose || (picked && wheel.held)) upright(); else stand() }
   if (!asleep) for (const bytes of data.commands ?? []) { inbox.put(bytes); counters.note('settingsSent', bytes.length) }
