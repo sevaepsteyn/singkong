@@ -911,13 +911,24 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   `engine/recording.js`, their tests and the three files in `sim/web/rides/` stay; they were made with the test rides'
   rider. See [Future](#future).
 - **Rider:** the **Rider** panel offers Average female, first, Average male, Custom and No rider, and shows what each makes of the
-  wheel's values ([above](#wheel-and-rider)). The choice changes the ride, not only the picture: the worker makes the wheel and the
-  suspension's load for that rider when a ride starts. With a ride running, a change waits for the next ride; the
-  panel's button starts one with the same controller program.
+  wheel's values ([above](#wheel-and-rider)). The choice changes the ride, not only the picture: the wheel's
+  values and the suspension's load are made for that rider.
+  - **The rider can be changed during a ride,** with no new ride and no restart of the program, while the wheel goes slower than
+    **4 km/h**, forwards or backwards (the owner's limit, 2026-12-26; `swap` in `web/worker.js`). The weights change from one moment to the next; the speed, the
+    tilt and the lean stay as they are. That is **made up**: a real change of rider pushes the wheel about. KingSong's program is
+    not told, and finds out as it would on a real wheel, from what the wheel does.
+  - **The suspension moves to the new load by itself,** over its spring and damping, as it does when a rider steps on or off. It is not put there at once.
+  - **At 4 km/h or faster nothing changes.** The panel says to slow down, and the list and the custom figures go back to the rider who is on the wheel.
+  - **No rider,** chosen while the program balances the wheel: the rider is gone, and the wheel stays up, or rolls on, by the motor
+    alone. No hand is needed. With the motor off it goes onto its stand. A rider chosen while the program balances an empty wheel is on it at once.
+  - **On its stand, held up by a hand, or fallen:** nobody is on the wheel, so nothing moves. The new rider is the one who steps on when it is stood up.
+  - **Checked** by `web/test/swap.test.js` with 2.55: from 80 kg to 180 kg and to 30 kg while rolling below 4 km/h, never tilted 6°, with no gap or restart;
+    refused above 5 km/h; no rider and back at a standstill; on the stand, off and on; after a fall. Seen in Chrome the same day, also with an
+    empty wheel rolling at 3 km/h that a rider steps onto. The other 19 versions were not tried.
   - **Custom** has a build, a height and a weight. Either centimetres or feet and inches may be typed, and either kilograms or
     pounds: the other follows. A value outside the limits is refused in words, and the last good one is kept. The browser
     remembers the custom rider's figures (not which rider was chosen: a visit starts with the average female).
-    It changes the ride only when a new one starts, like the other choices. `web/custom.js` has the limits, the units and the memory.
+    A change of the figures takes effect as any other choice of rider does. `web/custom.js` has the limits, the units and the memory.
   - **The figure** (`web/rider.js`) stands with its knees a little bent and its arms loose, in a helmet and dark glasses, feet flat on the
     pedals. There are two builds, female and male: hers has narrower shoulders, wider hips and a narrower waist. The build changes the
     picture only. Lengths go with the height; thicknesses with the square root of the weight for each metre of height; widths
@@ -946,6 +957,9 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   at once (`sim/web/keys.js`, `test/keys.test.js`; made-up figures for the feel of the keys).
   Until 2026-12-26 the limit was 20°: two taps left about 12° to 15° behind, which the wheel could not hold with the
   default rider from a standstill. It dipped its pedals and fell (seen in Chrome, 2.55).
+  A press with Cmd, Ctrl or Alt is a browser shortcut and no key of the ride. Every held key and button is let go when the window
+  loses the keyboard, when the page goes out of sight, and at such a shortcut, because the browser does not tell of the release then
+  (`sim/web/held.js`, `test/held.test.js`).
   The keys do nothing while the wheel is being made ready or stood up. The power
   button and the switch under the handle work while they are held; what happens then is the program's own doing. Switched off at a
   standstill with the rider on, a hand holds the wheel until the program balances again; with nobody on it, it goes onto its stand. "Stand it up" puts a fallen wheel upright and still, with the rider straight, the motor without current and the suspension at rest, and switches the controller off and on again with a hand on the wheel until it balances: after a fall the program keeps the motor off, so a wheel only set upright fell again at once (`test/stand.test.js`). The restart is ours; what a rider does on a wheel after a fall was not looked into.
@@ -998,15 +1012,14 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   - *The panels:* a cell, the Display panel's dots and its strips are written only when they change, and the rider's
     lean is sent to the worker only when it moves. Small, and not measured.
   - *The glass:* a button inside a panel no longer blurs what is behind it a second time: 14 blurred pieces over the
-    moving view where there were 24. The panels looked the same by eye in Chrome. The cost of a blur was not measured.
+    moving view where there were 24. The panels looked the same by eye in Chrome. Now there is one blurred piece in all.
   - *In Chrome:* the changed page was run once with 2.55, through a browser tool, on a computer busy with other work.
     It rode at 0.67 of real time with 31 ms of work for each step, so the loop lost nothing to waiting; a lean from the
     keys reached the worker while it was behind; no errors. **The old and new loops were not compared in a browser**:
     the computer was too busy. In a second try the worker's thread got almost no processor time, at a low priority; the
     window may not have been in front.
-  - *Left alone:* drawing at the screen's full sharpness and at up to 120 pictures a second, the blur behind the panels
-    themselves, and the charts, drawn whole for every picture while their panel is open. Each costs something; changing the
-    first three changes the look.
+  - *What limits the drawing* was measured later: the blur behind buttons and panels. See
+    [What limits the drawing](#what-limits-the-drawing). Left alone: the screen's full sharpness, and up to 120 pictures a second.
 - **Architecture:** a drawing of what the simulator is made of, lit where something passes: see
   [The Architecture panel](#the-architecture-panel).
 - **Phone link** (in the Controls panel, off unless switched on): joins the wheel's Bluetooth line to a real radio on this
@@ -1033,6 +1046,11 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   glass buttons and floating panels. Only its style sheet was looked at; no code or pictures were copied.
 - **The camera** starts a quarter of the way round from straight behind the wheel (0.45 rad; it was 0.9 until 2026-12-26, the owner's choice).
   The Wheel panel has buttons for the front, top, rear and side views, and "3D" for the slanted view it opens with; a view turned by hand counts as 3D.
+- **The wheel's buttons are also in the bottom left corner,** beside the speaker: Power, Lift switch and Stand it up (the owner's wish,
+  2026-12-26). They are the same buttons as in the Controls panel. The page's messages name the button, not a key: "Hold the power button", not "Hold P".
+- **Out of sight, the ride waits** (the owner's choice, 2026-12-26): when the page's tab is hidden the worker stops stepping, and goes on from
+  where it was when the page is seen again (`test/pause.test.js`). A phone linked to the page hears nothing meanwhile, and panels
+  popped out into their own windows stand still too. Not tried in a browser yet, only in Node.
 - **The page opens with every panel closed** (the owner's choice, 2026-12-26): only the row of buttons, the sound button and the
   message at the top show. Controls, Readings and Display used to be open. The keys are listed in the Controls panel.
 - **How it is checked:** `sim/web/test/` checks the matrices, the shapes (every face looks outward; volumes against sums
@@ -1054,7 +1072,7 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   the rider and the wheel sped up, with no errors. **It ran in slow motion, at 0.2 to 0.4 of real speed;** the page now says so
   when it cannot keep up. A plain loop took 4.2 times as long in a worker of that Chrome window as in Node on the same
   computer, so the browser, not the page, was slow. The window was driven by a browser tool and may not have been in front;
-  whether a window in front is faster was not tried. It was not tried in Firefox or Safari, or on a phone.
+  a window in front is faster: see [In a Chrome window](#in-a-chrome-window). It was not tried in Firefox or Safari, or on a phone.
 
 **Broken on purpose.** The motor, drive, wheel, rider, recording and 3D-model code, and the faster interrupt bookkeeping, were
 broken in 43 places. Tests caught 37. Four of the six misses showed gaps: the ground under a wheel falling sideways, looking up a
@@ -1074,7 +1092,7 @@ marked ▾ carries a choice and shows what the ride has now; a click on it shows
 
 | Box | Shows | Choice |
 |---|---|---|
-| KingSong's own controller program | The version riding, such as "2.55 (KS-S16Pt)" | The version, from the files found; or a controller file chosen by hand, which starts a ride at once |
+| KingSong's own controller program | The version riding, such as "2.55 (KS-S16Pt)" | The version, from the files found; or a controller file chosen by hand, which starts a ride at once and then is an entry of the same list, "your file": every new ride has it until another is chosen (`sim/web/programs.js`) |
 | The emulated display, or KingSong's display program when that rides | "emulated, as 1.13", or the program's version | The emulated display or KingSong's program; what the emulated display reports as; for KingSong's program, which file |
 | Each battery pack | "emulated, as 2.19" | What both packs report as. KingSong's battery program is listed but cannot be chosen: it is not built |
 | The microphone, only with KingSong's display program | "a fixed level", "a test tone", "a test sweep" or "yours: listening" | [The sound the display hears](#the-microphone), and the wheel's music light. Works at once, in the ride that is running |
@@ -1082,7 +1100,9 @@ marked ▾ carries a choice and shows what the ride has now; a click on it shows
 A program or a model chosen here takes effect at once: a new ride starts with it, the box shows the new choice, and the
 drawing changes to the matching view. The **Start a new ride** button beside it starts the same choices again. If the page finds no controller
 file, the Architecture panel opens with the controller program's box chosen, the box says "no file yet: click here",
-and the file chooser is under the drawing.
+and the file chooser is under the drawing. "Start a new ride" with no program to start says the same again. A file that is not a
+controller program is refused at that box and, for ten seconds, in the bar at the top; the ride that runs goes on, and its own words
+come back in the bar afterwards (`sim/web/banner.js`).
 
 The selects are the Firmware panel's own, moved with their ids; the code that reads them is unchanged. Which box
 carries which choice, and what a box says, is in `sim/web/choices.js` (tests: `test/choices.test.js`). **To put
@@ -1096,7 +1116,9 @@ and controller 2.54 gave the two notes, and after "Start a new ride" the notes w
 with the display's chip, the choice stayed open at the display program's box, and the controller's box read 2.54. With
 the page served without the firmware folders, the panel opened at the controller's box with the file chooser. With
 the panel in a window of its own, the display's choice and "Start a new ride" worked the same. Not tried: choosing a
-file by hand in the browser (the chooser needs a person).
+file with the browser's own chooser, which needs a person. On 2026-12-26 a script put files into the page's file field instead: 2.54 by hand stayed
+through a change of the packs, of the display and "Start a new ride", with and without a list; a file of zeros was
+refused in both places.
 
 **Four kinds of box,** told apart by colour and by outline, with a key under the drawing:
 
@@ -1252,7 +1274,7 @@ back. The stand is not modelled: parked is taken as the wheel leaning back 45°.
 
 - **At the start** (opening the page, "Start a new ride", or another program chosen) the wheel rests 45° back with
   nobody on it, switched off. While the page says "Getting the wheel ready" it fetches the program, takes a new chip through the first power-on with its
-  calibration, and gives it a serial number. **Nothing of the program runs after that until the power button is pressed;** then it starts from
+  calibration, and gives it a serial number; after the first time it takes a [kept copy](#the-kept-chip) of that chip instead. **Nothing of the program runs after that until the power button is pressed;** then it starts from
   power-on, as a chip does, with no loading left to wait for. Keys pressed before the wheel is ready are ignored.
 - **That first calibration is done upright,** before the wheel is put on its stand: done on the stand, the
   program would take 45° for level ([reference](controller/reference.md#the-lift-switch-and-the-stand)).
@@ -1327,7 +1349,9 @@ The settings that KingSong's app offers, for the wheel in the ride: pedal angle,
 their colours, voice, units, idle time, the lift switch, the level calibration and the factory settings. No Bluetooth is involved:
 
 - **Read from memory.** What the panel shows is read straight from the simulated chip's memory, ten times a second while the panel is
-  open: the program's working copy while the wheel is on, the copy in flash while it is off. So a change by a real phone on the
+  open: the program's working copy while the wheel is on, the copy in flash while it is off. A ride starts switched off, and then the
+  panel shows what the [made chip](#the-kept-chip) has in flash, says so, and is greyed out: the program takes changes only while it runs. Until
+  2026-12-26 it stayed on "Reading the settings…" there. So a change by a real phone on the
   [phone link](bluetooth-feasibility.md#12-the-wheel-in-the-3d-page-behind-the-radio), or a factory reset, shows up here too.
 - **Written by KingSong's program.** Each control puts the app's own 20-byte command on the input of serial line 1, so the
   program's own checks and side effects apply. If the new value is not in memory within 1.5 s of the wheel's time, the panel says that the wheel
@@ -1361,7 +1385,7 @@ is known and whether a change was taken), `remotepanel.js` (the controls), `sim/
 with what the program answers when a phone asks for the same setting, before and after changing every one, and looks again when the wheel is
 off. `settings-program.test.js` gives all 26 settings to 2.55, looks at the addresses read in its code, and does it again after a power
 cycle. `settings.test.js` compares the bytes with ones taken by hand from the app's code. `settings-display.test.js` checks what the program
-then tells the display. `worker-settings.test.js` takes the level calibration the whole way in the page's worker. `remote.test.js` covers the
+then tells the display. `worker-settings.test.js` takes the level calibration the whole way in the page's worker, and reads the settings on a parked wheel that was never switched on. `remote.test.js` covers the
 panel's state. `sim/bluetooth/test/inbox.test.js` and `worker-link.test.js` have a phone and the panel write at the same time.
 
 **Found on the way:** in Node, a ride that was behind the clock kept messages to the worker waiting, once for 58 s of the wheel's time, so
@@ -1461,12 +1485,127 @@ ridden for 20 s with the rider leaning 3° forward and back. The ride ends in th
 The computer was an Apple M4 laptop (4 fast cores, 6 slow) on which other programs were working hard most of the time:
 its load average was between 8 and 250. So these numbers are rough, and the comparison side by side says more than
 any one of them. In Chrome it was the headless browser started from the command line, not a window with the 3D view;
-the page itself was not measured. Making the new chip takes 5 to 6 s in Node, about as before: translating pays only
+the page itself was measured later: see [below](#in-a-chrome-window). Making the new chip takes 5 to 6 s in Node, about as before: translating pays only
 after a few seconds.
 
 **What was tried and did not help:** translating an address the fourth time it is reached. The browser's own compiler
 then gets thousands of functions that are run only a few times each, and the whole ride ran five times slower than
 before. Processor time (`node sim/bench.mjs 255 20 cpu`) is a poor measure here: it counts the compiler's threads too.
+
+### In a Chrome window
+Looked at on 2026-12-26 with 2.55 and our display model, on the M4 laptop with a load of 4 to 12. The question was why the page
+took 21 to 27 ms for each 20 ms of a ride in a tab driven by a browser tool, when Node takes 6 to 8.
+
+**The answer: Chrome gives a page that is out of sight the computer's slow processors.** macOS runs such a page's process
+at background priority: `ps -axo pid,pri,%cpu,command` shows 4 for it, and 47 for a page in front. The tab of the browser tool was at
+4 too while it rode, though the page itself was told that it was visible and drew 110 to 120 frames a second. So the
+page cannot tell, and cannot ask for more. The older slow figures from such a tab (0.2 to 0.7 of real time) likely have the same cause.
+
+| Where | Work for 20 ms of the ride | Against the clock |
+|---|---|---|
+| Node, flat out (`sim/bench.mjs`; the page's worker) | 5.7 to 7.9 ms; 6.9 ms | 2.5 to 3.5 x if let run |
+| Node, the page's worker in step with the clock | 7.2 to 8.7 ms | 1.00 |
+| Chrome without a window, the whole page | 7.5 to 11.9 ms | 1.00 |
+| Chrome window in front, own fresh profile | 6.3 to 12.5 ms, one run 10 to 15 ms | 1.00 |
+| The same with drawing switched off | 6.3 to 8.6 ms; with drawing 7.6 to 8.7 ms in the same ride | 1.00 |
+| The same with a debugger attached to page and worker | 11 to 13.5 ms | 1.00 |
+| The page hidden behind another tab, no window | 21 to 26 ms | 0.93 falling to 0.76 |
+| The page hidden behind another tab, in a window | 25 to 44 ms | 0.75 to 0.47 |
+| The browser tool's tab in the owner's Chrome | 25 to 40 ms | 0.60 to 0.73 |
+
+- **What to expect:** in a window in front, real time with about half of the time to spare. A window wholly covered by another, or
+  a tab behind another, may run in slow motion, and nobody sees it.
+- **Not the cause:** the debugger, and the drawing (each a millisecond or two at most, within the noise). Code not yet translated or
+  compiled costs a little: 12 to 13 ms in a ride's first seconds after a new chip was made, 9 to 10 later in the same run; never slow motion in front.
+  In a profile of the worker the time was the chip itself; sending the state did not show.
+- **In step with the clock costs more than flat out,** by about a quarter in Node. Likely the processor slows down or
+  sleeps between the short pieces of work; not looked into.
+- **A fault of ours, mended:** the ride used to owe all the time it had lost. After 20 s out of sight it ran at 1.9 to 2.4 times
+  real time until it had caught up. The same would follow "Stand it up", which holds the worker up. Now at most a tenth of a second is made
+  up (`Beat` in `pace.js`), and after the same 20 s it ran at 1.11 in the first second and 1.00 after that. The page also forgets its
+  measured speed when it comes back into sight.
+
+How it was measured: a Chrome with a fresh profile, with and without a window, driven over its debugging port; the page's own
+`cost` and the wheel's time against the clock, averaged over 5 s pieces of a ride. Other programs were running, so
+differences of 1 or 2 ms mean nothing.
+
+### What limits the drawing
+Measured on 2026-12-26 on the M4 MacBook Pro (its own 120 Hz screen, a full-size window, page zoom 110 %, so 2.2 dots for each
+unit of the page), in a Chrome with a fresh profile. The review that asked for this saw 120 pictures a second fall to 51 with eight
+panels open, while the script took 1.4 ms a picture.
+
+**The answer: the blur behind the buttons and panels, not the sharpness.** Each blurred piece makes the graphics card stop, copy
+and blur what is drawn so far, and go on. There were 14 for the buttons and one more for each panel. Each cause alone, on
+the page as it was, in pictures a second (three tries of 2.2 s each, with the wheel on and standing still):
+
+| Case | No panel open | Eight panels open |
+|---|---|---|
+| As it was | 70, 77, 85 | 42, 47, 58 |
+| No blur at all | 120, 120, 120 | 118, 120, 120 |
+| Blur behind the panels only, not the buttons | not measured | 71, 100, 118 |
+| 1.5 dots in place of 2.2, blur as it was | 120, in the one try | 55, 62, 63 |
+| 1 dot in place of 2.2, blur as it was | 120, in the one try | 73, 82, 66 |
+
+- **The one try** was a first round with less other work on the computer. There no panel open gave 120 in every case, and eight
+  panels gave 78. In that round, with eight panels: without the Wheel panel 85, with it open but its 3D view not drawn 79, without the Charts panel 80,
+  without the panels' shadows 78, with the main view not drawn 81. So none of these is the cause.
+- **Sharpness without the blur:** 120 at both 2.2 and 1.5 with eight panels. With twice the dots 74 to 112, and with three times 61 to 76. So
+  the page's own screen is well within reach, and a much larger one may not be.
+- **The script:** 1.1 to 1.5 ms a picture with eight panels, about a third of it the charts.
+
+**What was changed:**
+- One sheet lies under all the panels, cut to their shapes, and has the page's only blur (`sim/web/glass.js`). It is cut again only when a panel
+  opens, closes, moves or changes size. With no panel open there is no blur.
+- The buttons and the speaker have no blur. They are a little darker instead.
+- The sheet cannot blur one panel behind another. A panel that lies over another is nearly solid while it does, so that its words can be read.
+- The charts are drawn when the ride has a new point for them, at most 20 times a second, and not for every picture.
+
+Before and after, two windows of each, taken in the order before, after, after, before:
+
+| Panels open | Before | After | Script a picture, before and after |
+|---|---|---|---|
+| None | 60 to 68 | 120 | 0.35 ms, 0.35 ms |
+| Readings | 59 to 62 | 120 | 0.35 ms, 0.35 ms |
+| Wheel | 56 to 64 | 103 to 120 | 0.5 ms, 0.6 ms |
+| Eight | 43 to 46 | 103 to 120 | 1.2 ms, 0.9 ms |
+| Eight and Architecture | 42 to 44 | 100 to 118 | 1.2 ms, 0.9 ms |
+
+- **To the eye** (screenshots at noon and at dusk, old beside new): panels that do not overlap look the same. The buttons are a little darker, and a
+  post or a line behind one is sharp. A panel over another has lost its see-through look and is dark all over, most plainly by day.
+- **Not done, and why:** no limit on the sharpness, and no sharpness that changes by itself: on this screen it gained nothing once the
+  blur was gone. A page that drew less sharply whenever the frame rate fell would also do so when other programs keep the
+  processor busy, where it does not help. The Wheel panel's 3D view is drawn as often as the main one: it costs little.
+- **How far to trust it:** other programs kept the computer very busy (a load of 27 to 200), so the figures jump about. The order of the cases
+  was turned round for each try, and the blur made the difference every time. The owner went on working, so the window was not always in front:
+  Chrome was told to draw a covered window as one in sight (`--disable-backgrounding-occluded-windows`).
+- **Not checked:** Firefox and Safari, which may treat the cut sheet otherwise; a larger screen; battery power; a wheel on the
+  move, though the view is drawn afresh for every picture either way.
+- **Tests:** `sim/web/test/glass.test.js` for the sheet's outline and for which panel lies over which. In Chrome without a window: opening, dragging
+  one over another, closing, a smaller window, and the Charts panel in a window of its own, where it went on being drawn.
+
+### The kept chip
+A new chip's first power-on takes 12 s of the wheel's time: 3 to 5 s in Chrome in front, and about 9 to 12 s in the browser tool's tab.
+All that comes of it is the chip's flash. So the page's worker keeps that in the browser (`sim/web/chips.js`) and
+starts the next rides from a copy.
+
+| Until the wheel is ready, from the start of the worker | Before | After |
+|---|---|---|
+| Chrome without a window | 3.4 to 5.7 s, every time | the first time 3.2 s; then 0.04 s |
+| Chrome window in front | 4.0 to 5.6 s, every time | the first time 3.6 s; then 0.06 s |
+
+- **Where:** IndexedDB, database `simulator`, table `chips`, 256 KB for each chip. It holds KingSong's program with its saved
+  settings, so it stays in this browser on this computer, like the file itself; it now stays there after the page is closed.
+- **When it is made again:** for another controller file, another serial number, or a change to `chips.js`, `engine/board.js` or any file that
+  one imports. The page reads those files and hashes them, so no version number has to be raised by hand. The chips of
+  an older recipe are deleted when a new one is kept. A copy that does not match its own hash is made again.
+- **What is not kept:** anything saved during a ride. The page never kept settings between rides, and still does not: a new ride
+  starts with a new wheel, as the App settings panel says. Only switching off and on, or "Stand it up", in the same ride keeps them.
+- **To clear it:** "Forget the kept chips" in the Performance panel, which also says whether this ride's chip was kept or newly made.
+- **Without storage** (Node, a browser that refuses it, a page neither from this computer nor over https) the chip is made every time, as before.
+- **How it is checked:** `sim/web/test/chips.test.js`, with a storage in memory: made once, made again when it should be, a ride's changes do not
+  reach it, and a ride of 2.55 from a kept chip ends as one from a chip made afresh (speed, place, tilt, registers, flash, to the last
+  bit). In Chrome with the real storage: 10 s of the page's worker standing upright with a rider, 500 states, the same on a new and on a kept chip.
+- **Messages wait:** what the page sends while the wheel is made ready is kept and handled in order after that.
 
 ## Plan
 Each step starts with a failing test. Expected values come from a formula, a datasheet, or KingSong's own code as these pages describe it.
@@ -1485,10 +1624,9 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 | 9 | Turning and falling sideways | Done, with a simple model of turning |
 
 ## Not known
-- How fast a ride runs in a browser window with the 3D view, on a quiet computer. Headless Chrome ran the benchmark at
-  about three times real time, close to Node: see [Speed of a ride](#speed-of-a-ride). The one window tried earlier ran
-  at 0.2 to 0.4 of real time, and a plain loop ran four times slower there than in Node; why is not known. The owner saw
-  0.7 of real time in a Chrome window before this work, while the computer was busy with other programs.
+- How fast a ride runs in the owner's own Chrome window with their profile and extensions, in front. A Chrome with a fresh
+  profile keeps real time: see [In a Chrome window](#in-a-chrome-window). Why Chrome gives the browser tool's tab background priority
+  while telling it that it is visible was not looked into; nor were Firefox, Safari or battery power tried.
 - Why the same ride ends a little differently in Chrome than in Node: 3.902616 against 3.909044 km/h after the 20 s of the
   benchmark, before this work and after it. Each is the same every time. A likely cause is a mathematical function
   that the two give a last digit apart; it was not looked for.

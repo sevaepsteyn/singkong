@@ -10,7 +10,7 @@ commands and setup are in [docs/tools.md](docs/tools.md).
 - **Do not commit the controller's decompiled code** (`decompiled.c` and `listing.asm`). It is ignored by git and is made on each computer.
 - **Check every change with `tools/verify.py`.** It works offline and must pass. See [Checking](docs/tools.md#checking).
   - After a change: `.venv/bin/python tools/verify.py --changed`. It runs the checks that the changed files call for.
-    For a change to pages only, that takes about a second. (For now this is run at merge time only: see below.)
+    For a change to pages only, that takes seconds. (For now this is run at merge time only: see below.)
   - **Loosened for now (2026-12-26, the owner's word, to keep work moving; tighten again later if wanted):**
     - An agent on a branch runs only the tests of the files it touched, one file at a time (`node --test <file>`, or
       `verify.py <name>` for a long engine test), and says in its report which it ran. It does not run `--changed` or the full run.

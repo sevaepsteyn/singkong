@@ -2,6 +2,9 @@
 // Recorded rides are switched off here for now (docs/simulator.md, "Future"); sim/record.mjs still makes them.
 import { Scene } from './scene.js'
 import { leaned } from './keys.js'
+import { Held } from './held.js'
+import { Programs, OWN } from './programs.js'
+import { Banner } from './banner.js'
 import { gltf, read } from './gltf.js'
 import { riderParts, aboard } from './rider.js'
 import { lying, toppled } from './model.js'
@@ -13,6 +16,7 @@ import { Meter } from './meter.js'
 import { History } from './history.js'
 import { spoken, Heard, Speaker, outputs } from './sound.js'
 import { differs } from './pace.js'
+import { storage } from './chips.js'
 import { suspended, POUND_INCH } from '../engine/linkage.js'
 import { ridden, RIDERS } from '../engine/rider.js'
 import { feet, metres, pounds, kilograms, number, refused, heavy, named, same, keep, found } from './custom.js'
@@ -25,6 +29,7 @@ import { tag, preferred, WORDS } from './status.js'
 import { changelog } from './changes.js'
 import { CHOICES, carriers, label, plug, played, told as says, fit } from './choices.js'
 import { popouts } from './windows.js'
+import { glaze } from './glass.js'
 import { CHARGERS } from '../engine/charger.js'
 import { refusal, doing, kindOf, rows as chargingRows } from './charging.js'
 import { MicrophoneControl } from './microphone.js'
@@ -34,7 +39,8 @@ import { Remote, sentence } from './remote.js'
 import { controls } from './remotepanel.js'
 
 // An element of the page by its id. A panel can be in a window of its own (windows.js): its elements are found there
-const $ = popouts({ say: text => { $('banner').hidden = !text; $('banner').textContent = text ?? '' } })
+const $ = popouts({ say: text => bar.notice(text) })
+const bar = new Banner(text => { $('banner').hidden = !text; $('banner').textContent = text ?? '' })
 const scene = new Scene($('view'))
 // The wheel's parts come from our model file (made by models/build.mjs from wheel.js); the rider is built for a height and weight
 const wheelModel = read(await (await fetch(new URL('./models/s16-pro.gltf', import.meta.url))).json())
@@ -67,6 +73,8 @@ for (const button of document.querySelectorAll('[data-panel]')) {
     heading.addEventListener('pointerup', () => heading.removeEventListener('pointermove', move), { once: true })
   })
 }
+
+glaze()                                            // one sheet of blurred glass under all of them
 
 // ---- looking around ----------------------------------------------------------------------------------------------------
 
@@ -118,8 +126,18 @@ const showSpeed = readout('speed-list', [
   ['Ride against the clock', () => !live ? 'no ride' : pace.rate === null ? 'measuring…' : `${pace.rate.toFixed(2)} × real time`, () => slow()],
   ['Frames a second', () => frames.rate === null ? '…' : frames.rate.toFixed(0), () => frames.rate !== null && frames.rate < 30],
   ['Work for 20 ms of the ride', s => live && s.cost !== undefined ? `${s.cost.toFixed(1)} ms` : 'none', s => live && s.cost > 20],
+  ['The chip in this ride', () => !live || live.kept === undefined ? 'none yet' : live.kept ? 'kept from before' : 'newly made'],
   ["The wheel's time", s => live && s.time !== undefined ? `${s.time.toFixed(1)} s` : 'no ride'],
 ])
+// Throw away the made chips that this browser keeps (chips.js): the next ride makes its own again
+$('forget').addEventListener('click', async () => {
+  let gone = true
+  try { await storage()?.clear() } catch { gone = false }
+  $('forget-say').textContent = gone ? 'Forgotten. The next ride makes a new one.' : 'This browser did not allow it.'
+})
+// A browser gives a page that is out of sight little of the computer's time: what was measured then says nothing about now
+// out of sight the ride waits (the owner's choice): the browser would run it slowly there, with a processor busy for nothing
+document.addEventListener('visibilitychange', () => { pace.clear(); frames.clear(); live?.worker.postMessage({ pause: document.hidden }) })
 // Whether a live ride runs slower than the clock on the wall
 const slow = () => Boolean(live) && pace.rate !== null && pace.rate < 0.9
 
@@ -127,7 +145,7 @@ function showPace() {
   $('slow').hidden = !slow()
   if (slow()) $('slow').textContent = `Slow motion: ${pace.rate.toFixed(2)} × real time`
   $('speed-say').textContent = !live ? 'No ride is running.'
-    : pace.rate === null ? '' : slow() ? 'This computer cannot keep up, so the ride is shown in slow motion. What the wheel does is the same; only the watching is slow.'
+    : pace.rate === null ? '' : slow() ? 'The browser does not get enough of the computer\'s time, so the ride is shown in slow motion. What the wheel does is the same; only the watching is slow.'
     : 'The ride runs in real time.'
 }
 
@@ -218,7 +236,7 @@ function dress() {
   const who = aboard(state, rider), side = !state.fallen ? 0 : state.roll < 0 ? -1 : 1
   if (who === figure && side === down) return
   const parts = toppled(state, wheelModel)
-  figure = who; down = side; alone.show(parts); scene.show([...parts, ...(who ? riderParts(who) : [])])
+  figure = who; down = side; alone.show(parts); scene.show([...parts, ...(who ? riderParts(who) : [])]); sayRider()
 }
 const showRider = readout('rider-list', [
   ['Weight', () => chosen().mass ? `${chosen().mass.toFixed(1)} kg` : 'none'], ['Height', () => chosen().mass ? `${(chosen().height * 100).toFixed(1)} cm` : 'none'],
@@ -227,9 +245,24 @@ const showRider = readout('rider-list', [
   ['Inertia about that centre', () => `${ridden(chosen()).wheel.bodyInertia.toFixed(1)} kg·m²`],
   ['Drag', () => `${ridden(chosen()).wheel.drag.toFixed(3)} kg/m`],
 ])
-// The rider is changed between rides: with no ride running at once, otherwise when the next one starts
-const sayRider = () => { $('rider-say').textContent = same(chosen(), rider) ? (rider.mass ? 'This rider is on the wheel.' : 'Nobody is on the wheel.') : `On the wheel now: ${named(rider)}. The change is made when a new ride starts.` }
-const changeRider = () => { if (!live) mount(chosen()); showRider(); sayRider() }
+// The rider is changed at once, also during a ride: the worker puts the new one on the wheel if it is slower than 4 km/h
+// and answers (swapped). If it is not, the list and the custom rider's fields go back to the rider who is on the wheel
+const sayRider = () => { $('rider-say').textContent = !same(chosen(), rider) ? 'Changing the rider…' : !rider.mass ? 'Nobody is on the wheel.'
+  : !aboard(state, rider) ? 'This rider steps on when the wheel is stood up.' : 'This rider is on the wheel.' }
+const changeRider = () => {
+  if (live) live.worker.postMessage({ swap: chosen() }); else { mount(chosen()); if (rider.custom) keep(store, rider) }
+  showRider(); sayRider()
+}
+function swapped({ rider: who, done }) {
+  if (done) {
+    if (Boolean(rider.mass) !== Boolean(who.mass)) live.lean = live.tip = 0       // somebody stepped on or off: the keys start from upright
+    mount(who); if (who.custom) keep(store, who)
+    sayRider(); return
+  }
+  if (rider.custom) { custom = rider; $('rider-build').value = custom.build; fill('height', custom.height); fill('mass', custom.mass); sayCustom() }
+  $('rider').value = RIDERS.findIndex(r => r.name === rider.name); $('rider-custom').hidden = !rider.custom
+  showRider(); $('rider-say').textContent = `Not changed: slow down below 4 km/h to change the rider. On the wheel: ${named(rider)}.`
+}
 $('rider').addEventListener('change', () => { $('rider-custom').hidden = !chosen().custom; changeRider() })
 // The custom rider's fields: either kind of unit may be typed in, and the other follows. Each quantity: its fields, how the
 // value is read from the kind that was typed in, and how the value is written in each kind
@@ -247,14 +280,13 @@ for (const [name, kinds] of Object.entries(FIELDS)) for (const [ids, value] of k
     const typed = value(...ids.map(id => number($(id).value)))
     wrong[name] = refused(name, typed)
     for (const [all] of kinds) for (const other of all) $(other).classList.toggle('wrong', Boolean(wrong[name]) && all === ids)
-    if (!wrong[name]) { custom = { ...custom, [name]: typed }; fill(name, typed, ids); keep(store, custom); changeRider() }
+    if (!wrong[name]) { custom = { ...custom, [name]: typed }; fill(name, typed, ids); changeRider() }
     sayCustom()
   })
   $(id).addEventListener('keydown', e => { if (e.key === 'Enter') $(id).blur() })      // and the keys ride again
 }
 $('rider-build').value = custom.build; fill('height', custom.height); fill('mass', custom.mass); sayCustom()
-$('rider-build').addEventListener('change', () => { custom = { ...custom, build: $('rider-build').value }; keep(store, custom); changeRider() })
-$('rider-ride').addEventListener('click', () => { if (last) startLive(last.name, last.firmware); else { mount(chosen()); sayRider() } })
+$('rider-build').addEventListener('change', () => { custom = { ...custom, build: $('rider-build').value }; changeRider() })
 mount(rider); showRider(); sayRider()
 
 // ---- the scene -------------------------------------------------------------------------------------------------------------
@@ -277,10 +309,13 @@ sayHour(); byClock(); setInterval(byClock, 30000)
 const CHARTS = [['kmh', 'Speed, km/h', '#ffb86b', 1], ['pitch', 'Pedals tilted, °', '#8ad7ff', DEGREES], ['amps', 'Battery current, A', '#ff7a8a', 1]]
 
 const history = new History(60)                   // the last minute of a live ride, for the chart
+const freshChart = differs()
 
-// Three small line charts of the last minute of the ride, one above the other, with a line at the moment being shown
+// Three small line charts of the last minute of the ride, one above the other, with a line at the moment being shown.
+// Drawn only when the ride has a new row for them, 20 times a second, and not for every picture
 function drawChart() {
   const series = history, now = history.start + history.duration
+  if (!freshChart(`${series.length} ${now}`)) return
   const canvas = $('chart'), c = canvas.getContext('2d'), wide = canvas.width, high = canvas.height / CHARTS.length
   c.clearRect(0, 0, canvas.width, canvas.height)
   if (!series || series.length < 2) return
@@ -366,8 +401,7 @@ $('export').addEventListener('click', () => {
 
 // ---- riding it yourself --------------------------------------------------------------------------------------------------
 
-const keys = new Set()
-const banner = text => { $('banner').hidden = !text; $('banner').textContent = text ?? '' }
+const keys = new Held(), banner = text => bar.ride(text)
 
 function stopLive() { if (live) { live.worker.terminate(); live = null; banner(null); $('live-state').textContent = 'Stopped.' } }
 
@@ -420,8 +454,8 @@ let last = null                                    // the controller program of 
 
 // Start a live ride with a controller program and the chosen rider: the program's name for the title, and its bytes
 function startLive(name, firmware) {
-  stopLive(); last = { name, firmware }; mount(chosen()); sayRider()
-  state = { ...RESTING, rise: sprung.travel - sprung.sag }      // not the last picture of the ride before
+  stopLive(); last = { name, firmware }; mount(chosen())
+  state = { ...RESTING, rise: sprung.travel - sprung.sag }; sayRider()      // not the last picture of the ride before
   const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
   live = { worker, lean: 0, tip: 0, busy: true }; pace.clear(); history.clear(); activity.clear(); watching = false; remote.forget(); reading = false; layout = undefined
   radio.reset()                                    // a new ride has a new worker, whose link is off
@@ -430,13 +464,15 @@ function startLive(name, firmware) {
   const parts = chosenParts()
   running = { ...picks(), controller: label('controller', { name }) }
   drawing.show(parts.displayFile ? 'real' : 'model'); showChoices()
-  for (const id of ['power', 'lift']) $(id).classList.remove('held')
+  for (const id of ['power', 'lift', 'power-near', 'lift-near']) $(id).classList.remove('held')
   $('subtitle').textContent = `Live · ${name}`
   worker.onmessage = ({ data }) => {
     if (data.say) { if (live?.worker === worker) live.busy = Boolean(data.busy); $('live-state').textContent = data.say; banner(data.busy || data.hint ? data.say : null) }
+    if (data.swapped && live?.worker === worker) swapped(data.swapped)
     if (data.settings !== undefined) { remote.has(data.settings); layout = data.version }
     if (data.activity) activity.take(data.activity, performance.now() / 1000)
     if (data.radio) radio.take(data.radio)
+    if (data.chip) { live.kept = data.chip.kept; $('forget-say').textContent = '' }
     if (data.made) {                                 // what the models in this ride call themselves
       for (const id of ['pack3', 'pack4']) drawing.detail(id, `In this ride it reports as ${data.made.pack}.`)
       if (data.made.display) drawing.detail('display', `In this ride it reports as version ${data.made.display[0]}.${String(data.made.display[1]).padStart(2, '0')}.`)
@@ -449,17 +485,41 @@ function startLive(name, firmware) {
     }
   }
   worker.onerror = error => { $('live-state').textContent = `It stopped: ${error.message}`; banner(null) }
-  worker.postMessage({ firmware, name, level: $('level').value / 100, rider: { mass: rider.mass, height: rider.height }, parts, ...settings(), road: $('road').value, daylight: daylight() })
+  worker.postMessage({ firmware, name, level: $('level').value / 100, rider: { mass: rider.mass, height: rider.height }, parts, ...settings(), road: $('road').value, daylight: daylight(), pause: document.hidden })
   microphone.ride(Boolean(parts.displayFile))         // the new worker is told the sound that is chosen
 }
 microphone.changed = () => showChoices()
 // A controller file of your own: as KingSong publishes it or already readable (image.js). One that is neither is said so
 $('firmware').addEventListener('change', async e => {
   const file = e.target.files[0]; if (!file) return
-  try { startLive(file.name.replace(/(-decrypted)?\.bin$/, ''), await plain(new Uint8Array(await file.arrayBuffer()))) }
-  catch (error) { $('live-state').textContent = error.message; banner(error.message); setTimeout(() => banner(null), 6000) }
+  try {
+    const firmware = await plain(new Uint8Array(await file.arrayBuffer())), name = programs.keep(file.name, firmware)
+    ownOption(name); refuse(null); startLive(name, firmware)
+  } catch (error) { refuse(`${file.name} was not taken. ${error.message}`) }
+  e.target.value = ''                                // so that the same file can be chosen again
 })
-$('ride').addEventListener('click', async () => { const option = $('version').selectedOptions[0]; if (option) startLive(option.dataset.label, await bytes(option.value)) })
+// The file chosen by hand is one more entry of the list of versions, and is selected: so every new ride has it until another is chosen
+const programs = new Programs(bytes)
+function ownOption(name) {
+  let option = [...$('version').options].find(o => o.value === OWN)
+  if (!option) { option = new Option('', OWN); $('version').prepend(option) }
+  option.textContent = `${name} · your file`; option.dataset.label = name; option.selected = true; $('local').hidden = false
+}
+// Say that no program could be had: at the top of the page and at the box where a file is chosen. null: all is well
+function refuse(text) { $('firmware-refused').textContent = text ?? ''; bar.notice(text, 10) }
+// There is no program to start: say what is missing, and open the Architecture panel at the controller's box, where a file can be chosen
+function noProgram() {
+  const say = "No controller program was found here. Choose a controller file at the controller program's box in the Architecture panel."
+  $('live-state').textContent = say; banner(say); $('built').hidden = false; document.querySelector('[data-panel=built]').classList.add('on'); drawing.choose('program')
+}
+$('ride').addEventListener('click', async () => {
+  const option = $('version').selectedOptions[0]
+  try {
+    const program = await programs.get(option && { value: option.value, label: option.dataset.label })
+    if ($('version').selectedOptions[0] !== option) return      // another was chosen while this one was fetched
+    if (program) { refuse(null); startLive(program.name, program.firmware) } else noProgram()
+  } catch (error) { refuse(`The controller program could not be read: ${error.message}`) }
+})
 
 // The Changelog panel, opened from a box's choice at the version that box has now, or from its own button
 const changes = changelog($)
@@ -480,28 +540,31 @@ async function offerLocal() {
   offer('screen-file', programs)
   if (programs.length) $('screen-kind').querySelector('[value=real]').disabled = false
   const fill = (id, list, key) => list.forEach((item, k) => { const option = document.createElement('option'); option.value = key(item, k); option.textContent = item.label; $(id).append(option) })
-  offer('version', files, list => list.length ? 0 : -1)
+  offer('version', files, () => $('version').length ? 0 : -1)      // a file chosen by hand meanwhile is the first entry
   $('standing').textContent = Object.values(WORDS).join(' ')
   fill('pack', packs, (item, k) => { picked.set(`pack ${k}`, item); return `pack ${k}` })
   fill('screen', screens, (item, k) => { picked.set(`screen ${k}`, item); return `screen ${k}` })
   showChoices()
-  if (!files.length) {                               // open the Architecture panel at the controller's box, where a file can be chosen
-    const say = "No controller program was found here. Choose a controller file at the controller program's box in the Architecture panel."
-    $('live-state').textContent = say; banner(say); $('built').hidden = false; document.querySelector('[data-panel=built]').classList.add('on'); drawing.choose('program'); return
-  }
+  if (last) return                                   // a file chosen by hand rides already
+  if (!files.length) { noProgram(); return }
   $('local').hidden = false
   $('own').textContent = 'Or choose another controller file:'
   $('ride').click()
 }
 
 // The wheel's buttons: the power button and the switch under the handle both work only while they are held
+// Each has a button in the Controls panel and one in the corner by the speaker (`-near`), which work and show as one
 function hold(id, message) {
-  const set = down => { if (!live?.ready || $(id).classList.contains('held') === down) return; $(id).classList.toggle('held', down); live.worker.postMessage({ [message]: down }) }
-  $(id).addEventListener('pointerdown', () => set(true))
-  for (const end of ['pointerup', 'pointerleave', 'pointercancel']) $(id).addEventListener(end, () => set(false))
+  const both = [$(id), $(`${id}-near`)]
+  const set = down => { if (!live?.ready || both[0].classList.contains('held') === down) return; for (const button of both) button.classList.toggle('held', down); live.worker.postMessage({ [message]: down }) }
+  for (const button of both) {
+    button.addEventListener('pointerdown', () => set(true))
+    for (const end of ['pointerup', 'pointerleave', 'pointercancel']) button.addEventListener(end, () => set(false))
+  }
   return set
 }
 const press = hold('power', 'button'), lift = hold('lift', 'lifted')
+$('stand-near').addEventListener('click', () => $('stand').click())
 // The battery's level is ours to set, at the start of a ride and during it: in the Charger panel and at the Battery box, the two alike
 for (const id of ['level', 'fill']) $(id).addEventListener('input', () => {
   const percent = $(id).value
@@ -551,11 +614,15 @@ addEventListener('change', e => { if (e.target.matches?.('select, input[type=che
 addEventListener('click', e => { if (e.detail > 0) e.target.closest?.('button, summary')?.blur() })
 addEventListener('keydown', e => {
   if (!live || typing(e.target)) return
-  const key = e.key.toLowerCase()
-  if (!e.repeat) { keys.add(key); if (key === 'p') press(true); if (key === 'l') lift(true); if (key === ' ' && live.ready) live.worker.postMessage({ upright: true }) }      // Space also brings a wheel up from its stand
+  const key = keys.press(e)
+  if (key === null) { letGo(); return }              // a browser shortcut
+  if (!e.repeat) { if (key === 'p') press(true); if (key === 'l') lift(true); if (key === ' ' && live.ready) live.worker.postMessage({ upright: true }) }      // Space also brings a wheel up from its stand
   if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) e.preventDefault()
 })
-addEventListener('keyup', e => { if (typing(e.target)) return; const key = e.key.toLowerCase(); keys.delete(key); if (key === 'p') press(false); if (key === 'l') lift(false) })
+// Let go of every key and button of the ride: once the window has lost the keyboard or is out of sight, no release is heard
+function letGo() { keys.clear(); press(false); lift(false) }
+addEventListener('blur', letGo); document.addEventListener('visibilitychange', () => { if (document.hidden) letGo() })
+addEventListener('keyup', e => { const key = keys.release(e.key); if (key === 'p') press(false); if (key === 'l') lift(false) })
 
 let told = {}                                       // the lean last sent, and the worker it was sent to
 

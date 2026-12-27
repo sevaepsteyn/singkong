@@ -56,11 +56,11 @@
   </div>
   <dl id="rider-list"></dl>
   <p id="rider-say" class="quiet"></p>
-  <p><button class="pill small" id="rider-ride">Start a new ride with this rider</button></p>
   <p class="quiet">The rider's weight and height change the ride: the weight that tilts, how high its centre is, how hard
   it is to turn, the air's drag, and the load on the suspension. The scaling is simple and made up, and so is the wheel's
   own weight. The average female and male are the mean weight and height of women and men aged 20 to 29 in the United States
-  (CDC, 2015 to 2018). The build changes the figure only, not the ride. This browser remembers the custom rider. With no rider only the wheel's own weight is carried, and the
+  (CDC, 2015 to 2018). The build changes the figure only, not the ride.
+  The rider can be changed during a ride while the wheel is slower than 4 km/h. This browser remembers the custom rider. With no rider only the wheel's own weight is carried, and the
   simulator still keeps it from falling over sideways, which a real wheel would likely not do.</p>
 </section>
 
@@ -144,6 +144,9 @@
   <h2>Performance <button class="close" aria-label="Close">×</button></h2>
   <dl id="speed-list"></dl>
   <p id="speed-say" class="quiet"></p>
+  <p class="quiet">A new wheel's first power-on takes some seconds, so this browser keeps the chip as it is after that, on this
+  computer only, and starts the next rides with a copy. Settings changed in a ride are not kept.
+  <button class="pill small" id="forget">Forget the kept chips</button> <span id="forget-say"></span></p>
 </section>
 
 <section class="panel" id="charts" style="right:24px; top:400px; width:380px" hidden>
@@ -163,6 +166,7 @@
       <span class="quiet" id="own">KingSong's programs are not part of this project: choose a controller file from your own
       copy, as KingSong's update server gives it.</span>
       <label class="pill small file">Choose a controller file<input type="file" id="firmware" accept=".bin"></label>
+      <span class="note" id="firmware-refused" role="alert"></span>
       <button class="pill small" data-changes="controller">Changelog</button>
       <span class="note" id="note-controller"></span>
       <span class="quiet more" id="standing"></span>
@@ -254,6 +258,7 @@
 
 <div id="banner" hidden></div>
 <div id="slow" hidden></div>
+<div id="near"><button class="pill small" id="power-near" title="The power button: works while held (P)">Power</button> <button class="pill small" id="lift-near" title="The switch under the handle: works while held (L)">Lift switch</button> <button class="pill small" id="stand-near" title="Stand the wheel up (Space)">Stand it up</button></div>
 <button id="sound" aria-label="Sound" aria-pressed="false" title="Sound: off"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
   <path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/>
   <path class="waves" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>

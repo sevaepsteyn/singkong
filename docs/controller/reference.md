@@ -12,6 +12,7 @@ battery faults, battery commands and the first half second after power-on were r
 - **Speed tilt-back starts 4 km/h above the limit.** See [controller/tilt-back.md](tilt-back.md).
 - **2.55 limits some wheels to 22 km/h**, based on the [serial number](#region-limit).
 - **At speed, serious faults do not force a tilt-back.** An overheated controller or battery fault only does so below 20 km/h.
+  Other versions differ: [by version](#forced-tilt-back-by-version).
 - **A low battery lowers the speed limit**, from 70 V down to 25 km/h at 60 V. Turning tilt-back off
   [defeats most of this](changelog.md#254-tilt-back-off).
 - **It passes battery and display updates on from Bluetooth** without checking who sent them. See [updates.md](../updates.md).
@@ -61,6 +62,23 @@ What a rider sees and hears, with all error numbers: [troubleshooting.md](../tro
 **Forced tilt-back** goes to 20°, or 15° above 12 km/h. **It does not start above 20 km/h.** It waits until the wheel has been
 slower than that for about 0.6 s. The rider still gets the other warnings. New in 2.55, these faults also
 [shake the motor](changelog.md#255) at any speed.
+
+### Forced tilt-back by version
+| Version | A serious fault forces a tilt-back | Angle | Motor shakes |
+|---|---|---|---|
+| 2.37 to 2.50 | At any speed | 25°, or 18° above 12 km/h | No |
+| 2.51 to 2.54 | Only below 3 km/h | 25°, or 18° above 12 km/h | No |
+| 2.55 | Only below 20 km/h | 20°, or 15° above 12 km/h | Yes, at any speed |
+
+- **How it is known:** the speeds were run in the emulator for all 20 versions, with KingSong's own fault check and the electronics at
+  85 °C, at 2, 5, 15, 19, 22 and 40 km/h: `tools/fault_tiltback.py`. The angles and the shaking were read. The same four faults ask for it
+  in every version (read): above 95 V, below 60 V, electronics at 80 °C and a serious battery fault. A fifth, the hot motor, asks only below 6 km/h,
+  and so in 2.51 to 2.54 only below 3.
+- **A nearly empty battery, 2.51 to 2.54:** the program asks once, 4 s after the voltage falls below 60 V while riding. If the wheel is above
+  3 km/h at that moment nothing comes of it, and it does not ask again until the wheel is restarted, also not after slowing down (run: 58 V at 40 km/h, then at 2 km/h).
+  A battery that reports its own low voltage is a separate fault, asked for again and again. The falling [speed limit](#what-lowers-the-speed-limit) also stays.
+- **Where:** the request is `0800d990` in 2.55. In 2.50 (`0800d890`) it looks at no speed; in 2.51 (`0800d8c0`) and 2.54 (`0800d980`) it waits for a
+  count that `08017e3c` and `08017d04` keep up above 3 km/h; in 2.55 `08017da4` does so above 20.
 
 ### Battery faults
 Found by letting BMS 2.19's own code build its status message with one fault set, and running 2.55's own code on it
@@ -156,7 +174,7 @@ New in 2.55. When settings load, the controller looks at three characters of the
 If all three match, the speed limit is held to 22 km/h and the speed alarms to 25 km/h. **Check your serial number before
 installing 2.55.**
 
-To check a serial number: `python3 tools/check_serial.py SERIAL`. It gave the same answer as KingSong's own code for all 2,580 serial
+To check a serial number: `python3 tools/check_serial.py SERIAL`. It refuses one with characters that are not plain letters and digits. It gave the same answer as KingSong's own code for all 2,580 serial
 numbers tried.
 
 - Characters 8 and 9 are likely the year, which would mean wheels made from 2026 on. What `W` means is not known.
@@ -634,7 +652,7 @@ motor values are made up, so the numbers are examples and the pattern is the fin
   against 34 on a full battery.
 - **Below 60 V, forced tilt-back comes after 4 s, but not in every version at speed.** The battery was dropped to 58 V on a
   ride. 2.37 to 2.50 went to forced tilt-back 4.15 s later, at 8 km/h. 2.51 to 2.54 only warned, at 13 to 16 km/h: they wait
-  for 3 km/h. 2.55 did it again, at 10 km/h. This is what the [changelog](changelog.md) says of 2.51 and 2.55.
+  for 3 km/h. 2.55 did it again, at 10 km/h. This is what the [table by version](#forced-tilt-back-by-version) says.
 - **The region limit works as [described](#region-limit).** With a serial number that fits the rule (`KSSE610260000W001`, made
   up), 2.55 held a 30 km/h setting to 22, gave the voice alarm at 25.1 km/h and turned the pedals back at 26. The 19 other
   versions kept 30 with the same serial number; 2.55 with another serial number kept 30 too.
