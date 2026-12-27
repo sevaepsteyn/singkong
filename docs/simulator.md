@@ -316,7 +316,7 @@ Step 4 of the plan: what sits outside the chip. Done so far:
   to end. The battery packs and the display are [separate devices](#battery-packs-and-display) that a test connects when it
   wants them. The program rides without all three: two seconds after a press its warning word is 0 in every version. What it
   does after a longer silence from the packs was not run.
-- The serial number is made up: `KSSE6100000000001`. The phone is only a way to put bytes on the Bluetooth line.
+- The serial number is made up: `KSSE6100000000001` in the engine's tests, and `KSSE61SIMULATED00` in the page and wherever a real phone can connect, so that it cannot be a real wheel's. The phone is only a way to put bytes on the Bluetooth line.
 
 **Reaching "ready"** (`test/ready.test.js`, all 20 versions). A new chip calibrates its sensor at the first power-on and
 switches itself off. With a serial number and that calibration in flash, a press of the button brings every version to
@@ -613,6 +613,9 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
     first three changes the look.
 - **Architecture:** a drawing of what the simulator is made of, lit where something passes: see
   [The Architecture panel](#the-architecture-panel).
+- **Phone link** (in the Controls panel, off unless switched on): joins the wheel's Bluetooth line to a real radio on this
+  computer, so that a phone app talks to the wheel in the page. It needs `sim/bluetooth/run.sh page` running: see
+  [bluetooth-feasibility.md](bluetooth-feasibility.md#12-the-wheel-in-the-3d-page-behind-the-radio). With it off, the page opens no socket.
 - **The models.** The wheel and the rider are two lists of parts (`wheel.js`, `rider.js`); the view, the pose and the
   saved file take either or both. Each part moves with one of five groups: the tyre's turning, the fork that stays on the
   axle, the shell that rides on the suspension, the spring stretched between those two, and the rider.
@@ -666,7 +669,8 @@ second chip drawn above the first. See [With KingSong's display program](#with-k
 | KingSong's own program, run as it is | Orange, filled, thick outline | The controller program, with its version. The only one, unless KingSong's display program is chosen: then that one too |
 | Our model of a part | Blue, thin outline | The processor core; the chip's parts (serial lines 1, 3 and 4, SPI buses 1 and 3, timers 1, 3 and 5, the two converters, the two transfer controllers, the pins, flash, the watchdog, the clocks); the motion sensor; the display; the two battery packs; the motor; the battery; the wheel and rider; the suspension; the screen and light strips as the page draws them; the power hold, the beeper and the headlight as the page follows them |
 | An input: yours, made up or fixed | Violet, rounded like a pill | The rider's lean (the keys), the power button, the lift switch, the light sensor (two made-up levels), and the converter inputs with nothing behind them (the temperatures and two of unknown use at half of the range, the reference at 1.2 V) |
-| Not modelled, or not connected | Grey, dashed | The phone or Bluetooth module on serial line 1 (**not connected in the page**: what the program sends goes nowhere), the memory chip on the display's bus (every byte reads 0), and timers 4 and 8 with the other plain registers |
+| Real, outside the simulator | Green, long dashes, rounded | The phone app and this computer's own Bluetooth radio, only while the **Phone link** in the Controls panel is on ([bluetooth-feasibility.md](bluetooth-feasibility.md#12-the-wheel-in-the-3d-page-behind-the-radio)) |
+| Not modelled, or not connected | Grey, dashed | The phone or Bluetooth module on serial line 1 (**not connected in the page** unless the Phone link is on: what the program sends goes nowhere), the memory chip on the display's bus (every byte reads 0), and timers 4 and 8 with the other plain registers |
 
 **The lines** are named for what they are: serial lines 1, 3 and 4; SPI bus 1 with its select pin A4, SPI bus 3 with D2
 for the display and A15 for the memory chip; PWM to the motor; the Hall signals back; the phase currents, the battery's

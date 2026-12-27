@@ -97,7 +97,7 @@ server.on('error', error => { console.error(error.code === 'EADDRINUSE' ? 'That 
 server.listen(Number(option('--port') ?? 8377), '127.0.0.1', () => {
   const { port } = server.address(), address = option('--page') ?? 'http://localhost:8000/sim/web/'
   console.log(`key ${port}.${token}`)
-  say(`Listening on 127.0.0.1:${port}, for the simulator's page only.\nOpen  ${address}#radio=${port}.${token}\nand switch on "Phone link" under Ride. Or paste the key ${port}.${token} there.\nThe audit log: ${auditFile}\nCtrl-C stops; the helper stops with it.`)
+  say(`Listening on 127.0.0.1:${port}, for the simulator's page only.\nOpen  ${address}#radio=${port}.${token}\nand switch on "Phone link" in the Controls panel. Or paste the key ${port}.${token} there.\nThe audit log: ${auditFile}\nCtrl-C stops; the helper stops with it.`)
 })
 
 let done = false
