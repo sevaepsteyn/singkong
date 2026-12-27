@@ -40,7 +40,13 @@ export function panels($) {
     const { left, top, most } = lie(own, { room: { width: innerWidth, height: innerHeight }, head, foot: panel.dataset.foot ? Number(panel.dataset.foot) : Math.max(62, innerHeight - notes.getBoundingClientRect().top + EDGE), moved: Boolean(by) })
     Object.assign(panel.style, { left: `${left}px`, right: 'auto', top: `${top}px`, transform: 'none', maxHeight: `${most}px` })
   }
-  const again = () => all.forEach(settle), sizes = new ResizeObserver(entries => { for (const { target } of entries) { const panel = target.closest('.panel'); if (panel) settle(panel); else { again(); break } } })
+  const again = () => all.forEach(settle)
+  // A size changed: settle the panels it concerns, but in the next picture and not inside the observer's own call. Settling there
+  // changes a panel's height again, and the browser then logs "ResizeObserver loop completed with undelivered notifications"
+  const due = new Set()
+  let asked = false
+  const later = panel => { due.add(panel); if (!asked) { asked = true; requestAnimationFrame(() => { asked = false; const now = due.has(null) ? all : [...due]; due.clear(); now.forEach(settle) }) } }
+  const sizes = new ResizeObserver(entries => { for (const { target } of entries) later(target.closest('.panel')) })       // null: the header or the strip, which concerns every panel
   for (const button of document.querySelectorAll('[data-panel]')) {
     const panel = $(button.dataset.panel), mark = () => button.classList.toggle('on', !panel.hidden), heading = panel.querySelector('h2')
     const { left, right, top, transform } = panel.style

@@ -88,7 +88,8 @@ def read_motion_sensor():
 ```
 
 While riding, the accelerometer correction takes about 8 seconds to act; when idle, about 0.2 seconds. The gyroscope's drift is measured
-when the wheel is below 2 km/h.
+when the wheel is below 2 km/h, over about 50 seconds. Pedals that are slowly coming level then look like drift too:
+see [reference.md](reference.md#how-fast-the-tilt-back-goes-away).
 
 ## 3. Riding states
 ```python
@@ -218,7 +219,7 @@ def update_target_angle():                           # 100 times a second
     wanted = min(16, max(from_speed, from_load))     # the larger wins; they do not add up
 
     # Move slowly: 0.5 to 3.6 degrees a second, but at most 1.5 above 30 km/h
-    # Going back to level is three times slower
+    # Going back to level is three times slower: 0.17 to 1.2 degrees a second, slowest at the end
     tiltback moves towards wanted
 
     # Assist: the harder the wheel accelerates, the more the pedals help
@@ -227,6 +228,16 @@ def update_target_angle():                           # 100 times a second
 
     target_angle = clamp(tiltback + assist, -16, 16)
 ```
+
+**The pedals stay tilted long after you slow down.** Once the wheel is below the limit the program lets them back at its own
+slow pace, which depends only on how far they still have to go, not on the speed or on having stopped:
+
+| Tilted back by | 16° | 8° | 4° | 2° |
+|---|---|---|---|---|
+| Seconds until level | 34 | 25 | 17 | 11 |
+
+So after a tilt-back and a quick stop, expect to stand on tilted pedals for 10 to 25 seconds. This is KingSong's code, the same in all
+20 versions, run in the emulator; nobody timed it on a wheel. See [reference.md](reference.md#how-fast-the-tilt-back-goes-away).
 
 The 4 km/h margin and slow movement are why speed tilt-back arrives late. See [controller/tilt-back.md](tilt-back.md).
 

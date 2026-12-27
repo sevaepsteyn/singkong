@@ -30,7 +30,7 @@ export class Machine {
   stopped = null                                     // why the machine has stopped for good, or null while it can run
 
   offAt = null                                       // the clock's time when the chip lost its power, or null while it has it
-  slept = 0                                          // instruction times skipped while asleep or without power: they are part of core.steps too
+  slept = 0                                          // instruction times skipped while asleep, stalled or without power: they are part of core.steps too
 
   // cycles: processor cycles counted for each instruction. hz: processor cycles a second, for those who turn cycles into
   // seconds. sleeps: "wait for interrupt" stops the processor until an interrupt is asked for. small: a Cortex-M0+
@@ -56,7 +56,7 @@ export class Machine {
   load(address, bytes) { this.core.load(address, bytes) }
 
   // Start as after power-on, with the program whose table of handlers is at this address. The clock is not set back
-  reset(table) { this.core.reset(table); this.#start = this.clock.now; this.#asleep = false }
+  reset(table) { this.core.reset(table); this.#stalled = 0; this.#start = this.clock.now; this.#asleep = false }
 
   // The clock's time when the processor was last reset: the clock stands at start + core.steps * cycles between instructions
   get start() { return this.#start }
@@ -66,10 +66,15 @@ export class Machine {
 
   #start = 0                                         // the clock's time when the processor was last reset
   #asleep = false                                    // stopped at a "wait for interrupt"
+  #stalled = 0                                       // instruction times the processor still has to stand still
   #due = -1                                          // the time of the next event when the processor was last set running
 
   // Stop for good after the present instruction, for a reason: the chip would restart here, which is not modelled
   stop(why) { this.stopped ??= why; this.core.attention = true }
+
+  // The processor stands still for this many cycles from the end of the present instruction on, while the chip's parts and the
+  // world go on: the battery's chip does that while it writes its flash. Interrupts wait until it is over
+  stall(cycles) { this.#stalled += Math.ceil(cycles / this.cycles); this.core.attention = true }
 
   // Take the chip's power away, in the middle of an instruction or between two
   cut() { if (this.offAt === null) { this.offAt = this.clock.now; this.clock.cut(); this.core.attention = true } }
@@ -92,6 +97,11 @@ export class Machine {
           continue
         }
         this.#asleep = false
+      }
+      if (this.#stalled > 0) {
+        const skip = Math.min(this.#stalled, end - core.steps)
+        this.#stalled -= skip; core.steps += skip; this.slept += skip
+        continue
       }
       const number = system.next()
       if (number) core.enter(number)
