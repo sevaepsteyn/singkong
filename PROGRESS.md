@@ -1,7 +1,7 @@
 # Progress: suspension
 
-**Now (2026-12-27, 02:35):** the owner's wish: past the dirt track a desert, sandy and uneven, that the wheel really rides over; to the left of the paved road grass. The ground is in
-`sim/engine/desert.js`, joined to `track.js` and ridden by `dirt.js`; drawn by `sim/web/land.js` and the world's part of `scene.js`. The paved road and the dirt series stay as they are.
+**Now (2026-12-27, 02:45):** the desert to the right of the dirt road and the grass to the left are built, looked at in Chrome by day and night, and written up ("The desert" in `docs/simulator.md`).
+Files: `sim/engine/desert.js`, `track.js`, `dirt.js` (soft ground, no figures added to the last obstacle on sand), `sim/web/land.js`, the world's part of `scene.js`. `verify.py --changed` is running.
 
 ## Done
 - `sim/engine/track.js` (the shape), `sim/engine/dirt.js` (slopes, flight, landing), `sim/web/dirtroad.js` (mounds and signs),

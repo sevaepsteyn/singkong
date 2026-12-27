@@ -113,7 +113,10 @@ void main() {
   float edge = smoothstep(width, 0.0, abs(side - 2.9) - 0.06);
   float dash = smoothstep(width, 0.0, side - 0.06) * step(0.5, fract(p.x / 6.0));
   c = mix(c, vec3(0.93, 0.86, 0.74), max(edge, dash) * 0.85);
-  if (side > ${PAVED.toFixed(1)}) c = land(p.xz, fwidth(p.x) + fwidth(p.z));          // grass to the left for ever; to the right grass, the dirt road, and the desert
+  // (where the sand's hills are drawn over this sheet, which is for more than 100 m, its colour is not worked out here as well)
+  float fine = fwidth(p.x) + fwidth(p.z);
+  if (p.z > ${(EDGE + 0.4).toFixed(1)} && t < 100.0) c = vec3(0.28, 0.21, 0.13);
+  else if (side > ${PAVED.toFixed(1)}) c = land(p.xz, fine);          // grass to the left for ever; to the right grass, the dirt road, and the desert
   // metre marks along the edge
   c = mix(c, vec3(0.98, 0.45, 0.2), smoothstep(width, 0.0, abs(fract(p.x / 10.0 + 0.5) - 0.5) * 10.0 - 0.05) * step(3.2, side) * step(side, 3.6));
   gl_FragColor = vec4(lit(c, p), 1.0);
