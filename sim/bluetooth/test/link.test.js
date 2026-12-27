@@ -10,7 +10,7 @@ import { prepared } from '../../engine/test/jobs.js'
 import { Board } from '../../engine/board.js'
 import { Display, connect as show } from '../../engine/display.js'
 import { Pack, connect as plug } from '../../engine/pack.js'
-import { Link } from '../link.js'
+import { Link, address } from '../link.js'
 
 const file = files.find(f => f.includes('_v255')), skip = !file && 'needs the decrypted controller file of 2.55'
 const opening = JSON.parse(readFileSync(new URL('./iphone-opening.json', import.meta.url))).writes.map(w => w.replace(/\s+/g, ''))
@@ -105,4 +105,15 @@ test('a power-off and a new start keep the link; lines that are not the helper\'
   assert.equal(r.sends(socket).filter(m => m[16] === 0xBB).length, 2, 'the new board answers on the same link')
   r.link.disconnect()
   assert.deepEqual(r.logs(socket).filter(l => ['power-on', 'power-off'].includes(l.event)).map(l => l.event), ['power-off', 'power-on'])
+})
+
+test('a key gives an address on this computer and nowhere else', () => {
+  const token = '0123456789abcdef0123456789abcdef'
+  assert.equal(address(`8377.${token}`), `ws://127.0.0.1:8377/?token=${token}`)
+  assert.equal(address(` 8377.${token}\n`), `ws://127.0.0.1:8377/?token=${token}`)
+  for (const key of ['', '8377', `8377.${token}0`, `example.com:80.${token}`, `8377.${token}@example.com`, `0.${token}`, `70000.${token}`, `8377.${token.toUpperCase()}`, null, undefined, 8377])
+    assert.equal(address(key), null, String(key))
+  const link = new Link({ open: () => { throw new Error('must not open') } })
+  link.connect(address('nonsense'))
+  assert.match(link.status.why, /start a ride first/)
 })

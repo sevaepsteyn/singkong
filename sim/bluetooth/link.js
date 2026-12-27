@@ -11,6 +11,13 @@ import { Audit } from './audit.js'
 const hex = bytes => bytes.map(b => b.toString(16).padStart(2, '0')).join('')
 const NUMBER = /^[0-9]{1,6}$/, HEX = /^([0-9a-f]{2}){1,600}$/i
 
+// The socket's address for a key as run.sh page prints it: the port, a dot, and the run's token. Always this computer;
+// nothing for anything that is not such a key, so that a page cannot be sent to another place
+export function address(key) {
+  const found = /^([0-9]{1,5})\.([0-9a-f]{32})$/.exec(String(key).trim())
+  return found && Number(found[1]) > 0 && Number(found[1]) < 65536 ? `ws://127.0.0.1:${Number(found[1])}/?token=${found[2]}` : null
+}
+
 export class Link {
   #socket = null; #bridge = null; #audit = null; #board = null
   #time = 0; #phones = new Set(); #told = ''; #toldAt = -Infinity; #on = false
@@ -36,6 +43,8 @@ export class Link {
   // Open the socket. Only when it is open does the wheel get a Bluetooth module to talk to
   connect(url) {
     this.disconnect(true)
+    if (!this.#board) { Object.assign(this.status, { state: 'off', why: 'start a ride first' }); return this.#say() }
+    if (!url) { Object.assign(this.status, { state: 'no helper', why: 'that is not a key: run.sh page prints one, like 8377. and 32 letters and digits' }); return this.#say() }
     Object.assign(this.status, { state: 'connecting', name: null, phones: 0, writes: 0, held: 0, fromPhone: 0, toPhone: 0, last: '', why: '' }); this.#say()
     let socket
     try { socket = this.open(url) } catch (error) { return this.#lost('the socket could not be opened') }

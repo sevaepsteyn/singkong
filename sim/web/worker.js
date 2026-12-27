@@ -5,6 +5,8 @@
 // (engine/rig.js, engine/displaychip.js), in place of our small model of the display. The rider's weight and
 // height come with the controller file: the wheel and the suspension's load are made for that rider when a ride starts.
 // While the page's Architecture panel is open it also sends, ten times a second of the wheel's time, what passed between the parts.
+// If the page asks for the phone link, the wheel's Bluetooth line is joined to a socket on this computer, behind which
+// sim/bluetooth/run.sh page has a real radio: a phone app then talks to this wheel (bluetooth/link.js).
 import { Board, factory } from '../engine/board.js'
 import { Motor, Battery, S16 } from '../engine/motor.js'
 import { Drive } from '../engine/drive.js'
@@ -17,6 +19,7 @@ import { Rig } from '../engine/rig.js'
 import { attach } from '../engine/displaychip.js'
 import { soon } from './pace.js'
 import { Counters } from './counters.js'
+import { Link, address } from '../bluetooth/link.js'
 
 let board, wheel, drive, timer, display, motor, battery
 let rig = null, real = null                        // with a display file: the rig that runs both chips, and the real display on it
@@ -30,6 +33,9 @@ const counters = new Counters()                    // what passes between the pa
 let watched = false, since = 0                     // whether that panel is open, and steps since the last sample was sent
 const SAMPLE = 5                                   // a sample every so many steps: ten a second
 const suspension = new Suspension(SPRUNG); suspension.settle()
+const SERIAL = 'KSSE61SIMULATED00'                 // the wheel's serial number: plainly made up, in case a phone app passes it on
+// The link to a phone, through the radio that run.sh page starts. Off until the page asks; then the page is told how it stands
+const link = new Link({ open: url => new WebSocket(url), tell: status => postMessage({ radio: status }), note: (name, by) => counters.note(name, by), about: { serial: SERIAL } })
 
 // The state the 3D view draws
 const state = () => ({ x: wheel.place[0], z: wheel.place[1], heading: wheel.heading, roll: wheel.roll, pitch: wheel.pitch, lean: wheel.lean,
@@ -50,6 +56,8 @@ function power(flash) {
   for (const line of [3, 4]) packs[line] = plug(board, line, new Pack(parts.pack ? { name: parts.pack } : {}))
   drive = new Drive(board, { motor, battery, load: wheel })
   board.daylight(daylight)
+  board.machine.parts.serial1.sent = byte => link.heard(byte)                 // the Bluetooth line: nowhere, unless the link is on
+  link.attach(board)
   board.machine.parts.pinsB.watch(8, level => { if (level === 1) { beeps++; counters.note('beeps') } })       // the beeper, on pin B8
   counters.attach(board, { display, real, packs, drive, wheel, suspension })
   postMessage({ made: { pack: packs[3].name, display: real ? null : display.version } })       // what the models call themselves; no display model answers when KingSong's program runs
@@ -63,6 +71,7 @@ function step() {
   const began = performance.now(), from = wheel.place[0]
   run(0.02); ridden += 0.02
   for (let k = 1; k <= 20; k++) suspension.step(0.001, road(from + (wheel.place[0] - from) * k / 20))
+  link.step(ridden)
   cost += (performance.now() - began - cost) * 0.1
   // switched off and at a standstill a hand takes the wheel, and lets go when the program balances again
   if (!board.powered && Math.abs(wheel.velocity) < 0.3 && !wheel.fallen) wheel.held = true
@@ -98,7 +107,8 @@ self.onmessage = ({ data }) => {
     parts = data.parts ?? {}
     if (data.daylight !== undefined) daylight = data.daylight
     postMessage({ say: 'A new chip: the program calibrates its motion sensor and switches itself off. About ten seconds…', busy: true })
-    const made = factory(data.firmware)
+    const made = factory(data.firmware, { serial: SERIAL })
+    link.about.controller = data.name ?? null
     postMessage({ say: 'Switching on…', busy: true })
     const rider = carrying(data.rider ?? RIDERS[0])
     wheel = new Wheel(rider.wheel); motor = new Motor(S16.motor); battery = new Battery(S16.battery)
@@ -108,6 +118,7 @@ self.onmessage = ({ data }) => {
     ride()
   }
   if (data.watch !== undefined) watched = data.watch
+  if (data.radio) { if (data.radio.key !== undefined) link.connect(address(data.radio.key)); else link.disconnect() }
   if (!wheel) return
   if (data.lean !== undefined || data.tip !== undefined) counters.note('leanChanges')
   if (data.lean !== undefined) wheel.lean = data.lean
