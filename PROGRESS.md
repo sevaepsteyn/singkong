@@ -1,6 +1,6 @@
 # Progress: architecture
 
-The Architecture panel, after the owner's review of it at a window of 1363 x 732 (2026-12-26). Main is merged in at `0d8a4d4`.
+The Architecture panel, after the owner's review of it at a window of 1363 x 732 (2026-12-26). Main is merged in at `d8e8e74`.
 
 ## State (2026-12-27)
 **Merged at `88017ce` (2026-12-27): the voice chip as a live part,** the owner's words: "could we wire it in, add info pop up, S16P doesn't have "FindMy"". A stand-in on pins A0
