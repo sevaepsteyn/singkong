@@ -315,7 +315,8 @@ export function charged(file, how = {}) {
   const round = v => v === null ? null : Math.round(v * 100) / 100
   return { version: version(file), tells: seen.tells, held: round(seen.held), released: round(seen.released), error: round(seen.error), errors: seen.errors,
     blocked: seen.blocked, flowed: round(seen.flowed), most: seen.most, beeps: seen.beeps, voices: seen.voices, amps: drive.charging, charge: battery.charge, volts: drive.volts,
-    powered: board.powered, drives: timer1.drives(1) && timer1.drives(2) && timer1.drives(3), fallen: wheel.fallen, shown: display.status, stopped: board.machine.stopped }
+    powered: board.powered, drives: timer1.drives(1) && timer1.drives(2) && timer1.drives(3), fallen: wheel.fallen, shown: display.status, stopped: board.machine.stopped,
+    asked: packs.map(pack => Object.fromEntries([...pack.asked].map(([command, count]) => [command.toString(16).toUpperCase(), count]))) }
 }
 
 // The phone's message that sets the three speed alarms and the speed limit [km/h]: command 85, with the speed password

@@ -53,10 +53,15 @@
   <h2>Controls <button class="close" aria-label="Close">×</button></h2>
   <p id="live-state" class="quiet">Nothing loaded.</p>
   <p><button class="pill small" id="power">Power button</button> <button class="pill small" id="lift">Lift switch</button>
-  <button class="pill small" id="stand">Stand it up</button> <button class="pill small" id="sound">Sound</button></p>
+  <button class="pill small" id="stand">Stand it up</button> <button class="pill small" id="sound">Sound</button>
+  <button class="pill small" id="charger">Charger</button></p>
+  <label class="row">Battery level <input type="range" id="level" min="0" max="100" value="100"> <span id="level-say">100 %</span></label>
   <p class="quiet">Lean with <kbd>↑</kbd> <kbd>↓</kbd> or <kbd>W</kbd> <kbd>S</kbd>, steer with <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd>.
   <kbd>Space</kbd> stands the rider upright. Hold <kbd>P</kbd> or the button for the power button, and <kbd>L</kbd> or
   its button for the switch under the handle. A short press of the power button changes the headlight.</p>
+  <p class="quiet">The charger is made up: up to 5 A, less as the battery nears 84 V. What the controller's program does
+  with it is its own doing: it tells the display, and stops the current above 12 A, above 86 V or at your charge limit.
+  The level slider sets our battery model by hand, so that there is something to charge. No pack protects anything here.</p>
 </section>
 
 <section class="panel" id="riders" style="left:380px; top:132px; width:300px" hidden>

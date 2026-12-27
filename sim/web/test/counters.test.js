@@ -65,9 +65,9 @@ test('converter inputs: each measurement is counted under what is behind that in
   for (const n of [3, 2, 3, 1]) converter2.input(n)                     // phase currents
   converter1.input(0); converter1.input(15); converter1.input(15)
   for (let k = 0; k < 16; k++) converter2.input(0)                      // the list that converter 2 runs through and the program does not read
-  for (const n of [8, 10, 11, 13, 16, 17]) converter1.input(n)
+  for (const n of [8, 10, 11, 13, 16, 17]) converter1.input(n)                // 10 is the charger's current; the others stay at fixed levels
   const s = c.sample(0)
-  assert.equal(s.counts.phaseSamples, 4); assert.equal(s.counts.batterySamples, 2); assert.equal(s.counts.lightSamples, 2); assert.equal(s.counts.fixedSamples, 6); assert.equal(s.counts.spareSamples, 16)
+  assert.equal(s.counts.phaseSamples, 4); assert.equal(s.counts.batterySamples, 2); assert.equal(s.counts.lightSamples, 2); assert.equal(s.counts.fixedSamples, 5); assert.equal(s.counts.chargeSamples, 1); assert.equal(s.counts.spareSamples, 16)
 })
 
 test('Hall changes, flash writes, the watchdog, interrupts and instructions', () => {
@@ -163,4 +163,15 @@ test('without the display\'s own chip its counts stay at nothing and its supply 
   const s = c.sample(0)
   for (const name of ['displaySteps', 'screenEdges', 'stripRounds', 'micSamples', 'displayTransferInterrupts', 'displaySoundInterrupts', 'displayBeatInterrupts']) assert.equal(s.counts[name], 0, name)
   assert.equal(s.levels.supply, 0)
+})
+
+test('the charger: whether it is in, its current, and whether the program stops it with pin C1', () => {
+  const m = made(), c = new Counters(), charger = { plugged: false }
+  c.attach(m.board, { ...m, charger })
+  assert.deepEqual((({ plugged, chargeAmps, chargeStopped }) => [plugged, chargeAmps, chargeStopped])(c.sample(0).levels), [0, 0, 0])
+  charger.plugged = true; m.drive.charging = 4.5
+  m.parts.pinsC.set(0, 0x10, 0xF0); m.parts.pinsC.set(0x10, 2, 2)       // pin C1 an output, and high
+  assert.deepEqual((({ plugged, chargeAmps, chargeStopped }) => [plugged, chargeAmps, chargeStopped])(c.sample(0.1).levels), [1, 4.5, 1])
+  const bare = made(), d = new Counters(); d.attach(bare.board, bare)   // a ride without a charger model
+  assert.deepEqual((({ plugged, chargeAmps }) => [plugged, chargeAmps])(d.sample(0).levels), [0, 0])
 })

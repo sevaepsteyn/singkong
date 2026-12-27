@@ -75,7 +75,9 @@ const READINGS = [
   ['Rider leaning', s => `${(s.lean * DEGREES).toFixed(1)}°`],
   ['Lean to the side', s => `${(s.roll * DEGREES).toFixed(1)}°`],
   ['Motor torque', s => `${s.torque.toFixed(0)} N·m`],
-  ['Battery current', s => `${s.amps.toFixed(1)} A`],
+  ['Battery current', s => `${(s.amps - (s.charging ?? 0)).toFixed(1)} A`],
+  ['Charger', s => !s.plugged ? 'out' : `in, ${(s.charging ?? 0).toFixed(1)} A`],
+  ['Battery level', s => `${((s.level ?? 1) * 100).toFixed(1)} %`],
   ['Battery voltage', s => `${s.volts.toFixed(1)} V`],
   ['Motor', s => s.fallen ? 'fallen' : s.driven ? 'driving' : 'off', s => s.fallen || !s.driven],
 ]
@@ -279,6 +281,7 @@ function startLive(name, firmware) {
   drawing.show(parts.displayFile ? 'real' : 'model')
   if (parts.displayFile) drawing.name('displayProgram', 2, $('screen-file').selectedOptions[0]?.textContent ?? '')
   for (const id of ['power', 'lift']) $(id).classList.remove('held')
+  $('charger').classList.remove('on')
   $('subtitle').textContent = `Live · ${name}`
   worker.onmessage = ({ data }) => {
     if (data.say) { $('live-state').textContent = data.say; banner(data.busy ? data.say : null) }
@@ -295,7 +298,7 @@ function startLive(name, firmware) {
     }
   }
   worker.onerror = error => { $('live-state').textContent = `It stopped: ${error.message}`; banner(null) }
-  worker.postMessage({ firmware, rider: { mass: rider.mass, height: rider.height }, parts, suspension: Object.fromEntries(SETTINGS.map(([name]) => [name, sprung[name]])), road: $('road').value, daylight: daylight() })
+  worker.postMessage({ firmware, level: $('level').value / 100, rider: { mass: rider.mass, height: rider.height }, parts, suspension: Object.fromEntries(SETTINGS.map(([name]) => [name, sprung[name]])), road: $('road').value, daylight: daylight() })
 }
 $('firmware').addEventListener('change', async e => { const file = e.target.files[0]; if (file) startLive(file.name, new Uint8Array(await file.arrayBuffer())) })
 $('ride').addEventListener('click', async () => { const option = $('version').selectedOptions[0]; if (option) startLive(option.textContent, await bytes(option.value)) })
@@ -328,6 +331,9 @@ function hold(id, message) {
   return set
 }
 const press = hold('power', 'button'), lift = hold('lift', 'lifted')
+// The charger is plugged in and out with one button. The battery's level is ours to set: at the start of a ride, and during it
+$('charger').addEventListener('click', () => { if (live) { const plugged = !$('charger').classList.contains('on'); $('charger').classList.toggle('on', plugged); live.worker.postMessage({ charger: plugged }) } })
+$('level').addEventListener('input', () => { $('level-say').textContent = `${$('level').value} %`; live?.worker.postMessage({ level: $('level').value / 100 }) })
 $('stand').addEventListener('click', () => { if (live) { live.lean = 0; live.tip = 0; live.worker.postMessage({ stand: true }) } })
 
 // Sound: off until the button is pressed, as browsers ask. Beeps for the beeper's pin, the browser's voice for the messages

@@ -18,7 +18,7 @@ test('a ride in the worker: samples come only when asked for, and show what the 
   // Wait until the messages so far satisfy a condition
   let check = null
   const until = met => new Promise(done => { check = () => { if (met()) { check = null; done() } }; check() })
-  worker.on('message', data => { if (data.state) got.states++; if (data.activity) got.samples.push(data.activity); if (data.made) got.made = data.made; check?.() })
+  worker.on('message', data => { if (data.state) { got.states++; got.last = data.state } if (data.activity) got.samples.push(data.activity); if (data.made) got.made = data.made; check?.() })
   const failed = new Promise((_, fail) => worker.on('error', fail))
   try {
     worker.postMessage({ firmware: new Uint8Array(image(file)), rider: { mass: 80, height: 1.75 } })
@@ -58,6 +58,21 @@ test('a ride in the worker: samples come only when asked for, and show what the 
     assert.ok(now.counts.hallEdges > last.counts.hallEdges, 'no Hall change while rolling')
     assert.equal(now.counts.leanChanges, 1); assert.equal(now.levels.lifted, 1); assert.equal(now.levels.lean, 0.05)
     assert.ok(now.counts.motionChanges > last.counts.motionChanges)
+
+    // the charger: with the battery model set to half, 5 A go in while the wheel rolls on, and the packs report the level
+    assert.equal(now.levels.plugged, 0); assert.equal(now.levels.chargeAmps, 0); assert.ok(now.counts.chargeSamples > 0)
+    // first the switch is let go, and the rider, who has fallen with the switch held, is stood up again
+    worker.postMessage({ lifted: false, lean: 0, stand: true })
+    await Promise.race([failed, until(() => got.samples.at(-1).levels.driven === 1 && got.samples.at(-1).levels.lifted === 0)])
+    const sofar = got.samples.length
+    worker.postMessage({ level: 0.5 }); worker.postMessage({ charger: true })
+    await Promise.race([failed, until(() => got.samples.length >= sofar + 15 && got.last.shown.battery[0] < 100 || got.samples.length >= sofar + 100)])
+    const charging = got.samples.at(-1)
+    assert.deepEqual([charging.levels.plugged, charging.levels.chargeStopped], [1, 0])
+    assert.ok(Math.abs(charging.levels.chargeAmps - 5) < 1e-9, `${charging.levels.chargeAmps}`)
+    assert.ok(got.last.plugged && got.last.level > 0.5 && got.last.level < 0.502, `${got.last.level}`)
+    assert.equal(got.last.shown.charging, true); assert.deepEqual(got.last.shown.battery, [50, 50])
+    assert.deepEqual([charging.levels.driven, got.last.fallen], [1, false])   // it goes on balancing
 
     worker.postMessage({ watch: false })
     await Promise.race([failed, until(() => got.states > 0)]); const count = got.samples.length, states = got.states
