@@ -3,7 +3,8 @@
 **Goal** (the owner, 2026-12-27): show in the page the speed limit in force and why it is lower, how hard the motor is driven, and the fault and
 warning bits in plain words.
 
-**State on 2026-12-27:** built and documented; main merged in; checks being run. The branch's earlier work (the odometer, the "Wheel settings" panel) is in main.
+**State on 2026-12-27, after the last merge of main:** finished, nothing in hand, ready to merge. `verify.py --changed`: all 32 checks passed. The branch's
+earlier work (the odometer, the "Wheel settings" panel) is in main.
 
 ## Done
 - `sim/web/dials.js` (the words), `store.js` `dials()` (from memory, all 20 versions), `worker.js` `state()`, `app.js` `READINGS` and `showReadings()`, a line under the rows in `index.html`.
