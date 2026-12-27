@@ -182,10 +182,9 @@ body.popped #built:has(#arch-choices:not([hidden])) #arch { max-height: calc(100
 #sound, #music-near { position: fixed; left: 18px; bottom: 18px; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: #15132fa8;
   color: #ffffffb0; display: grid; place-items: center; cursor: pointer; backdrop-filter: blur(10px); }
 #sound:hover, #music-near:hover { color: #fff; }
-/* The play button beside it opens the Music panel; it is lit while the music plays */
+/* The play button beside it opens the Music panel */
 #music-near { left: 70px; }
 #music-near.on { border-color: #ffffff80; }
-#music-near.playing { color: #ff7a3d; }
 /* The wheel's own buttons beside it, for a page with every panel closed */
 #near { position: fixed; left: 126px; bottom: 24px; display: flex; gap: 8px; }
 #sound .waves { display: none; }
@@ -198,11 +197,9 @@ body.popped #built:has(#arch-choices:not([hidden])) #arch { max-height: calc(100
 #music { max-height: calc(100vh - 226px); }
 #music a { color: inherit; }
 #music summary { cursor: pointer; }
-#music-track { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+#music-track { margin-bottom: 10px; }
 #music-track small { display: block; color: var(--quiet); }
 #music-player iframe { display: block; width: 100%; border: 0; border-radius: 10px; }
-#music .note { color: var(--accent); font-size: 13px; }
-#music .note:empty { display: none; }
 #music-needs { list-style: none; margin: 0; padding: 0; font-size: 13px; }
 #music-needs li { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
 #music-needs li::before { content: "○"; color: var(--accent); }

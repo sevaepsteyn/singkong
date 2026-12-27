@@ -252,10 +252,8 @@
 
 <section class="panel" id="music" style="left:18px; bottom:76px; width:400px" hidden>
   <h2>Music <button class="close" aria-label="Close">×</button></h2>
-  <div id="music-track"><button class="pill" id="music-play">Play</button>
-    <span><a href="https://soundcloud.com/tycho/transformation-burning-man" target="_blank" rel="noopener">Transformation - Tycho Burning Man Sunrise 2026</a><small>Tycho, on SoundCloud</small></span></div>
+  <div id="music-track"><span><a href="https://soundcloud.com/tycho/transformation-burning-man" target="_blank" rel="noopener">Transformation - Tycho Burning Man Sunrise 2026</a><small>Tycho, on SoundCloud</small></span></div>
   <div id="music-player"></div>
-  <p id="music-say" class="note" role="status"></p>
   <p id="music-needs-say"></p>
   <ul id="music-needs"></ul>
   <p><button class="pill small" id="music-mic">Use the microphone instead</button> <button class="pill small" id="music-stop" hidden>Stop listening</button></p>
@@ -263,7 +261,8 @@
   <p>"Share this tab's sound" makes the browser ask what to share: choose this tab and leave "Also share tab audio" on
   (Chrome or Edge). A page cannot read the sound of SoundCloud's player otherwise. The sound goes only to the simulated display's
   microphone input: nothing is recorded, stored or sent. The beeps of this page are heard too.</p>
-  <p>The music comes from SoundCloud's own player, which this browser loads from soundcloud.com once this panel is open.
+  <p>The music comes from SoundCloud's own player, a frame that this browser loads from soundcloud.com once this panel is open.
+  Nothing of SoundCloud's runs in this page itself.
   Its <a href="https://soundcloud.com/terms-of-use" target="_blank" rel="noopener">terms</a> forbid "capture" of its content. Whether that
   covers sound that is only listened to and not kept is not clear.</p></details>
 </section>

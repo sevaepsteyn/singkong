@@ -6,10 +6,8 @@
 
 // The one track. The title is as SoundCloud gives it
 export const TRACK = { title: 'Transformation - Tycho Burning Man Sunrise 2026', artist: 'Tycho', url: 'https://soundcloud.com/tycho/transformation-burning-man' }
-// SoundCloud's documented script for its player: https://developers.soundcloud.com/docs/api/html5-widget
-export const API = 'https://w.soundcloud.com/player/api.js'
 
-// The address of SoundCloud's player for a track: it waits for a press on play
+// The address of SoundCloud's player for a track (https://developers.soundcloud.com/docs/api/html5-widget): it waits for a press on play
 export function playerAddress(track = TRACK) {
   return `https://w.soundcloud.com/player/?${new URLSearchParams({ url: track.url, auto_play: 'false', color: '#ff7a3d', show_artwork: 'false', show_user: 'true' })}`
 }
@@ -37,63 +35,31 @@ export function sentence(list) {
   return missing ? `For the bars on the wheel's display, ${missing} thing${missing > 1 ? 's are' : ' is'} missing:` : "The bars on the wheel's display follow the sound."
 }
 
-// SoundCloud's player in an element of the page. state: 'closed', 'loading', 'ready', 'playing', 'paused' or 'failed'
+// SoundCloud's player in an element of the page: a frame from their own site and nothing else, so nothing of theirs runs in
+// this page or can read it. Playing and pausing is done in the frame; this page is not told of it
 export class Player {
-  state = 'closed'
-  changed = null                 // called after every change of the state
-  #place; #home = null           // the element to fill, and the document its player was made in
-  #widget = null; #wanted = false                    // SoundCloud's handle on the player; play was pressed before it was ready
-  #made = 0                      // counts the players made, so that an old one is not heard
+  #place; #home = null           // the element to fill, and the document its frame was made in
 
   constructor(place) { this.#place = place }
 
   get opened() { return this.#home !== null }
 
-  // Make the player: from here on the browser talks to SoundCloud
+  // Make the frame: from here on the browser talks to SoundCloud
   open() {
     if (this.opened) return
-    const document = this.#home = this.#place.ownerDocument, view = document.defaultView, made = ++this.#made
-    const frame = Object.assign(document.createElement('iframe'), { title: 'SoundCloud player', allow: 'autoplay', height: 166, src: playerAddress() })
+    const document = this.#home = this.#place.ownerDocument, view = document.defaultView
+    const frame = Object.assign(document.createElement('iframe'), { title: 'SoundCloud player', allow: 'encrypted-media', height: 166, src: playerAddress() })
     frame.setAttribute('frameborder', 'no'); frame.setAttribute('scrolling', 'no')
-    this.#place.replaceChildren(frame); this.#set('loading')
-    // Take SoundCloud's handle and follow its events
-    const bind = () => {
-      if (made !== this.#made) return
-      const widget = this.#widget = view.SC.Widget(frame), { READY, PLAY, PAUSE, FINISH, ERROR } = view.SC.Widget.Events
-      const on = (event, run) => widget.bind(event, () => { if (made === this.#made) run() })
-      on(READY, () => { this.#set('ready'); if (this.#wanted) { this.#wanted = false; widget.play() } })
-      // a click in SoundCloud's frame takes the keyboard with it: it goes back to the ride
-      const back = () => { if (document.activeElement === frame) { frame.blur(); view.focus() } }
-      on(PLAY, () => { this.#set('playing'); back() }); on(PAUSE, () => { this.#set('paused'); back() })
-      on(FINISH, () => this.#set('paused')); on(ERROR, () => this.#set('failed'))
-    }
-    if (view.SC?.Widget) { bind(); return }
-    const script = Object.assign(document.createElement('script'), { src: API, onload: bind, onerror: () => { if (made === this.#made) { script.remove(); this.#close('failed') } } })
-    document.head.append(script)
+    this.#place.replaceChildren(frame)
+    // a click in the frame takes the keyboard with it: it goes back to the ride. Who came with the Tab key keeps it
+    view.addEventListener('blur', () => view.setTimeout(() => { if (document.activeElement === frame && frame.matches(':hover')) { frame.blur(); view.focus() } }, 200))
   }
 
-  // Play or pause. The first press may come before the player is ready
-  toggle() {
-    if (this.state === 'failed') this.#close('closed')
-    this.open()
-    if (this.state === 'loading') this.#wanted = !this.#wanted
-    else if (this.state === 'playing') this.#widget.pause()
-    else this.#widget.play()
-    this.changed?.()
-  }
-
-  // Whether play was pressed and is still waited for
-  get waiting() { return this.#wanted }
-
-  // Call this now and then: a panel that was moved to another window has lost its player, and is to be opened again there.
-  // Returns whether that has happened
+  // Call this now and then: a panel that was moved to another window has lost what its frame played, and is to be opened
+  // again there. Returns whether that has happened
   follow() {
     if (!this.opened || this.#home === this.#place.ownerDocument) return false
-    this.#close('closed')
+    this.#home = null; this.#place.replaceChildren()
     return true
   }
-
-  // Take the player away
-  #close(state) { this.#made++; this.#home = this.#widget = null; this.#wanted = false; this.#place.replaceChildren(); this.#set(state) }
-  #set(state) { this.state = state; this.changed?.() }
 }

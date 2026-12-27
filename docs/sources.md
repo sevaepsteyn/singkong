@@ -153,7 +153,7 @@ All opened on 2026-12-26 for [the Music panel](simulator.md#the-music-panel). No
 
 | | Source | What we used | Licence |
 |---|---|---|---|
-| [110] | [Widget API](https://developers.soundcloud.com/docs/api/html5-widget), SoundCloud Developers | The embedded player's address, script, commands and events | None stated |
+| [110] | [Widget API](https://developers.soundcloud.com/docs/api/html5-widget), SoundCloud Developers | The embedded player's address and settings. Its script is not used | None stated |
 | [111] | [Terms of Use](https://soundcloud.com/terms-of-use), SoundCloud; last amended 1 December 2026 | What is allowed with the embedded player, and the rule against capture | Not applicable |
 | [112] | [API Terms of Use](https://developers.soundcloud.com/docs/api/terms-of-use), SoundCloud; in effect from 30 March 2024 | The rules for developers; the embedded player is not named | Not applicable |
 | [113] | [MediaDevices: getDisplayMedia()](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getDisplayMedia), MDN | How a page asks for a tab's sound; the picture that must come with it; that the browser asks every time | Not checked |

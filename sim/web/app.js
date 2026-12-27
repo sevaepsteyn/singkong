@@ -619,13 +619,7 @@ addEventListener('keyup', e => { const key = keys.release(e.key); if (key === 'p
 // ---- music ---------------------------------------------------------------------------------------------------------------
 
 // The Music panel (music.js): SoundCloud's own player, and what the bars on KingSong's display still need, each with a button
-const player = new Player($('music-player')), PLAYING = { closed: 'Play', loading: 'Play', ready: 'Play', playing: 'Pause', paused: 'Play', failed: 'Try again' }
-player.changed = () => {
-  $('music-play').textContent = player.waiting ? 'Loading…' : PLAYING[player.state]
-  $('music-near').classList.toggle('playing', player.state === 'playing'); $('music-near').title = player.state === 'playing' ? 'Music: playing' : 'Music'
-  $('music-say').textContent = player.state === 'failed' ? "SoundCloud's player could not be loaded or could not play the track." : ''
-}
-$('music-play').addEventListener('click', () => player.toggle())
+const player = new Player($('music-player'))
 // Hold the wheel's power button as a finger would, until the wheel is on, or for ten seconds at most
 function switchOn() {
   press(true)

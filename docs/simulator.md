@@ -549,12 +549,12 @@ The round play button beside the speaker, in the page's bottom left corner, open
 It plays one track, [Transformation](https://soundcloud.com/tycho/transformation-burning-man) by Tycho, and can let the wheel's
 display draw its bars to it.
 
-- **The player is SoundCloud's own,** in a frame from `w.soundcloud.com`, worked through its documented script [110]. The music
-  streams from SoundCloud. The project holds none of it, and the page cannot read it.
+- **The player is SoundCloud's own,** a frame from `w.soundcloud.com` [110]. Play and pause in it. The music
+  streams from SoundCloud. The project holds none of it, and the page cannot read it or tell whether it plays.
 - **What the browser contacts.** Until the Music panel is opened, the page asks only its own server for files. When the panel is
-  opened, the browser loads SoundCloud's player and script, also if play is never pressed. SoundCloud then sees the visit as on any page with its
-  player, and its frame may load from other companies. Its script runs in this page, so it could read what the
-  page can, including files that `tools/serve.py` gives out. That is how SoundCloud's player is meant to be used. Leave the panel closed if you do not want it.
+  opened, the browser loads SoundCloud's frame, also if play is never pressed. SoundCloud then sees the visit as on any page with its
+  player, and its frame may load from other companies. **Nothing of SoundCloud's runs in our page:** the frame is another site to the browser, so it
+  cannot read this page or the files that `tools/serve.py` gives out. Their script for steering the player from outside [110] would run in our page, so it is not used.
 - **How the sound gets to the wheel.** Another site's frame gives a page no sound. So "Share this tab's sound" makes the browser
   ask what to share (`getDisplayMedia` [113, 114]). Choose this tab and leave "Also share tab audio" on. The tab's sound then goes the way the
   computer's microphone does: down to 10,000 samples a second, to the simulated chip, a quarter of a second kept at most. It is
@@ -565,14 +565,14 @@ display draw its bars to it.
 - **What the bars need** is listed in the panel, with a button for each thing missing: KingSong's display program (the small emulated
   display has no bars; changing it starts a new ride), the wheel switched on (the button holds the power button until it is), "Music spectrum" on, and
   the sound. Without a display file in this copy of the project the bars cannot be had, and the panel says so.
-- **Closing the panel** does not stop the music: the play button stays orange while it plays. Moving the panel to a window of its own, or back, loads
+- **Closing the panel** does not stop the music: open it again to pause. Moving the panel to a window of its own, or back, loads
   the player afresh: the music stops, and the sound must be shared again.
 - **SoundCloud's terms** [111], last amended 1 December 2026, allow its player on other sites, but not as a music service, on a page about one
   artist or genre, or in a way that suggests that the artist supports the page. The same terms say: "You must not copy, rip or
   capture" its content. The page keeps no copy, but whether sound that is only listened to counts as "capture" is not clear, and SoundCloud was not
   asked. So nothing is shared unless you press the button. The terms for SoundCloud's developer interface [112] forbid tools that make lasting copies, and the use of its content in
   a "game"; they do not mention the player.
-- **Checked:** `test/music.test.js`: what is missing in each state, and the player with stand-ins for the page and SoundCloud's script. `test/microphone.test.js`:
+- **Checked:** `test/music.test.js`: what is missing in each state, that nothing is loaded before the panel is opened, and that only the frame is loaded then. `test/microphone.test.js`:
   sharing, sharing without sound, "Stop sharing" in the browser, and an answer that comes too late. In Chrome, with controller 2.55:
   nothing from another site before the panel was opened; the track played and paused; each button did its work; and with a made-up 1 kHz tone in place of the
   shared tab, KingSong's display drew its bars at the right place. The panel was also moved to its own window and back.
