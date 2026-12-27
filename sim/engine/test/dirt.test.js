@@ -138,6 +138,19 @@ test('in the air the motor spins the wheel freely and turns the body the other w
   near(wheel.velocity, meet, 1e-3); near(wheel.spun * wheel.radius, meet, 1e-3)
 })
 
+test('in the air the motor turns the shell alone, not the rider: weightless feet hold no pedal; on landing they are one again', () => {
+  // the shell about the axle: 0.6 + 25 x 0.1^2 = 0.85 kg m^2. 5 N m for 20 ms turn it at 5 x 0.02 / 0.85 = 0.1176 rad/s, and the wheel by 5 x 0.02 / 0.2 = 0.5 rad/s
+  const { wheel, suspension, dirt } = on(() => [0, 0], RIDER.wheel, 0); dirt.rider = RIDERS[0]
+  wheel.step(DT, 0); suspension.used = 0; suspension.set(0.3, 0); dirt.air = DT; wheel.step(DT, 0)
+  const spin = wheel.spun, rate = wheel.rate; for (let k = 0; k < 0.02 / DT; k++) wheel.step(DT, 5)
+  near(wheel.rate - rate, -5 * 0.02 / 0.85, 1e-3); near(wheel.spun - spin, 0.5, 1e-6)
+  for (let k = 0; k < 0.1 / DT; k++) wheel.step(DT, 0)
+  assert.ok(dirt.air); assert.ok(wheel.pitch < -0.01); near(wheel.pitch + wheel.lean, 0, 1e-3, 'where the rider is')
+  // down again the shell's turning is shared with a body of 68.7 kg m^2 in all: next to nothing is left of it
+  const last = wheel.rate; while (dirt.air) wheel.step(DT, 0)
+  near(wheel.rate, last * 0.85 / wheel.about, 0.01)
+})
+
 test('in the air gravity turns nothing: a rider leaning 5 degrees ahead, with no torque, stays at that angle', () => {
   // on the ground the same lean would turn the body at 99.9 x 9.81 x 0.670 x sin 5 / (68.7 - 67.0^2 / 111.7) = 2.0 rad/s^2: 23 degrees a second after 0.2 s.
   // In the air only the 5 ms over which the fall is felt are left of it: 2.0 x 0.005 = 0.01 rad/s, about half a degree a second

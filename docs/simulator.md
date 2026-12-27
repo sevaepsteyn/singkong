@@ -375,14 +375,14 @@ under [Switching on](controller/reference.md#switching-on).
 power hangs on it is likely, not known: no board was looked at.
 
 - **What gives the controller power:** the power button while it is pressed, pin PA12 while the program holds it high, and
-  a charger while one is plugged in. When the last of the three goes, the power goes.
+  a charger while one is plugged in. When the last of the three goes, the power goes, a moment later: see the reserve below.
 - **What the programs do:** with the button pressed, PA12 goes high 0.55 s after power-on. Switched off with the button, held for 3 s,
   the program lets go of PA12 2.5 s after the button. By then the motor is off and nothing is being written to flash. Left
   with its power for 3 s more, the program writes nothing, does not drive the motor and does not hold PA12 again. So stopping there loses nothing.
 - **The supply's reserve:** the chip runs on for 20 ms after the last of the three goes, as if on the supply's capacitors, and stops only
   if none has come back by then. The 20 ms is made up; no board was measured. It is needed for a long press from off: the program
-  takes PA12 at 0.55 s, lets go of it while the button is still held (2.1 s after the press in 2.55, 3.45 s in 2.40) and takes it again within 10 ms
-  of the button's release (run with 2.55, 2.40 and 2.37: `sim/engine/test/power.test.js`). Without the reserve a press of three seconds
+  takes PA12 at 0.55 s, lets go of it while the button is still held (2.1 s after the press in 2.55, 3.45 s in 2.40) and takes it again 12 ms
+  after the button's release (run in all 20 versions, 11.7 to 11.9 ms; `sim/engine/test/power.test.js` repeats 2.55). Power that comes back fills the reserve again. Without the reserve a press of three seconds
   switched the wheel on and off again: seen on the page on 2026-12-27. What a real wheel does on a long press was not tried.
 - **A short tap does nothing:** a press shorter than about 0.55 s ends before PA12 is high, so the chip loses its power and the wheel stays off.
   The owner says a real S16 Pro does the same: a short tap of the power button does nothing (the owner's word, 2026-12-27; no figure for how short).
@@ -949,47 +949,56 @@ and a damper with a limited travel. All of it scales with the rider, and **all t
 the average female, so her spring is 15.1 kN/m); they bend by 10 % of it at most (16.3 cm); the damping is half of what would just stop a bounce. In the air the legs straighten and the
 feet stay on the pedals. On the paved road the rider is one stiff weight, as before.
 
-**Thrown off.** A landing that bends the knees right through throws the rider off: nobody is on the wheel, it lies on its side, and "Stand it up" goes on from there. **This
+**Thrown off.** A landing that bends the knees right through throws the rider off: nobody is on the wheel, it lies on its side, and "Reset" goes on from there. **This
 rule is made up.** With the average female it comes at about 3.4 m/s, a fall of 0.6 m, when the suspension is nearly or quite on its stop too. A wheel whose pedals tilt 45° is down as well, as on the paved road.
 
-**How "too big" was found.** It is the first size that throws the rider off, for 2.55 with the average
-female and the suspension as the page starts it, ridden at about 15 km/h. Run in the simulator, one series:
+**How "too big" was found.** It is the first size that throws the rider off, for 2.55 with the page's average female, who
+[keeps her own balance](#wheel-and-rider), and the suspension as the page starts it, ridden at about 15 km/h. Run in the simulator on 2026-12-27, one series:
 
-| | Speed onto it | In the air | Comes down at | Suspension used, of 88 mm | Knees bent, of 163 mm |
-|---|---|---|---|---|---|
-| Bump, jump of 10 cm | 17.0, 14.4 km/h | 0.17, 0.17 s | 1.0, 0.9 m/s | 42, 46 mm | 82, 88 mm |
-| 22 cm | 15.0, 15.5 | 0.34, 0.37 | 2.1, 2.2 | 59, 60 | 116, 118 |
-| 34 cm | 15.0, 15.8 | 0.45, 0.47 | 2.8, 2.8 | 73, 74 | 141, 143 |
-| 46 cm | 15.5, 14.5 | 0.52, 0.47 | 3.3, 3.2 | 83, 80 | 159, 155 |
-| **58 cm: too big** | 16.2, 18.4 | 0.57, 0.61 | 3.7, 3.8 | 88, 88 | right through: thrown off |
-| 70 cm: one size past it | 17.8, 18.7 | bump: tipped over on its face; jump 0.63 | jump 4.1 | jump 88 | jump: thrown off |
+| | Speed onto it | In the air | Comes down at | Suspension used, of 88 mm | Knees bent, of 163 mm | Pedals tilt up to |
+|---|---|---|---|---|---|---|
+| Bump, jump of 10 cm | 17.9, 15.9 km/h | 0.17, 0.17 s | 1.0, 0.9 m/s | 43, 49 mm | 83, 90 mm | 2, 2° |
+| 22 cm | 14.9, 14.8 | 0.34, 0.37 | 2.1, 2.2 | 59, 60 | 116, 118 | 4, 4 |
+| 34 cm | 15.4, 15.4 | 0.46, 0.46 | 2.8, 2.8 | 73, 74 | 142, 142 | 6, 4 |
+| 46 cm | 16.0, 16.0 | 0.53, 0.51 | 3.3, 3.3 | 83, 83 | 160, 159 | 10, 5 |
+| **58 cm: too big** | 16.1, 16.9 | 0.58, 0.57 | 3.7, 3.7 | 88, 88 | right through: thrown off | 13, 7 |
+| 70 cm: one size past it | 16.5, 16.8 | 0.60, 0.57 | 4.0, 3.9 | 88, 88 | right through: thrown off | 22, 6 |
 
-(After each fall the ride began again behind the obstacle, which made the next speeds higher. One at a time and closer to 15 km/h, a bump of 52 cm threw the rider off, a jump of 52 cm
-did not, and both of 58 cm did, the jump at 13.9 km/h.) It depends on the speed and the rider. At 10 km/h nothing up to 58 cm threw her off; at 20 km/h 46 cm did, both of them. The average male, with longer legs and
-more weight, stayed on over 58 cm at 13 to 14 km/h.
+(After each fall the ride began again behind the obstacle.) It depends on the speed. At 10 km/h she stayed on over everything but the jump of 70 cm; at 20 km/h she was thrown off from 46 cm on,
+met at 17 to 19 km/h after a new start. The average male at 15 km/h: from 58 cm on too.
 
 **What is physics.** On the dirt road the wheel (8 kg), the shell (25 kg) and the rider move up and down each on its own, with the
 suspension and the knees between them, in steps of one PWM period.
 - *On a slope* gravity slows and speeds the ride, and the rider's rising and falling makes the body heavier and lighter as it balances. The motion sensor feels the shell's.
 - *Leaving the ground.* The ground can only push. When it falls away faster than the weight and the suspension bring the wheel down, the wheel is in the
   air. The suspension pushes it down until it hangs at the end of its travel.
-- *In the air* everything falls together, and gravity turns nothing. Nothing holds the tyre, so the motor spins the wheel freely and tips the body the other way.
-- *Landing.* The wheel's own fall ends at once; the rest goes into the suspension and the knees.
+- *In the air* everything falls together, and gravity turns nothing. Nothing holds the tyre, so the motor spins the wheel freely. It turns the **shell alone** the other way (0.85 kg m²
+  about the axle, made up): a weightless rider's feet hold no pedal, so the rider goes on tilting as they did when the wheel left the ground.
+- *Landing.* The wheel's own fall ends at once; the rest goes into the suspension and the knees. The feet have the pedals again: rider and shell tilt as one.
 - The wheel is round: it rolls over a lip and does not reach into a corner.
 
-**What is made up,** besides the knees and the rule above. The tyre does not give, and grips at once at any speed: a wheel that lands spinning too fast gives the ride a push, it does not skid. Backwards and forwards the rider still tilts
-with the shell as one stiff piece, and bending the knees does not bring the weight nearer to the axle.
+**What is made up,** besides the knees and the rule above. The tyre does not give, and grips at once at any speed: a wheel that lands spinning too fast gives the ride a push, it does not skid. On the ground the rider still tilts backwards and forwards
+with the shell as one stiff piece, apart from the ankles, and bending the knees does not bring the weight nearer to the axle.
 In the air the wheel keeps its direction and its lean to the side goes on. A jolt is felt by the sensor and the balance over 5 ms.
 
 **Off a kerb nothing happens, as riders know.** A plain drop of 12 cm from level ground at 15 km/h, 2.55 with the average female (run in the
-simulator): 0.11 s in the air, the wheel's speed changes by 0.2 km/h, and the pedals move by 0.2°. The owner has ridden such drops many times without any tilt-back.
-Tried with the stiff rider: leaning 2° to 4° forward, so that the motor pulls as the wheel leaves the edge, the free wheel gained 3 to 6 km/h and the pedals stayed within a degree.
+simulator): 0.12 s in the air, the wheel's speed changes by less than 0.1 km/h, and the pedals move by 0.2°. The owner has ridden such drops many times without any tilt-back.
 
-**A steep face taken at speed is another matter.** The bumps and ramps are not drops. Followed in steps of 5 ms on a 12 cm bump with the stiff rider: the face pushed up with 3 g, and backwards
-with it, which threw the body forward over the wheel, 3° and 40° a second. The program answered with about 125 N·m. That is in proportion on the ground, but when the wheel left the top
-some of it was still there, and a free wheel of 0.2 kg m² (made up) raced on it, to the speed of 62 km/h at the most. An earlier text here gave that number as what happens on a 12 cm bump without saying why; it says nothing about a 12 cm drop.
-The knees soften the push, and with it the racing, but do not end it: at 15 km/h the wheel still spun as fast as at 20 to 70 km/h in the air, and the pedals tipped back by up to 14° and forward by up to 21°, on the sizes of 22 to 58 cm.
-**Whether a real wheel does this is not known; likely it does it less:** a real rider's ankles and body give backwards and forwards too, and here they do not. It is what the model gives, not a warning for riders. The other versions were not tried.
+**A steep face, and a fault of our model that is mended** (2026-12-27). A bump's face pushes the wheel up and back, the body tips forward, and the program answers with a lot of torque
+(over 200 N·m on the 46 cm bump). What is left of it as the wheel leaves the top spins the free wheel up. Until this date the rider was one stiff piece with the shell in the air too. To bring the
+pedals level the program then had to turn some 70 kg m² against a wheel of 0.2, and raced the wheel: to 62 km/h on a 12 cm bump with the first, stiff rider, and with the rider who
+keeps their own balance to 61 km/h *backwards* over the 46 cm bump at 15 km/h. That landed at 15 km/h, stopped short, and tipped the pedals up to 37° forward.
+That was our made-up rider's fault, not KingSong's program's. With the feet weightless the program levels the shell at once:
+
+| Bump, at 15 km/h, average female, 2.55 | Pedals tilt, rider stiff in the air | Pedals tilt now | Wheel's speed in the air, before and now |
+|---|---|---|---|
+| 12 cm, by itself | -5° to 2° | -1° to 2° | 30, 18 km/h |
+| 34 cm, in the series | -8° to 17° | -6° to 6° | 51, 25 |
+| 46 cm, in the series | -12° to 37° | -5° to 10° | 70, 33 |
+
+At 20 km/h the pedals stayed within 8° up to 34 cm. The 12 cm bump's 22° to 45° that a script had shown for such a rider, before the knees and with quicker ankles, is not seen: 2° at 10, 15 and 20 km/h.
+Tried and left out: a tyre that skids when it has to push harder than 0.7 of its load. By itself it did not help; with the weightless feet it changed the pedals by a few degrees at most and "too big" not at all.
+**None of this is measured on a wheel or a rider,** and it is not a warning or a promise for riders. The other versions were not tried.
 
 **In the page.** The Suspension panel's last rows give the last obstacle: its kind, size and the speed onto it; the longest time in the air there and how far
 that went; how fast the wheel came down on the ground; the most travel used, with a warning if it hit the stop; how far the knees bent; and whether the rider stayed on or was thrown off, and why. The drawn rider's knees
@@ -999,10 +1008,10 @@ The wheel's soft shadow is not drawn on the obstacles.
 **Checked:** `test/dirt.test.js` against sums worked by hand: the flight off a lip 0.4 m high going up at 1 m/s (0.398 s, 1.59 m, down at
 2.91 m/s); energy kept over a long hill; how far a fall pushes an undamped spring in, and that it reaches the stop from 1.30 m/s
 on; the wheel's spin and the body's turning in the air, and how spin and speed meet on landing; level dirt rides as the paved road does; and off the dirt every number is the
-same to the last bit; gravity turns nothing in the air; how far a landing bends the knees, the three weights' common movement in the air, and that a hard one throws the rider off. `test/dirtride.test.js` has the 12 cm kerb,
-and the ride of the table, about a minute: the rider must first be thrown off one size before the last. `web/test/obstacle.test.js`
+same to the last bit; gravity turns nothing in the air; there the motor turns the shell and not the rider; how far a landing bends the knees, the three weights' common movement in the air, and that a hard one throws the rider off. `test/dirtride.test.js` has the 12 cm kerb,
+and the ride of the table, about a minute: the rider must first be thrown off one size before the last, and on the smaller sizes the pedals stay within the 12° that her ankles bend. `web/test/obstacle.test.js`
 steers from the paved road over the grass to the first bump and back in the page's worker. `web/test/scene.test.js` checks that what is drawn has the shape that is ridden.
-**Looked at in Chrome** on 2026-12-26 with 2.55, the page's keys pressed by a script, at a tenth to a third of real time: the rider stayed on
+**Looked at in Chrome** on 2026-12-26, before the rider's own balance and the weightless feet, with 2.55, the page's keys pressed by a script, at a tenth to a third of real time: the rider stayed on
 over the bumps and jumps of 10 to 46 cm and was thrown off at the 58 cm bump (16.2 km/h, 0.58 s in the air, down at 3.7 m/s). The Suspension panel said why, the wheel lay
 on its side without a rider, and "Stand it up" put both back, riding. The drawn knees bent on landing and were almost straight in the air. No errors came from the page.
 
@@ -1251,10 +1260,28 @@ refused in both places.
 
 **Using it.** The drawing fills the panel and keeps its size whatever is clicked. Scroll over it, or press + and −, to come
 nearer or go back; drag to move it once it is nearer; **Whole** shows all of it. Pointing at a box or a line says its name and numbers in the panel's
-heading. A click opens a card beside it with what it is, its numbers and its choice; a second click, the card's × or Esc
+heading. A click opens a card beside it with what it is, its numbers and its choice; a second click on the box, the card's × or Esc
 closes it. With the keyboard, Tab goes through the ▾ buttons and then the boxes, and Enter opens the card. Space does not: it
-belongs to the ride. The lines cannot be reached with the keyboard. Which part of the drawing is in sight and where the card goes is in `sim/web/viewport.js`
+belongs to the ride. The lines cannot be reached with the keyboard. Which part of the drawing is in sight and where a card goes is in `sim/web/viewport.js`
 (tests: `test/viewport.test.js`).
+
+**The cards stand by themselves** (`sim/web/cards.js`; tests: `test/cards.test.js`):
+
+- Any number can be open. A new one goes beside its box, clear of the others while there is room; the one touched last lies on top.
+- A card can be dragged by its heading. It stays where it is when the drawing is zoomed or moved, and stays open and live when the panel is closed.
+- Its ↗ opens it in a window of its own, live as in the page. A click on its box then brings that window to the front. ↙ puts it
+  back in the page; × or closing the window closes the card. These windows are not offered again after a reload, unlike the panels'.
+- Boxes that carry the same choice share one card, because the choice's controls exist once: the two battery packs, and the
+  emulated display and the display firmware. The card turns to the box that was clicked last.
+- With the panel in its own window, a card opens there, beside its box. If that window is closed, its open cards go into the page.
+
+**A fault, mended (2026-12-27): an empty card.** A click on a box opened its card at once, but the title, the words and the
+card's place were written only with the next picture of the page. A browser draws no pictures for a page that is wholly covered
+or out of sight, as the page can be behind the panel's own window. A box with a choice then still showed its controls; an input
+such as the rider's lean or the light sensor has none, so its card was empty, or had the words of the card before. A card is now
+filled as it opens. Repeated in Chrome by holding back the page's pictures, not by covering the window. The ride itself still
+waits while the page is out of sight, so the numbers stand still then. The number fields in the Rider panel also no longer ask
+the browser for its list of old entries, which can come up with nothing in it; that list was not seen here.
 
 **Kinds of box,** told apart by colour and by outline, with a key under the drawing:
 
@@ -1611,6 +1638,7 @@ when the window is closed or its ↙ button is pressed. Several can be out at on
   for this page only (`ks-sim-windows`: panel names and window places, checked when read). After a reload the page
   does not open windows by itself, as browsers block that: a **Restore N windows** button appears among the nav
   buttons, with a × to forget them. Chrome allows one window for each click, so each click restores one, and the page says so.
+- **The drawing's cards** use the same code: `find.add()` in `windows.js` takes any element with an id and a heading.
 - **A blocked pop-up** is said in the page's banner, and the panel stays where it was.
 
 Seen in Chrome (2026-12-26, with 2.55): Architecture, Wheel, Charts and Controls each in a window, live (lit lines,

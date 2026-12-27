@@ -28,12 +28,23 @@ export function shifted(view, [dx, dy], [left, top, wide, high], stage) {
 }
 
 // Where a card of this size goes for a box on the stage [left, top, width, height]: beside it, or below or above it,
-// and always inside the stage
-export function beside([x, y, wide, high], card, stage) {
+// and always inside the stage. others: the cards that lie there already { left, top, width, height }: it covers as little
+// of them as it can
+export function beside([x, y, wide, high], card, stage, others = []) {
   const within = (v, size, room) => Math.max(0, Math.min(Math.max(GAP, v), room - size - GAP))
   const top = within(y, card.height, stage.height), left = within(x, card.width, stage.width)
-  if (x + wide + GAP + card.width <= stage.width - GAP) return { left: within(x + wide + GAP, card.width, stage.width), top }
-  if (x - GAP - card.width >= GAP) return { left: within(x - GAP - card.width, card.width, stage.width), top }
-  if (y + high + GAP + card.height <= stage.height - GAP) return { left, top: y + high + GAP }
-  return { left, top: within(y - GAP - card.height, card.height, stage.height) }
+  const right = x + wide + GAP, before = x - GAP - card.width, below = y + high + GAP, above = y - GAP - card.height, columns = [], rows = []
+  if (right + card.width <= stage.width - GAP) columns.push(within(right, card.width, stage.width))
+  if (before >= GAP) columns.push(within(before, card.width, stage.width))
+  if (below + card.height <= stage.height - GAP) rows.push(within(below, card.height, stage.height))
+  if (above >= GAP) rows.push(within(above, card.height, stage.height))
+  const places = [...columns.map(v => ({ left: v, top })), ...rows.map(v => ({ left, top: v }))]
+  if (!places.length) return { left, top: within(above, card.height, stage.height) }
+  // the same sides again, moved along to just past another card
+  for (const other of others) {
+    for (const v of [other.top + other.height + GAP, other.top - GAP - card.height]) if (v === within(v, card.height, stage.height)) places.push(...columns.map(c => ({ left: c, top: v })))
+    for (const v of [other.left + other.width + GAP, other.left - GAP - card.width]) if (v === within(v, card.width, stage.width)) places.push(...rows.map(r => ({ left: v, top: r })))
+  }
+  const covers = at => others.reduce((sum, o) => sum + Math.max(0, Math.min(at.left + card.width, o.left + o.width) - Math.max(at.left, o.left)) * Math.max(0, Math.min(at.top + card.height, o.top + o.height) - Math.max(at.top, o.top)), 0)
+  return places.reduce((best, at) => covers(at) < covers(best) ? at : best)
 }

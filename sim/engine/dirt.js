@@ -12,18 +12,21 @@
 //
 // which on level ground are wheel.js's equations. The ground can only push: when V would be below zero, or the wheel hangs at the end
 // of the suspension's travel and the shell goes up faster than the ground, the wheel leaves the ground.
-// In the air V is zero and nothing holds the tyre: the motor turns the wheel freely against the body's tilt, as KingSong's program
-// drives it. The suspension pushes the wheel down until it hangs at the end of its travel, and both fall together.
+// In the air V is zero and nothing holds the tyre: the motor turns the wheel freely, as KingSong's program drives it, against the shell
+// alone. A weightless rider's feet hold no pedal, so the rider goes on tilting as they did when the ground was left, and shell and rider
+// are one again on landing. The suspension pushes the wheel down until it hangs at the end of its travel, and both fall together.
 // It lands when the wheel's lowest point meets the ground. The wheel's own fall ends there at once; the shell's goes into the suspension.
 //
 // Made up: the tyre does not give and grips at once at any speed (its spin and the ride's speed meet as in a clutch that shuts, so the
-// spin is not lost); the rider's knees (knees.js) give up and down, but the body tilts with the shell as one stiff piece; in the air
+// spin is not lost); the rider's knees (knees.js) give up and down, but on the ground the body tilts with the shell as one stiff piece; in the air
 // the wheel keeps its direction and its lean to the side goes on as it was. The shell's tilt does not move its weight up or down.
 // A landing that bends the knees right through throws the rider off: the wheel is down, as after any other fall. That rule is made up too.
 
 import { Knees } from './knees.js'
+import { BODY } from './rider.js'
 
 const SPREAD = 0.005                                 // seconds over which a jolt is felt by the tilting body and the motion sensor: a hard stop has no length here, a real one has. Made up
+const SHELL = BODY.shellInertia + BODY.shell * BODY.shellHeight ** 2                       // the shell without its rider, about the axle [kg m^2]
 
 export class Dirt {
   air = 0                        // seconds since the wheel left the ground; 0 while it is on it
@@ -37,6 +40,8 @@ export class Dirt {
   #carried = 0                   // V: what the ground carried in the last step [N]
   #climb = 0                     // how fast the wheel went up in the last step [m/s]
   #slope = 0; #bend = 0          // the ground's slope along the way the wheel goes, and how fast that changes [1/s]
+  #sway = null                   // how fast the rider alone tilts, in the air [rad/s]; null: rider and shell tilt as one
+  #angle = 0                     // the rider's angle ahead of the vertical there
   #from = [0, 0]                 // where the wheel left the ground
   #hits = 0                      // how often the suspension had reached its stop when the last obstacle began
 
@@ -52,7 +57,7 @@ export class Dirt {
 
   // Take the wheel over, on the ground and as it rides
   #enter(wheel) {
-    this.#on = true; this.thrown = false; this.air = 0; this.#climb = 0; this.#bend = 0
+    this.#on = true; this.thrown = false; this.air = 0; this.#climb = 0; this.#bend = 0; this.#sway = null
     this.#slope = this.#along(wheel)[1]; this.#carried = wheel.weight; wheel.felt = this.#tilting = wheel.gravity
   }
 
@@ -67,6 +72,7 @@ export class Dirt {
 
   // The first half of a step: speed, tilt and spin. Returns the metres moved along the level
   roll(wheel, dt, torque) {
+    if (this.air && this.suspension.knees) return this.#fly(wheel, dt, torque)
     const { arm, about, radius } = wheel, turning = wheel.wheelInertia / radius ** 2, mass = wheel.along - turning
     const a = wheel.pitch + (wheel.loose ? -wheel.rear : wheel.lean), c = arm * Math.cos(a), swing = arm * Math.sin(a) * wheel.rate ** 2
     const turn = arm * this.#tilting * Math.sin(a) - torque, u = wheel.velocity
@@ -82,6 +88,19 @@ export class Dirt {
     wheel.velocity += wheel.acceleration * dt
     if (this.air) wheel.spun += torque / wheel.wheelInertia * dt; else wheel.spun = this.#rolling(wheel)
     wheel.position += wheel.spun * radius * dt
+    return wheel.velocity * dt
+  }
+
+  // The same in the air with a rider on the wheel: rider and shell each turn on their own, and the wheel's `lean` is what is between them
+  #fly(wheel, dt, torque) {
+    if (this.#sway === null) { this.#sway = wheel.rate; this.#angle = wheel.pitch + wheel.lean }
+    const { arm, radius } = wheel, about = wheel.about - SHELL, mass = wheel.along - wheel.wheelInertia / radius ** 2, u = wheel.velocity
+    const c = arm * Math.cos(this.#angle), high = arm * Math.sin(this.#angle), d = mass * about - c * c
+    const turn = high * this.#tilting, push = high * this.#sway ** 2 - wheel.drag * u * Math.abs(u)
+    wheel.acceleration = (push * about - c * turn) / d; wheel.velocity += wheel.acceleration * dt
+    this.#sway += (mass * turn - c * push) / d * dt; this.#angle += this.#sway * dt
+    wheel.rate -= torque / SHELL * dt; wheel.pitch += wheel.rate * dt; wheel.lean = this.#angle - wheel.pitch
+    wheel.spun += torque / wheel.wheelInertia * dt; wheel.position += wheel.spun * radius * dt
     return wheel.velocity * dt
   }
 
@@ -114,6 +133,7 @@ export class Dirt {
   #land(wheel, high, slope, dt) {
     const { arm, about, radius } = wheel, turning = wheel.wheelInertia / radius ** 2, k = Math.sqrt(1 + slope ** 2)
     const c = arm * Math.cos(wheel.pitch + (wheel.loose ? -wheel.rear : wheel.lean)), body = wheel.along - turning - c * c / about
+    if (this.#sway !== null) { wheel.rate = (SHELL * wheel.rate + (about - SHELL) * this.#sway) / about; this.#sway = null }          // the feet have the pedals again
     const before = wheel.velocity, falling = this.suspension.climb, { last } = this
     if (last && this.air > last.air) Object.assign(last, { air: this.air, far: Math.hypot(wheel.place[0] - this.#from[0], wheel.place[1] - this.#from[1]) })
     if (last) last.down = Math.max(last.down, slope * before - falling)

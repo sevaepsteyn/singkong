@@ -70,7 +70,8 @@ function look(view, scene, nearest, farthest, turned = () => {}) {
     turned()
     view.setPointerCapture(down.pointerId)
     let x = down.clientX, y = down.clientY
-    const move = e => { scene.around -= (e.clientX - x) * 0.006; scene.above = Math.max(0.02, Math.min(1.4, scene.above + (e.clientY - y) * 0.005)); x = e.clientX; y = e.clientY }
+    // the usual way of a view that circles a thing: what is seen follows the pointer, to the side and up and down, as if grabbed
+    const move = e => { scene.around += (e.clientX - x) * 0.006; scene.above = Math.max(0.02, Math.min(1.4, scene.above + (e.clientY - y) * 0.005)); x = e.clientX; y = e.clientY }
     view.addEventListener('pointermove', move)
     view.addEventListener('pointerup', () => view.removeEventListener('pointermove', move), { once: true })
   })
@@ -356,7 +357,7 @@ let watching = false                               // whether the worker of this
 // The phone link: off until its switch is on. While the helper is there, the drawing shows the phone as a live link
 const radio = new Radio($('radio'), { send: message => { live?.worker.postMessage(message); return Boolean(live) }, changed: on => drawing.link(on) })
 function showBuilt(now) {
-  const open = !$('built').hidden
+  const open = !$('built').hidden || drawing.open    // a card can be open without the panel
   if (open !== watching) { watching = open; live?.worker.postMessage({ watch: open }) }
   if (open) drawing.light(activity, now / 1000, Boolean(live))
 }

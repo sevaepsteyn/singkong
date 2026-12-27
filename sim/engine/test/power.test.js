@@ -55,6 +55,14 @@ test('a program that lets go of its pin stops there, with nothing more run', () 
   t.hold(0); t.board.run(0.001); assert.equal(t.board.off, false); t.board.run(0.02); assert.equal(t.board.off, true); assert.equal(t.runs(), false)
 })
 
+test('power that comes back within the reserve fills it again: the next loss has the whole 20 ms', () => {
+  const t = counting()
+  t.board.button(true); t.board.run(0.001); t.board.button(false); t.board.run(0.015)
+  t.board.button(true); t.board.run(0.002); t.board.button(false)
+  t.board.run(0.019); assert.equal(t.board.off, false)      // 36 ms after the first loss, 19 after the second
+  t.board.run(0.002); assert.equal(t.board.off, true)
+})
+
 test('a button let go before the program holds the power: the wheel does not come on', { skip }, () => {
   const board = new Board(prepared(files.at(-1)).flash)
   board.button(true); board.run(0.3); board.button(false); board.run(0.021); assert.equal(board.off, true)
@@ -87,8 +95,8 @@ test('KingSong\'s display on its own chip loses its power together with the cont
   assert.equal(real.picture().supply, false); assert.ok(real.picture().rows.every(row => row === 0))
 })
 
-// Read in a trace of pin A12 (2.55, 2.40, 2.37): held from off, the program takes A12 at 0.55 s, lets go of it while the button
-// is still held (2.1 s in 2.55), and takes it again within 10 ms of the button's release
+// Read in a trace of pin A12, all 20 versions: held from off, the program takes A12 at 0.55 s, lets go of it while the button
+// is still held (2.1 s in 2.55), and takes it again 12 ms after the button's release
 test('a long press from off: the wheel is on after the button is let go', { skip }, () => {
   const board = new Board(factory(new Uint8Array(image(files.findLast(f => f.includes('_v255')) ?? files.at(-1)))).flash)
   board.hall(1, 0, 1)
