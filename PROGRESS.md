@@ -3,7 +3,7 @@
 Larger work is done on branches, each in its own worktree with its own `PROGRESS.md`: see [AGENTS.md](AGENTS.md#worktrees-and-progress).
 
 ## Branches in progress
-| Branch | Worktree | What it is for | State on 2026-12-26 |
+| Branch | Worktree | What it is for | State on 2026-12-27 (rows not named in the last "Merged" entry are as on 2026-12-26) |
 |---|---|---|---|
 | `rename-app` | `worktrees/rename-app` | Move `app/` to `software/android/softtuner/` | Done and up to date with main at `dd8cec2`. **Parked by the owner**: not important now. Its full verify is owed (a complete run, as the move changes every check's record). After a merge, move the ignored files in the main folder by hand (see its `PROGRESS.md`) |
 | `real-parts` | `worktrees/real-parts` | Running KingSong's battery and display programs in the simulator | Display stages and charging merged. An agent (Opus 5.6, medium) is on the battery program: stage B0, the probe run of battery 2.19, is built and being written up; then B1 |
@@ -14,10 +14,10 @@ Larger work is done on branches, each in its own worktree with its own `PROGRESS
 | `code-reading` | `worktrees/code-reading` | Two open questions read in KingSong's code: the converter input that is never read, the strips' LED counts | Merged (see below). Nothing in hand |
 | `3d-models` | `worktrees/3d-models` | The wheel at 33 kg, the tests' rider brought into line with the riders | Merged three times (see below): the 33 kg wheel, then the fall picture and four riders. Nothing in hand. Open: whether the test rides take the default rider; with its inertia 2.37 to 2.53 swing their pedals at speed, and the page's riders do so today |
 | `app-settings` | `worktrees/app-settings` | An App settings panel | Merged twice (see below). Nothing in hand. Open for the owner: a linked phone also gets the wheel's answers to the panel's commands |
+| `music` | `worktrees/music` | A Music panel: SoundCloud's own player, its sound to the display's microphone input | Merged (see below). Nothing in hand |
 | `firmware-bugs` | `worktrees/firmware-bugs` | Faults in the controller's program, checked in the emulator and the simulator | Findings committed. **Left out of every merge for now, by the owner's word** |
 
-The checking rules are loosened for now ([AGENTS.md](AGENTS.md#rules)): a branch is merged once `--changed` passes on it
-with main merged in, run by whoever merges; agents run only the tests of the files they touched; no full run is made
+The checking rules are loosened for now ([AGENTS.md](AGENTS.md#rules)): **from 2026-12-27 nobody runs `verify.py` in any form until the owner says**; a branch is merged on the nearest test files, run once for the batch; agents run only the tests of the files they touched; no full run is made
 unless the owner asks. Worktrees and
 branches stay after a merge, for more work. Branches stay on this computer; only main is pushed. New agents run on
 Opus 5.6 at medium effort, by the owner's word.
@@ -41,6 +41,18 @@ Opus 5.6 at medium effort, by the owner's word.
   real phone link making the App settings stand-in give up the Bluetooth line (no test of its own; being replaced).
 - `3d-models` on 2026-12-26, late: after a fall the wheel lies on its side with no rider; four riders to choose from, with the average US man of 20 to 29 and "No rider". Its `--changed` passed (33 checks) with main merged in.
 - `app-settings` and `bluetooth` on 2026-12-26, late: the App settings panel reads the settings from the chip's memory and writes through one queue on serial line 1, shared with the phone link (no stand-in module, and none is needed: all 20 versions take commands with nothing answering); the helper's replay mode is gone and `run.sh` and the page's Phone link say plainly what to run. Checked on main after both merges: every "3D view" and Bluetooth check, 40 of 40.
+- On 2026-12-26 and 2026-12-27, in turn, each on the nearest test files only (no `verify.py`, by the owner's word): `real-parts`
+  (battery B0+B1, then the Charger panel), `real-display` (microphone, the display program), `3d-models` (parking on the stand),
+  `architecture` (four riders, the rider changed below 4 km/h, then the panel's rework: headings that stay, chips drawn as chips,
+  live readings), `sim-performance` (made chips kept by the browser, the pace fix), `app-settings` (six page fixes),
+  `verify-speed` (five fixes to `verify.py`), `web-performance` (the blur was what limited the drawing; the owner then chose no
+  blur at all), `suspension` (the dirt road; then knees and being thrown off), `music` (new branch: the Music panel with
+  SoundCloud's own player frame), `code-reading` (flash write time, sensor readings of one moment, no running without power,
+  speed-ups; **the benchmark now ends 3.885876 km/h, 35.944176 m, pitch -0.013271735**), `3d-models` (the rider's lean from the
+  vertical, Space held brakes, switched off at a standstill the wheel parks).
+- **Owed on main:** no `verify.py` run of any kind since these merges, and none until the owner says. Not run on the new engine
+  code: `lockstep`, `packs`, `realdisplay`, `shown`, `ride`, `rider`, `turning`, `microphone`, `fuzz`. Not seen in a browser by
+  the coordinator: the merged page as a whole; the new rider balance on the dirt road; the real track on the display's bars.
 
 ## On main itself
 Main is the copy the owner tests in the browser: keep it committed and passing. Only small fixes are made here directly.
