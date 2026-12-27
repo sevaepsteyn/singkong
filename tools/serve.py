@@ -1,4 +1,4 @@
-"""Serve this folder to this computer only, for the simulator's page: http://127.0.0.1:8000/ (which goes to /sim/web/)
+"""Serve this folder to this computer only, for the simulator's page: http://127.0.0.1:8000/
 
 Usage: python3 tools/serve.py [port]
 Like `python3 -m http.server --bind 127.0.0.1`, but it tells the browser to keep no copy of any file. Without that a
@@ -14,11 +14,13 @@ class Fresh(http.server.SimpleHTTPRequestHandler):
         self.send_header('Cache-Control', 'no-store')
         super().end_headers()
 
-    # The bare address goes to the simulator's page
+    # The bare address is the simulator's page itself. The page is told that its files are in /sim/web/, so everything
+    # else keeps its place
     def do_GET(self):
-        if self.path in ('/', ''):
-            self.send_response(302); self.send_header('Location', '/sim/web/'); self.end_headers(); return
-        super().do_GET()
+        if self.path.split('?')[0] != '/': return super().do_GET()
+        page = (pathlib.Path(self.directory) / 'sim/web/index.html').read_text().replace('<head>', '<head>\n<base href="/sim/web/">', 1).encode()
+        self.send_response(200); self.send_header('Content-Type', 'text/html; charset=utf-8'); self.send_header('Content-Length', str(len(page)))
+        self.end_headers(); self.wfile.write(page)
 
 
 # Serve the project's top folder until stopped
