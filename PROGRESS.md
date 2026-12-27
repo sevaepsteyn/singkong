@@ -67,8 +67,10 @@ The owner answered the plan's eight questions (they are in the plan with the ans
   (`test/lockstep.test.js`). Broken on purpose in 24 places (`scratch/scripts/break-b1.py`). Source [63].
 
 ## Being done now (26 December 2026, 21:35)
-Main is merged in at `1ffc722`. `verify.py --changed --jobs 8` is run for B0 and B1 together (the owner has loosened the rule: no full
-run at the end of a stage for now), then both are reported.
+Nothing is running. B0 and B1 are ready to merge, with main merged in at `1ffc722`. By the loosened rule only the tests of the touched
+files were run, one file at a time, on the merged tree, and all pass: engine `core` 17, `system` 19, `machine` 25, `bus` 15, `fuzz` 6, `lockstep` 11,
+`translate` 9, `packs` 6; Python `test_fuzz` 8, `test_trace` 6, `test_battery_probe` 13; the documentation links. `--changed` was
+started, then stopped when the rule changed; whoever merges runs it. `node sim/bench.mjs 255 20` ends at the same digits as main.
 
 ## Next
 1. B2: the chip parts in JavaScript, in the order `sim/battery.py` has them (it is the specification to copy: every part
