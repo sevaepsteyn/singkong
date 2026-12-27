@@ -21,9 +21,14 @@ export function lie(own, { room, head, foot, moved = false }) {
 // Set up every panel that has a button in the page. $: finds an element by its id, in the page or in a window (windows.js)
 export function panels($) {
   const header = document.querySelector('header'), notes = $('notes'), homes = new Map(), moved = new Map(), all = []
+  // The panel that was opened or touched last lies over the others, so that a small one is not lost under a large one
+  let front = 0
+  const raise = panel => { if (Number(panel.style.zIndex) !== front || !front) panel.style.zIndex = ++front }
+  const open = new Set()                             // the panels in sight: any code of the page may open one, and then it is raised here
   // Put a panel where it belongs now. Not one in a window of its own: that fills its window
   const settle = panel => {
-    if (panel.hidden || panel.ownerDocument !== document) return
+    if (panel.hidden || panel.ownerDocument !== document) { open.delete(panel); return }
+    if (!open.has(panel)) { open.add(panel); raise(panel) }
     const by = moved.get(panel), body = panel.querySelector('.body')
     if (!by) Object.assign(panel.style, homes.get(panel))
     const box = panel.getBoundingClientRect(), height = panel.offsetHeight - body.clientHeight + body.scrollHeight
@@ -39,6 +44,7 @@ export function panels($) {
     const { left, right, top, transform } = panel.style
     homes.set(panel, { left, right, top, transform }); all.push(panel)
     button.addEventListener('click', () => { panel.hidden = !panel.hidden; mark(); settle(panel) })
+    panel.addEventListener('pointerdown', () => raise(panel))
     panel.querySelector('.close').addEventListener('click', () => { panel.hidden = true; mark() })
     mark()
     heading.addEventListener('pointerdown', down => {
