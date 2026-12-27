@@ -98,6 +98,23 @@ The times fit that datasheet (version V5) only in part:
 Three of the four are at or outside the limits, so the strips are likely another LED type or an older WS2812B, whose limits were not looked up.
 The idle, riding and warning effects do not write the last 4 LEDs of strips 2-4, which keep the start-up colour. Those strips likely have 76 LEDs or fewer.
 
+**The start-up effect has two styles, and the second lights only part of each strip** (1.13, read in the code; run on the
+JavaScript simulator with controller 2.55, `sim/engine/test/realdisplay.test.js`):
+- Style 1 (`0x08009354`) fades all 80 LEDs of every strip in. The display starts with style 1 for every effect.
+- Style 2 (`0x080093F0`) is a wipe. A counter at `0x20000630` goes up by one in each pass, to 180. Strip 2 lights LED
+  counter / 5 while the counter is 0 to 80: LEDs 0 to 16. Strip 4 lights LED counter / 3 and LED 64 - counter / 3 while it
+  is 0 to 96: LEDs 0 to 64, from both ends to the middle. Strip 1 lights LED (counter - 96) / 3 while it is 96 to 180: LEDs
+  0 to 28. Strip 3 is a copy of strip 1. The routines are `0x080094B8` (upwards) and `0x08009508` (downwards). So the wipe
+  ends with **29, 17, 29 and 65 LEDs** lit on strips 1 to 4, in the start colour, and the rest dark. In the run it took
+  from 1.64 s to 3.35 s after power-on.
+- **Controller 2.55 asks for style 2.** Its light-settings message carries ten styles, and a controller chip that is new
+  sends `02 02 02 01 02 01 02 01 01 01` ([below](#09-light-settings-byte-2-selects)). With no such message the display keeps
+  style 1: that is why `tools/boot_display.py`, whose made-up story has none, lights all 80.
+- Style 2 of the shut-down effect (`0x08008F80`; read only, not run) first lights all 80 LEDs of every strip, then
+  darkens strips 1 and 3 from LED 23 down, strip 2 from LED 16 down, and strip 4 from LED 32 up to 64 and from 31 down.
+- The numbers are the shape of a pattern, not our decoder's doing and not proof of the strips' lengths. They may hint at
+  where the strips can be seen on the wheel (likely at most), and the other effects write 76 or 80 LEDs.
+
 The font is at `0x0800ABE6`: 23 signs of 8 bytes, one byte per row, bit 0 on the left. "KS" is at `0x0800ACB2` and "16" at `0x0800ACD2`.
 
 ## Chip wiring
@@ -203,7 +220,7 @@ and each display program on its own simulated chip (`sim/engine/test/realdisplay
 ### `09` light settings (byte 2 selects)
 | Byte 2 | Meaning |
 |---|---|
-| `00` | Bytes 3-12 set the style for effects 1-10 |
+| `00` | Bytes 3-12 set the style for effects 1-10, kept from `0x2000061D` on. Controller 2.55 sends them from its saved settings: `02 02 02 01 02 01 02 01 01 01` on a new chip (controller `080188d8`, `08017bc0`, `0801648c`, read; seen on the wire at 1.03 s) |
 | `01` | Preview effect (byte 3) in style (byte 4) for 250 passes |
 | `03`, `04` | First and second 8 bytes of the colour settings |
 
@@ -257,9 +274,7 @@ Individual light effects in detail, the audio spectrum maths, PA0-PA2 wiring, an
 - Why the reply waits for the second transfer. The run shows that it does; the code that fills the memory at `0x200000F8`
   (1.13) was not read for it. On a real display the moment also depends on how long its instructions take, which the
   simulator only guesses (two cycles each).
-- Why, told controller 2.55's own messages, the strips light only their first 29, 17, 29 and 65 LEDs in the start colour
-  while "KS 16" is shown. Told the made-up messages of `tools/boot_display.py`, which have no light-settings message, all 80
-  light. The difference is in the messages, not in the wire: the same display told the same messages without the wire shows the same.
+- The strips' real lengths, and where on the wheel each strip is. Style 2 of the start-up effect uses 29, 17, 29 and 65 LEDs: see [above](#screen-and-light-outputs).
 - Whether the chip is started together with the controller's, and whether pin PB1 really switches the supply of the screen and the strips.
 
 ## Source

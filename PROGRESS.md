@@ -1,8 +1,8 @@
 # Progress: code-reading
 
 Branch `code-reading`, worktree `worktrees/code-reading`, made from main at `66102a1` on 2026-12-26.
-**Paused on 2026-12-26 at about 19:15 at the owner's word (usage limit).** Both questions are answered; the answers are
-below and are **not yet in `docs/`**. The tests are committed; no `verify.py` run was made on this branch.
+**Being done (2026-12-26, evening, resumed at the owner's word):** writing both answers into `docs/`; then the
+`realdisplay` assertion, merging main in, `verify.py --changed` and the full run.
 
 ## Goal
 Close two "Not known" entries by reading KingSong's code (the owner's word, 2026-12-26):
