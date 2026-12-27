@@ -1,6 +1,6 @@
 // The controller's board: KingSong's program on the chip, with what is around the chip on the board. So far: the motion
 // sensor, the power button, the pin that holds the power on, the lift switch under the handle, the three Hall sensors of the
-// motor, and the phone on the Bluetooth line. How each was found is in docs/controller/reference.md, "Board wiring".
+// motor, the charging port's two pins, and the phone on the Bluetooth line. How each was found is in docs/controller/reference.md, "Board wiring".
 
 import { controller, BASE } from './controller.js'
 
@@ -34,6 +34,13 @@ export class Board {
 
   // The switch under the handle, on pin A11: high while the wheel is lifted
   lifted(up) { this.machine.parts.pinsA.drive(11, up ? 1 : 0) }
+
+  // A charger in the charging port: pin B12 is high while one is there (read in 2.55 at 08015a4c, and run)
+  charger(plugged) { this.machine.parts.pinsB.drive(12, plugged ? 1 : 0) }
+
+  // Whether the program lets the charger's current through: it holds pin C1 high to stop it (run in 2.55; that the pin
+  // switches the charging path is likely, not known)
+  get charging() { return this.machine.parts.pinsC.level(1) === 0 }
 
   // The motor's three Hall sensors, on pins C6, C7 and C8
   hall(a, b, c) { const { pinsC } = this.machine.parts; pinsC.drive(6, a); pinsC.drive(7, b); pinsC.drive(8, c) }

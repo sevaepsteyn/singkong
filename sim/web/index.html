@@ -132,6 +132,19 @@
       <span class="quiet more">Our model answers as battery program 2.19 does; the version chosen is only what both packs report to
       the controller. Running KingSong's battery program is not built yet.</span>
     </div>
+    <div class="choice" data-choice="charger" hidden>
+      <button class="pill small" id="charger">Charger</button>
+      <span class="note" id="note-charger"></span>
+      <span class="quiet more">The charger is made up: up to 5 A, less as the battery nears 84 V. It works at once, in the ride
+      that is running. What the controller's program does with it is its own doing: it tells the display, and stops the
+      current above 12 A, above 86 V or at your charge limit. No pack protects anything here.</span>
+    </div>
+    <div class="choice" data-choice="battery" hidden>
+      <label class="row">Battery level <input type="range" id="level" min="0" max="100" value="100"> <span id="level-say">100 %</span></label>
+      <span class="note" id="note-battery"></span>
+      <span class="quiet more">Sets our battery model's level by hand, at once and for the next ride, so that there is something
+      to charge. Nothing on a wheel can do this.</span>
+    </div>
     <button class="pill small" id="ride">Start a new ride</button>
   </div>
   <div id="arch-words"></div>

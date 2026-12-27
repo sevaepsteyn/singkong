@@ -24,7 +24,8 @@ repository), **counted** (in the firmware file, on 26 December 2026, by pattern,
 | D4 | **Done.** `realdisplay.test.js`: controller 2.55 and display 1.13 from power-on in a rig; all 20 controllers with 1.13, and all 11 displays with 2.55, for a shorter time |
 | D5 | **Done,** with gaps listed [below](#what-the-page-still-needs). The page's Display choice "KingSong's program", the file list, the dots and the four strips; `sim/web/real.js`, `sim/web/test/real.test.js`; looked at in headless Chrome |
 | B0, reading only | **Done:** the chip documents were opened and the "Not known" list below corrected. The battery chip is likely a BAT32G157, not a BAT32G139 |
-| B0 (the probe run) to B7 | Not started. They wait for the owner's word |
+| Charging in our own models | **Done.** A made-up charger (`sim/engine/charger.js`), the board's charging pins, its current into the battery model, the stand-in packs reporting that model; what all 20 controllers do with it (`charging.test.js`, [controller reference](controller/reference.md#charging)); the plug and the level on the Architecture drawing. See [simulator.md](simulator.md#charging) |
+| B0 (the probe run) to B7 | The owner gave the word. Not started yet |
 
 **Broken on purpose.** After the stages the new code was changed in one place at a time, and the tests run: 19 places in the
 machine's sleeping and its helpers (`machine.js`, `system.js`, `core.js`, `translate.js`), 26 in `rig.js`, 23 in

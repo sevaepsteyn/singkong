@@ -16,7 +16,7 @@ emulator and in the simulator, public datasheets and one repair video. "Likely" 
   KingSong's own release notes.
 - **A simulator:** KingSong's controller program runs instruction by instruction on a model of its chip, with a motor,
   a battery, a wheel and a rider. All 20 versions start and ride in it. The motor, the rider and the tyre are made up, so
-  it shows what the program does, not what a real wheel does. See [simulator.md](docs/simulator.md).
+  it shows what the program does, not what a real wheel does. A made-up charger can be plugged in. See [simulator.md](docs/simulator.md).
 - **A 3D view in the browser:** ride any controller version with the arrow keys and watch the display, the light strips,
   the headlight and the readings. The wheel is our own drawing made to look like the S16 Pro, and the rider can be
   chosen. An Architecture panel shows which parts are KingSong's program, which are our models and which are made-up
@@ -57,6 +57,11 @@ This list covers problems found so far. Other builds have not been shown to be s
 - KingSong's release notes are mostly accurate but leave out changes that affect riding, such as later tilt-back in 2.46 and 2.54.
 
 - Low battery voltage, too much discharge current or a battery chip cut-off gives a tilt-back below 20 km/h. A hot battery only gives a warning.
+- Charging, as the controller's program does it (read and run in the simulator, not tested on a wheel): it stops the charge current above
+  12 A, above 86 V, at your charge limit and when a battery reports that it is too hot to charge. For a battery's "too cold", "too much
+  charge current" and "pack voltage high" it only shows error 26 and the current flows on (run in four versions); there the battery's
+  own switch has to act. A wheel that balances goes on
+  balancing when a charger is plugged in. See [controller/reference.md](docs/controller/reference.md#charging).
 - A phone cannot send the battery's power-off command through controller 2.55. It can restart a battery into update mode while the wheel is
   stopped, using a fixed, public code. See [controller/reference.md](docs/controller/reference.md#commands-passed-on-to-the-battery).
 

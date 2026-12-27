@@ -17,7 +17,7 @@ import { gauge } from './gauge.js'
 import { Drawing } from './drawing.js'
 import { Activity } from './activity.js'
 import { thresholds } from './architecture.js'
-import { CHOICES, carriers, label, told as says, fit } from './choices.js'
+import { CHOICES, carriers, label, plug, told as says, fit } from './choices.js'
 import { popouts } from './windows.js'
 
 // An element of the page by its id. A panel can be in a window of its own (windows.js): its elements are found there
@@ -78,7 +78,9 @@ const READINGS = [
   ['Rider leaning', s => `${(s.lean * DEGREES).toFixed(1)}°`],
   ['Lean to the side', s => `${(s.roll * DEGREES).toFixed(1)}°`],
   ['Motor torque', s => `${s.torque.toFixed(0)} N·m`],
-  ['Battery current', s => `${s.amps.toFixed(1)} A`],
+  ['Battery current', s => `${(s.amps - (s.charging ?? 0)).toFixed(1)} A`],
+  ['Charger', s => !s.plugged ? 'out' : `in, ${(s.charging ?? 0).toFixed(1)} A`],
+  ['Battery level', s => `${((s.level ?? 1) * 100).toFixed(1)} %`],
   ['Battery voltage', s => `${s.volts.toFixed(1)} V`],
   ['Motor', s => s.fallen ? 'fallen' : s.driven ? 'driving' : 'off', s => s.fallen || !s.driven],
 ]
@@ -275,6 +277,7 @@ function picks() {
     controller: label('controller', { name: $('version').selectedOptions[0]?.textContent }),
     display: label('display', real ? { kind: 'real', file: $('screen-file').selectedOptions[0]?.textContent } : { kind: 'model', version: picked.get($('screen').value)?.version }),
     pack: label('pack', { kind: 'model', version: picked.get($('pack').value)?.version }),
+    charger: plug($('charger').classList.contains('on')),
   }
 }
 let running = {}                                   // the same for the ride that is running: what it was started with
@@ -282,7 +285,8 @@ let running = {}                                   // the same for the ride that
 function showChoices() {
   const now = picks()
   for (const choice of Object.keys(CHOICES)) {
-    const { text, note } = says(choice, { running: running[choice] ?? null, picked: now[choice] })
+    // the charger's plug works at once: the ride has what is picked
+    const { text, note } = says(choice, { running: choice === 'charger' ? now.charger : running[choice] ?? null, picked: now[choice] ?? null })
     if (text !== null) for (const part of carriers(choice)) drawing.name(part.id, part.line, fit(text, part.box[2]))
     $(`note-${choice}`).textContent = note
   }
@@ -300,6 +304,7 @@ function startLive(name, firmware) {
   // the Architecture panel draws the display as this ride has it: our model, or KingSong's program on its own chip,
   // and its boxes show what this ride was started with
   const parts = chosenParts()
+  $('charger').classList.remove('on')                             // a new ride starts with the charger out
   running = { ...picks(), controller: label('controller', { name }) }
   drawing.show(parts.displayFile ? 'real' : 'model'); showChoices()
   for (const id of ['power', 'lift']) $(id).classList.remove('held')
@@ -319,7 +324,7 @@ function startLive(name, firmware) {
     }
   }
   worker.onerror = error => { $('live-state').textContent = `It stopped: ${error.message}`; banner(null) }
-  worker.postMessage({ firmware, rider: { mass: rider.mass, height: rider.height }, parts, suspension: Object.fromEntries(SETTINGS.map(([name]) => [name, sprung[name]])), road: $('road').value, daylight: daylight() })
+  worker.postMessage({ firmware, level: $('level').value / 100, rider: { mass: rider.mass, height: rider.height }, parts, suspension: Object.fromEntries(SETTINGS.map(([name]) => [name, sprung[name]])), road: $('road').value, daylight: daylight() })
 }
 $('firmware').addEventListener('change', async e => { const file = e.target.files[0]; if (file) startLive(file.name, new Uint8Array(await file.arrayBuffer())) })
 $('ride').addEventListener('click', async () => { const option = $('version').selectedOptions[0]; if (option) startLive(option.textContent, await bytes(option.value)) })
@@ -353,6 +358,9 @@ function hold(id, message) {
   return set
 }
 const press = hold('power', 'button'), lift = hold('lift', 'lifted')
+// The charger is plugged in and out with one button. The battery's level is ours to set: at the start of a ride, and during it
+$('charger').addEventListener('click', () => { if (live) { const plugged = !$('charger').classList.contains('on'); $('charger').classList.toggle('on', plugged); live.worker.postMessage({ charger: plugged }); showChoices() } })
+$('level').addEventListener('input', () => { $('level-say').textContent = `${$('level').value} %`; live?.worker.postMessage({ level: $('level').value / 100 }) })
 $('stand').addEventListener('click', () => { if (live) { live.lean = 0; live.tip = 0; live.worker.postMessage({ stand: true }) } })
 
 // Sound: off until the button is pressed, as browsers ask. Beeps for the beeper's pin, the browser's voice for the messages

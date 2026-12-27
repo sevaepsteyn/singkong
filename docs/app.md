@@ -115,6 +115,7 @@ The controller adds 0.5 V to the voltage in `A9` and caps the result at 84.5 V. 
 | `85`, `98`; `87` | Speed alarms and tilt-back; ride mode | Set: only below about 3 km/h. Read: yes |
 | `88` | Beep | Yes. With voice on, it plays voice message 3 |
 | `89`; `8A` | Level calibration; balance angles | Yes. Calibration only when nearly stopped; the controller then restarts |
+| `8A` with first data byte 9 (8 to read) | The charge limit, 50 to 100 %, in data bytes 2 and 3 | Yes, at a standstill: set to 80 % in the simulator, all 20 versions then stopped charging a battery at 90 % with error 24 ([controller](controller/reference.md#charging)) |
 | `95` | Volume up, volume down, next and previous track | Yes: voice messages 17, 18, 19 and 20 |
 | `99`, `9A` | Read and set the speed password | Handled, not studied. Command `85` must carry this password; on a new chip it is `123456` ([controller](controller/reference.md#what-simulated-rides-showed)) |
 | `9B` | Ask for the model. Starts the messages above | Yes |
