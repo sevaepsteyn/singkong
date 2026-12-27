@@ -849,13 +849,24 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   `engine/recording.js`, their tests and the three files in `sim/web/rides/` stay; they were made with the test rides'
   rider. See [Future](#future).
 - **Rider:** the **Rider** panel offers Average female, first, Average male, Custom and No rider, and shows what each makes of the
-  wheel's values ([above](#wheel-and-rider)). The choice changes the ride, not only the picture: the worker makes the wheel and the
-  suspension's load for that rider when a ride starts. With a ride running, a change waits for the next ride; the
-  panel's button starts one with the same controller program.
+  wheel's values ([above](#wheel-and-rider)). The choice changes the ride, not only the picture: the wheel's
+  values and the suspension's load are made for that rider.
+  - **The rider can be changed during a ride,** with no new ride and no restart of the program, while the wheel goes slower than
+    **4 km/h**, forwards or backwards (the owner's limit, 2026-12-26; `swap` in `web/worker.js`). The weights change from one moment to the next; the speed, the
+    tilt and the lean stay as they are. That is **made up**: a real change of rider pushes the wheel about. KingSong's program is
+    not told, and finds out as it would on a real wheel, from what the wheel does.
+  - **The suspension moves to the new load by itself,** over its spring and damping, as it does when a rider steps on or off. It is not put there at once.
+  - **At 4 km/h or faster nothing changes.** The panel says to slow down, and the list and the custom figures go back to the rider who is on the wheel.
+  - **No rider,** chosen while the program balances the wheel: the rider is gone, and the wheel stays up, or rolls on, by the motor
+    alone. No hand is needed. With the motor off it goes onto its stand. A rider chosen while the program balances an empty wheel is on it at once.
+  - **On its stand, held up by a hand, or fallen:** nobody is on the wheel, so nothing moves. The new rider is the one who steps on when it is stood up.
+  - **Checked** by `web/test/swap.test.js` with 2.55: from 80 kg to 180 kg and to 30 kg while rolling below 4 km/h, never tilted 6°, with no gap or restart;
+    refused above 5 km/h; no rider and back at a standstill; on the stand, off and on; after a fall. Seen in Chrome the same day, also with an
+    empty wheel rolling at 3 km/h that a rider steps onto. The other 19 versions were not tried.
   - **Custom** has a build, a height and a weight. Either centimetres or feet and inches may be typed, and either kilograms or
     pounds: the other follows. A value outside the limits is refused in words, and the last good one is kept. The browser
     remembers the custom rider's figures (not which rider was chosen: a visit starts with the average female).
-    It changes the ride only when a new one starts, like the other choices. `web/custom.js` has the limits, the units and the memory.
+    A change of the figures takes effect as any other choice of rider does. `web/custom.js` has the limits, the units and the memory.
   - **The figure** (`web/rider.js`) stands with its knees a little bent and its arms loose, in a helmet and dark glasses, feet flat on the
     pedals. There are two builds, female and male: hers has narrower shoulders, wider hips and a narrower waist. The build changes the
     picture only. Lengths go with the height; thicknesses with the square root of the weight for each metre of height; widths

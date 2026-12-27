@@ -1,4 +1,4 @@
-// A ride in the page's worker for a test to steer, with KingSong's program 2.55. Not a test itself: park.test.js and charging.test.js use it.
+// A ride in the page's worker for a test to steer, with KingSong's program 2.55. Not a test itself: park.test.js, charging.test.js and swap.test.js use it.
 import { Worker } from 'node:worker_threads'
 import { files, image } from '../../engine/test/versions.js'
 
@@ -7,12 +7,12 @@ export const more = { skip: !file && 'needs a controller file', timeout: 240_000
 export const RIDER = { mass: 80, height: 1.75 }, NOBODY = { mass: 0, height: 0 }, DEGREES = 180 / Math.PI
 
 // A ride in the worker, for `body` to steer: send(message), until(what holds for the latest state), pass(seconds). Its
-// clock runs fast, so a ride is as quick as the computer; every state and every word to the page are kept
+// clock runs fast, so a ride is as quick as the computer; every state, every word to the page and every answer to a change of rider are kept
 export async function ride(rider, body, on = true) {
-  const worker = new Worker(new URL('./host.js', import.meta.url), { workerData: { hurry: 50 } }), states = [], says = []
+  const worker = new Worker(new URL('./host.js', import.meta.url), { workerData: { hurry: 50 } }), states = [], says = [], swaps = []
   let check = null, fail
   const failed = new Promise((_, no) => { fail = no; worker.on('error', no) }); failed.catch(() => {})
-  worker.on('message', data => { if (data.say) says.push(data.say); if (data.state) states.push(data.state); check?.() })
+  worker.on('message', data => { if (data.say) says.push(data.say); if (data.state) states.push(data.state); if (data.swapped) swaps.push(data.swapped); check?.() })
   const last = () => states.at(-1), send = message => worker.postMessage(message)
   // wait for it, for at most this many seconds of the wheel's time
   const until = (met, within = 20) => { const end = (last()?.time ?? 0) + within
@@ -21,6 +21,6 @@ export async function ride(rider, body, on = true) {
   try {
     send({ on, firmware: new Uint8Array(image(file)), rider })
     if (on) { await until(s => s.driven); await pass(1) } else await until(() => true)
-    await body({ send, until, pass, last, states, says })
+    await body({ send, until, pass, last, states, says, swaps })
   } finally { await worker.terminate() }
 }
