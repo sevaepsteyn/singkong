@@ -1,8 +1,8 @@
 # Progress: code-reading
 
 Branch `code-reading`, worktree `worktrees/code-reading`, made from main at `66102a1` on 2026-12-26.
-**Being done (2026-12-26, late evening):** both answers are in `docs/`; main is merged in (`bfd0779`);
-`verify.py --changed --jobs 8` is running, then the full run. Not merged into main.
+**State (2026-12-26, about 20:00): finished and ready to merge into main.** Both answers are in `docs/`; main is
+merged in (`bfd0779`); the full `verify.py --jobs 8` passed. Nothing is being done now. Not merged, not pushed.
 
 ## Goal
 Close two "Not known" entries by reading KingSong's code (the owner's word, 2026-12-26):
@@ -77,9 +77,10 @@ Read in the code of display 1.13 and controller 2.55; run in the JavaScript simu
 - No engine or page code was changed. `sim/web/architecture.js` says only "which the program does not read": still true.
 
 ## Next
-1. The full `verify.py --jobs 8`; then this branch is ready to merge.
+Nothing on this branch. The owner or the coordinator merges it.
 
 ## Where things are
-- Last `verify.py`: none on this branch. Run singly and passing: `unread.test.js`, `converter.test.js`, `sim.tests.test_controller`.
+- Last `verify.py`: all 86 checks passed on 2026-12-26 with main merged in: 68 remembered from runs with the same files,
+  18 run. Before it, `--changed` ran this branch's four heavy checks afresh (realdisplay, unread, converter, the 20-version probe).
 - Commands used: `tools/showfn.py analysis/controller/2.55 0800b18c`, `... 0800f018`, `tools/showfn.py analysis/display/1.13 080093f0`,
   `.venv/bin/python -m sim.probe 2.55 20000000` (converter registers).
