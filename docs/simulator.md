@@ -988,7 +988,7 @@ their colours, voice, units, idle time, the lift switch, the level calibration a
 - **Many settings are taken only at a standstill,** as on the program's own terms: see
   [Settings from the app](controller/reference.md#settings-from-the-app). Tilt the pedals with an upright rider and the wheel rolls
   away: after that, it takes no more of these until it is stopped.
-- **A new wheel refuses high speeds** for the alarms and tilt-back: above 32 km/h up to 2.45, 40 in 2.46 and 50 in 2.55 (run on those and 2.37).
+- **A new wheel refuses high speeds** for the alarms and tilt-back: 2.37 and 2.45 refused 35 km/h, 2.46 refused 45 and 2.55 refused 55 (run).
 - **The settings are kept** in the simulated wheel's flash when it is switched off and on during a ride, except the headlight's mode and flashing. A new ride starts with a new wheel.
 - **The level calibration** restarts the controller's chip. The page restarts it when the program asks, and a hand holds the wheel.
   Then hold the power button: the program calibrates and switches off after about 9 s. Hold it once more to ride. With KingSong's
