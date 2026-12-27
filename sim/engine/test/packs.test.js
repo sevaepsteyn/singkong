@@ -79,3 +79,9 @@ for (const [name, how] of [['line 4 from the start, standing', { out: 1 }], ['li
     }
   })
 }
+
+test('2.55 asks a silent pack for some 24 s, then stops, and does not ask it in the minute after it is back; the other pack is asked all along', { skip }, async () => {
+  const [r] = await each(JOBS, 'unanswered', {}, files.slice(-1))
+  assert.ok(r.silent.length >= 10 && r.silent.at(-1) > 20 && r.silent.at(-1) < 28, `${r.silent}`)
+  assert.equal(r.again, 0); assert.ok(r.other > 60, `${r.other}`)
+})

@@ -1,5 +1,5 @@
 // The choices that sit on the boxes of the Architecture drawing: which program the controller runs, what the display
-// is, what the battery packs report as; and two controls that work at once: the charger's plug and the battery model's level. A box of architecture.js names its choice (`choice`) and the line of its name
+// is, what the battery packs report as; and controls that work at once: the charger's plug, and for each battery the level and whether it is in the wheel. A box of architecture.js names its choice (`choice`) and the line of its name
 // that shows it (`line`), which drawing.js makes a button. The controls themselves are in index.html, in the Architecture panel: one
 // `<div class="choice" data-choice="…">` for each choice, shown in the card at the box when the box or its button is clicked.
 //
@@ -15,7 +15,8 @@ export const CHOICES = {
   pack: { controls: ['pack-kind', 'pack'] },
   microphone: { controls: ['microphone'] },         // one element, filled by microphone.js; it takes effect at once, not at the next ride
   charger: { controls: ['charger-kind', 'charger'] },   // works at once, in the ride that is running; the Charger panel has the same two
-  battery: { controls: ['level'] },               // the same
+  battery3: { controls: ['level', 'fit3'] },      // the same: the level of both batteries, and this one taken out or put back
+  battery4: { controls: ['level4', 'fit4'] },
   sound: { controls: ['sound-on', 'speaker'] },   // the same: the page's sound, and the speaker its beeps go to
 }
 
@@ -38,8 +39,15 @@ export const plug = (plugged, kind) => { const words = plugged ? `${kind.short}:
 // The page's sound in words, for the beeper's box: its beeps are played here, or the sound is off
 export const played = on => ({ short: on ? 'played here' : 'sound off', long: on ? 'played here' : 'sound off: the speaker button blinks' })
 
-// The battery model's level in words, for its box: from 0 to 1, as it is now
-export const charged = level => { const words = `level ${Math.round(level * 100)} %`; return { short: words, long: words } }
+// A battery in words, for its box: its level from 0 to 1, as it is now, or that it is out of the wheel
+export const charged = (level, fitted = true) => { const words = fitted ? `level ${Math.round(level * 100)} %` : 'not fitted'; return { short: words, long: words } }
+
+// The button that takes the battery of this line out or puts it back: its words, whether it can be pressed, and why not.
+// batteries: the worker's two. ready: a wheel is there. The worker keeps the last one in as well
+export function taking(batteries, line, ready) {
+  const own = batteries?.find(b => b.line === line), other = batteries?.find(b => b.line !== line), last = Boolean(own?.fitted && other && !other.fitted)
+  return { text: own?.fitted === false ? 'Put it back' : 'Take it out', can: Boolean(ready && own) && !last, note: last ? 'The other battery is out. The last one stays in: without any, the wheel has no power.' : '' }
+}
 
 // What a choice's boxes show, and the note in the card. running: the label of what the ride has, or null with no
 // ride. picked: the label of what is chosen now, or null. text null: the box keeps its own words

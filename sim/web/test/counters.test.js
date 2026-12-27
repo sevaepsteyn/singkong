@@ -196,3 +196,12 @@ test('voice messages with the display\'s own chip: only what its pins say counts
   // a power-on brings a new chip; the count goes on
   const next = twoChips(); c.attach(next.board, next); next.real.voice.played(8); assert.deepEqual(c.voice, { number: 8, count: 2 })
 })
+
+test('the two batteries: each one\'s volts, current, share of the charger\'s current and level are levels of its own', async () => {
+  const { Supply, halves } = await import('../../engine/supply.js'), battery = new Supply(halves()), m = made(), c = new Counters()
+  battery.charge = 0.5; m.drive.battery = battery; c.attach(m.board, m)
+  battery.step(0.001, 10); let { levels } = c.sample(0)                  // 10 A drawn: alike, so half each
+  assert.ok(Math.abs(levels.main3 - 5) < 1e-9 && Math.abs(levels.amps4 - 5) < 1e-9); assert.deepEqual([levels.fed3, levels.fitted3, levels.fitted4], [0, 1, 1]); assert.ok(Math.abs(levels.level3 - 0.5) < 1e-4)
+  battery.fit(0, false); battery.step(0.001, -4, 4); levels = c.sample(1).levels             // one out, 4 A from a charger: all of it into the other, and none of that over the lead to the motor
+  assert.deepEqual([levels.fitted3, levels.amps3, levels.fed3, levels.main3], [0, 0, 0, 0]); assert.ok(Math.abs(levels.fed4 - 4) < 1e-9 && Math.abs(levels.amps4 + 4) < 1e-9 && Math.abs(levels.main4) < 1e-9)
+})
