@@ -1,4 +1,4 @@
-// The orange bar at the top of the page. It has what the ride says (what to do next), and over that, for a while, a notice from
+// The orange bar at the bottom of the page. It has what the ride says (what to do next), and over that, for a while, a notice from
 // the page itself, such as a file that was refused. The ride's words come back when the notice goes.
 
 export class Banner {

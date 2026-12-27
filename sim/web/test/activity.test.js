@@ -63,6 +63,14 @@ test('the rate is the growth over the last second of the wheel\'s time, not of t
   assert.equal(a.rate('bytes'), 0)
 })
 
+test('a level can be asked for by its sign: a current lights the way it goes', () => {
+  const a = new Activity({ hold: 0.15, fade: 0.4, thresholds: { amps: 0.05 } })
+  a.take(sample(0, {}, { amps: -3 }), 0)
+  assert.deepEqual([a.glow(['amps'], 0), a.glow(['amps+'], 0), a.glow(['amps-'], 0)], [1, 0, 1])
+  a.take(sample(0.1, {}, { amps: 3 }), 0.1)
+  assert.equal(a.glow(['amps+'], 0.1), 1); near(a.glow(['amps-'], 0.65), Math.exp(-1))   // the other way fades
+})
+
 test('the last level and the last words are kept, and clear forgets everything', () => {
   const a = new Activity()
   a.take(sample(0, { bytes: 1 }, { volts: 83.9 }, { pack3: '42' }), 0); a.take(sample(0.1, { bytes: 2 }, { volts: 83.8 }, { pack3: '44' }), 0.1)

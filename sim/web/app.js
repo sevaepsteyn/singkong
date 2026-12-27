@@ -27,8 +27,9 @@ import { Activity } from './activity.js'
 import { thresholds } from './architecture.js'
 import { tag, preferred, WORDS } from './status.js'
 import { changelog } from './changes.js'
-import { CHOICES, carriers, label, plug, played, told as says, fit } from './choices.js'
+import { CHOICES, carriers, label, plug, played, charged, told as says, fit } from './choices.js'
 import { popouts } from './windows.js'
+import { panels } from './panels.js'
 import { glaze } from './glass.js'
 import { CHARGERS } from '../engine/charger.js'
 import { refusal, doing, kindOf, rows as chargingRows } from './charging.js'
@@ -55,24 +56,8 @@ let live = null                  // the worker that runs a controller program, a
 const RESTING = { x: 0, z: 0, heading: 0, roll: 0, pitch: -Math.PI / 4, parked: true, aboard: false, lean: 0, spin: 0, kmh: 0, torque: 0, amps: 0, volts: 84, driven: false, fallen: false, ground: 0 }
 let state = { ...RESTING }
 
-// ---- panels: open and close from the buttons, drag by the heading ------------------------------------------------------
-
-for (const button of document.querySelectorAll('[data-panel]')) {
-  const panel = $(button.dataset.panel), mark = () => button.classList.toggle('on', !panel.hidden)
-  button.addEventListener('click', () => { panel.hidden = !panel.hidden; mark() })
-  panel.querySelector('.close').addEventListener('click', () => { panel.hidden = true; mark() })
-  mark()
-  const heading = panel.querySelector('h2')
-  heading.addEventListener('pointerdown', down => {
-    if (down.target.closest('.close, .pop') || panel.ownerDocument !== document) return      // not from a button, and not in a window of its own
-    const box = panel.getBoundingClientRect(), dx = down.clientX - box.left, dy = down.clientY - box.top
-    panel.style.transform = 'none'; panel.style.right = 'auto'
-    const move = e => { panel.style.left = `${Math.max(0, Math.min(innerWidth - 80, e.clientX - dx))}px`; panel.style.top = `${Math.max(0, Math.min(innerHeight - 60, e.clientY - dy))}px` }
-    move(down); heading.setPointerCapture(down.pointerId)
-    heading.addEventListener('pointermove', move)
-    heading.addEventListener('pointerup', () => heading.removeEventListener('pointermove', move), { once: true })
-  })
-}
+// The panels: open and close from the buttons, drag by the heading, and stay in the window (panels.js)
+panels($)
 
 glaze()                                            // one sheet of blurred glass under all of them
 
@@ -349,7 +334,7 @@ const freshPlug = differs(), freshSource = differs(), freshDoing = differs()
 // Bring both places up to date with the ride. The list waits while a charger is in: another one goes in only after it is out
 function showCharger() {
   const plugged = Boolean(state.plugged), why = refusal(state, Boolean(live?.ready))
-  if (freshPlug(`${plugged} ${why} ${live?.ready}`)) {
+  if (freshPlug(`${plugged} ${why} ${live?.ready} ${picks().battery.short}`)) {
     for (const [list, button] of PLUGS) { $(list).disabled = plugged; $(button).disabled = why !== ''; $(button).textContent = plugged ? 'Take it out' : 'Plug it in'; $(button).classList.toggle('on', plugged) }
     $('plug-say').textContent = why || (plugged ? 'Take it out before you stand the wheel up or choose another.' : '')
     showChoices()
@@ -365,7 +350,7 @@ function showCharger() {
 
 // The Architecture panel: the drawing, and what the worker counted between the parts. The worker sends its counts only
 // while the panel is open, and the drawing is lit only then
-const drawing = new Drawing($('arch'), $('arch-words'), $('arch-legend'), $('arch-choices')), activity = new Activity({ thresholds: thresholds() })
+const drawing = new Drawing($), activity = new Activity({ thresholds: thresholds() })
 let watching = false                               // whether the worker of this ride has been asked for its counts
 // The phone link: off until its switch is on. While the helper is there, the drawing shows the phone as a live link
 const radio = new Radio($('radio'), { send: message => { live?.worker.postMessage(message); return Boolean(live) }, changed: on => drawing.link(on) })
@@ -430,18 +415,19 @@ function picks() {
     microphone: { short: microphone.state.box, long: microphone.state.box },
     charger: plug(Boolean(state.plugged), charger()),
     sound: played($('sound').classList.contains('on')),
+    battery: charged(state.level ?? $('level').value / 100),
   }
 }
 // The microphone of KingSong's display program: its own control, in its own element (microphone.js). Its switch for the music
 // light is the App settings panel's "Music spectrum", sent the same way
 const microphone = new MicrophoneControl($('microphone'), { send: message => live?.worker.postMessage(message), light: on => remote.set('music', on ? 1 : 0, state.time ?? 0) })
 let running = {}                                   // the same for the ride that is running: what it was started with
-// Write each choice on the boxes that carry it, and say under the drawing when a choice waits for the next ride
+// Write each choice on the boxes that carry it, and say in the card when a choice waits for the next ride
 function showChoices() {
   const now = picks()
   for (const choice of Object.keys(CHOICES)) {
-    // the microphone, the charger's plug and the page's sound work at once: the ride has what is picked
-    const { text, note } = says(choice, { running: ['microphone', 'charger', 'sound'].includes(choice) ? now[choice] : running[choice] ?? null, picked: now[choice] ?? null })
+    // the microphone, the charger's plug, the battery's level and the page's sound work at once: the ride has what is picked
+    const { text, note } = says(choice, { running: ['microphone', 'charger', 'sound', 'battery'].includes(choice) ? now[choice] : running[choice] ?? null, picked: now[choice] ?? null })
     if (text !== null) for (const part of carriers(choice)) drawing.name(part.id, part.line, fit(text, part.box[2]))
     $(`note-${choice}`).textContent = choice === 'charger' ? refusal(state, Boolean(live?.ready)) : note
   }
@@ -505,7 +491,7 @@ function ownOption(name) {
   if (!option) { option = new Option('', OWN); $('version').prepend(option) }
   option.textContent = `${name} · your file`; option.dataset.label = name; option.selected = true; $('local').hidden = false
 }
-// Say that no program could be had: at the top of the page and at the box where a file is chosen. null: all is well
+// Say that no program could be had: in the bar at the bottom and at the box where a file is chosen. null: all is well
 function refuse(text) { $('firmware-refused').textContent = text ?? ''; bar.notice(text, 10) }
 // There is no program to start: say what is missing, and open the Architecture panel at the controller's box, where a file can be chosen
 function noProgram() {

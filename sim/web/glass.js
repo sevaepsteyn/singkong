@@ -20,8 +20,8 @@ export const covering = boxes => boxes.map((a, k) => boxes.slice(0, k).some(b =>
 export function glaze(page = document) {
   const panels = [...page.querySelectorAll('.panel')], sheet = page.createElement('div')
   sheet.id = 'glass'; page.querySelector('header').before(sheet)
-  const cut = () => {
-    const open = panels.filter(panel => panel.ownerDocument === page && !panel.hidden), boxes = open.map(panel => panel.getBoundingClientRect()), over = covering(boxes)
+  const cut = () => {                                // in the order they are drawn: panels.js raises the one touched last
+    const open = panels.filter(panel => panel.ownerDocument === page && !panel.hidden).sort((a, b) => a.style.zIndex - b.style.zIndex), boxes = open.map(panel => panel.getBoundingClientRect()), over = covering(boxes)
     for (const panel of panels) panel.classList.toggle('over', over[open.indexOf(panel)] ?? false)
     sheet.hidden = !open.length; sheet.style.clipPath = `path("${outline(boxes)}")`
   }

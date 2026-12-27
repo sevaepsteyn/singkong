@@ -20,12 +20,13 @@ export class Activity {
     else if (before) for (const [name, total] of Object.entries(sample.counts)) if (total > (before.counts[name] ?? total)) this.#lit.set(name, now)
     for (const name of this.#on) this.#lit.set(name, now)             // on until now: one that goes off fades from here
     this.#on.clear()
-    for (const [name, value] of Object.entries(sample.levels)) if (Math.abs(value) > (this.thresholds[name] ?? 0)) { this.#on.add(name); this.#lit.set(name, now) }
+    for (const [name, value] of Object.entries(sample.levels)) if (Math.abs(value) > (this.thresholds[name] ?? 0)) for (const lit of [name, name + (value > 0 ? '+' : '-')]) { this.#on.add(lit); this.#lit.set(lit, now) }
     this.#samples.push(sample); this.last = sample.last ?? {}
     while (this.#samples.length > 2 && this.#samples[1].time <= sample.time - this.span) this.#samples.shift()
   }
 
-  // How brightly something with these signals is lit now, from 0 to 1: the brightest of them
+  // How brightly something with these signals is lit now, from 0 to 1: the brightest of them. A level's name with + or -
+  // after it stands for the level while it is above zero, or below
   glow(names, now) {
     let most = 0
     for (const name of names) {

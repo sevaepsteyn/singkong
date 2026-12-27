@@ -1,4 +1,4 @@
-// The orange bar at the top: what the ride says, and over it for a while a notice such as a refused file
+// The orange bar: what the ride says, and over it for a while a notice such as a refused file
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Banner } from '../banner.js'
