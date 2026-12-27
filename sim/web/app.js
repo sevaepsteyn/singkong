@@ -25,6 +25,7 @@ import { tag, preferred, WORDS } from './status.js'
 import { changelog } from './changes.js'
 import { CHOICES, carriers, label, plug, played, told as says, fit } from './choices.js'
 import { popouts } from './windows.js'
+import { glaze } from './glass.js'
 import { CHARGERS } from '../engine/charger.js'
 import { refusal, doing, kindOf, rows as chargingRows } from './charging.js'
 import { MicrophoneControl } from './microphone.js'
@@ -67,6 +68,8 @@ for (const button of document.querySelectorAll('[data-panel]')) {
     heading.addEventListener('pointerup', () => heading.removeEventListener('pointermove', move), { once: true })
   })
 }
+
+glaze()                                            // one sheet of blurred glass under all of them
 
 // ---- looking around ----------------------------------------------------------------------------------------------------
 
@@ -284,10 +287,13 @@ sayHour(); byClock(); setInterval(byClock, 30000)
 const CHARTS = [['kmh', 'Speed, km/h', '#ffb86b', 1], ['pitch', 'Pedals tilted, °', '#8ad7ff', DEGREES], ['amps', 'Battery current, A', '#ff7a8a', 1]]
 
 const history = new History(60)                   // the last minute of a live ride, for the chart
+const freshChart = differs()
 
-// Three small line charts of the last minute of the ride, one above the other, with a line at the moment being shown
+// Three small line charts of the last minute of the ride, one above the other, with a line at the moment being shown.
+// Drawn only when the ride has a new row for them, 20 times a second, and not for every picture
 function drawChart() {
   const series = history, now = history.start + history.duration
+  if (!freshChart(`${series.length} ${now}`)) return
   const canvas = $('chart'), c = canvas.getContext('2d'), wide = canvas.width, high = canvas.height / CHARTS.length
   c.clearRect(0, 0, canvas.width, canvas.height)
   if (!series || series.length < 2) return

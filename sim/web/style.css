@@ -18,9 +18,11 @@ header > * { pointer-events: auto; }
 nav { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 
 .pill { font: inherit; color: var(--ink); background: var(--glass); border: 1px solid var(--line); border-radius: 50px;
-  padding: 8px 16px; cursor: pointer; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); transition: background 0.15s, border-color 0.15s; }
-/* A button inside a panel has only that blurred glass behind it: blurring it again shows nothing and costs a pass */
-.panel .pill { backdrop-filter: none; -webkit-backdrop-filter: none; }
+  padding: 8px 16px; cursor: pointer; transition: background 0.15s, border-color 0.15s; }
+/* No blur behind a button: each one costs the graphics card a pass of its own. The buttons over the view are a little darker for it */
+nav .pill { background: #15132f85; }
+nav .pill:hover { background: #2a2756a0; }
+nav .pill.on { background: #fff9f0; }
 .pill:hover { background: #2a2756a0; border-color: #ffffff80; }
 .pill.on { background: #fff9f0; color: #15132f; border-color: #fff9f0; }
 #plug-doing.warn { color: var(--accent); }
@@ -31,8 +33,11 @@ nav { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .pill:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .panel { position: fixed; background: #15132fa8; border: 1px solid var(--line); border-radius: 22px; padding: 16px 18px;
-  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 18px 50px #0a0b1e80; max-height: calc(100vh - 190px); overflow: auto; }
-.panel[hidden] { display: none; }
+  box-shadow: 0 18px 50px #0a0b1e80; max-height: calc(100vh - 190px); overflow: auto; }
+.panel[hidden], #glass[hidden] { display: none; }
+/* The one blur of the page: a sheet under all the panels, cut to their shapes (glass.js). A panel over another is nearly solid */
+#glass { position: fixed; inset: 0; pointer-events: none; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+.panel.over { background: #15132ffa; }
 .panel h2 { margin: 0 0 8px; font-size: 15px; display: flex; justify-content: space-between; align-items: center; cursor: move; user-select: none; }
 .panel p { margin: 8px 0; }
 .close { font: inherit; font-size: 20px; line-height: 1; color: var(--quiet); background: none; border: 0; cursor: pointer; padding: 0 2px; }
@@ -96,7 +101,7 @@ select.pill option { color: #15132f; }
 .restore { display: inline-flex; gap: 4px; }
 body.popped { overflow: auto; }
 body.popped .panel { position: static !important; transform: none !important; width: auto !important; max-width: none; max-height: none !important; min-height: 100vh;
-  border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; background: none; }
+  border: 0; border-radius: 0; box-shadow: none; background: none; }
 body.popped .panel h2 { cursor: default; }
 body.popped #arch { max-height: calc(100vh - 235px); }
 body.popped #wheel-view { height: calc(100vh - 120px); min-height: 160px; }
@@ -179,8 +184,8 @@ body.popped #built:has(#arch-choices:not([hidden])) #arch { max-height: calc(100
 #radio p { margin: 6px 0 0; color: var(--quiet); }
 #radio p.live { color: var(--ink); }
 /* Sound: a speaker in the bottom left corner, crossed out while off */
-#sound { position: fixed; left: 18px; bottom: 18px; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: #15132fa8;
-  color: #ffffffb0; display: grid; place-items: center; cursor: pointer; backdrop-filter: blur(10px); }
+#sound { position: fixed; left: 18px; bottom: 18px; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: #15132fd0;
+  color: #ffffffb0; display: grid; place-items: center; cursor: pointer; }
 #sound:hover { color: #fff; }
 #sound .waves { display: none; }
 #sound.on { color: #ff7a3d; }
