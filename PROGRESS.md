@@ -1,6 +1,6 @@
 # Progress: architecture
 
-The Architecture panel, after the owner's review of it at a window of 1363 x 732 (2026-12-26). Main is merged in at `43da415`.
+The Architecture panel, after the owner's review of it at a window of 1363 x 732 (2026-12-26). Main is merged in at `7ca2865`.
 
 ## State (2026-12-27)
 The review's five points are merged. **Done since, ready to merge:** the drawing's cards stand by themselves (several open, dragged,
@@ -14,7 +14,7 @@ each in a window of its own: `sim/web/cards.js`), and the owner's fault, an empt
 5. Live numbers on boxes and lines; each way lit by itself, with dashes that run faster for more.
 
 ## Checked
-`node --test`, all pass: `cards`, `viewport`, `choices`, `panels`, `popout`, `architecture`, `activity`. `verify.py --changed`: see the last commit's message.
+`node --test`, all pass: `cards`, `viewport`, `choices`, `panels`, `popout`, `architecture`, `activity`. `verify.py --changed` with main at `7ca2865` merged in: all 16 checks passed (2026-12-27 01:15).
 What was seen in Chrome is in docs/simulator.md.
 
 ## Open
