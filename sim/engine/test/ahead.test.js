@@ -24,6 +24,23 @@ test('every display program with controller 2.55: the same ride, to the last bit
   }
 })
 
+test('every display program: the same dots, strips, supply pin and messages the fast way and the slow way, with a tone on the microphone and through switching off', { skip }, async () => {
+  for (const { version, quick, slow } of await each(JOBS, 'seenBothWays', null, chosen)) {
+    assert.ok(slow.wire.length > 100, `${version}: ${slow.wire.length} messages`)
+    assert.deepEqual(slow.off, [true, true], `${version}: the wheel did not switch off`)
+    const first = (a, b) => a.findIndex((x, i) => JSON.stringify(x) !== JSON.stringify(b[i]))
+    for (const what of ['seen', 'wire']) {
+      const k = first(quick[what], slow[what])
+      assert.equal(k, -1, `${version}: ${what}, place ${k}: ${quick[what][k]} and ${slow[what][k]}`)
+      assert.equal(quick[what].length, slow[what].length)
+    }
+    assert.deepEqual([quick.off, quick.stopped, slow.late], [[true, true], null, 0], String(version))
+    assert.ok(quick.late > 1_000_000, `${version}: ${quick.late}`)
+    // The tone did something, at least in the newest program: else this would prove little about the microphone
+    if (version === 113) assert.notEqual(slow.sounding, slow.silent)
+  }
+})
+
 test('the benchmark rides end where they ended before: controller 2.55 alone, and with display 1.13', { skip }, () => {
   const controller = image(controllers.at(-1)), end = r => [r.end.kmh.toFixed(6), r.end.metres.toFixed(6), r.end.pitch.toFixed(9)]
   // The numbers of docs/simulator.md ("Speed of a ride"). They were measured with an event for every period and every
