@@ -60,19 +60,21 @@ export function fit(text, width) {
 // A list of the page (a select marked `data-list`) written out as buttons, so that all it offers is seen at once: pressing one
 // picks it in the select, whose own `change` does the rest. The select stays the place where the choice is kept
 export function spread(select) {
+  const now = JSON.stringify([...select.options].map(option => [option.value, option.textContent, option.disabled]))
+  const press = () => [...list.children].forEach((button, k) => button.setAttribute('aria-pressed', select.options[k].selected))
   const list = select.nextElementSibling?.classList.contains('list') ? select.nextElementSibling : select.ownerDocument.createElement('div')
-  list.className = 'list'; list.setAttribute('role', 'group'); list.setAttribute('aria-label', select.getAttribute('aria-label') ?? '')
+  if (list.dataset.has === now) { press(); return }                 // the same list: its buttons, and the keyboard on one of them, stay
+  list.dataset.has = now; list.className = 'list'; list.setAttribute('role', 'group'); list.setAttribute('aria-label', select.getAttribute('aria-label') ?? '')
   const buttons = [...select.options].map(option => {
     const button = select.ownerDocument.createElement('button')
-    button.type = 'button'; button.textContent = option.textContent; button.disabled = option.disabled; button.setAttribute('aria-pressed', option.selected)
+    button.type = 'button'; button.textContent = option.textContent; button.disabled = option.disabled
     button.addEventListener('click', () => {
       if (option.selected) return
-      select.value = option.value
-      buttons.forEach((other, k) => other.setAttribute('aria-pressed', select.options[k].selected))
+      select.value = option.value; press()
       select.dispatchEvent(new Event('change', { bubbles: true }))
     })
     return button
   })
-  list.replaceChildren(...buttons)
+  list.replaceChildren(...buttons); press()
   if (!list.parentNode) select.after(list)
 }

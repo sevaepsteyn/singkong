@@ -50,7 +50,8 @@ dd.warn { color: var(--accent); }
 #chart { width: 100%; height: auto; display: block; }
 
 /* The notices: a strip at the bottom, clear of the header and of every panel's heading; panels end above it */
-#notes { position: fixed; left: 72px; right: 72px; bottom: 8px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; pointer-events: none; }
+#notes { position: fixed; left: 370px; right: 16px; bottom: 10px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; pointer-events: none; }
+@media (max-width: 1000px) { #notes { left: 16px; bottom: 62px; } }      /* above the wheel's own buttons, if there is no room beside them */
 #banner { background: #ff7a3de0; color: #15132f; border-radius: 50px; padding: 8px 18px; font-weight: 600; }
 #banner[hidden] { display: none; }
 @media (max-width: 760px) { .mark small { display: none; } }
@@ -221,6 +222,8 @@ select[data-list] { display: none; }
 #sound { position: fixed; left: 18px; bottom: 18px; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: #15132fa8;
   color: #ffffffb0; display: grid; place-items: center; cursor: pointer; backdrop-filter: blur(10px); }
 #sound:hover { color: #fff; }
+/* The wheel's own buttons beside it, for a page with every panel closed */
+#near { position: fixed; left: 74px; bottom: 24px; display: flex; gap: 8px; }
 #sound .waves { display: none; }
 #sound.on { color: #ff7a3d; }
 #sound.on .waves { display: inline; }

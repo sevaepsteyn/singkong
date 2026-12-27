@@ -1,7 +1,7 @@
 // The page's panels: opened and closed from the buttons, dragged by the heading, and kept in the window. A panel is a
 // heading, with its × and its pop-out arrow, and a body (windows.js puts the rest of the panel in it); only the body
 // scrolls, so the two buttons are in sight at any size. A panel opens below the header as high as that is now, and ends
-// above the strip at the bottom that the notices use.
+// above the strip at the bottom that has the notices and the wheel's own buttons.
 
 export const HEADING = 110                           // as much of a panel as is always inside the window: its heading and a bit of the body
 const EDGE = 8                                       // between a panel and the window's edge, or the header
@@ -28,9 +28,9 @@ export function panels($) {
     if (!by) Object.assign(panel.style, homes.get(panel))
     const box = panel.getBoundingClientRect(), height = panel.offsetHeight - body.clientHeight + body.scrollHeight
     const own = { left: by?.left ?? box.left, top: by?.top ?? box.top, width: box.width, height }
-    // the header ends with the lower of its two halves; the notices can take more than one line in a narrow window
+    // the header ends with the lower of its two halves. The strip holds the speaker, the wheel's buttons and the notices, which can take more than one line
     const head = Math.max(...[...header.children].map(part => part.getBoundingClientRect().bottom))
-    const { left, top, most } = lie(own, { room: { width: innerWidth, height: innerHeight }, head, foot: Math.max(54, notes.offsetHeight + 16), moved: Boolean(by) })
+    const { left, top, most } = lie(own, { room: { width: innerWidth, height: innerHeight }, head, foot: Math.max(62, innerHeight - notes.getBoundingClientRect().top + EDGE), moved: Boolean(by) })
     Object.assign(panel.style, { left: `${left}px`, right: 'auto', top: `${top}px`, transform: 'none', maxHeight: `${most}px` })
   }
   const again = () => all.forEach(settle), sizes = new ResizeObserver(entries => { for (const { target } of entries) { const panel = target.closest('.panel'); if (panel) settle(panel); else { again(); break } } })

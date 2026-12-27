@@ -2,6 +2,9 @@
 // Recorded rides are switched off here for now (docs/simulator.md, "Future"); sim/record.mjs still makes them.
 import { Scene } from './scene.js'
 import { leaned } from './keys.js'
+import { Held } from './held.js'
+import { Programs, OWN } from './programs.js'
+import { Banner } from './banner.js'
 import { gltf, read } from './gltf.js'
 import { riderParts, aboard } from './rider.js'
 import { lying, toppled } from './model.js'
@@ -35,7 +38,8 @@ import { Remote, sentence } from './remote.js'
 import { controls } from './remotepanel.js'
 
 // An element of the page by its id. A panel can be in a window of its own (windows.js): its elements are found there
-const $ = popouts({ say: text => { $('banner').hidden = !text; $('banner').textContent = text ?? '' } })
+const $ = popouts({ say: text => bar.notice(text) })
+const bar = new Banner(text => { $('banner').hidden = !text; $('banner').textContent = text ?? '' })
 const scene = new Scene($('view'))
 // The wheel's parts come from our model file (made by models/build.mjs from wheel.js); the rider is built for a height and weight
 const wheelModel = read(await (await fetch(new URL('./models/s16-pro.gltf', import.meta.url))).json())
@@ -373,8 +377,7 @@ $('export').addEventListener('click', () => {
 
 // ---- riding it yourself --------------------------------------------------------------------------------------------------
 
-const keys = new Set()
-const banner = text => { $('banner').hidden = !text; $('banner').textContent = text ?? '' }
+const keys = new Held(), banner = text => bar.ride(text)
 
 function stopLive() { if (live) { live.worker.terminate(); live = null; banner(null); $('live-state').textContent = 'Stopped.' } }
 
@@ -438,7 +441,7 @@ function startLive(name, firmware) {
   const parts = chosenParts()
   running = { ...picks(), controller: label('controller', { name }) }
   drawing.show(parts.displayFile ? 'real' : 'model'); showChoices()
-  for (const id of ['power', 'lift']) $(id).classList.remove('held')
+  for (const id of ['power', 'lift', 'power-near', 'lift-near']) $(id).classList.remove('held')
   $('subtitle').textContent = `Live · ${name}`
   worker.onmessage = ({ data }) => {
     if (data.say) { if (live?.worker === worker) live.busy = Boolean(data.busy); $('live-state').textContent = data.say; banner(data.busy || data.hint ? data.say : null) }
@@ -466,10 +469,34 @@ microphone.changed = () => showChoices()
 // A controller file of your own: as KingSong publishes it or already readable (image.js). One that is neither is said so
 $('firmware').addEventListener('change', async e => {
   const file = e.target.files[0]; if (!file) return
-  try { startLive(file.name.replace(/(-decrypted)?\.bin$/, ''), await plain(new Uint8Array(await file.arrayBuffer()))) }
-  catch (error) { $('live-state').textContent = error.message; banner(error.message); setTimeout(() => banner(null), 6000) }
+  try {
+    const firmware = await plain(new Uint8Array(await file.arrayBuffer())), name = programs.keep(file.name, firmware)
+    ownOption(name); refuse(null); startLive(name, firmware)
+  } catch (error) { refuse(`${file.name} was not taken. ${error.message}`) }
+  e.target.value = ''                                // so that the same file can be chosen again
 })
-$('ride').addEventListener('click', async () => { const option = $('version').selectedOptions[0]; if (option) startLive(option.dataset.label, await bytes(option.value)) })
+// The file chosen by hand is one more entry of the list of versions, and is selected: so every new ride has it until another is chosen
+const programs = new Programs(bytes)
+function ownOption(name) {
+  let option = [...$('version').options].find(o => o.value === OWN)
+  if (!option) { option = new Option('', OWN); $('version').prepend(option) }
+  option.textContent = `${name} · your file`; option.dataset.label = name; option.selected = true; $('local').hidden = false
+}
+// Say that no program could be had: in the bar at the bottom and at the box where a file is chosen. null: all is well
+function refuse(text) { $('firmware-refused').textContent = text ?? ''; bar.notice(text, 10) }
+// There is no program to start: say what is missing, and open the Architecture panel at the controller's box, where a file can be chosen
+function noProgram() {
+  const say = "No controller program was found here. Choose a controller file at the controller program's box in the Architecture panel."
+  $('live-state').textContent = say; banner(say); $('built').hidden = false; document.querySelector('[data-panel=built]').classList.add('on'); drawing.choose('program')
+}
+$('ride').addEventListener('click', async () => {
+  const option = $('version').selectedOptions[0]
+  try {
+    const program = await programs.get(option && { value: option.value, label: option.dataset.label })
+    if ($('version').selectedOptions[0] !== option) return      // another was chosen while this one was fetched
+    if (program) { refuse(null); startLive(program.name, program.firmware) } else noProgram()
+  } catch (error) { refuse(`The controller program could not be read: ${error.message}`) }
+})
 
 // The Changelog panel, opened from a box's choice at the version that box has now, or from its own button
 const changes = changelog($)
@@ -490,28 +517,31 @@ async function offerLocal() {
   offer('screen-file', programs)
   if (programs.length) $('screen-kind').querySelector('[value=real]').disabled = false
   const fill = (id, list, key) => list.forEach((item, k) => { const option = document.createElement('option'); option.value = key(item, k); option.textContent = item.label; $(id).append(option) })
-  offer('version', files, list => list.length ? 0 : -1)
+  offer('version', files, () => $('version').length ? 0 : -1)      // a file chosen by hand meanwhile is the first entry
   $('standing').textContent = Object.values(WORDS).join(' ')
   fill('pack', packs, (item, k) => { picked.set(`pack ${k}`, item); return `pack ${k}` })
   fill('screen', screens, (item, k) => { picked.set(`screen ${k}`, item); return `screen ${k}` })
   showChoices()
-  if (!files.length) {                               // open the Architecture panel at the controller's box, where a file can be chosen
-    const say = "No controller program was found here. Choose a controller file at the controller program's box in the Architecture panel."
-    $('live-state').textContent = say; banner(say); $('built').hidden = false; document.querySelector('[data-panel=built]').classList.add('on'); drawing.choose('program'); return
-  }
+  if (last) return                                   // a file chosen by hand rides already
+  if (!files.length) { noProgram(); return }
   $('local').hidden = false
   $('own').textContent = 'Or choose another controller file:'
   $('ride').click()
 }
 
 // The wheel's buttons: the power button and the switch under the handle both work only while they are held
+// Each has a button in the Controls panel and one in the corner by the speaker (`-near`), which work and show as one
 function hold(id, message) {
-  const set = down => { if (!live?.ready || $(id).classList.contains('held') === down) return; $(id).classList.toggle('held', down); live.worker.postMessage({ [message]: down }) }
-  $(id).addEventListener('pointerdown', () => set(true))
-  for (const end of ['pointerup', 'pointerleave', 'pointercancel']) $(id).addEventListener(end, () => set(false))
+  const both = [$(id), $(`${id}-near`)]
+  const set = down => { if (!live?.ready || both[0].classList.contains('held') === down) return; for (const button of both) button.classList.toggle('held', down); live.worker.postMessage({ [message]: down }) }
+  for (const button of both) {
+    button.addEventListener('pointerdown', () => set(true))
+    for (const end of ['pointerup', 'pointerleave', 'pointercancel']) button.addEventListener(end, () => set(false))
+  }
   return set
 }
 const press = hold('power', 'button'), lift = hold('lift', 'lifted')
+$('stand-near').addEventListener('click', () => $('stand').click())
 // The battery's level is ours to set, at the start of a ride and during it: in the Charger panel and at the Battery box, the two alike
 for (const id of ['level', 'fill']) $(id).addEventListener('input', () => {
   const percent = $(id).value
@@ -561,11 +591,15 @@ addEventListener('change', e => { if (e.target.matches?.('select, input[type=che
 addEventListener('click', e => { if (e.detail > 0) e.target.closest?.('button, summary')?.blur() })
 addEventListener('keydown', e => {
   if (!live || typing(e.target)) return
-  const key = e.key.toLowerCase()
-  if (!e.repeat) { keys.add(key); if (key === 'p') press(true); if (key === 'l') lift(true); if (key === ' ' && live.ready) live.worker.postMessage({ upright: true }) }      // Space also brings a wheel up from its stand
+  const key = keys.press(e)
+  if (key === null) { letGo(); return }              // a browser shortcut
+  if (!e.repeat) { if (key === 'p') press(true); if (key === 'l') lift(true); if (key === ' ' && live.ready) live.worker.postMessage({ upright: true }) }      // Space also brings a wheel up from its stand
   if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) e.preventDefault()
 })
-addEventListener('keyup', e => { if (typing(e.target)) return; const key = e.key.toLowerCase(); keys.delete(key); if (key === 'p') press(false); if (key === 'l') lift(false) })
+// Let go of every key and button of the ride: once the window has lost the keyboard or is out of sight, no release is heard
+function letGo() { keys.clear(); press(false); lift(false) }
+addEventListener('blur', letGo); document.addEventListener('visibilitychange', () => { if (document.hidden) letGo() })
+addEventListener('keyup', e => { const key = keys.release(e.key); if (key === 'p') press(false); if (key === 'l') lift(false) })
 
 let told = {}                                       // the lean last sent, and the worker it was sent to
 

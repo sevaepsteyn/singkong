@@ -282,7 +282,7 @@ export class Drawing {
   }
 
   // Change one line of a part's name, such as the controller program's version; a line that shows a choice is its button's
-  name(id, line, text) { this.#lines.get(id)[line].textContent = text }
+  name(id, line, text) { this.#lines.get(id)[line].textContent = text; if (this.#chosen?.id === id) this.#lists() }
 
   // One more sentence for a part's words, such as what a pack reports as; nothing takes it away again
   detail(id, text) { if (text) this.#details.set(id, text); else this.#details.delete(id); this.#said = '' }

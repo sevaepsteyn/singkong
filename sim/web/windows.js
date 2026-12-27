@@ -50,7 +50,7 @@ export function popouts({ say = () => {} } = {}) {
     const hand = event => {
       if (event.target.closest?.('input, select, textarea')) return
       if (event.type === 'keydown') held.add(event.key); else held.delete(event.key)
-      const copy = new KeyboardEvent(event.type, { key: event.key, code: event.code, repeat: event.repeat, cancelable: true })
+      const copy = new KeyboardEvent(event.type, { key: event.key, code: event.code, repeat: event.repeat, metaKey: event.metaKey, ctrlKey: event.ctrlKey, altKey: event.altKey, cancelable: true })
       if (!window.dispatchEvent(copy)) event.preventDefault()
     }
     child.addEventListener('keydown', hand); child.addEventListener('keyup', hand)

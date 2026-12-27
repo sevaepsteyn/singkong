@@ -259,7 +259,7 @@ No login check was found in the battery for any command; the controller filters 
 3. Under hard acceleration the current passes 40 A for 3 seconds. The BMS reports a fault; the controller warns the rider.
 4. Braking pushes current back in. The charge current check is off, so this is not a fault.
 5. Near empty, a cell falls below 2.8 V, then 2.5 V. The BMS reports it, but power stays on. The controller
-   warns, and tilts the pedals back below 20 km/h.
+   warns, and tilts the pedals back: with 2.55 below 20 km/h, with 2.51 to 2.54 only below 3, with 2.37 to 2.50 at any speed.
 6. The rider stops and the controller reports idle. From now on faults can switch the output off.
 7. The charger is connected. Old faults are cleared, and output and charging are switched on.
 8. The pack is full, charging stops and the BMS balances the cells. Then it goes to sleep.

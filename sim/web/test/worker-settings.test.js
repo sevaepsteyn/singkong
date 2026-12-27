@@ -41,3 +41,17 @@ test('settings and the level calibration through the worker', { skip: !file && '
   worker.postMessage({ settings: false }); from = state.time; await wait(() => state.time > from + 0.5); const count = told.length
   worker.postMessage({ commands: setting('idle').write(20, known) }); from = state.time; await wait(() => state.time > from + 1); assert.equal(told.length, count, 'closed: no more is read')
 })
+
+test('parked and never switched on in this ride, the panel gets what the made chip has in flash; switched on, it takes a change', { skip: !file && 'needs the controller files', timeout: 240_000 }, async t => {
+  const worker = new Worker(new URL('./host.js', import.meta.url), { workerData: { hurry: 50 } }); let state = null, known, version, check = null
+  t.after(() => worker.terminate())
+  worker.on('message', data => { if (data.state) state = data.state; if (data.settings !== undefined) { known = data.settings; version = data.version } check?.() })
+  const failed = new Promise((_, fail) => worker.on('error', fail)), wait = met => Promise.race([failed, new Promise(done => { check = () => { if (met()) { check = null; done() } }; check() })])
+  worker.postMessage({ firmware: new Uint8Array(image(file)), rider: { mass: 80, height: 1.75 } }); worker.postMessage({ settings: true })
+  await wait(() => state?.time > 2)
+  // the figures after a reset are docs/controller/reference.md's: a limit of 20 km/h, alarms at 18, 19 and 20
+  assert.deepEqual([state.powered, version, known?.limit, known?.alarm1, known?.alarm2, known?.alarm3, known?.headlight], [false, '2.55', 20, 18, 19, 20, undefined])
+  worker.postMessage({ button: true }); await wait(() => state.powered); const on = state.time
+  await wait(() => state.time > on + 1); worker.postMessage({ button: false }); await wait(() => state.time > on + 3 && known?.headlight !== undefined)
+  worker.postMessage({ commands: setting('idle').write(30, known) }); await wait(() => known?.idle === 30)
+})

@@ -1,6 +1,6 @@
 # Progress: architecture
 
-The Architecture panel, after the owner's review of it at a window of 1363 x 732 (2026-12-26). Main is merged in at `8ba801d`.
+The Architecture panel, after the owner's review of it at a window of 1363 x 732 (2026-12-26). Main is merged in at `dce565e`.
 
 ## State (2026-12-26 23:36)
 **Done, not merged.** Nothing in hand. How it works now: [docs/simulator.md](docs/simulator.md#the-architecture-panel), and
@@ -13,7 +13,7 @@ The Architecture panel, after the owner's review of it at a window of 1363 x 732
 5. Live numbers on boxes and lines; each way lit by itself, with dashes that run faster for more.
 
 ## Checked
-Run one file at a time, all pass: `panels`, `choices`, `architecture`, `activity`, `viewport`, `popout` in `sim/web/test/`; the doc links.
+Run one file at a time, all pass: `panels`, `choices`, `architecture`, `activity`, `viewport`, `popout`, `banner` in `sim/web/test/`; the doc links.
 `verify.py --changed` was not run: it is for the merge. What was seen in Chrome, and the frame rates, are in docs/simulator.md.
 
 ## Open
