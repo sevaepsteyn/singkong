@@ -827,7 +827,11 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   (above); choosing another only changes the name and version they report to the controller. The panel has a choice
   between an emulated one and "KingSong's program" for each; the second is switched off, because running those two programs
   themselves is not built yet.
-- **Controls:** the arrow keys lean the rider, up to 20° forward or back and 40° to the side (made-up limits). The power
+- **Controls:** a held arrow key leans the rider further, up to 10° forward or back and 40° to the side; let go, the rider
+  comes back upright, and Space does so at once (`sim/web/keys.js`, `test/keys.test.js`; made-up figures for the feel of the keys).
+  Until 2026-12-26 a lean stayed after the key was let go and went up to 20°: two taps left about 12° to 15° behind, which
+  the wheel could not hold with the default rider from a standstill. It dipped its pedals and fell (seen in Chrome, 2.55).
+  The keys do nothing while the wheel is being made ready or stood up. The power
   button and the switch under the handle work while they are held; what happens then is the program's own doing. Switched off at a
   standstill, a hand holds the wheel until the program balances again. "Stand it up" puts a fallen wheel upright and still, with the rider straight, the motor without current and the suspension at rest, and switches the controller off and on again with a hand on the wheel until it balances: after a fall the program keeps the motor off, so a wheel only set upright fell again at once (`test/stand.test.js`). The restart is ours; what a rider does on a wheel after a fall was not looked into.
 - **Display and lights:** the Display panel and the model show what the controller's live-status message asks for: the

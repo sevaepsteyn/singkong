@@ -1,6 +1,7 @@
 // The page: runs a controller program live with a chosen rider, and shows the ride in the 3D view with readings and charts.
 // Recorded rides are switched off here for now (docs/simulator.md, "Future"); sim/record.mjs still makes them.
 import { Scene } from './scene.js'
+import { leaned } from './keys.js'
 import { gltf, read } from './gltf.js'
 import { riderParts, aboard } from './rider.js'
 import { lying, toppled } from './model.js'
@@ -356,7 +357,7 @@ function startLive(name, firmware) {
   stopLive(); last = { name, firmware }; mount(chosen()); sayRider()
   state = { ...STANDING, rise: sprung.travel - sprung.sag }      // not the last picture of the ride before
   const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
-  live = { worker, lean: 0, tip: 0 }; pace.clear(); history.clear(); activity.clear(); watching = false; remote.forget(); reading = false; layout = undefined
+  live = { worker, lean: 0, tip: 0, busy: true }; pace.clear(); history.clear(); activity.clear(); watching = false; remote.forget(); reading = false; layout = undefined
   radio.reset()                                    // a new ride has a new worker, whose link is off
   // the Architecture panel draws the display as this ride has it: our model, or KingSong's program on its own chip,
   // and its boxes show what this ride was started with
@@ -367,7 +368,7 @@ function startLive(name, firmware) {
   for (const id of ['power', 'lift']) $(id).classList.remove('held')
   $('subtitle').textContent = `Live · ${name}`
   worker.onmessage = ({ data }) => {
-    if (data.say) { $('live-state').textContent = data.say; banner(data.busy ? data.say : null) }
+    if (data.say) { if (live?.worker === worker) live.busy = Boolean(data.busy); $('live-state').textContent = data.say; banner(data.busy ? data.say : null) }
     if (data.settings !== undefined) { remote.has(data.settings); layout = data.version }
     if (data.activity) activity.take(data.activity, performance.now() / 1000)
     if (data.radio) radio.take(data.radio)
@@ -488,16 +489,14 @@ addEventListener('keydown', e => {
 })
 addEventListener('keyup', e => { if (typing(e.target)) return; const key = e.key.toLowerCase(); keys.delete(key); if (key === 'p') press(false); if (key === 'l') lift(false) })
 
-const LEAN = 20, TIP = 40                           // how far the keys lean the rider: forward and back, and to the side [degrees]
-
 let told = {}                                       // the lean last sent, and the worker it was sent to
 
-// Move the rider's lean with the keys held down, and tell the worker when it has changed
+// Move the rider's lean with the keys held down (keys.js), and tell the worker when it has changed
 function steer(seconds) {
   const held = (...names) => names.some(n => keys.has(n))
   const ahead = (held('arrowup', 'w') ? 1 : 0) - (held('arrowdown', 's') ? 1 : 0), side = (held('arrowright', 'd') ? 1 : 0) - (held('arrowleft', 'a') ? 1 : 0)
-  live.lean = Math.max(-LEAN, Math.min(LEAN, live.lean + ahead * 15 * seconds)); live.tip = side ? Math.max(-TIP, Math.min(TIP, live.tip + side * 50 * seconds)) : live.tip * Math.exp(-seconds * 4)
-  if (held(' ')) { live.lean *= Math.exp(-seconds * 6) }
+  // nothing leans the rider while the wheel is still being made ready or stood up: a key pressed then would be waiting for it
+  Object.assign(live, live.busy ? { lean: 0, tip: 0 } : leaned(live, { ahead, side, upright: held(' ') }, seconds))
   if (told.worker === live.worker && told.lean === live.lean && told.tip === live.tip) return
   told = { worker: live.worker, lean: live.lean, tip: live.tip }
   live.worker.postMessage({ lean: live.lean / DEGREES, tip: live.tip / DEGREES })
