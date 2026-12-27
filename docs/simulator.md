@@ -1285,6 +1285,9 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   be dragged down until only its heading was left, and shrank on the way. **The Display panel is open from the start,** in the bottom right corner,
   as far from the edges as the speaker is in the bottom left; the notices' strip ends to the left of it. Seen in Chrome: it opens there, and
   a drag far down stops with the whole panel in the window.
+- **Shift with the lean and steer keys** goes much further and faster (the owner's wish, 2026-12-27, to try crashes from a rider's mistake):
+  up to 35° forward or back and 75° to the side, at twice the speed, and 3° for a single press. Without Shift the limits stay 10° and 40°;
+  a lean left past them stays until the other key or Space takes it back. All made up (`sim/web/keys.js`, `test/keys.test.js`). Not tried in a browser.
 - **The third button's words follow the wheel** (the owner's wish, 2026-12-27; `sim/web/corner.js`): "Stand it up" on the stand or on the way
   there; "Park" while the program balances the wheel, greyed above 3 km/h; "Reset" after a fall, when the simulated chip has stopped, or when the wheel is off with nothing
   holding it. Park does what a rider does by hand: it brakes to a standstill with the lift switch held, the program stops the motor,
@@ -1325,11 +1328,11 @@ recording's exact row, where a part sits in the exported 3D file, and the batter
 now catches it. One miss made no difference to any result. One is a guard in the 3D file's padding that no shape reaches.
 
 ### The Architecture panel
-The **Architecture** button opens a drawing of the simulator as the page runs it: 38 boxes and 28 lines
+The **Architecture** button opens a drawing of the simulator as the page runs it: 38 boxes and 30 lines
 (`sim/web/architecture.js`). It is there so that nobody takes a model for the real thing.
 
 **The display is drawn as the ride has it.** With "Emulated display 1.13" chosen at the display's box, which is the default, the
-drawing is as described below. With "KingSong's program" it changes from the next new ride: 51 boxes and 34 lines, with a
+drawing is as described below. With "KingSong's program" it changes from the next new ride: 51 boxes and 36 lines, with a
 second chip drawn beside the first. See [With KingSong's display program](#with-kingsongs-display-program).
 
 **The firmware choices are on the drawing,** at the part each one changes. There is no Firmware panel any more. A box
@@ -1391,6 +1394,31 @@ such as the rider's lean or the light sensor has none, so its card was empty, or
 filled as it opens. Repeated in Chrome by holding back the page's pictures, not by covering the window. The ride itself still
 waits while the page is out of sight, so the numbers stand still then. The number fields in the Rider panel also no longer ask
 the browser for its list of old entries, which can come up with nothing in it; that list was not seen here.
+
+#### What is in the chips' memory
+The **Memory** box on the controller's chip, and the one on the display's chip while the display firmware runs, open a wider card. Before, there was only a
+"Flash" box with the number of writes a second: nothing said what is kept, where, or how full the chip is, RAM was not shown at all, and the box of the
+memory chip said that nothing is known of what it holds, though its ride log had been found.
+
+| Shown | How it is known |
+|---|---|
+| Flash, one square for each page of 2 KB, filled as far as it is used; an edge lights when the page is written | Read from the emulated chip |
+| The parts of flash: bootloader, firmware, time switched on, saved values, both copies of the settings, update mark, odometer, free room | Places: [controller](controller/reference.md#where-the-settings-are-kept) and [display](display/reference.md#layout) reference. What is in each now (the copies agree, the last odometer record, a mark): read from the chip |
+| Writes of 2 bytes, erases of a page, and when the last was, in this ride | Counted when the flash controller has finished each one. An odometer set by the page is marked "by this page" |
+| RAM, one square for every 256 bytes: still 0, in use, or changed since the last look | Read from the chip |
+| How many bytes get starting values or zeros, and where the main stack starts | Read from the program's file |
+| How deep the main stack has been | The deepest place that is no longer 0, so the least it can have been |
+| Odometer, trip and time switched on, with their addresses | Read from RAM, only for the 20 known programs |
+| The chip that this browser keeps | `sim/web/chips.js`: its flash after a new wheel's first power-on. A ride works on a copy |
+| The memory chip, the display and the packs | From the docs, not from the ride |
+
+How much memory the wheel's chips have is not known. The programs use addresses in the first 256 KB of flash, so the map shows that much; the emulated chips
+have more, which stays empty. Every page has its own square, so the map has no zoom: in a window of its own the squares grow with it.
+
+**How:** `sim/web/memory.js` looks, in the worker, and `memoryview.js` draws. Twice a second of the wheel's time, only while such a card is open; a look took
+0.07 ms (2.55, in Node). Nothing in `sim/engine/` was changed: the counts are taken where the flash controller hands its finished work to the memory. Tests:
+`test/memory.test.js` (the parts make up 256 KB and lie at the docs' addresses; a changed setting is 136 writes and one erase on each copy; an odometer set by
+the page marks its pages). Seen in Chrome with 2.55 and display 1.13: both cards, a change of the ride mode, and the controller's card in a window of its own, live.
 
 **Kinds of box,** told apart by colour and by outline, with a key under the drawing:
 
@@ -1722,6 +1750,24 @@ a 2.54 file changed in one byte the panel said that it does not know where the s
 the module that is not connected. **Not checked:** a real phone beside the panel, the panel in a window of its own, the calibration button
 pressed in the page (its steps are tested in the worker), Firefox and Safari. The light strips drawn for our own display model do
 not use the chosen colours; KingSong's display program does get them, but the strips were not looked at with it.
+
+### The program's own readings
+The last three rows of the Readings panel are not the simulator's measurements but what KingSong's program itself works with:
+
+| Row | What it says |
+|---|---|
+| Speed limit | The limit in force, and the one that is set if it is higher. Only while the wheel balances: the program does not work it out at other times |
+| Motor drive | How hard the motor is driven, in % of its full drive, and from where the pedals tilt back for it |
+| Warnings | The error numbers that are on now, also while riding, when the wheel's own screen shows none |
+
+- **Under the rows the same in full words,** only when there is something to say: why the limit is lower and from what speed the pedals tilt back, and for each
+  warning what it means and how it sounds. They are here and not in the Wheel settings panel, so that a rider has them in one place.
+- **Read from the chip's memory,** by `dials()` in `sim/web/store.js`, because the program sends them on its Bluetooth line only to a connected
+  phone. Works in all 20 versions; for any other file, and while the wheel is off, the rows show a dash.
+  Addresses: [reference.md](controller/reference.md#the-limit-now-the-motor-drive-and-the-warning-bits).
+- **The cause "likely for a cold battery"** is what is left when neither a low battery nor the Hall sensor nor the version's own top explains it.
+- **Speed alarms are not warnings here:** their beeps set no bit. For older versions some warnings are given without their sound, as it was read in 2.55 only.
+- **Code:** `sim/web/dials.js` (the words). Tests: `dials.test.js`, `dials-ride.test.js`.
 
 ### Where panels lie
 Every panel is a heading and a body, and only the body scrolls, so the × and the ↗ stay in sight. `sim/web/panels.js` puts a panel

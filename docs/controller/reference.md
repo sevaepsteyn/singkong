@@ -229,6 +229,12 @@ flash before and after each command: [bluetooth-feasibility.md](../bluetooth-fea
 - **Command `70`** writes `55AAAA55` at `0803D000` when the wheel is stopped (read in `08010350`; run). At the next start the
   program erases it (run, with no bootloader before the program).
 
+### How the program divides RAM
+Read from each file's linker table (the one `tools/ram_values.py` uses) and its first word, in all 20 versions: the starting values begin at `20000000`, the part set to 0
+follows, and the main stack starts at the end of that and goes down. In 2.55: `A00` bytes of values, `8418` bytes of zeros, stack top `20008E18`, so 35.5 KB in all.
+Two seconds after a power-on the main stack had been about 220 bytes deep (run: 2.37, 2.49, 2.55). The simulator's page shows this live: see
+[What is in the chips' memory](../simulator.md#what-is-in-the-chips-memory). Tests: `sim/web/test/memory.test.js`.
+
 ### The odometer
 How far the wheel has gone since it was new. It decides which speeds the program takes from the app. **How it is known:** read in 2.55; run in the
 simulator in all 20 versions (`sim/web/test/odometer.test.js`, with `KS_VERSIONS=all` for the 19 older ones). Nothing was tested on a wheel.
@@ -282,14 +288,11 @@ odometer, but the lock's random number and the two reports above (read, 2.55).
 
 ### What the program knows and the page does not show
 Everything the program reports or keeps, as far as it was read in 2.55, that the simulator's page neither shows nor lets you change. "Cheap"
-means: one more line in `sim/web/store.js` and one in a panel. None of it is built.
+means: one more line in `sim/web/store.js` and one in a panel. None of what is in this table is built.
 
 | What | Where it comes from | Cheap to show? |
 |---|---|---|
-| **The speed limit now,** after a low battery or a fault has lowered it | `F6` bytes 2-3; `200001F4` (`g_winespeed_lv`) | Yes. The address differs by version; it is in each parameter table |
 | **Temperatures:** motor electronics, motor, processor, motion sensor | `A9` and `B9` for the first two; `200030F8`, `200030F6`, `200030FA`, `200030FC` | Yes, but our simulated sensors stand still, so the numbers would too |
-| **How hard the motor is driven, %,** what motor-load tilt-back goes by | `F5` byte 15; `200030EC` (`VectorVol`, 32,000 = 100 %) | Yes |
-| **Fault and warning bits** behind the beeps and error numbers | `20003180` (`allwarnbit`); `F5` bytes 6-9; `C9`; `F6` bytes 14-15 | The bits: yes. In words: some work, as not every bit's meaning is known |
 | **Energy** in all, and used and put back this trip | `F6`; `20003160`, `20003164`, `20003168`, `2000316C` | Yes, once the unit is checked |
 | Lowest and highest voltage, highest current and temperatures of this trip | `20003140` to `20003157`, kept for the log | Yes |
 | The ride log: for each power-on the start and end time, voltages, highest speed, current and temperatures, average speed, odometer, trip, energy | 64 bytes, `08014a20`, written to the [memory chip](#board-wiring) from `400000` on (`08014f50`) and sent to a phone in `F9` | No: the simulator has no such chip. The record in RAM (`200071FA`) is filled only at switch-off |
@@ -304,8 +307,33 @@ means: one more line in `sim/web/store.js` and one in a panel. None of it is bui
 | The balance adjustment `8A` with 6 and 7; the lock; the passwords; the serial number; the ageing test | Settings block `58`, `90`, `92`, `A6`, `62` | Left out of the page on purpose, or not understood |
 | The display's version, and its music-mode answer | The display's answers `23` and `01`; `2000311A`, `200031AC` | Yes; the page knows the version from the file already |
 
-**The three that would be most useful:** the speed limit now (it explains a tilt-back on a low battery), how hard the motor is driven (it explains the
-motor-load tilt-back and its beeps), and the fault and warning bits (they explain the rest of the beeps).
+The page's Readings panel shows three more since 2026-12-27: see the next section.
+
+### The limit now, the motor drive and the warning bits
+What the simulator's [Readings panel](../simulator.md#the-programs-own-readings) shows, and where it is. The addresses are from KingSong's own
+table of named values, which every version has; 2.55 is given here.
+
+| What | Address in 2.55 | In the others | On the Bluetooth line |
+|---|---|---|---|
+| Speed limit in force, 0.001 km/h (`g_winespeed_lv`) | `200001F4` | The same in 2.54, `200001EC` before | `F6` bytes 2-3, in 0.01 km/h. In 2.54 and 2.55 it is 0 above 75.5 km/h, and 3 km/h too high under the [region limit](#region-limit) (2.55, read) |
+| 1 while a low battery lowers the limit | `200001DC` | 24 bytes before the limit | `F6` bytes 4-5 |
+| Motor drive, 30,000 = full (`VectorVol`) | `200030EC` | 208 bytes before the settings block, 204 in 2.37 and 2.38 | `F5` byte 15, but there 32,000 = 100 % |
+| Warnings 1 to 32, a bit each (`allwarnbit`) | `20003180` | 60 bytes before the settings block | One number at a time, plus 200, in `F6` bytes 14-15 |
+| Warnings 33 to 36 | `200030F4`, bits 0 to 3 | 8 bytes after the motor drive | The same |
+
+- **Bit n is error number n + 1** of [troubleshooting.md](../troubleshooting.md#error-numbers) (`0801a178`). The same bits are set in all 20 versions, by code that reads the same
+  but for its addresses. One exception: 33 is set in 2.37 to 2.49 (`0801b0f8` in 2.49) and never from 2.50 on. What it means was not looked into.
+- **The program sends these only after a phone has connected** (`20000503`), and of several warnings only one per message. That is why the
+  page reads memory. The run below compares the two.
+- **The limit is worked out only while the wheel balances** (`080183c0`, called from `0800c580`). Before that the memory holds an old value.
+- **Its top:** 75 km/h in 2.54 and 2.55, 55 in 2.46 to 2.53, 50 before (read). In 2.46 to 2.53 the 55 is applied after
+  `g_winespeed_lv`, which goes on showing up to 60 (run with 2.50).
+- **The motor-load tilt-back** starts at the load setting in 2.54 and 2.55, at 86 % before: [tilt-back.md](tilt-back.md#what-differs-between-versions). **Warning 18** and its 4 beeps
+  come above the load setting or 90 %, whichever is lower; before 2.54 only above 90 % (read).
+- **The beeps** of 17, 18, 20 and 22, and the single beep of 5, 6 and 7, are chosen by the same code in all 20 (`0801242c`, read). Those of the other
+  warnings were read in 2.55 only.
+- **How it is known:** `sim/web/test/dials.test.js`, run with all 20 versions: memory against `F5` and `F6`; about 65 V at the battery lowers the limit along
+  the straight line [above](#what-lowers-the-speed-limit); a pack's fault gives 26. `dials-ride.test.js`, 2.55: a hard pull raises the drive, and above a setting of 30 % warning 18 comes.
 
 ## Bluetooth commands
 Commands are 20-byte messages starting `AA 55`, with the command number at byte 16, counting from 0. They set limits, alarms, pedal strength,
@@ -421,7 +449,7 @@ manual was opened later, for the parts the simulator models; read every "use" be
 | Input | PC13 | Pulled down | The power button, high when pressed |
 | Input (full start) | PA11 | | The lift switch in the handle, high when lifted |
 | Watchdog | | Restarts the chip if not served for about 4.4 s. Its clock is a rough one: the chip's manual allows 3 to 6 s for this setting | |
-| Flash | | Seven 2 KB pages are erased when the chip is new: `0803B000`, `0803B800`, the four from `0803E000` to `0803FFFF` and, later in the start, `0803A000`. The program then writes a few half-words (27 in 2.55), follows the chip's rules for flash, and locks flash again | Saved values; the settings themselves are at `0803C000` and `0803C800`: see [Where the settings are kept](#where-the-settings-are-kept). So the chip has at least 256 KB of flash |
+| Flash | | Seven 2 KB pages are erased when the chip is new: `0803B000`, `0803B800`, the four from `0803E000` to `0803FFFF` and, later in the start, `0803A000`. An eighth, `0803A800`, is erased when the calibration ends, 6.6 to 8.3 s after the press (run: 2.37, 2.49, 2.55). The program then writes a few half-words (27 in 2.55), follows the chip's rules for flash, and locks flash again | Saved values; the settings themselves are at `0803C000` and `0803C800`: see [Where the settings are kept](#where-the-settings-are-kept). So the chip has at least 256 KB of flash |
 
 - **Motion sensor.** The program reads the sensor's ID from register `75`. For ID `47` it sets registers `11`, `4E`, `50` and `4F`; for any other
   ID it sets `6B`, `19`, `1A`, `1C`, `1B` and `38`. It then checks that the ID reads the same again and is not zero (`0800c160`).
@@ -852,7 +880,7 @@ The starting values of RAM hold 7 pointers into the program: see [rebuilding.md]
   the list. Whether it disturbs the battery-current reading: converter 1 measures PA0 too, at times that overlap, and for
   converters working as a pair the manual warns against that [31, 11.9.1]. Here they are not a pair.
 - Whether a wheel's board keeps the real-time clock running with the power off.
-- What the page `0803B000` holds. It and the [odometer's pages](#the-odometer) start with a mark `EEEE` or `0000` (`0800a5a4`), likely ST's way of keeping values in flash.
+- What the numbers in the page `0803B000` mean. Nine of 2 bytes, each followed by its key, `5501` to `5509`, are written at one moment, 6.7 s into a new wheel's first power-on, as its sensor calibration ends (run: 2.55; 2.37 and 2.49 write the same number of them). So they are likely what it measured of the motion sensor. What `0803A800` is for. `0803B000` and the [odometer's pages](#the-odometer) start with a mark `EEEE` or `0000` (`0800a5a4`), likely ST's way of keeping values in flash.
 - Whether a real S16 Pro's serial number has a `3` or `4` as its sixth character. Whether the 8 mm for each step of the Hall sensors is right for a real tyre. The unit of the energy.
 - What reads the flag `20000502` that command `70` sets, and whether the controller restarts by itself after it.
 - What converter 1's inputs on PC1 and PC0 measure, how the temperature inputs are scaled, and what PB12 is for.

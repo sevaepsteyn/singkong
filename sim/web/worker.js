@@ -21,9 +21,11 @@
 // The suspension's settings come as { suspension: its damping } and { spring: the rate and preload of the spring behind the linkage }.
 // Commands of KingSong's app (settings.js) go to the program on its serial line 1, whole and one after another, through the one
 // queue that the phone link uses too (bluetooth/inbox.js). While the page's Wheel settings panel is open, what the wheel holds
-// is read from the chip's memory (store.js) and sent as `settings`, with its counters, when it has changed. { odometer: metres } sets the
+// is read from the chip's memory (store.js) and sent as `settings`, with its counters, when it has changed. Every state has `dials`: the speed limit,
+// motor drive and warning bits the program works with now, read there too, or null while it is off. { odometer: metres } sets the
 // odometer in the chip's flash (odometer.js), which no command does; the answer is { wound: { metres, done } }.
 // While the page's Architecture panel is open it also sends, ten times a second of the wheel's time, what passed between the parts.
+// While a memory card of that panel is open ({ memory: true }), what lies in the chips' flash and RAM goes there twice a second (memory.js).
 // If the page asks for the phone link, the wheel's Bluetooth line is joined to a socket on this computer, behind which
 // sim/bluetooth/run.sh page has a real radio: a phone app then talks to this wheel (bluetooth/link.js).
 import { Board, factory } from '../engine/board.js'
@@ -49,6 +51,7 @@ import { Link, address } from '../bluetooth/link.js'
 import { Inbox } from '../bluetooth/inbox.js'
 import { Store } from './store.js'
 import { wind } from './odometer.js'
+import { Memories } from './memory.js'
 
 let board, wheel, drive, timer, display, motor, battery, packs
 const charger = new Charger()                      // what is in the charging ports, or was last
@@ -69,6 +72,7 @@ let beeps = 0                                      // how many times the beeper'
 const microphone = new Microphone()                // the sound on the real display's microphone input: off unless the page says
 const counters = new Counters()                    // what passes between the parts, for the Architecture panel
 let watched = false, since = 0                     // whether that panel is open, and steps since the last look for this panel and for Wheel settings
+let memories = null, looking = false, looks = 0    // the watch over the chips' memory, whether a memory card is open, and samples since it was last sent
 const inbox = new Inbox()                          // the one way into serial line 1, for the Wheel settings panel and the phone link
 let store = null, shown = null                     // reads the settings of this ride's program; what the page was last told, null while its panel is closed
 const CALM = 2                                     // newton metres: a motor that pushes less than this against the hand is taken to balance; made up
@@ -88,14 +92,16 @@ const link = new Link({ open: url => new WebSocket(url), tell: status => postMes
 // The ground under a corner of a tumbling wheel, or under its rider: the height, and the slope ahead and to the right
 const under = (x, z) => track.on(z) ? track.ground(x, z) : road === ROADS.smooth || Math.abs(z) > PAVED ? LEVEL : [road(x), (road(x + 0.01) - road(x - 0.01)) / 0.02, 0]
 const LEVEL = [0, 0, 0]
+// Does the program drive this motor output now? Not without power: a chip that lost it keeps its timer's last settings (machine.cut)
+const drives = n => !board.off && timer.drives(n)
 
 // The state the 3D view draws
 const state = () => ({ x: wheel.place[0], z: wheel.place[1], heading: wheel.heading, roll: wheel.roll, pitch: wheel.pitch, lean: wheel.lean, ahead: wheel.pitch + wheel.lean,
   spin: wheel.position / wheel.radius, kmh: wheel.velocity * 3.6, torque: drive.torque, amps: drive.current, volts: asleep ? battery.volts(0) : drive.volts,
-  driven: timer.drives(1) && timer.drives(2) && timer.drives(3), fallen: wheel.fallen, crash: wheel.fallen ? wheel.crash.shown() : null, parked: wheel.parked, aboard, held: wheel.held, time: ridden, cost,
+  driven: drives(1) && drives(2) && drives(3), fallen: wheel.fallen, crash: wheel.fallen ? wheel.crash.shown() : null, parked: wheel.parked, aboard, held: wheel.held, time: ridden, cost,
   powered: board.powered, shown: board.powered ? display.status : null, real: real && board.powered ? real.picture() : null, headlight: board.powered ? board.headlight : 0, beeps,
   ground: dirt.air ? suspension.bottom : height(...wheel.place, road), air: dirt.air, obstacle: dirt.last, knees: suspension.knees ? suspension.knees.bent - suspension.knees.stance : 0, rise: suspension.rise, used: suspension.used, hits: suspension.hits,
-  plugged: charger.plugged, charging: drive.charging, halted: Boolean(board.machine.stopped), stopped: !board.charging, fault, level: battery.charge })
+  plugged: charger.plugged, charging: drive.charging, halted: Boolean(board.machine.stopped), dials: store.dials(board), stopped: !board.charging, fault, level: battery.charge })
 
 // Power-on: a board with this flash, the display and a pack on each battery line, the motor between it and the wheel,
 // the light sensor at the page's daylight, and a count of the beeper's beeps
@@ -113,6 +119,7 @@ function power(flash) {
   inbox.attach(board); link.attach(board)
   board.machine.parts.pinsB.watch(8, level => { if (level === 1) { beeps++; counters.note('beeps') } })       // the beeper, on pin B8
   counters.attach(board, { display, real, packs, drive, wheel, suspension, charger })
+  memories.attach({ controller: board.machine, display: real?.machine }, () => ridden)
   postMessage({ made: { pack: packs[3].name, display: real ? null : display.version } })       // what the models call themselves; no display model answers when KingSong's program runs
 }
 
@@ -137,7 +144,7 @@ function supply(id) {
 
 // Who holds the wheel, after each step: the motor, a hand, or nobody, and then it goes onto its stand
 function handle() {
-  const driven = timer.drives(1), still = Math.abs(wheel.velocity) < 0.3
+  const driven = drives(1), still = Math.abs(wheel.velocity) < 0.3
   if (wheel.fallen) { wheel.loose = false; suspension.mass = carrying({ mass: 0, height: 0 }).carried; return }           // the rider is off it, and the crash goes on by itself
   if (driven) {                                      // the program has the wheel: the hand lets go, once it is upright, and the rider is back
     // brought up by hand, the wheel first aims for the tilt it started at and goes to level at 5 degrees a second
@@ -184,10 +191,10 @@ function swap(rider, number) {
   const done = Math.abs(wheel.velocity) < CHANGING
   if (done) {
     who = rider
-    const alone = !aboard && timer.drives(1) && !wheel.held && !wheel.parked && !wheel.loose && !wheel.fallen       // balanced by the program with nobody on it
+    const alone = !aboard && drives(1) && !wheel.held && !wheel.parked && !wheel.loose && !wheel.fallen       // balanced by the program with nobody on it
     if (wheel.fallen) aboard = aboard && who.mass > 0
     else if (aboard && who.mass) { const load = carrying(who); wheel.carry(load.wheel); suspension.mass = load.carried }        // one for the other: the lean stays as the keys have it
-    else if (aboard) { mount(false); if (!timer.drives(1)) wheel.held = false }               // off, and with no motor the wheel goes onto its stand
+    else if (aboard) { mount(false); if (!drives(1)) wheel.held = false }               // off, and with no motor the wheel goes onto its stand
     else if (alone && who.mass) mount(true)
   }
   postMessage({ swapped: { rider, done, number } })
@@ -230,11 +237,15 @@ function tell() {
 // Set the odometer: write it into the chip's flash and, if the program is running, start it again at once, as it would write its own copy
 // back. Not while the wheel rolls, falls or is held by a hand, and not with the lift switch held or a charger in; switched off, always
 function odometer(metres) {
-  const { powered } = board, balances = timer.drives(1) && !wheel.held && !wheel.fallen && !lift && Math.abs(wheel.velocity) < WALK
+  const { powered } = board, balances = drives(1) && !wheel.held && !wheel.fallen && !lift && Math.abs(wheel.velocity) < WALK
   const done = store.known && (!powered || !charger.plugged && (wheel.parked || balances)) && wind(board, metres)
+  if (done) memories.wound(ridden)
   if (done && powered && wheel.parked) { power(board.flash()); board.button(true); run(1.5); board.button(false); run(2.5) } else if (done && powered) stand()
   postMessage({ wound: { metres, done } })
 }
+
+// Tell the page what lies in the chips' memory
+function remember() { looks = 0; postMessage({ memory: memories.look(ridden) }) }
 
 let back = false                                   // the pedals are tilted back at speed, as when the program slows the rider down
 let said = ''                                      // what the page was last told of the ride; forgotten when a notice comes in between
@@ -257,10 +268,11 @@ function ride() {
       since = 0
       if (shown !== null) tell()                    // also before the first power-on: what the made chip has in flash
       if (watched) postMessage({ activity: counters.sample(ridden) })
+      if (looking && ++looks >= 5) remember()
     }
-    const refused = lift && timer.drives(1) && Math.abs(wheel.velocity) > 0.3        // the switch is held and the program rides on
+    const refused = lift && drives(1) && Math.abs(wheel.velocity) > 0.3        // the switch is held and the program rides on
     // from 4 degrees back above 15 km/h, until they are within 2 degrees again: made up, only for the page's words
-    back = aboard && timer.drives(1) && !wheel.fallen && wheel.velocity * 3.6 > (back ? 10 : 15) && wheel.pitch < (back ? -2 : -4) / 180 * Math.PI
+    back = aboard && drives(1) && !wheel.fallen && wheel.velocity * 3.6 > (back ? 10 : 15) && wheel.pitch < (back ? -2 : -4) / 180 * Math.PI
     const say = board.machine.stopped ? `The chip stopped: ${board.machine.stopped}`
       : wheel.parked && charger.plugged ? 'The charger is in, and the motor is off. Take the charger out before you stand the wheel up.'
       : wheel.parked && !board.powered ? 'The wheel is off, resting on its stand. Hold the power button for two seconds to switch it on.'
@@ -272,7 +284,7 @@ function ride() {
       : wheel.fallen ? (wheel.crash.done ? wheel.crash.story() : 'Going down…')
       : !board.powered ? 'The wheel is off. Hold the power button for two seconds to switch it on.'
       : back ? 'The program tilts the pedals back to slow you down. A new wheel does this from 24 km/h; Wheel settings can raise its speed limit.'
-      : timer.drives(1) ? 'Riding. Lean with the arrow keys, brake to a stop with the space bar.' : wheel.held || aboard ? 'Switched on, the motor is off.' : 'The motor is off, and the wheel goes onto its stand.'
+      : drives(1) ? 'Riding. Lean with the arrow keys, brake to a stop with the space bar.' : wheel.held || aboard ? 'Switched on, the motor is off.' : 'The motor is off, and the wheel goes onto its stand.'
     if (say !== said) { said = say; postMessage({ say, hint: wheel.fallen ? wheel.crash.done : (wheel.parked || !board.powered || refused || back || (wheel.held && picked)) }) }       // hint: what to do next, shown even with every panel closed
     if (board.machine.stopped) { ended = true; return }
     // behind the clock: go on at once, after the page's messages; in step with it: sleep until the next 20 ms are due
@@ -289,7 +301,7 @@ async function begin(data) {
   // its first power-on, upright: the program sets up its motion sensor and switches itself off
   const made = await chips.get(data.firmware, { serial: SERIAL }, () => postMessage({ say: 'Getting the wheel ready. The first time takes about ten seconds…', busy: true }))
   postMessage({ chip: { kept: made.kept } })
-  link.about.controller = data.name ?? null; store = new Store(data.firmware)
+  link.about.controller = data.name ?? null; store = new Store(data.firmware); memories = new Memories(data.firmware, parts.displayFile)
   who = data.rider ?? RIDERS[0]; aboard = who.mass > 0; lift = picked = false
   const rider = carrying(who)
   wheel = new Wheel(rider.wheel); wheel.poise = aboard ? POISE : null; wheel.terrain = dirt; wheel.crash = Object.assign(new Crash(), { ground: under }); dirt.last = null; motor = new Motor(S16.motor); battery = new Battery(S16.battery)
@@ -321,6 +333,7 @@ function take(data) {
   if (data.pause !== undefined) pause(data.pause)
   if (data.settings !== undefined) shown = data.settings ? '' : null       // the Wheel settings panel was opened or closed
   if (data.radio) { if (data.radio.key !== undefined) link.connect(address(data.radio.key)); else link.disconnect() }
+  if (data.memory !== undefined) { looking = data.memory; if (looking && board) remember() }
   if (!wheel) return
   if (data.lean !== undefined || data.tip !== undefined) counters.note('leanChanges')
   if (aboard || !who.mass) {                         // a rider who has stepped off does not lean; with no rider at all the keys push the wheel
@@ -337,7 +350,7 @@ function take(data) {
   }
   if (data.charger !== undefined) supply(data.charger)
   if (data.level !== undefined && !data.firmware) battery.charge = data.level     // the battery's level set by hand: nothing a wheel can do
-  if (data.park && !parking && timer.drives(1) && !wheel.held && !wheel.fallen && Math.abs(wheel.velocity) < WALK) { parking = ridden; picked = false; lift = true; board.lifted(true) }
+  if (data.park && !parking && drives(1) && !wheel.held && !wheel.fallen && Math.abs(wheel.velocity) < WALK) { parking = ridden; picked = false; lift = true; board.lifted(true) }
   if (data.stand) { if (board.machine.stopped && !charger.plugged) stand(); else if (wheel.parked || wheel.loose || (picked && wheel.held)) upright(); else if (wheel.fallen) stand() }       // riding as it should: nothing to stand up, and no restart
   if (!asleep) for (const bytes of data.commands ?? []) { inbox.put(bytes); counters.note('settingsSent', bytes.length) }
   if (data.odometer !== undefined) odometer(data.odometer)

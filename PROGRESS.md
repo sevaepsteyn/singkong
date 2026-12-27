@@ -13,7 +13,7 @@ the same, sometime i've seen unicycles flip before they stop for example".
 4. Docs: `docs/simulator.md`, sources from 150 on.
 
 ## State
-- 2026-12-27 02:30: **ready to merge.** Steps 1 to 4 are built and written up, with main as of bba418c (the new wheel drawing) merged in. `verify.py --changed` passed: 53 checks. Nothing is being done now. Main has moved on since; those commits are not merged in or tested here.
+- 2026-12-27 02:30: **ready to merge.** Steps 1 to 4 are built and written up, with main as of bba418c (the new wheel drawing) merged in. `verify.py --changed` passed: 53 checks. Nothing is being done now. Main as of 0db7756 (Shift-lean, Readings, Memory cards) was merged in after that; only the touched web tests were run on it, so `--changed` is due once more at the merge.
 
 ## Where things are
 - Engine: `sim/engine/crash.js` (wheel), `sim/engine/faller.js` (rider); hooks in `wheel.js` (`crash`: `speed`, `step`, `#down`, `sensor`).

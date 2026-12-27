@@ -78,10 +78,10 @@ test('the charger works at once: its box says which is plugged in, or none, and 
   assert.equal(box.name[box.line], plug(false).short)
 })
 
-test('the sound works at once: the beeper\'s box says whether its beeps are played or only counted, and the words fit', () => {
+test('the sound works at once: the beeper\'s box says whether its beeps are played or the sound is off, and the words fit', () => {
   assert.deepEqual(carriers('sound').map(p => p.id), ['beeper'])
   assert.deepEqual(told('sound', { running: played(true), picked: played(true) }), { text: 'played here', note: '' })
-  assert.deepEqual(told('sound', { running: played(false), picked: played(false) }), { text: 'counted', note: '' })
+  assert.deepEqual(told('sound', { running: played(false), picked: played(false) }), { text: 'sound off', note: '' })
   const box = PARTS.find(p => p.id === 'beeper')
   for (const on of [true, false]) assert.equal(fit(played(on).short, box.box[2]), played(on).short)
   assert.equal(box.name[box.line], played(false).short)
