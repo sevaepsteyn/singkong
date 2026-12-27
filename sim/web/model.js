@@ -9,7 +9,7 @@ import { BODY } from '../engine/rider.js'
 
 export const RADIUS = 0.229                          // the tyre's outside radius: the one KingSong's program works with
 // The shell is drawn where it sits with the suspension pushed right in, because that is where `rise` counts from.
-// REST: how far the suspension holds it above that with the default rider at rest (linkage.js: 88 mm less 25 mm of sag)
+// REST: how far the suspension holds it above that with the default rider at rest (linkage.js: 88 mm less 25 mm of sag with the 33 kg wheel)
 export const REST = 0.063
 export const PEDAL = BODY.pedal - REST               // the top of the pedals: at rest it is at the engine's height above the axle
 export const FOOT = 0.195                            // the pedals' middles, out from the middle of the wheel

@@ -501,7 +501,7 @@ pace. When the rider stops balancing, everything falls over as one piece about t
 **The motion sensor** shows what a sensor at the axle would: the tilt, the push of speeding up, the turning rates, and in
 a banked turn no pull to the side.
 
-**Made up:** the test rides' rider (80 kg on a wheel of about 30 kg, the weight 0.75 m above the axle), the drag, the rolling
+**Made up:** the test rides' rider (80 kg on a wheel of about 30 kg, the weight 0.75 m above the axle, 12 kg m²), the drag, the rolling
 resistance, how fast the rider changes lean, and the speed below which leaning stops turning the wheel. The rider does
 not react to anything: no bent knees, no stepping off, no correcting when the pedals move. Turning does not change the
 forwards-and-backwards equations. The tyre never slips and the road is flat.
@@ -512,40 +512,67 @@ shell and gives the values `Wheel` takes, and the mass the suspension carries:
 - the mass that tilts = shell + rider;
 - its centre above the axle = (shell × its centre's height + rider × the rider's centre's height) / the mass;
 - its inertia = each one's own, plus each one's mass × (its distance from the shared centre)²;
-- the drag = the test rider's 0.4 × √(weight × height / (80 kg × 1.75 m)).
+- the drag = 0.4, taken for a rider of 80 kg and 1.75 m, × √(weight × height / (80 kg × 1.75 m)).
 
 **All of the scaling is made up and simple.** The rider's centre is taken to be 0.56 of the height above the soles. The
-rider's own inertia is mass × (height / 4)². The shell is 22 kg with its centre 0.1 m above the axle and 0.6 kg m² of its
-own; 8 kg more turn, as in the test rides. The pedals' top is 0.05 m below the axle with the rider at rest: judged from
-KingSong's picture of the wheel from the front [54], not measured. KingSong's page gives the S16 Pro's weight as 31.8 kg
-(when read again on 2026-12-26; it gave none when first read) [54], and a pedal height of 230 mm is given by a dealer [91];
-a review gives 73 lb (33 kg) for the S16 [56]. Our 30 kg, and our pedals 50 mm below the axle (179 mm above the road), are
-kept so that only the rider differs from the test rides. Whether KingSong's 230 mm is with a rider on is not said.
+rider's own inertia is mass × (height / 4)². The pedals' top is 0.05 m below the axle with the rider at rest: judged from
+KingSong's picture of the wheel from the front [54], not measured. A dealer gives a pedal height of 230 mm [91]; ours are 50 mm
+below the axle, 179 mm above the road. Whether the 230 mm is with a rider on is not said.
 
-| Rider | Weight | Height | Mass that tilts | Centre above the axle | Inertia about it | Drag |
-|---|---|---|---|---|---|---|
-| The test rides' rider (`RIDDEN`): not changed | 80 kg | not given | 102 kg | 0.750 m | 12 kg m² | 0.400 |
-| Man, 6 ft 1 in, 195 lb: the page's default | 88.5 kg | 1.854 m | 110.5 kg | 0.811 m | 33.5 kg m² | 0.433 |
-| Average woman, 20–29 | 74.9 kg | 1.626 m | 96.9 kg | 0.688 m | 22.8 kg m² | 0.373 |
+**The wheel weighs 33 kg** under the page's riders (the owner's figure, 2026-12-26). It is a review's weight for the
+S16, 73 lb [56], used here for the S16 Pro. KingSong's page gave 31.8 kg for the S16 Pro when read again on 2026-12-26 [54]; the owner's 33 kg is kept. **How the 33 kg are split
+is made up:** 8 kg turn (motor, rim, tyre) and 25 kg are the shell, with its centre 0.1 m above the axle and 0.6 kg m² of
+its own.
+
+| Rider | Weight | Height | Mass that tilts | Centre above the axle | Inertia about it | Drag | Sag |
+|---|---|---|---|---|---|---|---|
+| Man, 6 ft 1 in, 195 lb: the page's default | 88.5 kg | 1.854 m | 113.5 kg | 0.793 m | 35.0 kg m² | 0.433 | 25.2 mm |
+| Average woman, 20–29 | 74.9 kg | 1.626 m | 99.9 kg | 0.670 m | 23.8 kg m² | 0.373 | 22.2 mm |
+| The test rides' rider (`RIDDEN`, `SPRUNG`): 80 kg on a 30 kg wheel, set by hand | 80 kg | not given | 102 kg | 0.750 m | 12 kg m² | 0.400 | 22.7 mm |
 
 - **The default rider** is 73 in × 2.54 = 185.4 cm and 195 lb × 0.4536 = 88.5 kg: the owner's figures.
 - **The average woman** is the mean weight and height of women aged 20 to 29 in the United States, measured from 2015 to
-  2018: 74.9 kg and 162.6 cm, tables 3 and 9 of [55]. **Which country's average is meant was our choice;** the owner said
-  "average 20-29 female" and no country. One figure is drawn for both riders, so hers is the same shape, smaller.
-- **How the default differs from the test rides.** The page's ride is no longer the tests' ride. The default rider is
-  8.5 kg heavier than `RIDDEN`'s, the weight's centre is 6 cm higher, and the inertia is 2.8 times `RIDDEN`'s 12 kg m².
-  Most of that last is not the rider: an 80 kg rider of 1.75 m gives 102 kg and 0.751 m, as `RIDDEN`, but 27.8 kg m²,
-  because `RIDDEN`'s 12 was a single made-up figure and here the shell and the rider are far apart. Which is nearer a real
-  rider is not known.
-- **What 2.55 does with them** (`test/rider.test.js`, the test rides' own run): let go, both stand upright. Leaning 2°
-  forward for 3 s, the man reaches 3.6 km/h and the woman 3.2 km/h; leaning 3° back for 3 s brings both to a stop; the
-  wheel never tilts more than 1.2°. The same run with `RIDDEN` is what `test/ride.test.js` checks on all 20 versions.
-- **The test rides are not changed.** `RIDDEN` and `SPRUNG` are as they were, and every ride on the 20 versions uses them.
+  2018: 74.9 kg and 162.6 cm, tables 3 and 9 of [55]. The owner said "average 20-29 female" and no country; the United
+  States was our choice, and **the owner has since said to keep it** (2026-12-26). One figure is drawn for both riders,
+  so hers is the same shape, smaller.
+- **What 2.55 does with them at low speed** (`test/rider.test.js`): let go, both stand upright. Leaning 2° forward for
+  3 s, the man reaches 3.5 km/h and the woman 3.2 km/h; leaning 3° back for 3 s brings both to a stop; the wheel never
+  tilts more than 1.2°.
+
+**The test rides still have their own rider, and why.** The owner asked for the test rides to carry the default rider.
+It was tried on 2026-12-26 (`RIDDEN` and `SPRUNG` worked out by `ridden()` from the man above) and **held back, because
+the rides changed in kind, not only in their numbers.** Run in the simulator, all 20 versions, the rides of
+`test/findings.test.js` and `test/limits.test.js`:
+
+- **No version dropped the rider, and none raised a fault.** Standing, riding off and slowing down were as before.
+- **2.54 and 2.55 rode smoothly, as before.** Their figures moved by up to 2 km/h: the top speed on a 6° lean rose by
+  1 to 2 km/h, and the first beep with the voice off came at 19.1 km/h, where it had been 18.1.
+- **2.37 to 2.53 swung their pedals at speed.** Four versions were followed half second by half second on the ride with
+  a 6° lean. In 2.40 the pedals swung over 2° to 5° within each half second from 18 km/h on; with the test rides' rider
+  they were steady to 22 km/h and then swung over about 1.5°. In 2.50 and 2.53 they swung over about 3° from 23 km/h.
+  In 2.55 they did not swing. The other versions were not followed; by their end results they group as 2.37 to 2.41, 2.42 to 2.53, and 2.54 with 2.55.
+- **What that did to the findings' rides:** "the pedals begin to come back" was at 18 to 25 km/h (it was 23 to 25, and
+  the finding is 24); 2.37 to 2.41 reached 40 km/h on a 6° lean before the tilt-back won (it was 35) and ended the ride
+  at 33 km/h (28); with a 30 km/h setting and the voice on, 15 of the 20 versions beeped, first at 28 to 33 km/h, where none
+  had beeped; the first beep of 2.37 to 2.41 with the voice off came at 18.2 km/h (it was 19.2).
+- **Which value does it:** the inertia alone, as far as 2.40 shows. With the test rides' 102 kg and 0.75 m and only the inertia raised from 12
+  to 35 kg m², 2.40 swung the same way; with the default rider's weight, height and drag and the inertia left at 12, it
+  did not. The woman's 23.8 kg m² made 2.40 swing as well.
+- **What it means is not known.** The rider here is one stiff piece with the shell, so the pedals have to turn all of
+  the rider with them. A real rider's ankles give, and the pedals turn far less than that. So a stiff rider of 35 kg m²
+  may be further from a real one than the old made-up 12, and the swinging may be the model's and not the wheel's.
+  Nothing here says a real wheel does this. The findings in
+  [docs/controller/reference.md](controller/reference.md#what-simulated-rides-showed) were made with the test rides'
+  rider and stand as written.
+- **So the page's ride is not the tests' ride.** The page's riders have 2.9 and 2.0 times the test rider's inertia, and
+  on the versions up to 2.53 the page's rides swing at speed as described. The suspension in the page carries the chosen
+  rider; in the tests it carries 102 kg.
 
 **How it is checked**
-- `test/rider.test.js`: the figures in the table against sums worked by hand; that `RIDDEN` and `SPRUNG` are unchanged; and
-  2.55 carrying each of the two riders: upright when let go, forward on a 2° lean, slower on a 3° lean back, never tilted
-  more than 6°. **Only 2.55 was tried with these riders,** not the other 19 versions.
+- `test/rider.test.js`: the figures in the table against sums worked by hand; the wheel's 33 kg; that `RIDDEN` and
+  `SPRUNG` are unchanged; and 2.55 carrying each of the two riders: upright when let go, forward on a 2° lean, slower on
+  a 3° lean back, never tilted more than 6°. **No test rides the other 19 versions with these riders.** The trial above
+  was run once by hand and is not a test.
 - `test/wheel.test.js` and `test/sideways.test.js`, against results worked out by hand: a small tilt grows as
   cosh(t × √(m g l M / (M J − (m l)²))); energy is kept while falling; at the right angle for a torque the wheel holds the
   angle and gains speed at torque / (radius × M); drag and rolling resistance; a full circle of radius speed² / (g tan(lean))
@@ -583,9 +610,9 @@ the ride do not feel it, and the road's bumps do not slow the wheel.
   the work at the wheel is the work at the shock. KingSong gives only the two ends, so the ratio is taken to change in a
   straight line about its average, by a `progression` that is 0 by default: above 0 the suspension gets stiffer as it
   goes in. The page has no slider for it.
-- **Sag.** The default rider (110.5 kg with the shell) sinks 1084 N / 44.1 N/mm = 24.6 mm, 28 % of the travel; the
-  second rider (96.9 kg) 21.5 mm, 24 %. With the other reading of "750 lb", as the force with the shock pushed right in,
-  the default rider would sink 49 mm.
+- **Sag.** The default rider (113.5 kg with the 25 kg shell) sinks 1113 N / 44.1 N/mm = 25.2 mm, 29 % of the travel; the
+  second rider (99.9 kg) 22.2 mm, 25 %. With the other reading of "750 lb", as the force with the shock pushed right in,
+  the default rider would sink 51 mm.
 - **The test rides are not changed.** They and the benchmark keep `SPRUNG` (80 mm, 25 N/mm, 400 N of preload: all made
   up), and the suspension does not act on the ride in either.
 - **Checked:** `test/suspension.test.js` (the sag, the period of the bounce, the stops) and `test/linkage.test.js` against
@@ -1063,10 +1090,13 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 - The motor's and the current sensors' real values. Until they are measured, a simulated ride can show what the program does with
   made-up inputs, not what a wheel does.
 - What a rider's and the wheel's real figures are: where the weight's centre is, the inertia, the drag, the shell's weight
-  and where it sits. All are made up, and the page's riders give 1.9 and 2.8 times the inertia of the test rides' rider.
+  and where it sits. All are made up but the wheel's 33 kg, and the page's riders give 2.0 and 2.9 times the inertia of
+  the test rides' rider.
 - The suspension's real parts: who makes the shock, whether it has a preload collar or damping knobs, how the linkage's
   leverage changes through the travel, the damping, and what "750 lb" measures. See the [plan](suspension-plan.md).
 - Why KingSong gives 230 mm for the pedals' height when our drawing, judged from its pictures, has them 179 mm above the road.
+- Whether the swinging of the pedals at speed with a rider of 24 or 35 kg m² (2.37 to 2.53, see
+  [Wheel and rider](#wheel-and-rider)) is something a wheel does, or comes from the rider being one stiff piece.
 - Why KingSong's page calls the screen 32 × 32 [54] when the display program keeps 16 x 16 dots. The page may count
   something else, or the program may drive more than we read.
 - Whether the wheel's drawing has the real wheel's sizes. They were judged by eye from pictures.
