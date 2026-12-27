@@ -14,35 +14,34 @@ program does with up-and-down, seven stages, six questions for the owner.
 ## Done
 - The plan, with sources [90] to [92] in `docs/sources.md` and the finding on the sensor's upright axis in
   `docs/controller/reference.md` (commit `dbaee66`).
-- Stage 1, the engine half: `sim/engine/linkage.js` (`Linkage`, `POUND_INCH`, `PUBLISHED`, `DAMPING`,
-  `suspended(mass)`), and `Suspension` takes an optional `spring`. `sim/engine/test/linkage.test.js`: 12 tests pass,
-  expected values worked by hand; the existing `suspension.test.js` and `rider.test.js` pass. Broken on purpose in six
-  places, each caught. `SPRUNG` and `RIDDEN` are not changed, so the test rides are not either.
+- Stage 1, the engine: `sim/engine/linkage.js` (`Linkage`, `POUND_INCH`, `PUBLISHED`, `DAMPING`, `suspended(mass)`), and
+  `Suspension` takes an optional `spring`. `sim/engine/test/linkage.test.js`: 12 tests, expected values worked by hand.
+  Broken on purpose in six places, each caught. `SPRUNG` and `RIDDEN` are not changed, so the test rides are not either.
+- Stage 1, the page (commit `783c0d7`): `sim/web/worker.js` and `app.js` make the suspension with `suspended()`; the
+  Suspension panel has the spring in lb/in, the preload in mm of spring, and shows the stiffness at the wheel and the
+  shock's movement; the panel's and the Architecture panel's words; `REST` in `sim/web/model.js` is 0.063 and the model
+  file was made again (`node sim/web/models/build.mjs`); `sim/web/test/worker.test.js` sends the settings to a running ride.
+- Docs: a "Suspension" section in `docs/simulator.md`, the wheel's weight corrected there, two "Not known" entries.
+- Main merged in at `ba040ff` (the panels that pop out). The Road choice had not moved on main yet.
 
-## Being done now (2026-12-26 19:40 PST)
-Resumed by the owner's word. Stage 1's page half: the page's suspension made with `suspended(mass)`, sliders in lb/in and
-mm of spring, the readouts, the words in the panel and the Architecture panel, `REST` in `sim/web/model.js`. The Road
-choice is being moved to the Scene panel on main by the coordinator: not touched here; main is merged in before the full verify.
+## Being done now (2026-12-26 19:54 PST)
+`verify.py --changed` after the merge, waiting its turn behind other branches' runs (the computer's load is about 100).
+Then the page in Chrome, the benchmark, the full verify. The Road choice (`<select id="road">`) is left alone: the
+coordinator moves it to the Scene panel on main.
 
 ## Next three steps
-1. **The page on the new model.** `sim/web/worker.js` and `sim/web/app.js`: make the suspension with `suspended(mass)`
-   in place of `new Suspension(SPRUNG)`; sliders for the spring in lb/in (sets `suspension.spring.rate`) and the preload
-   in mm of spring (`suspension.spring.preload`), sent to the worker as their own message; damping defaults from
-   `DAMPING`; readouts of stiffness at the wheel and the shock's movement; the panel's words in `index.html` and the
-   suspension part's words in `architecture.js` (now "made-up values, not the S16 Pro's parts": no longer true).
-   `sim/web/model.js`: `REST` 0.053 becomes 0.063 (88 mm less 24.6 mm of sag for the default rider), and the tests in
-   `sim/web/test/model.test.js` and `view.test.js` that use 0.053 and a rise of 0.08 need 0.063 and 0.088. Not yet
-   looked at: whether the stored model file in `sim/web/models/` must be made again when `REST` changes.
-2. **Write it down**: a "Suspension" part in `docs/simulator.md` (the bullet under "Recordings and the 3D view" still
-   says all values are made up and 80 mm), fix line 481 there ("KingSong does not give the S16 Pro's weight": its page
-   now gives 31.8 kg), set stage 1 to "Built" in the plan, point `sources.md`'s suspension link at the new heading.
-3. **Check**: `.venv/bin/python tools/verify.py --changed`, look at the page in Chrome, `node sim/bench.mjs 255 20 cpu`
-   (before this work: `3.909044 km/h, 35.984297 m, pitch -0.013232633`, 15.1 ms of processor time for 20 ms of ride),
-   then the full `verify.py --jobs 8`. Then stage 2 (two weights, the tyre as a spring).
+1. Finish the checks above; merge main again if the Road choice has moved; report stage 1.
+2. Stage 2: two weights (the tyre as a spring, the weight below the suspension), a bump stop and top-out that push
+   back, rail friction, damping at the shock for slow and fast movement. Tests first, in a new `sim/engine/test/` file.
+3. Stage 3: the display of travel over time and force against travel, in its own module under `sim/web/`.
 
 ## Open or not checked
-- **No `verify.py` run includes the engine change yet**: only the three test files above were run by hand, and the quick
-  checks passed on the plan's commit. The bench was not run again after the change to `Suspension.step`.
+- **No `verify.py` run has finished on stage 1 yet.** Run by hand and passing: `linkage.test.js`, `suspension.test.js`,
+  `rider.test.js`, and the page's `model`, `view`, `architecture` and `scene` tests. The bench was not run again.
+- **In Chrome** the panel was seen with its new sliders and readouts, and they follow the sliders (550 lb/in and 4 mm
+  gave 32.4 N/mm and 27 mm of sag, as worked by hand). **A ride was not seen there:** with the computer's load above 100
+  Chrome gave the page's worker a twenty-seventh of the page's own speed, and the new chip was still being made after
+  eight minutes. The same start in Node rode, resting at 24.57 mm.
 - The 51 mm of shock travel is from KingSong's page for the S16, not the Pro. The unit of "750 lb" is likely lb/in, not known.
 - No public page we opened names an adjuster on the shock. A manual was not found.
 - The controller's code was read in 2.55 only, not run.
