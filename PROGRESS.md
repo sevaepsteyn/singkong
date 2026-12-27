@@ -1,8 +1,8 @@
 # Progress: code-reading
 
 Branch `code-reading`, worktree `worktrees/code-reading`, made from main at `66102a1` on 2026-12-26.
-**Being done (2026-12-26, evening, resumed at the owner's word):** writing both answers into `docs/`; then the
-`realdisplay` assertion, merging main in, `verify.py --changed` and the full run.
+**Being done (2026-12-26, late evening):** both answers are in `docs/`; main is merged in (`bfd0779`);
+`verify.py --changed --jobs 8` is running, then the full run. Not merged into main.
 
 ## Goal
 Close two "Not known" entries by reading KingSong's code (the owner's word, 2026-12-26):
@@ -66,23 +66,18 @@ Read in the code of display 1.13 and controller 2.55; run in the JavaScript simu
 - **Still not known:** the strips' real lengths. The wipe may hint at them (17, 29, 65); other effects write 76 or 80.
 
 ## Done (committed)
-- `sim/engine/test/unread.test.js` (new, passes, 25 s): rides 2.55 and 2.37 and checks answer 1's run.
-- `sim/engine/test/converter.test.js`: one test with KingSong's register values (passes).
-- `sim/tests/test_controller.py`: `test_spare_list_of_converter_2`, all 20 versions (passes, 50 s).
+- The answers below are in `docs/controller/reference.md` (Board wiring: the Converter 2 row, the bullet, a bullet on the
+  light styles; "Not known"), `docs/display/reference.md` (Screen and light outputs, message `09`, "Not known"),
+  `docs/display/overview.md`, `docs/simulator.md`, `docs/real-parts-plan.md`, `docs/sources.md` [31], `docs/tools.md`.
+- Corrected: the page said the current measurement breaks into the list of 16. In the rides measured it does not.
+- `sim/engine/test/unread.test.js` (new, 25 s): rides 2.55 and 2.37 and checks answer 1's run.
+- `sim/engine/test/converter.test.js`: one test with KingSong's register values.
+- `sim/tests/test_controller.py`: `test_spare_list_of_converter_2`, all 20 versions.
+- `sim/engine/test/realdisplay.test.js`: the styles message, and that the wipe only adds LEDs up to 29, 17, 29, 65.
 - No engine or page code was changed. `sim/web/architecture.js` says only "which the program does not read": still true.
 
-## Exactly where it stopped
-An addition to `sim/engine/test/realdisplay.test.js` (the styles message and the wipe's growth) was written, **not run to
-the end**, and taken out again. Nothing in `docs/` is changed yet.
-
-## Next three steps
-1. Write the answers into `docs/`: `controller/reference.md` (the Converter 2 row, the bullet at "Converter 2 also
-   measures PA0", the "Not known" entry), `simulator.md` ("Found on the way", near line 774), `display/reference.md`
-   (light section and "Not known"), `display/overview.md` (start-up styles), `real-parts-plan.md` (line 44), `sources.md` [31],
-   `docs/tools.md` (a row for `unread.test.js`).
-2. Put the assertion on the styles message back in `realdisplay.test.js` and correct its comment at "only the first 29,
-   17, 29 and 65"; run that file through `verify.py realdisplay`.
-3. `.venv/bin/python tools/verify.py --changed`, then the full `--jobs 8` run, and report.
+## Next
+1. The full `verify.py --jobs 8`; then this branch is ready to merge.
 
 ## Where things are
 - Last `verify.py`: none on this branch. Run singly and passing: `unread.test.js`, `converter.test.js`, `sim.tests.test_controller`.
