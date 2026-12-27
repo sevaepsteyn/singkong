@@ -18,7 +18,7 @@ function show(e) {
     case 'w': return `write ${h(e[3])} to ${h(e[1])} (${e[2]} bytes)`
     case 'x': return `interrupt ${e[2]} at instruction ${e[1]}`
     case 'c': return `state at instruction ${e[1]}`
-    case 'm': return `memory changed from outside at ${h(e[1])}`
+    case 'm': return `memory changed from outside at ${h(e[1])}${e.length > 3 ? ` before instruction ${e[3]}` : ''}`
     default: return `end at instruction ${e[1]}`
   }
 }
@@ -30,7 +30,8 @@ export function replay(image, base, events) {
   const fail = text => { throw new Error(`${text}\nat instruction ${core.steps}, pc ${h(core.r[15])}; last state that agreed: instruction ${agreed}`) }
 
   // Memory that an effect changed behind the program's back comes first: apply it
-  const outside = () => { for (; i < events.length && events[i][0] === 'm'; i++) core.load(events[i][1], Uint8Array.from(events[i][2].match(/../g) ?? [], b => parseInt(b, 16))) }
+  // One that carries an instruction count is not tied to a register use: the main loop below applies it at that count
+  const outside = () => { for (; i < events.length && events[i][0] === 'm' && events[i].length === 3; i++) core.load(events[i][1], Uint8Array.from(events[i][2].match(/../g) ?? [], b => parseInt(b, 16))) }
 
   const bus = {
     read(address, size) {
@@ -58,10 +59,15 @@ export function replay(image, base, events) {
   if (events[0]?.[0] === 'c' && events[0][1] === 0) core.xpsr = events[0][2][16]      // a real chip does not define the flags at reset
 
   // The instruction count of the next state, interrupt or end in the recording: the core may not run past it
-  const mark = from => { for (let k = from; k < events.length; k++) if (events[k][0] === 'c' || events[k][0] === 'x' || events[k][0] === 'end') return events[k][1]; return Infinity }
+  const mark = from => { for (let k = from; k < events.length; k++) { const e = events[k]; if (e[0] === 'c' || e[0] === 'x' || e[0] === 'end') return e[1]; if (e[0] === 'm' && e.length > 3) return e[3] } return Infinity }
 
   while (i < events.length) {
     const e = events[i], kind = e[0]
+    if (kind === 'm' && e.length > 3) {                      // memory changed from outside before a given instruction
+      if (core.steps < e[3]) { core.step(); continue }
+      core.load(e[1], Uint8Array.from(e[2].match(/../g) ?? [], b => parseInt(b, 16))); i++
+      continue
+    }
     if (kind === 'r' || kind === 'w' || kind === 'm') {
       if (core.steps >= mark(i)) fail(`reference has: ${show(e)}; core did not do that`)
       core.step()

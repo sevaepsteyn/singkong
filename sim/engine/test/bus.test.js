@@ -108,6 +108,23 @@ test('a part of the chip can fetch and store anywhere, memory too, without the c
   assert.deepEqual([bus.fetch(0x20000010, 2), bus.fetch(0x08000000, 1), bus.fetch(0x20000000, 4), bus.fetch(0x40000004, 4), moved], [0x1234, 1, 4, 99, 0])
 })
 
+test('a part or a stand-in that lies where flash or RAM would be is still found by fetch and store', () => {
+  const memory = { read8: () => 1, read16: () => 2, read32: () => 4, write8() {}, write16() {}, write32() {} }
+  const plain = new Bus(), inRam = new Bus(), inFlash = new Bus(), log = []
+  for (const bus of [plain, inRam, inFlash]) { bus.memory = memory; bus.add(0x40000000, 0x400, part([], 99)) }
+  inRam.add(0x20001000, 0x100, part(log, 7)); inFlash.rest(0x08010000, 0x100, part(log, 8))
+  assert.deepEqual([plain.fetch(0x20001000, 4), inRam.fetch(0x20001000, 4), inRam.fetch(0x20000000, 4)], [4, 7, 4])
+  assert.deepEqual([plain.fetch(0x08010000, 1), inFlash.fetch(0x08010000, 1), inFlash.fetch(0x08000000, 1)], [1, 8, 1])
+  inRam.store(0x20001004, 4, 5)
+  assert.deepEqual(log.at(-1), ['w', 0x20001004, 4, 5])
+})
+
+test('addresses asked for in turn from different parts each go to their own part', () => {
+  const bus = new Bus(), a = [], b = []
+  bus.add(0x40000000, 0x400, part(a, 5)); bus.add(0x40000400, 0x400, part(b, 6)); bus.rest(0x40000000, 0x10000, part([], 3))
+  assert.deepEqual([0x40000000, 0x40000400, 0x400003FF, 0x40000800, 0x40000404, 0x40000000].map(address => bus.read(address, 1)), [5, 6, 5, 3, 6, 5])
+})
+
 test('a part sees its registers as words from its own start, whatever size the program uses', () => {
   const seen = []
   class Thing extends Part {

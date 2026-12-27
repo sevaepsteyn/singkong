@@ -19,8 +19,8 @@ nav { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 
 .pill { font: inherit; color: var(--ink); background: var(--glass); border: 1px solid var(--line); border-radius: 50px;
   padding: 8px 16px; cursor: pointer; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); transition: background 0.15s, border-color 0.15s; }
-/* A button inside a panel or the bar has only that blurred glass behind it: blurring it again shows nothing and costs a pass */
-.panel .pill, footer .pill { backdrop-filter: none; -webkit-backdrop-filter: none; }
+/* A button inside a panel has only that blurred glass behind it: blurring it again shows nothing and costs a pass */
+.panel .pill { backdrop-filter: none; -webkit-backdrop-filter: none; }
 .pill:hover { background: #2a2756a0; border-color: #ffffff80; }
 .pill.on { background: #fff9f0; color: #15132f; border-color: #fff9f0; }
 .pill.small { padding: 4px 12px; font-size: 13px; }
@@ -38,23 +38,12 @@ nav { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .quiet { color: var(--quiet); font-size: 13px; }
 code, kbd { font: 12px ui-monospace, "SF Mono", Menlo, monospace; background: #ffffff1a; border-radius: 6px; padding: 1px 5px; }
 
-#ride-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
-#ride-list button { width: 100%; text-align: left; font: inherit; color: var(--ink); background: #ffffff0f; border: 1px solid transparent;
-  border-radius: 14px; padding: 9px 12px; cursor: pointer; }
-#ride-list button:hover { background: #ffffff1f; }
-#ride-list button.on { border-color: var(--accent); background: #ff7a3d24; }
-#ride-list small { display: block; color: var(--quiet); font-size: 12.5px; }
-
 dl { display: grid; grid-template-columns: 1fr auto; gap: 5px 14px; margin: 0; }
 dt { color: var(--quiet); }
 dd { margin: 0; font-variant-numeric: tabular-nums; text-align: right; }
 dd.warn { color: var(--accent); }
 #chart { width: 100%; height: auto; display: block; }
 
-footer { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); width: min(720px, calc(100vw - 32px)); display: flex; align-items: center; gap: 12px;
-  background: var(--glass); border: 1px solid var(--line); border-radius: 50px; padding: 8px 16px 8px 8px; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
-#scrub { flex: 1; accent-color: var(--accent); }
-#clock { min-width: 62px; text-align: right; font-variant-numeric: tabular-nums; color: var(--quiet); }
 #banner { position: fixed; left: 50%; top: 84px; transform: translateX(-50%); background: #ff7a3de0; color: #15132f; border-radius: 50px; padding: 8px 18px; font-weight: 600; }
 #banner[hidden] { display: none; }
 @media (max-width: 760px) { .mark small { display: none; } .panel { max-width: calc(100vw - 32px); } }
@@ -67,11 +56,52 @@ select.pill option { color: #15132f; }
 .row output { color: var(--ink); font-variant-numeric: tabular-nums; }
 .row select { max-width: 190px; }
 #dots { width: 176px; height: 176px; display: block; margin: 4px auto 8px; background: #05050a; border-radius: 12px; }
+#leds { width: 100%; height: 32px; display: block; border-radius: 6px; }
+#leds[hidden], .strips[hidden], .row[hidden] { display: none; }
 .strips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .strips span { height: 8px; border-radius: 8px; background: #0b0b12; border: 1px solid #ffffff20; }
 .pill.held { background: var(--accent); border-color: var(--accent); color: #15132f; }
 #slow { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: #ff7a3de0; color: #15132f; border-radius: 50px; padding: 6px 16px; font-weight: 600; font-size: 13px; }
 #slow[hidden] { display: none; }
 #speed-list, #spring-list { margin-top: 10px; }
-footer[hidden] { display: none; }
 .row.sub { margin: -4px 0 8px; padding-left: 14px; font-size: 12px; }
+#rider-list { margin-top: 6px; }
+#wheel-view { width: 100%; height: 300px; display: block; border-radius: 14px; cursor: grab; touch-action: none; }
+.travel { position: relative; height: 12px; margin: 12px 0 2px; border-radius: 8px; background: #0b0b12; border: 1px solid #ffffff20; overflow: hidden; }
+.travel span { position: absolute; left: 0; top: 0; bottom: 0; background: #8ad7ff; }
+.travel.warn span { background: var(--accent); }
+.travel i { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ink); }
+.travel-ends { display: flex; justify-content: space-between; font-size: 12px; }
+
+/* The Architecture panel: boxes and lines. A part's kind is told by its colour and by its outline: KingSong's own is
+   filled and thick, our models are thin, inputs are rounded like pills, and what is missing is dashed */
+#built { --kingsong: #ff7a3d; --model: #8ad7ff; --input: #c9a8ff; --absent: #fff9f08c; --lit: #fff0b8; max-height: calc(100vh - 100px); }
+#arch { display: block; width: 100%; height: auto; max-height: calc(100vh - 300px); user-select: none; }
+#arch text { font-size: 11.5px; fill: var(--ink); pointer-events: none; }
+#arch text.second { fill: var(--quiet); }
+#arch .tag { font-size: 10px; fill: var(--quiet); }
+#arch .part, #arch .link { cursor: pointer; }
+#arch .box { fill: #15132f8c; stroke-width: 1.3; }
+#arch .glow { opacity: 0; pointer-events: none; }
+#arch .part.kingsong .box { stroke: var(--kingsong); stroke-width: 3; fill: #ff7a3d47; } #arch .part.kingsong .glow { fill: #ff7a3d8c; }
+#arch .part.model .box { stroke: var(--model); } #arch .part.model .glow { fill: #8ad7ff59; }
+#arch .part.input .box { stroke: var(--input); } #arch .part.input .glow { fill: #c9a8ff59; }
+#arch .part.absent .box { stroke: var(--absent); stroke-dasharray: 5 4; fill: none; } #arch .part.absent .glow { fill: #fff9f033; }
+#arch .part.frame { cursor: default; } #arch .part.frame .box { fill: #8ad7ff0f; stroke: #8ad7ff73; }
+#arch .wire { fill: none; stroke: #ffffff4d; stroke-width: 1.5; }
+#arch .link .glow { fill: none; stroke: var(--lit); stroke-width: 3.5; stroke-linecap: round; }
+#arch .hit { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; }
+#arch .part:hover .box, #arch .part.chosen .box { stroke: var(--ink); }
+#arch .link:hover .wire, #arch .link.chosen .wire { stroke: var(--ink); }
+#arch .link:hover .tag, #arch .link.chosen .tag { fill: var(--ink); }
+#arch-legend { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 6px 0 8px; }
+.key::before { content: ""; display: inline-block; width: 22px; height: 12px; margin-right: 6px; vertical-align: -1px; border-radius: 4px; border: 1.3px solid var(--model); }
+.key.kingsong::before { border: 3px solid var(--kingsong); background: #ff7a3d47; }
+.key.input::before { border-color: var(--input); border-radius: 8px; }
+.key.absent::before { border: 1.3px dashed var(--absent); }
+.key.lit::before { height: 0; border: 0; border-top: 3.5px solid var(--lit); border-radius: 0; vertical-align: 3px; }
+#arch-words { min-height: 104px; font-size: 13px; }
+#arch-words p { margin: 3px 0; color: var(--quiet); }
+#arch-words .facts { color: var(--ink); font-variant-numeric: tabular-nums; }
+#arch-words .kind { margin-left: 10px; font-size: 12px; color: var(--model); }
+#arch-words .kind.kingsong { color: var(--kingsong); } #arch-words .kind.input { color: var(--input); } #arch-words .kind.absent { color: var(--absent); }

@@ -34,6 +34,9 @@ export class Serial extends Part {
   // Processor cycles for one byte
   #time() { return BITS * (this.#r[BRR >> 2] & 0xFFFF) * this.scale }
 
+  // The same, for whoever joins this line to another: a byte's time in seconds is this over the processor's speed
+  get byteTime() { return this.#time() }
+
   #can(bit) { return (this.#r[CR1 >> 2] & (UE | bit)) === (UE | bit) }
 
   // Set a flag, and ask for the interrupt if the program switched it on for this flag. The enable bits sit where the flags do

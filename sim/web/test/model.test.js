@@ -2,11 +2,17 @@
 // Run: node --test sim/web/test/
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { box, cylinder, ring, limb, ball } from '../shapes.js'
+import { box, cylinder, ring, limb, ball, prism, arc, coil } from '../shapes.js'
 import { apply, chain, translate, turnX, turnY, turnZ, multiply, identity, lookAt, perspective } from '../matrix.js'
-import { parts, pose, RADIUS } from '../model.js'
-import { gltf } from '../gltf.js'
+import { pose, RADIUS, PEDAL, SHOCK, REST, DISPLAY } from '../model.js'
+import { BODY } from '../../engine/rider.js'
+import { wheelParts } from '../wheel.js'
+import { riderParts, crown } from '../rider.js'
+import { RIDERS } from '../../engine/rider.js'
+import { gltf, read } from '../gltf.js'
+import { readFileSync } from 'node:fs'
 
+const parts = () => [...wheelParts(), ...riderParts()]
 const near = (a, b, by = 1e-6) => assert.ok(Math.abs(a - b) <= by, `${a}, expected ${b}`)
 const nearAll = (a, b, by = 1e-6) => a.forEach((x, i) => near(x, b[i], by))
 const bounds = shape => { const low = [1e9, 1e9, 1e9], high = [-1e9, -1e9, -1e9]; shape.positions.forEach((x, i) => { low[i % 3] = Math.min(low[i % 3], x); high[i % 3] = Math.max(high[i % 3], x) }); return [low, high] }
@@ -23,7 +29,8 @@ test('the camera looks down its own -z axis at the target, and the lens keeps th
 })
 
 test('every shape has sound triangles: corners that exist, outward directions of length 1, and faces that look outward', () => {
-  for (const [name, shape, inside] of [['box', box(1, 2, 3), [0, 0, 0]], ['cylinder', cylinder(1, 2), [0, 0, 0]], ['limb', limb(0.1, 1), [0, 0.5, 0]], ['ball', ball(1), [0, 0, 0]], ['ring', ring(1, 0.2), null]]) {
+  for (const [name, shape, inside] of [['box', box(1, 2, 3), [0, 0, 0]], ['cylinder', cylinder(1, 2), [0, 0, 0]], ['limb', limb(0.1, 1), [0, 0.5, 0]], ['ball', ball(1), [0, 0, 0]], ['ring', ring(1, 0.2), null],
+    ['prism', prism([[0, 0], [2, 0], [2, 1], [1, 2], [0, 1]], 3), [1, 0.5, 0]], ['arc', arc(1, 1.2, 0.3, 2.5, 0.4), null], ['coil', coil(0.5, 0.05, 6, 2), null]]) {
     const { positions: p, normals: n, indices: i } = shape
     assert.equal(p.length, n.length, name); assert.equal(i.length % 3, 0, name)
     assert.ok(i.every(k => k < p.length / 3), name)
@@ -43,26 +50,73 @@ test('every shape has sound triangles: corners that exist, outward directions of
   }
 })
 
+test('a prism\'s volume is its outline\'s area times its width, and an arc\'s is its part of the ring: summed from the triangles', () => {
+  // the volume inside a closed surface: a sixth of the sum of a . (b x c) over its triangles
+  const volume = ({ positions: p, indices: i }) => { let sum = 0
+    for (let t = 0; t < i.length; t += 3) { const [a, b, c] = [0, 1, 2].map(k => [0, 1, 2].map(d => p[i[t + k] * 3 + d]))
+      sum += a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0]) }
+    return sum / 6 }
+  near(volume(prism([[0, 0], [2, 0], [2, 1], [1, 2], [0, 1]], 3)), (2 + 1) * 3, 1e-5)          // a 2 x 1 block and a triangle of area 1 on top
+  near(volume(box(1, 2, 3)), 6, 1e-6)
+  // a quarter of a ring between radii 1 and 2, 0.5 wide: (pi / 4) x (4 - 1) x 0.5 = 1.1781, a little less in 64 straight steps
+  near(volume(arc(1, 2, 0, Math.PI / 2, 0.5, 64)), Math.PI / 4 * 3 * 0.5, 1e-3)
+})
+
 test('the shapes have the sizes asked for', () => {
   assert.deepEqual(bounds(box(1, 2, 3)), [[-0.5, -1, -1.5], [0.5, 1, 1.5]])
   const [low, high] = bounds(ring(1, 0.2)); nearAll(low, [-1.2, -1.2, -0.2], 1e-3); nearAll(high, [1.2, 1.2, 0.2], 1e-3)
   const [from, to] = bounds(limb(0.1, 1)); nearAll(from, [-0.1, -0.1, -0.1], 1e-3); nearAll(to, [0.1, 1.1, 0.1], 1e-3)
+  assert.deepEqual(bounds(prism([[0, 0], [2, 0], [2, 1], [0, 1]], 3)), [[0, 0, -1.5], [2, 1, 1.5]])
+  // a half ring from 0 to 180 degrees: all above y = 0, as wide as the outer radius both ways
+  const [under, over] = bounds(arc(1, 1.25, 0, Math.PI, 0.5)); nearAll(under, [-1.25, 0, -0.25], 1e-6); nearAll(over, [1.25, 1.25, 0.25], 1e-6)
+  const [foot, head] = bounds(coil(0.5, 0.05, 6, 2)); nearAll(foot, [-0.55, 0, -0.55], 8e-3); nearAll(head, [0.55, 2, 0.55], 8e-3)          // the wire is six-sided
 })
 
 test('the model is a tyre of the program\'s radius, a shell and a rider, each part with a group and a colour', () => {
   const list = parts(), names = list.map(p => p.name)
   assert.equal(new Set(names).size, names.length)
-  assert.deepEqual([...new Set(list.map(p => p.group))].sort(), ['fork', 'rider', 'shell', 'wheel'])
+  assert.deepEqual([...new Set(list.map(p => p.group))].sort(), ['fork', 'rider', 'shell', 'spring', 'wheel'])
   const tyre = list.find(p => p.name === 'tyre'), [, high] = bounds(tyre.shape); near(high[0], RADIUS, 1e-3); near(RADIUS, 0.229, 1e-3)
   for (const p of list) { assert.equal(p.colour.length, 3, p.name); assert.equal(p.place.length, 16, p.name) }
 })
 
-test('standing still and upright the tyre touches the ground and the top of the rider\'s helmet is about 1.9 m up', () => {
+test('the wheel and the rider are two lists: no part of one is in the other, and both can be saved alone', () => {
+  const wheel = wheelParts(), rider = riderParts()
+  assert.deepEqual([...new Set(wheel.map(p => p.group))].sort(), ['fork', 'shell', 'spring', 'wheel'])
+  assert.deepEqual([...new Set(rider.map(p => p.group))], ['rider'])
+  for (const name of ['tyre', 'left pedal', 'display', 'left upper headlight']) assert.ok(wheel.some(p => p.name === name) && !rider.some(p => p.name === name), name)
+  for (const name of ['helmet', 'left shoe', 'chest']) assert.ok(rider.some(p => p.name === name) && !wheel.some(p => p.name === name), name)
+  for (const list of [wheel, rider]) assert.deepEqual(read(gltf({}, list)).map(p => p.name), list.map(p => p.name))
+  assert.equal(gltf().nodes.length, 0)
+})
+
+test('standing still and upright the tyre touches the ground, and the rider stands on the pedals, head in the middle', () => {
   const at = pose(), list = parts()
   nearAll(apply(at.wheel, [0, -RADIUS, 0]), [0, 0, 0])
-  const head = list.find(p => p.name === 'helmet'), top = apply(multiply(at.rider, head.place), [0, 0.118, 0])
-  assert.ok(top[1] > 1.85 && top[1] < 1.95, `the top of the helmet is ${top[1]} m up`)
-  near(top[2], 0)
+  const head = list.find(p => p.name === 'head'), middle = apply(multiply(at.rider, head.place), [0, 0, 0]); near(middle[2], 0)
+  // the rider's group starts on top of the pedals, and the shoes are over the pedals' middles
+  const pedal = wheelParts().find(p => p.name === 'right pedal'), [, top] = bounds(pedal.shape)
+  near(apply(multiply(at.shell, pedal.place), [0, top[1], 0])[1], apply(at.rider, [0, 0, 0])[1], 1e-9)
+  const shoe = list.find(p => p.name === 'right shoe'); near(apply(shoe.place, [0, 0, 0])[2], apply(pedal.place, [0, 0, 0])[2], 0.011)
+})
+
+test('a rider is as tall as asked: the top of the head is the height above the pedals, for 1.854 m and for 1.626 m', () => {
+  assert.deepEqual(RIDERS.map(r => r.height), [1.854, 1.626])
+  for (const rider of RIDERS) {
+    const head = riderParts(rider).find(p => p.name === 'head'), [, high] = bounds(head.shape)
+    near(apply(head.place, [0, high[1], 0])[1], rider.height, 1e-6); near(crown(rider), rider.height, 1e-9)
+    const shoe = riderParts(rider).find(p => p.name === 'left shoe'), [low] = bounds(shoe.shape)
+    assert.ok(apply(shoe.place, [0, low[1], 0])[1] >= 0 && apply(shoe.place, [0, low[1], 0])[1] < 0.02, 'soles on the pedal')
+  }
+  assert.deepEqual(riderParts().map(p => p.name), riderParts(RIDERS[1]).map(p => p.name))
+})
+
+test('thickness goes with the square root of the weight for each metre of height: 4 times the weight, twice as thick, no taller', () => {
+  const chest = rider => bounds(riderParts(rider).find(p => p.name === 'chest').shape), thin = { height: 1.8, mass: 45 }, thick = { height: 1.8, mass: 180 }
+  near(chest(thick)[1][0] / chest(thin)[1][0], 2, 1e-5); near(chest(thick)[1][1] - chest(thin)[1][1], 0.125 * (Math.sqrt(100 / (80 / 1.75)) - Math.sqrt(25 / (80 / 1.75))), 1e-5)
+  near(crown(thick), crown(thin), 1e-12)
+  // the first figure drawn is the one for 1.72 m and 80 kg at 1.75 m: its chest is 0.125 m in radius
+  near(chest({ height: 1.75, mass: 80 })[1][0], 0.125, 1e-6)
 })
 
 test('a pose moves the right things: the place moves all, the spin only the wheel, the pitch the shell and rider, the lean only the rider', () => {
@@ -80,9 +134,11 @@ test('leaning to the right turns about the point where the tyre touches the grou
   nearAll(apply(pose({ heading: Math.PI / 2 }).shell, [1, 0, 0]), [0, RADIUS, 1])
 })
 
-test('the glTF file is whole: version 2.0, one node for each part, and every list of numbers inside the buffer', () => {
-  const file = JSON.parse(JSON.stringify(gltf({ pitch: 0.1 }))), list = parts()
-  assert.equal(file.asset.version, '2.0'); assert.equal(file.nodes.length, list.length); assert.equal(file.scenes[0].nodes.length, list.length)
+test('the glTF file is whole: version 2.0, one node for each group and each part, and every list of numbers inside the buffer', () => {
+  const file = JSON.parse(JSON.stringify(gltf({ pitch: 0.1 }, parts()))), list = parts(), groups = ['wheel', 'fork', 'spring', 'shell', 'rider']
+  assert.equal(file.asset.version, '2.0'); assert.equal(file.nodes.length, list.length + groups.length)
+  assert.deepEqual(file.scenes[0].nodes.map(k => file.nodes[k].name), groups)
+  assert.equal(file.scenes[0].nodes.reduce((sum, k) => sum + file.nodes[k].children.length, 0), list.length)
   const bytes = Buffer.from(file.buffers[0].uri.split(',')[1], 'base64')
   assert.equal(bytes.length, file.buffers[0].byteLength)
   const sizes = { 5126: 4, 5123: 2 }, widths = { VEC3: 3, SCALAR: 1 }
@@ -91,14 +147,71 @@ test('the glTF file is whole: version 2.0, one node for each part, and every lis
     assert.equal(view.byteLength, a.count * sizes[a.componentType] * widths[a.type]); assert.equal(view.byteOffset % 4, 0)
     assert.ok(view.byteOffset + view.byteLength <= bytes.length)
   }
+  assert.equal(file.meshes.length, list.length)
   file.meshes.forEach((m, k) => {
     const p = m.primitives[0], position = file.accessors[p.attributes.POSITION]
     assert.equal(position.min.length, 3); assert.equal(file.accessors[p.attributes.NORMAL].count, position.count)
-    assert.equal(file.accessors[p.indices].count, list[k].shape.indices.length); assert.equal(file.nodes[k].matrix.length, 16)
+    assert.equal(file.accessors[p.indices].count, list[k].shape.indices.length); assert.equal(m.name, list[k].name)
   })
-  // a part keeps its own place inside its group: the handle is 0.4 m above the axle
-  const handle = file.nodes.find(n => n.name === 'handle'); near(handle.matrix[13], RADIUS + 0.4 * Math.cos(0.1), 1e-6); near(handle.matrix[12], 0.4 * Math.sin(0.1), 1e-6)
+  // a shape used on both sides is stored once: the two battery boxes share their lists, and each has its own colour entry
+  const [left, right] = ['left battery box', 'right battery box'].map(name => file.meshes.find(m => m.name === name).primitives[0])
+  assert.deepEqual(left.attributes, right.attributes); assert.notEqual(left.material, right.material)
+  // a part keeps its own place inside its group, and the group holds the pose: the tail light is 0.274 m behind the axle
+  // and 0.385 m above it at rest, in a shell pitched 0.1 rad forward
+  const tail = file.nodes.find(n => n.name === 'tail light'), shell = file.nodes.find(n => n.name === 'shell'), at = apply(multiply(shell.matrix, tail.matrix), [0, 0, 0])
+  assert.ok(shell.children.includes(file.nodes.indexOf(tail)))
+  near(at[0], -0.274 * Math.cos(0.1) + (0.385 - REST) * Math.sin(0.1), 1e-6); near(at[1], RADIUS + (0.385 - REST) * Math.cos(0.1) + 0.274 * Math.sin(0.1), 1e-6)
   // the first corner of the tyre, read back from the buffer
-  const tyre = file.accessors[file.meshes[0].primitives[0].attributes.POSITION], at = file.bufferViews[tyre.bufferView].byteOffset
-  near(bytes.readFloatLE(at), list[0].shape.positions[0])
+  const tyre = file.accessors[file.meshes[0].primitives[0].attributes.POSITION], from = file.bufferViews[tyre.bufferView].byteOffset
+  near(bytes.readFloatLE(from), list[0].shape.positions[0])
+})
+
+test('reading a glTF file back gives the parts that were written: names, groups, shapes, colours, places and glow', () => {
+  const list = parts(), back = read(JSON.parse(JSON.stringify(gltf({ pitch: 0.3, rise: 0.02 }, list))))
+  assert.equal(back.length, list.length)
+  // gltf() puts the groups together, so the order is by group; inside a group it is kept
+  for (const p of list) {
+    const b = back.find(q => q.name === p.name)
+    assert.deepEqual([b.group, b.glow, [...b.shape.indices]], [p.group, p.glow, [...p.shape.indices]], p.name); nearAll(b.place, p.place, 0)      // not deepEqual: a -0 is written as 0
+    assert.deepEqual(b.shape.positions, p.shape.positions, p.name); assert.deepEqual(b.shape.normals, p.shape.normals, p.name); assert.deepEqual(b.colour, p.colour, p.name)
+  }
+  assert.throws(() => read({ asset: { version: '1.0' } }), /glTF 2.0/); assert.throws(() => read({ asset: { version: '2.0' }, buffers: [{ uri: 'numbers.bin' }] }), /inside/)
+})
+
+test('the model file the page loads is the drawing in wheel.js: rebuilt, it gives the same parts', () => {
+  const file = JSON.parse(readFileSync(new URL('../models/s16-pro.gltf', import.meta.url), 'utf8')), stored = read(file), list = wheelParts()
+  assert.deepEqual(stored.map(p => [p.name, p.group, p.glow]), list.map(p => [p.name, p.group, p.glow]), 'run node sim/web/models/build.mjs')
+  stored.forEach((p, k) => {
+    for (const name of ['positions', 'normals']) { assert.equal(p.shape[name].length, list[k].shape[name].length, p.name); nearAll([...p.shape[name]], [...list[k].shape[name]], 1e-6) }
+    assert.deepEqual(p.shape.indices, list[k].shape.indices, p.name); nearAll(p.place, list[k].place, 1e-9); nearAll(p.colour, list[k].colour, 1e-9)
+  })
+  // the file holds the shell at its resting height, for other programs
+  near(file.nodes.find(n => n.name === 'shell').matrix[13], RADIUS + REST, 1e-9)
+})
+
+test('the wheel is drawn to the figures it stands for: a 3 inch tyre, the engine\'s pedal height at rest, the display on the top', () => {
+  const list = wheelParts(), find = name => list.find(p => p.name === name), top = (name, group) => apply(multiply(pose({ rise: REST })[group], find(name).place), [0, bounds(find(name).shape)[1][1], 0])[1]
+  near(bounds(find('tyre').shape)[1][2] * 2, 3 * 0.0254, 1e-3)
+  near(top('left pedal', 'shell') - RADIUS, BODY.pedal, 1e-9); near(PEDAL, BODY.pedal - REST, 1e-12)
+  near(top('display', 'shell'), top('top', 'shell') + 0.004, 1e-6); near(DISPLAY[1] + REST, 0.427, 1e-12)
+  // the drawing's resting height is the default rider's: 80 mm less the sag of 110.5 kg, (110.5 x 9.81 - 400) / 25000 = 27.4 mm, to the millimetre
+  near(REST, 0.053, 1e-12)
+  // pushed right in, the mudguard still clears the tyre, and every part of the shell is above the road
+  assert.ok(Math.hypot(...find('mudguard').shape.positions.slice(0, 2)) > RADIUS + 0.01)
+  for (const p of list) { const [low] = bounds(p.shape), at = pose()
+    for (const corner of [[low[0], low[1], low[2]], [-low[0], low[1], low[2]]]) assert.ok(apply(multiply(at[p.group], p.place), corner)[1] > 0.05 || p.group === 'wheel', p.name) }
+})
+
+test('the spring is as long as the shock: from its lower end on the fork to its upper end on the shell, whatever the rise', () => {
+  const spring = wheelParts().find(p => p.name === 'spring'), [low, high] = bounds(spring.shape); near(low[1], 0, 2e-3); near(high[1], 1, 2e-3)
+  for (const rise of [0, 0.03, 0.08]) {
+    const at = pose({ rise }), foot = apply(at.spring, [0, 0, 0]), head = apply(at.spring, [0, 1, 0])
+    nearAll(foot, apply(at.fork, [SHOCK.x, SHOCK.low, 0])); nearAll(head, apply(at.shell, [SHOCK.x, SHOCK.high, 0]))
+    near(head[1] - foot[1], SHOCK.high - SHOCK.low + rise)
+  }
+  // tilted, it stays between its two ends
+  const tilted = pose({ rise: 0.05, pitch: 0.4, roll: 0.2 }); nearAll(apply(tilted.spring, [0, 1, 0]), apply(tilted.shell, [SHOCK.x, SHOCK.high, 0]))
+  // the rod from the shell still reaches into the shock's body on the fork with the suspension fully out
+  const list = wheelParts(), rod = list.find(p => p.name === 'shock rod'), body = list.find(p => p.name === 'shock body'), out = pose({ rise: 0.08 })
+  assert.ok(apply(multiply(out.shell, rod.place), [0, 0, 0])[1] < apply(multiply(out.fork, body.place), [0, 0.09, 0])[1])
 })

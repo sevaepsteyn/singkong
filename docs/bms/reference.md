@@ -18,7 +18,7 @@ run in an emulator. "Likely" marks inference.
 | `0x08500BF1` | Update flag read by the bootloader |
 
 ARM Thumb code, Cortex-M0+ class (likely). The peripheral addresses resemble CMSemicon CMS32/BAT32
-parts; the BAT32G139 fits, exact chip unconfirmed. RTOS: FreeRTOS.
+parts; the BAT32G157 fits best, the chip was not seen: see [chips.md](chips.md#microcontroller). RTOS: FreeRTOS.
 This build supports only the SPI type of battery chip: see [bms/chips.md](chips.md).
 
 ## Tasks
