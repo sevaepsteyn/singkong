@@ -8,8 +8,8 @@ const KEY = 'ks-sim-rider'                           // where the browser keeps 
 
 // What may be entered, lowest and highest: height [m] and mass [kg]. Made up: wide enough for nearly every adult, and no
 // wider than the figure and the ride were looked at with. The words give the US limits rounded inwards
-export const LIMITS = { height: [1.4, 2.1], mass: [40, 150] }
-const WORDS = { height: 'The height must be between 140 and 210 cm (4 ft 8 in to 6 ft 10 in).', mass: 'The weight must be between 40 and 150 kg (89 to 330 lb).' }
+export const LIMITS = { height: [1.2, 2.3], mass: [30, 180] }
+const WORDS = { height: 'The height must be between 120 and 230 cm (4 ft to 7 ft 6 in).', mass: 'The weight must be between 30 and 180 kg (67 to 396 lb).' }
 const LOAD = 120                                     // the load KingSong gives for the S16 Pro [kg]
 
 // Between the units: a height as feet and inches, with inches to a tenth, and back; a weight as pounds and back

@@ -700,10 +700,10 @@ its own.
 | Average female: the page's default | 74.9 kg | 1.626 m | 99.9 kg | 0.670 m | 23.8 kg m² | 0.373 | 22.2 mm |
 | Average male | 85.5 kg | 1.758 m | 110.5 kg | 0.746 m | 30.6 kg m² | 0.414 | 24.6 mm |
 | Custom, as an example 6 ft 1 in and 195 lb | 88.5 kg | 1.854 m | 113.5 kg | 0.793 m | 35.0 kg m² | 0.433 | 25.2 mm |
-| Custom, shortest and lightest | 40 kg | 1.40 m | 65 kg | 0.490 m | 11.7 kg m² | 0.253 | 14.5 mm |
-| Custom, shortest and heaviest | 150 kg | 1.40 m | 175 kg | 0.643 m | 27.6 kg m² | 0.490 | 38.9 mm |
-| Custom, tallest and lightest | 40 kg | 2.10 m | 65 kg | 0.731 m | 27.8 kg m² | 0.310 | 14.5 mm |
-| Custom, tallest and heaviest | 150 kg | 2.10 m | 175 kg | 0.979 m | 64.5 kg m² | 0.600 | 38.9 mm |
+| Custom, shortest and lightest | 30 kg | 1.20 m | 55 kg | 0.385 m | 7.0 kg m² | 0.203 | 12.2 mm |
+| Custom, shortest and heaviest | 180 kg | 1.20 m | 205 kg | 0.558 m | 22.8 kg m² | 0.497 | 45.6 mm |
+| Custom, tallest and lightest | 30 kg | 2.30 m | 55 kg | 0.721 m | 28.2 kg m² | 0.281 | 12.2 mm |
+| Custom, tallest and heaviest | 180 kg | 2.30 m | 205 kg | 1.099 m | 88.5 kg m² | 0.688 | 45.6 mm |
 | No rider: the wheel alone | none | none | 25 kg | 0.100 m | 0.6 kg m² | 0.100 | 5.6 mm |
 | The test rides' rider (`RIDDEN`, `SPRUNG`): 80 kg on a 30 kg wheel, set by hand | 80 kg | not given | 102 kg | 0.750 m | 12 kg m² | 0.400 | 22.7 mm |
 
@@ -715,8 +715,8 @@ its own.
   tables 5 and 11. The four tables were read again for this. One small difference: pregnant women are left out of the
   weights. The owner asked for ages 20 to 29 and named no country; the United States was our choice, and **the owner has since
   said to keep it** (2026-12-26). For all ages from 20 up the report gives higher weights: 77.5 kg and 90.6 kg.
-- **Custom** takes a height of 140 to 210 cm (4 ft 8 in to 6 ft 10 in) and a weight of 40 to 150 kg (89 to 330 lb). **The limits
-  are made up:** wide enough for nearly every adult. Over 120 kg the panel says that it is more than the load KingSong
+- **Custom** takes a height of 120 to 230 cm (4 ft to 7 ft 6 in) and a weight of 30 to 180 kg (67 to 396 lb). **The limits
+  are made up:** the owner asked for them a bit wider than the first 140 to 210 cm and 40 to 150 kg (2026-12-26). Over 120 kg the panel says that it is more than the load KingSong
   gives [54]. It starts as the average female, until something else is entered.
 - **The formulas over that range.** The centre of the weight is always 0.56 of the height and the spread always a quarter of
   it, whatever the weight or the build, so a heavy rider and a light one of one height differ by weight alone. Nothing turns over or
@@ -728,7 +728,7 @@ its own.
   A real wheel with nobody on it would likely fall over.
 - **What 2.55 does with them at low speed** (`test/rider.test.js`): let go, all stand upright. Leaning 2° forward for
   3 s, the average female reaches 3.2 km/h, the average male 3.4 and a man of 6 ft 1 in and 195 lb 3.5; the four riders at the ends of the limits
-  2.6 to 4.2. Leaning 3° back for 3 s brings each nearly to a stop (between 0.6 km/h backwards and 0.4 forwards); the wheel never tilts more than 1.7°. With no rider it stays upright and in place when let go, and with the weight put the
+  2.1 to 4.6. Leaning 3° back for 3 s brings each nearly to a stop (between 0.8 km/h backwards and 0.6 forwards); the wheel never tilts more than 1.9°. With no rider it stays upright and in place when let go, and with the weight put the
   same 2° ahead and 3° behind it creeps at 0.2 and -0.5 km/h and tilts 0.3° at most.
 - **On all 20 versions**, run once by hand in the simulator on 2026-12-26 and not a test: with no rider every version
   stayed upright, with no fault, and the average man rode on every one (2.9 to 3.4 km/h after 3 s on the 2° lean).
@@ -806,7 +806,7 @@ the ride do not feel it, and the road's bumps do not slow the wheel.
   goes in. The page has no slider for it.
 - **Sag.** The average female, the default (99.9 kg with the 25 kg shell), sinks 980 N / 44.1 N/mm = 22.2 mm, 25 % of the
   travel; the average male (110.5 kg) 24.6 mm, 28 %; the wheel with no rider (25 kg) 5.6 mm, 6 %; a custom rider from
-  14.5 mm (40 kg, 16 %) to 38.9 mm (150 kg, 44 %), so nobody who may be entered rests on the stop. With the other reading of "750 lb", as the force with the shock pushed right in,
+  12.2 mm (30 kg, 14 %) to 45.6 mm (180 kg, 52 %), so nobody who may be entered rests on the stop. With the other reading of "750 lb", as the force with the shock pushed right in,
   the default rider would sink 45 mm.
 - **The test rides are not changed.** They and the benchmark keep `SPRUNG` (80 mm, 25 N/mm, 400 N of preload: all made
   up), and the suspension does not act on the ride in either.

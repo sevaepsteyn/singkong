@@ -22,12 +22,12 @@ test('a field: a number, with a point or a comma; an empty one or a word is not 
   assert.equal(number(' 74.9 '), 74.9); assert.equal(number('74,9'), 74.9); assert.ok(Number.isNaN(number(''))); assert.ok(Number.isNaN(number('  '))); assert.ok(Number.isNaN(number('tall')))
 })
 
-test('the limits: 140 to 210 cm and 40 to 150 kg may be used, and outside them the words give the limits in both units', () => {
-  assert.deepEqual(LIMITS, { height: [1.4, 2.1], mass: [40, 150] })
-  for (const value of [1.4, 1.75, 2.1, 140 / 100, 210 / 100]) assert.equal(refused('height', value), null)
-  for (const value of [40, 88.5, 150]) assert.equal(refused('mass', value), null)
-  for (const value of [1.39, 2.11, 0, -1, NaN, 185]) assert.match(refused('height', value), /140 and 210 cm \(4 ft 8 in to 6 ft 10 in\)/)
-  for (const value of [39.9, 150.1, 0, NaN]) assert.match(refused('mass', value), /40 and 150 kg \(89 to 330 lb\)/)
+test('the limits: 120 to 230 cm and 30 to 180 kg may be used, and outside them the words give the limits in both units', () => {
+  assert.deepEqual(LIMITS, { height: [1.2, 2.3], mass: [30, 180] })
+  for (const value of [1.2, 1.75, 2.3, 120 / 100, 230 / 100]) assert.equal(refused('height', value), null)
+  for (const value of [30, 88.5, 180]) assert.equal(refused('mass', value), null)
+  for (const value of [1.19, 2.31, 0, -1, NaN, 185]) assert.match(refused('height', value), /120 and 230 cm \(4 ft to 7 ft 6 in\)/)
+  for (const value of [29.9, 180.1, 0, NaN]) assert.match(refused('mass', value), /30 and 180 kg \(67 to 396 lb\)/)
   // the US limits the words give may themselves be used
   for (const value of [metres(4, 8), metres(6, 10)]) assert.equal(refused('height', value), null)
   for (const value of [kilograms(89), kilograms(330)]) assert.equal(refused('mass', value), null)

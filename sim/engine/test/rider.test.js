@@ -8,8 +8,8 @@ import { SPRUNG, Suspension } from '../suspension.js'
 import { S16 } from '../motor.js'
 import { files, each } from './versions.js'
 
-// The four corners of what the page lets somebody enter: 1.4 to 2.1 m and 40 to 150 kg (web/custom.js)
-const CORNERS = [[1.4, 40], [1.4, 150], [2.1, 40], [2.1, 150]].map(([height, mass]) => ({ name: `${height} m, ${mass} kg`, height, mass }))
+// The four corners of what the page lets somebody enter: 1.2 to 2.3 m and 30 to 180 kg (web/custom.js)
+const CORNERS = [[1.2, 30], [1.2, 180], [2.3, 30], [2.3, 180]].map(([height, mass]) => ({ name: `${height} m, ${mass} kg`, height, mass }))
 const near = (a, b, by) => assert.ok(Math.abs(a - b) <= by, `${a}, expected ${b}`)
 
 // The owner's choice of riders, by name, so that a test does not depend on their order
@@ -85,11 +85,11 @@ test('another shell changes the result, and the one given is not changed', () =>
 
 test('at the ends of what may be entered the values stay in proportion: more weight or height never gives less inertia or drag', () => {
   const riders = CORNERS.map(r => ridden(r).wheel), [shortLight, shortHeavy, tallLight, tallHeavy] = riders
-  // the short light one by hand: centre -0.05 + 0.56 x 1.4 = 0.734; (2.5 + 40 x 0.734) / 65 = 0.49015
-  //   inertia 0.6 + 25 x 0.39015^2 + 40 x 0.35^2 + 40 x 0.24385^2 = 0.6 + 3.8055 + 4.9 + 2.3785 = 11.684; drag 0.4 x sqrt(56 / 140) = 0.25298
-  near(shortLight.height, 0.49015, 1e-5); near(shortLight.bodyInertia, 11.684, 2e-3); near(shortLight.drag, 0.25298, 1e-5)
-  // the tall heavy one: centre 1.126; (2.5 + 150 x 1.126) / 175 = 0.97943; 0.6 + 25 x 0.87943^2 + 150 x 0.525^2 + 150 x 0.14657^2 = 64.502; drag 0.6
-  near(tallHeavy.height, 0.97943, 1e-5); near(tallHeavy.bodyInertia, 64.502, 5e-3); near(tallHeavy.drag, 0.6, 1e-9)
+  // the short light one by hand: centre -0.05 + 0.56 x 1.2 = 0.622; (2.5 + 30 x 0.622) / 55 = 0.38473
+  //   inertia 0.6 + 25 x 0.28473^2 + 30 x 0.3^2 + 30 x 0.23727^2 = 0.6 + 2.0268 + 2.7 + 1.6889 = 7.0157; drag 0.4 x sqrt(36 / 140) = 0.20284
+  near(shortLight.height, 0.38473, 1e-5); near(shortLight.bodyInertia, 7.0157, 2e-3); near(shortLight.drag, 0.20284, 1e-5)
+  // the tall heavy one: centre 1.238; (2.5 + 180 x 1.238) / 205 = 1.09922; 0.6 + 25 x 0.99922^2 + 180 x 0.575^2 + 180 x 0.13878^2 = 88.540; drag 0.4 x sqrt(414 / 140) = 0.68785
+  near(tallHeavy.height, 1.09922, 1e-5); near(tallHeavy.bodyInertia, 88.540, 5e-3); near(tallHeavy.drag, 0.68785, 1e-5)
   for (const [less, more] of [[shortLight, shortHeavy], [shortLight, tallLight], [shortHeavy, tallHeavy], [tallLight, tallHeavy]])
     for (const name of ['bodyInertia', 'height', 'drag']) assert.ok(more[name] > less[name], name)
 })
