@@ -57,7 +57,10 @@ test('the three kinds the owner asked for are there, with one more for what is m
   assert.equal(part('settings').kind, 'input'); assert.match(part('settings').about, /no Bluetooth module between/)
   const link = id => LINKS.find(l => l.id === id)
   assert.deepEqual([link('commands').from[0], link('commands').to[0], link('commands').signals], ['settings', 'serial1', ['settingsSent']])
-  assert.deepEqual([link('remembered').from[0], link('remembered').to[0], link('remembered').signals], ['core', 'settings', ['settingsRead']])
+  // what the panel shows comes from RAM while the wheel is on and from flash while it is off (store.js); it writes the odometer only, into flash (odometer.js)
+  assert.deepEqual([link('remembered').from[0], link('remembered').to[0], link('remembered').signals], ['ram', 'settings', ['settingsRead']])
+  assert.deepEqual([link('kept').from[0], link('kept').to[0], link('kept').out, link('kept').back], ['settings', 'flash', ['odometerSet'], ['settingsFlashRead']])
+  assert.ok(!link('commands').signals.includes('odometerSet')); assert.ok(part('flash').signals.includes('odometerSet'))
   assert.ok(!link('line1').signals.includes('serial1In'), 'what the panel sends does not light the line to the module')
 })
 
@@ -139,8 +142,8 @@ test('honest: every line between the inside of a chip and the outside leaves by 
     if (!l.pins?.[chip.id]) none.push(l.id)
   }
   // the look into the memory is not a wire; the listening model hears the pin that is drawn for the display's bus
-  assert.deepEqual([...new Set(none)].sort(), ['remembered', 'tap'])
-  assert.match(link('remembered').about, /Not a wire of the wheel/)
+  assert.deepEqual([...new Set(none)].sort(), ['kept', 'remembered', 'tap'])
+  for (const id of ['kept', 'remembered']) assert.match(link(id).about, /Not a wire of the wheel/)
   const tap = crossing(link('tap'), part('chip')), heard = pinsOf(part('chip'), 'real').filter(pin => pin.link === link('tap').shares)
   assert.ok(heard.some(pin => pin.name === 'PB5' && Math.abs(pin.x - tap.x) < 0.5 && pin.y === tap.y))
 })
@@ -285,6 +288,7 @@ const PASSES = {
   imuBytes: 'both', displayBytes: 'both', otherBytes: 'out', displayMessages: 'out',
   phaseSamples: 'in', batterySamples: 'in', chargeSamples: 'in', lightSamples: 'in', fixedSamples: 'in', micSamples: 'in',
   hallEdges: 'in', button: 'in', lifted: 'in', plugged: 'in',
+  settingsFlashRead: 'out', odometerSet: 'in',
   driven: 'out', powered: 'out', beeps: 'out', headlight: 'out', chargeStopped: 'out', screenEdges: 'out', stripRounds: 'out',
 }
 // The links between two models of ours, which no chip is part of: each is checked against the engine or the worker below
@@ -386,6 +390,9 @@ test('arrows, honest: between the models, current goes both ways, torque goes ou
 test('arrows, honest: the settings are only read from memory: nothing in store.js writes, and it is given the board to look at', () => {
   const store = readFileSync(new URL('../store.js', import.meta.url), 'utf8')
   assert.doesNotMatch(store, /core\.write|\.program\(|\.phone\(|\.feed\(/); assert.match(worker, /store\.read\(board\)/)
+  // the one thing the page writes past the program is the odometer, into flash and nowhere else, and that is what lights the line's other way
+  const odometer = readFileSync(new URL('../odometer.js', import.meta.url), 'utf8')
+  assert.deepEqual(odometer.match(/core\.(write|load)\w*\([^)]*\)/g), ['core.load(pair, pages)']); assert.match(worker, /memories\.wound\(ridden\); counters\.note\('odometerSet'\)/)
 })
 
 test('arrows, honest: the worker gives the packs the battery\'s state and the suspension the wheel\'s place, and takes nothing back', () => {
@@ -484,6 +491,6 @@ test('the phone: not connected unless the link to a real radio is on; then it is
   const worker = readFileSync(new URL('../worker.js', import.meta.url), 'utf8')
   assert.match(worker, /note: \(name, by\) => counters\.note\(name, by\)/)
   // and the settings panel's two; both writers have the one queue, and there is no bridge but the link's
-  assert.match(worker, /inbox\.put\(bytes\); counters\.note\('settingsSent', bytes\.length\)/); assert.match(worker, /counters\.note\('settingsRead'\)/)
+  assert.match(worker, /inbox\.put\(bytes\); counters\.note\('settingsSent', bytes\.length\)/); assert.match(worker, /store\.known\) counters\.note\(board\.powered \? 'settingsRead' : 'settingsFlashRead'\)/)
   assert.match(worker, /new Link\(\{[^\n]*\binbox\b/); assert.doesNotMatch(worker, /bridge\.js|\.phone\(/)
 })
