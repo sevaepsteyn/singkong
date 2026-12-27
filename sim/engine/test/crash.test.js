@@ -56,6 +56,25 @@ test('at walking pace it does not go over its top; at 30 km/h it goes at least h
   const fast = over({ kmh: 30, pitch: 0.785, rate: 3 }); fall(fast); assert.ok(fast.crash.halves >= 1, `${fast.crash.furthest} rad`)
 })
 
+// The owner's word (2026-12-27): a wheel that shoots out from under its rider trips over very fast, often spiralling to one side. How far is
+// a sum by hand: on its side it slides speed^2 / (2 x friction x g), and it has half as much again and two metres to get there
+test('a wheel that shoots out from under its rider curves off to one side and is down soon', t => {
+  for (const kmh of [20, 30, 45, 60]) {
+    const it = over({ kmh, pitch: -0.785, rate: -2.5 }), { crash, wheel } = it; let time = 0, down = null, way = null
+    fall(it, () => { time += 0.001; if (down === null && Math.abs(wheel.roll) > 0.9) { down = time; way = Math.atan2(crash.velocity[2], crash.velocity[0]) } })
+    t.diagnostic(`${kmh} km/h: on its side after ${down?.toFixed(2)} s, turned ${(way * 57.3).toFixed(0)} degrees by then, at rest after ${crash.slid.toFixed(1)} m`)
+    assert.ok(down < 1.6, `${kmh} km/h: down after ${down} s`)
+    assert.ok(crash.slid < 1.5 * (kmh * KMH) ** 2 / (2 * 0.45 * G) + 2, `${kmh} km/h: ${crash.slid} m`)
+    assert.ok(Math.abs(way) > 0.1, `it went straight on: ${way} rad`)
+  }
+})
+
+test('which side it goes to differs from fall to fall, and the same fall goes the same way again', () => {
+  const side = kmh => { const it = over({ kmh, pitch: -0.785, rate: -2.5 }); fall(it); return [Math.sign(it.crash.place[2]), it.crash.place[2]] }
+  const all = [28, 29, 30, 31, 32, 33, 34, 35].map(side), ways = all.map(([s]) => s)
+  assert.ok(ways.includes(1) && ways.includes(-1), `${ways}`); assert.deepEqual(side(30), all[2])
+})
+
 test('it always comes to rest, on a side, whichever way it went over', t => {
   for (const kmh of [0, 5, 10, 20, 30, 45, 60]) for (const how of [{ pitch: 0.785, rate: 3 }, { pitch: -0.785, rate: -3 }, { roll: 0.75, rollRate: 1 }, { roll: -0.75, rollRate: -1 }, { pitch: 0.05 }]) {
     const it = over({ kmh, ...how }), took = fall(it), { crash, wheel } = it

@@ -36,6 +36,7 @@ const SLIP = 0.05                                    // friction has its full fo
 const FINEST = 1e-4                                  // the longest step it is worked out in [s]
 const KICK = 2                                       // how fast the leaving rider's feet tip the wheel to a side [rad/s], made up
 const PUSH = 45                                      // and how much rider and wheel push one another aside [N s], at 3 m/s and faster; so that they do not lie on one spot. Made up
+const VEER = 200                                     // how fast the pull to one side grows on a wheel that rolls on with nobody on it [rad/s^2 for each second]. Made up, so that it is down as soon as the owner has seen real ones go down
 const LYING = 0.8                                    // the wheel lies on its side when its axle stands this steep (1: straight up)
 const LONG = 12                                      // seconds after which a fall is brought to an end by a growing drag: so that it always ends
 export const SIDE = 0.75                                   // the lean to the side at which a ridden wheel counts as going over [rad]: 43 degrees, just past the 40 at which KingSong's program cuts the motor
@@ -73,6 +74,7 @@ export class Crash {
   #accel = [0, 0, 1]
   #still = 0
   #worn = 0                      // what rubbing has taken off the shell's corners [J]
+  #side = 1; #rolled = 0         // to which side a wheel that rolls on by itself veers (1: right), how strongly, and for how long it has rolled
   #tipping = 0; #balanced = 0    // to which side a wheel that stands on some edge is tipped over, and for how long already
   #axes = null
 
@@ -89,7 +91,7 @@ export class Crash {
   // The wheel goes over: take its place, speed, tilt and spin as they are, and let the rider go
   begin(wheel, thrown = false) {
     const { heading, pitch, roll } = wheel, dirt = wheel.terrain, flying = dirt?.air > 0
-    this.time = this.slid = this.helped = this.#worn = this.#still = this.#tipping = this.#balanced = 0; this.settled = false; this.folds = [0, 0]; this.over = this.furthest = pitch
+    this.time = this.slid = this.helped = this.#worn = this.#still = this.#tipping = this.#balanced = this.#rolled = 0; this.settled = false; this.#side = chance(wheel); this.folds = [0, 0]; this.over = this.furthest = pitch
     this.heading = heading
     const half = (a, k) => { const q = [Math.cos(a / 2), 0, 0, 0]; q[k] = Math.sin(a / 2); return q }
     this.turn = product(product(half(-heading, 2), half(roll, 1)), half(-pitch, 3)); this.#turned()
@@ -98,7 +100,7 @@ export class Crash {
     const go = [Math.cos(heading), 0, Math.sin(heading)], aside = [-go[2], 0, go[0]]
     // turning: to the side about the way it goes, forwards about the axle, and round
     const world = [0, 1, 2].map(k => rollRate * go[k] - rate * right[k] + (k === 1 ? -yawRate : 0))
-    const kick = this.who ? this.#kick(wheel) : 0
+    const kick = this.who ? this.#kick(wheel) : 0; if (kick) this.#side = kick * Math.abs(this.#side)
     this.rates = [dot(world, ahead) + KICK * kick * Math.cos(pitch), dot(world, up) + KICK * kick * Math.sin(pitch), dot(world, right)]
     this.spin = spin; this.turned = wheel.position / wheel.radius - pitch
     // the wheel leans about the tyre's contact: where that puts the axle, and how fast the axle goes
@@ -118,8 +120,8 @@ export class Crash {
     this.#shown(wheel)
   }
 
-  // Which way the leaving rider's feet push the wheel: the way it leans or turns already, or to the right. Made up
-  #kick({ roll, yawRate }) { return Math.sign(Math.abs(roll) > 0.01 ? roll : Math.abs(yawRate) > 0.01 ? yawRate : 1) }
+  // Which way the leaving rider's feet push the wheel: the way it leans or turns already, or by chance. Made up
+  #kick({ roll, yawRate }) { return Math.sign(Math.abs(roll) > 0.01 ? roll : Math.abs(yawRate) > 0.01 ? yawRate : this.#side) }
 
   // Lift the wheel until no hard corner is in the ground, so that no spring starts loaded
   #free() {
@@ -200,11 +202,12 @@ export class Crash {
     const world = [0, 1, 2].map(k => w[0] * ahead[k] + w[1] * up[k] + w[2] * right[k]), offset = up.map(u => u * this.up)
     const force = [0, 0, 0], moment = [0, 0, 0]
     let dents = 0                                    // the pushes on hard corners together [N]
+    let rolls = false                                // the tyre is on the ground
     let grip = 0                                     // the ground's turning of the tyre about its axle
     this.#touching((point, arm, kind, ground, side) => {
       const from = [arm[0] - offset[0], arm[1] - offset[1], arm[2] - offset[2]], going = cross(world, from), tyre = kind === TYRE
       for (let k = 0; k < 3; k++) going[k] += v[k]
-      if (tyre) { const extra = cross(right, arm), more = -this.spin - w[2]; for (let k = 0; k < 3; k++) going[k] += more * extra[k] }      // the tyre turns by itself about the axle
+      if (tyre) { rolls = true; const extra = cross(right, arm), more = -this.spin - w[2]; for (let k = 0; k < 3; k++) going[k] += more * extra[k] }      // the tyre turns by itself about the axle
       let push
       if (side) {
         const k = (side + 1) / 2
@@ -230,13 +233,19 @@ export class Crash {
     this.place = this.place.map((p, k) => p + this.velocity[k] * h)
     this.rates = w.map((r, k) => (r + faster[k] * h) * less)
     this.spin = (this.spin + (drive - grip) / disc * h) * less; this.turned += this.speed * h
+    // a wheel that rolls on with nobody on it does not stay up: a pull to one side grows, and it curves off that way and goes down
+    if (rolls && up[1] > 0.5 && !this.#tipping && Math.hypot(v[0], v[2]) > 1) { this.#rolled += h; this.#lean(-this.#side * VEER * this.#rolled * h, right) }
+    else if (rolls) this.#rolled = 0
     // a wheel that stands still by itself on some edge is tipped over to the side, gently
-    if (this.#tipping) {
-      const to = cross(right, [0, this.#tipping, 0]), push = 80 * this.#balanced * h
-      this.rates = this.rates.map((r, k) => { const more = push * dot(to, this.#axes[k]); this.helped += inertia[k] * (r + more / 2) * more; return r + more })
-    }
+    if (this.#tipping) this.#lean(this.#tipping * 80 * this.#balanced * h, right)
     const [a, b, c] = this.rates, q = this.turn, moved = product(q, [0, a, b, c]).map((d, k) => q[k] + d * h / 2), size = Math.hypot(...moved)
     this.turn = moved.map(d => d / size); this.#turned()
+  }
+
+  // Turn faster to the side by this much [rad/s], positive to the left, and count the work
+  #lean(push, right) {
+    const to = cross(right, [0, push, 0])
+    this.rates = this.rates.map((r, k) => { const more = dot(to, this.#axes[k]); this.helped += this.inertia[k] * (r + more / 2) * more; return r + more })
   }
 
   // Follow how far it went round and slid, and see whether it lies still: slow for a third of a second, on its side
@@ -297,6 +306,14 @@ export class Crash {
     const rider = !this.faller ? '' : this.faller.ran ? ' The rider ran it out and stayed up.' : ` The rider went down and slid to a stop after ${metres(this.faller.gone)}.`
     return `${how} ${began.thrown ? 'The wheel' : 'It'}${flip} came to rest after ${metres(slid)}.${rider} "Reset" starts again.`
   }
+}
+
+// To which side, 1 right or -1 left, and how strongly (0.7 to 1.3) this wheel veers: by chance as it looks, but always the same for the same fall
+function chance({ position, velocity, rate, pitch, place: [x, z] }) {
+  let mix = 2166136261
+  for (const v of [position, velocity, rate, pitch, x, z]) { mix = Math.imul(mix ^ Math.round(v * 1000), 16777619); mix ^= mix >>> 15 }
+  mix = Math.imul(mix, 2246822519); mix = (mix ^ mix >>> 13) >>> 0
+  return (mix & 1 ? 1 : -1) * (0.7 + 0.6 * (mix >>> 1) / 2 ** 31)
 }
 
 // Two turns one after the other, the right one first, as quaternions
