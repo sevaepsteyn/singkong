@@ -215,7 +215,7 @@ def program_about(path):
 
 # All the checks, in the order they are listed. `jobs` is the most processors a run may keep busy
 def checks(jobs):
-    py, data = python_about(), L.Named(R, DATA, SORTS)
+    py, data = python_about(), L.Named(R, DATA, SORTS, MADE)
     # what a check reads: these scripts, every script they use, and the other files that those or its own functions name
     def reads(entries, code=()):
         found = L.python_needs(R, entries); return [*found, *data.inputs(found, code)]

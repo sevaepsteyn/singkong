@@ -66,6 +66,45 @@ class JavaScriptNeeds(Case):
         tree(self.root, {'e/a.js': "import './gone.js'\n"})
         self.assertEqual(L.js_needs(self.root, ['e/a.js']), {'e/a.js'})
 
+    def test_a_script_named_without_a_folder_is_the_one_next_to_it(self):
+        tree(self.root, {'e/a.js': "spawn(join(HERE, 'fake.mjs')); read('elsewhere.js')\n", 'e/fake.mjs': '', 'elsewhere.js': ''})
+        self.assertEqual(L.js_needs(self.root, ['e/a.js']), {'e/a.js', 'e/fake.mjs'})
+
+
+class NamedFiles(Case):
+    # What the scripts lead to, with docs/ and fw/ as in this project: fw/ counts by folder, an/ by the files' own names
+    def inputs(self, *scripts): return L.Named(self.root, ['fw'], {'an': 3}, {'build'}).inputs(scripts)
+
+    def setUp(self):
+        super().setUp()
+        tree(self.root, {'docs/a.md': '', 'docs/p/log.md': '', 'docs/q/log.md': '', 'fw/x/1.bin': '', 'fw/y/2.bin': '', 'e/data.json': '', 'e/build/made.txt': '',
+                         'an/x/1/ram.bin': '', 'an/x/1/code.c': '', 'an/y/1/ram.bin': ''})
+
+    def test_python_paths_whole_or_built_with_a_slash(self):
+        tree(self.root, {'e/a.py': "A = R / 'docs/a.md'\nB = R / 'fw' / part\nC = open(HERE / 'data.json')\n"})
+        self.assertEqual(self.inputs('e/a.py'), {'docs/a.md', 'fw/', 'e/data.json'})
+        tree(self.root, {'e/a.py': "A = R / 'docs' / 'a.md'\nB = f'fw/x/{name}.bin'\n"})
+        self.assertEqual(self.inputs('e/a.py'), {'docs/a.md', 'fw/x/'})
+
+    def test_javascript_paths_from_the_scripts_own_folder_with_parts_filled_in_later(self):
+        tree(self.root, {'e/a.js': "read(new URL(`../docs/${part}/log.md`, import.meta.url)); read(`../fw/x/${n}`); read('./data.json')\n"})
+        self.assertEqual(self.inputs('e/a.js'), {'docs/*/log.md', 'fw/x/', 'e/data.json'})
+        tree(self.root, {'e/a.js': "const read = name => readFileSync(new URL(`../${name}`, import.meta.url))\nread('docs/a.md')\n"})
+        self.assertEqual(self.inputs('e/a.js'), {'docs/a.md'})
+
+    def test_only_the_files_an_analysis_script_names(self):
+        tree(self.root, {'e/a.py': "d = R / 'an' / part / version; (d / 'ram.bin').read_bytes()\n", 'e/b.py': "d = R / 'an/x'\n"})
+        self.assertEqual(self.inputs('e/a.py'), {'an/*/*/ram.bin'})
+        self.assertEqual(self.inputs('e/b.py'), {'an/x/'})             # no name given: all of them
+
+    def test_comments_sentences_and_files_made_on_this_computer_do_not_count(self):
+        tree(self.root, {'e/a.py': "\"\"\"See docs/a.md.\"\"\"\n# 'docs/a.md'\nsay('read docs/a.md first')\n", 'e/a.js': "// 'docs/a.md'\nread('./build/made.txt')\n"})
+        self.assertEqual(self.inputs('e/a.py', 'e/a.js'), set())
+
+    def test_a_star_stands_for_part_of_one_name(self):
+        self.assertEqual(L.expand(self.root, ['docs/*/log.md']), ['docs/p/log.md', 'docs/q/log.md'])
+        self.assertTrue(L.covers(['docs/*/log.md'], 'docs/new/log.md')); self.assertFalse(L.covers(['docs/*/log.md'], 'docs/new/more/log.md'))
+
 
 class Inputs(Case):
     def test_a_folder_gives_every_file_in_it(self):

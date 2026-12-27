@@ -15,6 +15,7 @@ SKIP = {'__pycache__', '.DS_Store'}
 
 
 # The names a Python file imports, as written: 'b', 'sim.probe', and for "from sim import frames" also 'sim.frames'
+@functools.lru_cache(maxsize=None)
 def imported(text):
     names = set()
     try:
@@ -26,7 +27,7 @@ def imported(text):
         for module, what, plain in re.findall(r'^\s*(?:from\s+([\w.]+)\s+import\s+(.+)|import\s+(.+))$', text, re.M):
             listed = [w.split(' as ')[0].strip(' ()') for w in (what or plain).split('#')[0].split(',')]
             names |= {module} | {f'{module}.{w}' for w in listed} if module else set(listed)
-    return names
+    return frozenset(names)
 
 
 # Every Python file that the files in `entries` need: themselves, what they import, and any script they name in a string
@@ -76,27 +77,26 @@ def built(node):
     return None
 
 
-# The words in a script that may be paths: what stands between quotes, without the comments and the texts that explain a
-# function. '*' stands for a part that is only known when it runs, as in `docs/${part}/x.md`
+# The texts in a script that may be paths: what stands between quotes and has no spaces, so not a sentence that mentions a
+# file, nor a comment. '*' stands for a part that is only known when it runs, as in `docs/${part}/x.md`
 @functools.lru_cache(maxsize=None)
 def named(suffix, text):
     if suffix == '.py':
-        try: top = ast.parse(text)
-        except SyntaxError: return frozenset(re.findall(r'[\w.+-]+(?:/[\w.+-]*)*', text))
-        said = {id(n.value) for n in ast.walk(top) if isinstance(n, ast.Expr)}        # a text that stands alone explains
-        found = [b for n in ast.walk(top) if id(n) not in said and (b := built(n))]
-        return frozenset(w for b in found for w in re.findall(r'[\w.+*-]+(?:/[\w.+*-]*)*', b))
-    text = re.sub(r'/\*.*?\*/|(?:^|(?<=\s))//[^\n]*', '', text, flags=re.S | re.M) if '/*' in text or '//' in text else text
-    text = re.sub(r'\$\{[^{}]*\}', '*', text)
-    return frozenset(re.findall(r'[\w.+*-]+(?:/[\w.+*-]*)+', text) + re.findall(r'''(?<=['"`])[\w.+*-]+(?=['"`])''', text))
+        try: found = {b for n in ast.walk(ast.parse(text)) if (b := built(n))}
+        except SyntaxError: found = set(re.findall(r'''(?<=['"])[^\s'"]+(?=['"])''', text))
+    else:
+        lines = [l for l in text.split('\n') if not l.lstrip().startswith(('//', '*', '/*'))]
+        found = set(re.findall(r'''(?<=['"`])[^\s'"`]+(?=['"`])''', re.sub(r'\$\{[^{}]*\}', '*', '\n'.join(lines))))
+    return frozenset(w for f in found if re.fullmatch(r'[\w.+*/-]+', f) and (w := f.lstrip('/')))
 
 
 # Finds the files, other than scripts, that scripts name: the ones they read. `data` are the folders with many files that
 # scripts read by names made up as they run: such a folder counts as a whole if a script names it. In the folders of `sorts`,
-# {folder: how deep its files are}, only the files count whose own names a script gives, such as every ram.bin in analysis/
+# {folder: how deep its files are}, only the files count whose own names a script gives, such as every ram.bin in analysis/.
+# Folders named in `skip` hold what is made on each computer: nothing in them counts
 class Named:
-    def __init__(self, root, data=(), sorts=None):
-        self.root, self.data, self.sorts, self.places = pathlib.Path(root).resolve(), data, sorts or {}, {}
+    def __init__(self, root, data=(), sorts=None, skip=()):
+        self.skip = set(skip); self.root, self.data, self.sorts, self.places = pathlib.Path(root).resolve(), data, sorts or {}, {}
         self.known = {s: {f.rsplit('/', 1)[-1] for f in expand(self.root, [s + '/'])} for s in self.sorts}
 
     # Where a word leads, from the top of the project and from the script's own folder: paths from the top, with their kind
@@ -104,14 +104,14 @@ class Named:
         if (folder, word) in self.places: return self.places[folder, word]
         found = set()
         for base in ('', folder):
-            p = os.path.normpath(os.path.join(base, word))
-            if p == '.' or p.startswith(('..', '/')): continue
+            p = re.sub(r'\*+', '*', os.path.normpath(os.path.join(base, word)))
+            if p.startswith(('.', '/')) or self.skip & set(p.split('/')): continue             # outside the project, or a program in .venv/ or .tools/
             fixed = p.split('*')[0]; fixed = p if fixed == p else fixed.rpartition('/')[0]      # the folder before a '*'
             top = p.split('/')[0]
             if '*' not in p and (self.root / p).is_file(): found.add(('file', p))
             elif (top in self.data or top in self.sorts) and (self.root / fixed).is_dir(): found.add(('folder', fixed))
             elif p.endswith('/*') and '*' not in p[:-1] and (self.root / fixed).is_dir(): found.add(('from', fixed))
-            elif '*' in p and fixed and not p.endswith('*') and (self.root / fixed).is_dir(): found.add(('file', p))
+            elif '*' in p and fixed and re.search(r'/.*\.\w+$', word) and (self.root / fixed).is_dir(): found.add(('file', p))
         if re.fullmatch(r'(\.\./)+\*', word) and os.path.normpath(os.path.join(folder, word)) == '*': found.add(('from', ''))
         self.places[folder, word] = found
         return found
@@ -125,7 +125,7 @@ class Named:
             for kind, p in {hit for w in ws for hit in self.find(folder, w)}:
                 top = p.split('/')[0]
                 if kind == 'file': found.add(p)
-                elif kind == 'from': found |= {f for w in words if '*' not in w and (self.root / (f := os.path.normpath(os.path.join(p, w)))).is_file() and not f.startswith('..')}
+                elif kind == 'from': found |= {f for w in words if '*' not in w and (self.root / (f := os.path.normpath(os.path.join(p, w)))).is_file() and not f.startswith('..') and not self.skip & set(f.split('/'))}
                 elif top in self.data: found.add(p + '/')
                 else:
                     names = ends & self.known[top]        # none: which files it reads is not known, so all of them count
@@ -199,10 +199,10 @@ class Checked:
     def add(self, commit):
         self.folder.mkdir(parents=True, exist_ok=True); (self.folder / commit).touch()
 
-    # The newest one in the history of the commit that is checked out, or None
+    # The newest one in the history of the commit that is checked out, or None. Commits come before those they were made from
     def last(self, root):
         marked = self.all()
-        return next((c for c in (git(root, 'rev-list', 'HEAD') or '').split() if c in marked), None) if marked else None
+        return next((c for c in (git(root, 'rev-list', '--topo-order', 'HEAD') or '').split() if c in marked), None) if marked else None
 
 
 # The commit that `--changed` compares with, None if there is none to trust. On a branch: where it left `since`. On `since`
@@ -222,18 +222,24 @@ def clean_commit(root):
 # Reads each file once and makes keys from what it read
 class Hashes:
     def __init__(self, root):
-        self.root, self.seen = pathlib.Path(root), {}
+        self.root, self.seen, self.folders = pathlib.Path(root), {}, {}
 
     # The SHA-256 of one file
     def of(self, name):
         if name not in self.seen: self.seen[name] = hashlib.sha256((self.root / name).read_bytes()).hexdigest()
         return self.seen[name]
 
+    # The files that a list of inputs stands for, looking into each folder once
+    def files(self, inputs):
+        for i in inputs:
+            if i not in self.folders: self.folders[i] = expand(self.root, [i])
+        return sorted({f for i in inputs for f in self.folders[i]})
+
     # A key for one check: it changes when the check's name, the programs it runs with (`about`), the list of files its
     # inputs stand for, or any byte in one of them changes
     def key(self, name, inputs, about=''):
         h = hashlib.sha256(json.dumps([name, about]).encode())
-        for f in expand(self.root, inputs): h.update(json.dumps([f, self.of(f)]).encode())
+        for f in self.files(inputs): h.update(json.dumps([f, self.of(f)]).encode())
         return h.hexdigest()
 
 
