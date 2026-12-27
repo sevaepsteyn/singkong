@@ -22,7 +22,7 @@ test('settings and the level calibration through the worker', { skip: !file && '
     worker.postMessage({ button: true }); await wait(() => state.powered); const on = state.time
     await wait(() => state.time > on + 1); worker.postMessage({ button: false }); await wait(() => state.time > on + 4); return on
   }
-  worker.postMessage({ firmware: new Uint8Array(image(file)), rider: { mass: 80, height: 1.75 } })
+  worker.postMessage({ on: true, firmware: new Uint8Array(image(file)), rider: { mass: 80, height: 1.75 } })
   await wait(() => state?.time > 5); assert.deepEqual(told, [], 'nothing is read while the panel is closed')
   worker.postMessage({ settings: true })
   await wait(() => known.pitch === 0); assert.deepEqual([known.headlight !== undefined, known.idle, told], [true, 10, ['2.55']])

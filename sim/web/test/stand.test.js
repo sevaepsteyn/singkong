@@ -15,7 +15,7 @@ async function stoodUp(fall, rider) {
   worker.on('message', data => { if (data.state) states.push(data.state); check?.() })
   const failed = new Promise((_, fail) => worker.on('error', fail))
   try {
-    worker.postMessage({ firmware: new Uint8Array(image(file)), rider })
+    worker.postMessage({ on: true, firmware: new Uint8Array(image(file)), rider })
     await Promise.race([failed, until(() => states.length >= 50)])
     worker.postMessage(fall)
     await Promise.race([failed, until(() => states.at(-1).fallen)])
@@ -53,7 +53,7 @@ test('"Stand it up" pressed while the wheel is up: the page is told afterwards t
         // a second of riding after the notice is time enough for the page to be told
         if (asked && says.length > asked && data.state && ++ridden >= 50) done()
       })
-      worker.postMessage({ firmware: new Uint8Array(image(file)), rider: RIDER })
+      worker.postMessage({ on: true, firmware: new Uint8Array(image(file)), rider: RIDER })
     })
     assert.match(says.at(-1), /^Riding/)
   } finally { await worker.terminate() }

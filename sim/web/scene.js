@@ -2,7 +2,7 @@
 // lights and display, a soft shadow.
 // Our own small renderer, no library. Axes: x forward, y up, z to the rider's right.
 
-import { pose, RADIUS, DISPLAY } from './model.js'
+import { pose, shadow, RADIUS, DISPLAY } from './model.js'
 import { sky } from './sky.js'
 import { box } from './shapes.js'
 import { multiply, translate, perspective, lookAt } from './matrix.js'
@@ -166,9 +166,7 @@ export class Scene {
     for (const name of ['sun', 'sunLight', 'haze', 'mid', 'zenith']) gl.uniform3fv(w[name], light[name])
     gl.uniform1f(w.stars, light.stars); gl.uniform1f(w.ground, light.ground); gl.uniform1f(w.lamp, this.headlight)
     gl.uniform4f(w.beam, x, z, Math.cos(heading), Math.sin(heading))
-    // the shadow: a little off to one side of an upright wheel, and under the middle of one that leans over or lies down
-    const roll = state.roll ?? 0, tall = Math.cos(roll), aside = Math.sin(roll) * 0.35
-    gl.uniform4f(w.shadow, x + 0.15 * tall - Math.sin(heading) * aside, z - 0.2 * tall + Math.cos(heading) * aside, 0.75, 0.45)
+    gl.uniform4f(w.shadow, ...shadow(state), 0.75, 0.45)
     gl.bindBuffer(gl.ARRAY_BUFFER, this.sheet); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.disableVertexAttribArray(1)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     // solid things

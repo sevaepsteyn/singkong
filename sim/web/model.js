@@ -47,6 +47,13 @@ export function pose({ x = 0, z = 0, heading = 0, roll = 0, pitch = 0, lean = 0,
     spring: chain(fork, translate(SHOCK.x, SHOCK.low, 0), scale(1, SHOCK.high - SHOCK.low + rise, 1)) }
 }
 
+// Where the middle of the soft shadow is on the ground, [x, z]: a little off to one side of an upright wheel, under the
+// middle of one that leans over or lies down, and further back under a shell that rests on its stand
+export function shadow({ x = 0, z = 0, heading = 0, roll = 0, pitch = 0 }) {
+  const tall = Math.cos(roll), aside = Math.sin(roll) * 0.35, along = Math.sin(pitch) * 0.2 * tall
+  return [x + 0.15 * tall - Math.sin(heading) * aside + Math.cos(heading) * along, z - 0.2 * tall + Math.cos(heading) * aside + Math.sin(heading) * along]
+}
+
 const LIE = 1.5                                      // how far over a fallen wheel is drawn [rad]: nearly flat, on the side of its shell
 const HINGE = FOOT - 0.07                            // where a pedal folds, out from the middle of the wheel: its inner edge
 const fell = state => state.roll < 0 ? -1 : 1        // the side a fallen wheel lies on: 1 its right, also if it went straight over forwards

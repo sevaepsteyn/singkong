@@ -18,13 +18,13 @@ test('a held key leans the rider further, up to a limit the wheel can hold', () 
   assert.equal(hold({ lean: 0, tip: 0 }, { side: 1 }, 5).tip, TIP)
 })
 
-test('with the keys let go the rider comes back upright: two taps do not leave a lean behind', () => {
-  let at = hold({ lean: 0, tip: 0 }, { ahead: 1 }, 0.4)
-  at = hold(at, {}, 0.3); at = hold(at, { ahead: 1 }, 0.4)
-  const peak = at.lean
-  at = hold(at, {}, 1)
-  assert.ok(at.lean < peak / 4, `${at.lean} of ${peak}`)
-  assert.deepEqual(hold(at, {}, 4), { lean: 0, tip: 0 })     // and all the way, not nearly
+test('the lean forward or back stays when the key is let go; the lean to the side dies away', () => {
+  let at = hold({ lean: 0, tip: 0 }, { ahead: 1, side: 1 }, 0.4)
+  const lean = at.lean
+  at = hold(at, {}, 5)
+  assert.equal(at.lean, lean)
+  assert.equal(at.tip, 0)
+  assert.ok(hold(at, { ahead: -1 }, 0.2).lean < lean)        // the other key takes it back
 })
 
 test('Space stands the rider upright quickly, whatever else is held', () => {

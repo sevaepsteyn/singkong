@@ -22,7 +22,7 @@ test('a ride in the worker: samples come only when asked for, and show what the 
   worker.on('message', data => { if (data.state) { got.states++; got.quiet++; got.last = got.state = data.state; got.ridden = data.state.time } if (data.activity) { got.samples.push(data.activity); got.quiet = 0 } if (data.made) got.made = data.made; check?.() })
   const failed = new Promise((_, fail) => worker.on('error', fail))
   try {
-    worker.postMessage({ firmware: new Uint8Array(image(file)), rider: { mass: 80, height: 1.75 } })
+    worker.postMessage({ on: true, firmware: new Uint8Array(image(file)), rider: { mass: 80, height: 1.75 } })
     await Promise.race([failed, until(() => got.states >= 20)])
     assert.equal(got.samples.length, 0)                               // the panel is closed: nothing is sent for it
     // the suspension rests on KingSong's spring behind the linkage: the 80 kg rider and the 25 kg shell, 105 kg x 9.81 / 44.115 N/mm = 23.349 mm of the 88 mm
@@ -53,9 +53,9 @@ test('a ride in the worker: samples come only when asked for, and show what the 
     assert.ok(['42', '44', 'C1', 'C2'].includes(last.last.pack3), last.last.pack3); assert.equal(last.last.display, '01')
     assert.equal(rate('hallEdges'), 0); assert.equal(last.counts.leanChanges, 0)
 
-    // lean forward and lift the switch: the wheel rolls, the Hall pins change, the pin is high
+    // lean forward and, once it rolls, hold the lift switch: the Hall pins change, the pin is high, and the program rides on
     // (on a busy computer the worker hears of it some turns later: the 1.5 s are counted from when it has)
-    worker.postMessage({ lean: 0.05 }); worker.postMessage({ lifted: true })
+    worker.postMessage({ lean: 0.05 }); await Promise.race([failed, until(() => got.state.kmh > 3)]); worker.postMessage({ lifted: true })
     await Promise.race([failed, until(() => got.samples.at(-1).levels.lifted === 1)])
     const before = got.samples.length
     await Promise.race([failed, until(() => got.samples.length >= before + 15)])
@@ -66,7 +66,7 @@ test('a ride in the worker: samples come only when asked for, and show what the 
 
     // the charger: with the battery model set to half, 5 A go in while the wheel rolls on, and the packs report the level
     assert.equal(now.levels.plugged, 0); assert.equal(now.levels.chargeAmps, 0); assert.ok(now.counts.chargeSamples > 0)
-    // first the switch is let go, and the rider, who has fallen with the switch held, is stood up again
+    // first the switch is let go, and the wheel is stood still and upright with a restart
     worker.postMessage({ lifted: false, lean: 0, stand: true })
     await Promise.race([failed, until(() => got.samples.at(-1).levels.driven === 1 && got.samples.at(-1).levels.lifted === 0)])
     const sofar = got.samples.length
@@ -107,7 +107,7 @@ test('a ride with KingSong\'s display program: its chip\'s counts come, the wire
   worker.on('message', data => { if (data.state) got.states.push(data.state); if (data.activity) got.samples.push(data.activity); if (data.made) got.made = data.made; check?.() })
   const failed = new Promise((_, fail) => worker.on('error', fail))
   try {
-    worker.postMessage({ firmware: new Uint8Array(image(file)), rider: { mass: 80, height: 1.75 }, parts: { displayFile: new Uint8Array(displayImage(displays.at(-1))) } })
+    worker.postMessage({ on: true, firmware: new Uint8Array(image(file)), rider: { mass: 80, height: 1.75 }, parts: { displayFile: new Uint8Array(displayImage(displays.at(-1))) } })
     worker.postMessage({ watch: true })
     await Promise.race([failed, until(() => got.samples.length >= 22)])
     assert.deepEqual(got.made, { pack: 'KSS16+A-3062-2.19', display: null })        // no display model answers in this ride

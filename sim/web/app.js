@@ -41,9 +41,9 @@ let figure, down                                   // what the main view has: th
 const DEGREES = 180 / Math.PI
 
 let live = null                  // the worker that runs a controller program, and its latest state
-// A wheel standing still and switched off: what is shown before a ride starts, and while one switches on
-const STANDING = { x: 0, z: 0, heading: 0, roll: 0, pitch: 0, lean: 0, spin: 0, kmh: 0, torque: 0, amps: 0, volts: 84, driven: false, fallen: false, ground: 0 }
-let state = { ...STANDING }
+// A wheel on its stand and switched off: how a ride starts, and what is shown before one does
+const RESTING = { x: 0, z: 0, heading: 0, roll: 0, pitch: -Math.PI / 4, parked: true, aboard: false, lean: 0, spin: 0, kmh: 0, torque: 0, amps: 0, volts: 84, driven: false, fallen: false, ground: 0 }
+let state = { ...RESTING }
 
 // ---- panels: open and close from the buttons, drag by the heading ------------------------------------------------------
 
@@ -91,7 +91,7 @@ const READINGS = [
   ['Charger', s => !s.plugged ? 'out' : `in, ${(s.charging ?? 0).toFixed(1)} A`],
   ['Battery level', s => `${((s.level ?? 1) * 100).toFixed(1)} %`],
   ['Battery voltage', s => `${s.volts.toFixed(1)} V`],
-  ['Motor', s => s.fallen ? 'fallen' : s.driven ? 'driving' : 'off', s => s.fallen || !s.driven],
+  ['Motor', s => s.fallen ? 'fallen' : s.parked ? 'off, on its stand' : s.driven ? 'driving' : 'off', s => s.fallen || !s.driven],
 ]
 // A list of names and values in a panel: rows of [name, text(state), warn(state)]. Returns the function that fills it in
 function readout(id, rows) {
@@ -107,7 +107,7 @@ const frames = new Meter(2), pace = new Meter(3)
 let pictures = 0
 const showSpeed = readout('speed-list', [
   ['Ride against the clock', () => !live ? 'no ride' : pace.rate === null ? 'measuring…' : `${pace.rate.toFixed(2)} × real time`, () => slow()],
-  ['Pictures a second', () => frames.rate === null ? '…' : frames.rate.toFixed(0), () => frames.rate !== null && frames.rate < 30],
+  ['Frames a second', () => frames.rate === null ? '…' : frames.rate.toFixed(0), () => frames.rate !== null && frames.rate < 30],
   ['Work for 20 ms of the ride', s => live && s.cost !== undefined ? `${s.cost.toFixed(1)} ms` : 'none', s => live && s.cost > 20],
   ["The wheel's time", s => live && s.time !== undefined ? `${s.time.toFixed(1)} s` : 'no ride'],
 ])
@@ -196,7 +196,7 @@ const chosen = () => RIDERS[$('rider').value]
 // Put a rider on the wheel: the load on the page's copy of the suspension. The figure follows with the next picture (dress)
 function mount(who) {
   rider = who; sprung.mass = ridden(rider).carried
-  if (!live) state = { ...STANDING, rise: sprung.travel - sprung.sag }
+  if (!live) state = { ...RESTING, rise: sprung.travel - sprung.sag }
 }
 // Give the views the parts that belong in them now: after a fall the wheel with a pedal folded under it and no figure, and
 // no figure with no rider. Only on a change
@@ -355,7 +355,7 @@ let last = null                                    // the controller program of 
 // Start a live ride with a controller program and the chosen rider: the program's name for the title, and its bytes
 function startLive(name, firmware) {
   stopLive(); last = { name, firmware }; mount(chosen()); sayRider()
-  state = { ...STANDING, rise: sprung.travel - sprung.sag }      // not the last picture of the ride before
+  state = { ...RESTING, rise: sprung.travel - sprung.sag }      // not the last picture of the ride before
   const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
   live = { worker, lean: 0, tip: 0, busy: true }; pace.clear(); history.clear(); activity.clear(); watching = false; remote.forget(); reading = false; layout = undefined
   radio.reset()                                    // a new ride has a new worker, whose link is off
@@ -368,7 +368,7 @@ function startLive(name, firmware) {
   for (const id of ['power', 'lift']) $(id).classList.remove('held')
   $('subtitle').textContent = `Live · ${name}`
   worker.onmessage = ({ data }) => {
-    if (data.say) { if (live?.worker === worker) live.busy = Boolean(data.busy); $('live-state').textContent = data.say; banner(data.busy ? data.say : null) }
+    if (data.say) { if (live?.worker === worker) live.busy = Boolean(data.busy); $('live-state').textContent = data.say; banner(data.busy || data.hint ? data.say : null) }
     if (data.settings !== undefined) { remote.has(data.settings); layout = data.version }
     if (data.activity) activity.take(data.activity, performance.now() / 1000)
     if (data.radio) radio.take(data.radio)
@@ -377,7 +377,7 @@ function startLive(name, firmware) {
       if (data.made.display) drawing.detail('display', `In this ride it reports as version ${data.made.display[0]}.${String(data.made.display[1]).padStart(2, '0')}.`)
     }
     if (data.state) {
-      state = data.state
+      state = data.state; live.ready = true          // the wheel is made: from now on its buttons work
       pace.add(performance.now() / 1000, state.time); history.add(state)
       const fresh = heard.take({ beeps: state.beeps, voice: state.shown?.voice })
       if (speaker) { if (fresh.beeps) speaker.beep(fresh.beeps); if (fresh.voice) speaker.say(fresh.voice) }
@@ -431,16 +431,16 @@ async function offerLocal() {
 
 // The wheel's buttons: the power button and the switch under the handle both work only while they are held
 function hold(id, message) {
-  const set = down => { if (!live || $(id).classList.contains('held') === down) return; $(id).classList.toggle('held', down); live.worker.postMessage({ [message]: down }) }
+  const set = down => { if (!live?.ready || $(id).classList.contains('held') === down) return; $(id).classList.toggle('held', down); live.worker.postMessage({ [message]: down }) }
   $(id).addEventListener('pointerdown', () => set(true))
   for (const end of ['pointerup', 'pointerleave', 'pointercancel']) $(id).addEventListener(end, () => set(false))
   return set
 }
 const press = hold('power', 'button'), lift = hold('lift', 'lifted')
 // The charger is plugged in and out with one button. The battery's level is ours to set: at the start of a ride, and during it
-$('charger').addEventListener('click', () => { if (live) { const plugged = !$('charger').classList.contains('on'); $('charger').classList.toggle('on', plugged); live.worker.postMessage({ charger: plugged }); showChoices() } })
+$('charger').addEventListener('click', () => { if (live?.ready) { const plugged = !$('charger').classList.contains('on'); $('charger').classList.toggle('on', plugged); live.worker.postMessage({ charger: plugged }); showChoices() } })
 $('level').addEventListener('input', () => { $('level-say').textContent = `${$('level').value} %`; live?.worker.postMessage({ level: $('level').value / 100 }) })
-$('stand').addEventListener('click', () => { if (live) { live.lean = 0; live.tip = 0; live.worker.postMessage({ stand: true }) } })
+$('stand').addEventListener('click', () => { if (live?.ready) { live.lean = 0; live.tip = 0; live.worker.postMessage({ stand: true }) } })
 
 // Sound: off until the speaker in the bottom left corner is pressed, as browsers ask. Beeps for the beeper's pin, the browser's voice for the messages
 let speaker = null
@@ -484,7 +484,7 @@ addEventListener('click', e => { if (e.detail > 0) e.target.closest?.('button, s
 addEventListener('keydown', e => {
   if (!live || typing(e.target)) return
   const key = e.key.toLowerCase()
-  if (!e.repeat) { keys.add(key); if (key === 'p') press(true); if (key === 'l') lift(true) }
+  if (!e.repeat) { keys.add(key); if (key === 'p') press(true); if (key === 'l') lift(true); if (key === ' ' && live.ready) live.worker.postMessage({ upright: true }) }      // Space also brings a wheel up from its stand
   if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) e.preventDefault()
 })
 addEventListener('keyup', e => { if (typing(e.target)) return; const key = e.key.toLowerCase(); keys.delete(key); if (key === 'p') press(false); if (key === 'l') lift(false) })
@@ -495,8 +495,9 @@ let told = {}                                       // the lean last sent, and t
 function steer(seconds) {
   const held = (...names) => names.some(n => keys.has(n))
   const ahead = (held('arrowup', 'w') ? 1 : 0) - (held('arrowdown', 's') ? 1 : 0), side = (held('arrowright', 'd') ? 1 : 0) - (held('arrowleft', 'a') ? 1 : 0)
-  // nothing leans the rider while the wheel is still being made ready or stood up: a key pressed then would be waiting for it
-  Object.assign(live, live.busy ? { lean: 0, tip: 0 } : leaned(live, { ahead, side, upright: held(' ') }, seconds))
+  // nothing leans the rider while the wheel is still being made ready or stood up, and a rider who is off the wheel does not lean
+  const off = live.busy || state.parked || (state.aboard === false && rider.mass)
+  Object.assign(live, off ? { lean: 0, tip: 0 } : leaned(live, { ahead, side, upright: held(' ') }, seconds))
   if (told.worker === live.worker && told.lean === live.lean && told.tip === live.tip) return
   told = { worker: live.worker, lean: live.lean, tip: live.tip }
   live.worker.postMessage({ lean: live.lean / DEGREES, tip: live.tip / DEGREES })
