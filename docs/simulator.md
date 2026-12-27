@@ -757,8 +757,13 @@ Now the page's lean is how far the weight is ahead of the **vertical**. The equa
 **made-up behaviour, not physics**, and none of it was measured on a rider:
 - **Ankles:** when the pedals tilt, the rider answers within about a quarter of a second, as far as 12°.
 - **Tilt-back beyond 12° takes the weight back.** So a rider who leans on is slowed. We chose this because a rider who stayed
-  upright on any pedals would not be slowed by tilt-back at all: only weight behind the axle brakes. A rider who never stops
-  leaning goes up and down between about 20 and 30 km/h on a new wheel (3° lean, 2.55), as the program raises and lowers the pedals.
+  upright on any pedals would not be slowed by tilt-back at all: only weight behind the axle brakes. A rider who leans on
+  against it (the forward key held) goes up and down between about 20 and 30 km/h on a new wheel (3° lean, 2.55), as the program raises and lowers the pedals.
+- **A lean that is only kept gives way to tilt-back.** Above 15 km/h, pedals that come back take away a forward lean with no key held, all of it at 4° back.
+  Any forward lean gains speed on and on, so before this one press of the key ended in that up and down. Now it settles at about 25 km/h
+  with the pedals 3° to 4° back (3° and 4.2° leans, 2.55; 2.40 alike). A 9° lean still swings for over a minute, more and more gently.
+- **After a stop out of tilt-back the pedals are still back,** 7° at 2 km/h, and come level over some 15 s (2.55, about 0.5° a second). The rider
+  stands upright, the wheel stands still and the motor pushes only 1 N·m, so this is likely the program's own tilt running out and not our rider. Left as it is.
 - **Upright at walking pace** (below 5 km/h) the rider leans a little against the roll until the wheel stands still.
 - **Asked to stop** (Space held) the rider leans up to 5° back until it stands still, and does not roll back.
 - **Upright at speed it only rolls out,** by drag and the made-up rolling resistance: about 0.1 km/h less each second at 6 km/h, 0.2 at 14 and 0.7 at 40 (run, 2.55). To
