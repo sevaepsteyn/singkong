@@ -144,8 +144,8 @@ export class Wheel {
   // where the pedal of a ridden one would touch: that is no fall
   #down() {
     const over = !(this.loose && this.pitch < 0)
-    if (this.crash) {                                // sideways on the paved road the crash begins where a rider can no longer hold it; on the dirt road as ever
-      const { terrain } = this, thrown = this.fallen, side = terrain && (terrain.air || terrain.track.on(this.place[1])) ? this.side : SIDE
+    if (this.crash) {                                // sideways on the paved road, on grass and on sand the crash begins where a rider can no longer hold it; on the dirt road as ever
+      const { terrain } = this, thrown = this.fallen, side = terrain && (terrain.air || terrain.track.on(this.place[1]) && !terrain.track.soft?.(this.place[1])) ? this.side : SIDE
       if (thrown || (over && Math.abs(this.pitch) >= this.ground) || Math.abs(this.roll) >= side) { this.fallen = true; this.crash.begin(this, thrown); return }
     }
     if (this.loose && this.pitch <= -this.stand) { this.parked = true; this.pitch = -this.stand }

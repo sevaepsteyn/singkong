@@ -48,7 +48,7 @@ test('every shape is drawn with its own corners, directions and triangles, in it
   const { glass, view } = scene()
   view.shown = text('25'); view.bumps = true; view.lights = { left: [1, 0.6, 0], right: [0, 0, 0] }
   const items = [...view.parts, view.post, view.dot, view.bump, view.lamp, ...view.standing], by = new Map(items.map(item => [item.indices, item]))
-  view.draw(STATE); const land = new Map(view.lying.map(({ item }) => [item.indices, item])); assert.equal(land.size, 4)      // the sand, grass, stones and bushes, in a program of their own
+  view.draw(STATE); const land = new Map(view.lying.map(({ item }) => [item.indices, item])); assert.equal(land.size, 5)      // the sand, the hills, grass, stones and bushes, in a program of their own
   for (let picture = 0; picture < 2; picture++) {
     glass.clear(); view.draw({ ...STATE, x: 3 + picture })
     assert.ok(glass.draws.length > view.parts.length + 80)
@@ -73,7 +73,7 @@ test('a shape drawn many times running hands its numbers over once: the posts, t
   view.draw(STATE); glass.clear(); view.draw(STATE)                                // the land's shapes are made in the first picture
   // what stands on the dirt road within 60 m behind and 140 m ahead: the first series starts at 50 m, the one before it 280 m earlier
   const near = [50, -230].flatMap(from => view.standing.filter(part => from + part.at > STATE.x - 60 && from + part.at < STATE.x + 140)).length
-  const shapes = view.parts.length + 3 + near + 4                                  // the parts, and a post, a lamp and a dot, and the land's four
+  const shapes = view.parts.length + 3 + near + 5                                  // the parts, and a post, a lamp and a dot, and the land's five
   assert.ok(glass.draws.length > shapes + 100, `${glass.draws.length} drawn`)
   assert.equal(glass.counts.vertexAttribPointer, 1 + 2 * shapes)                   // 1: the sheet for the sky and the ground
   assert.equal(glass.counts.bindBuffer, 1 + 3 * shapes)
@@ -96,10 +96,10 @@ test('a scene draws the parts it was last given: the wheel alone has no rider, a
 test('the land round the wheel is made anew in the next square, one shape in a picture, and the old numbers are let go; far to the left there is no sand', () => {
   const { glass, view } = scene(), made = () => view.lying.map(part => part.item?.indices)
   view.draw(STATE); const first = made(); view.draw({ ...STATE, x: 3.5 }); assert.deepEqual(made(), first)
-  for (let k = 1; k <= 4; k++) { glass.clear(); view.draw({ ...STATE, x: 11 }); assert.equal(made().filter((item, i) => item !== first[i]).length, k); assert.equal(glass.counts.deleteBuffer, 3) }
+  for (let k = 1; k <= 5; k++) { glass.clear(); view.draw({ ...STATE, x: 11 }); assert.equal(made().filter((item, i) => item !== first[i]).length, k); assert.equal(glass.counts.deleteBuffer, 3) }
   glass.clear(); view.draw({ ...STATE, x: 11 }); assert.equal(glass.counts.deleteBuffer ?? 0, 0)
-  for (let k = 0; k < 4; k++) view.draw({ ...STATE, z: -400 })
-  assert.deepEqual(made().map(Boolean), [false, true, false, false])
+  for (let k = 0; k < 5; k++) view.draw({ ...STATE, z: -400 })
+  assert.deepEqual(made().map(Boolean), [false, true, true, false, false])
 })
 
 // A triangle's way out by its winding, dotted with the direction its corners give
