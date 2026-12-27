@@ -20,20 +20,24 @@ export class Bridge {
   #free = -Infinity                  // when the line is free for the next write
 
   // board: a Board. name: what the module says it is called. pause: seconds between two writes. held: command numbers
-  // that are not passed on. most: the most writes to keep waiting. report(what, bytes): told about what is not passed on
-  constructor(board, { name = 'KSN-S16P-', pause = 0.01, held = [0x70], most = 100, report = null } = {}) {
-    Object.assign(this, { name, pause, held, most, report })
+  // that are not passed on. most: the most writes to keep waiting. report(what, bytes): told about what is not passed on.
+  // wire: false if the caller gives the line's bytes to heard() itself, as the page's worker does, which counts them too
+  constructor(board, { name = 'KSN-S16P-', pause = 0.01, held = [0x70], most = 100, report = null, wire = true } = {}) {
+    Object.assign(this, { name, pause, held, most, report, wire })
     this.attach(board)
   }
 
   // Listen to this board's line: at the start, and after a power cycle, which makes a new board. What waited is dropped
   attach(board) {
     this.#board = board; this.#open = []; this.#done = []; this.#queue = []; this.#free = -Infinity
-    board.machine.parts.serial1.sent = byte => {
-      const now = board.time
-      if (this.#open.length && now - this.#last > QUIET) this.#close()
-      this.#open.push(byte); this.#last = now
-    }
+    if (this.wire) board.machine.parts.serial1.sent = byte => this.heard(byte)
+  }
+
+  // A byte the controller put on the line
+  heard(byte) {
+    const now = this.#board.time
+    if (this.#open.length && now - this.#last > QUIET) this.#close()
+    this.#open.push(byte); this.#last = now
   }
 
   get waiting() { return this.#queue.length }
