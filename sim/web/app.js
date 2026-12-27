@@ -13,6 +13,7 @@ import { Meter } from './meter.js'
 import { History } from './history.js'
 import { spoken, Heard, Speaker, outputs } from './sound.js'
 import { differs } from './pace.js'
+import { storage } from './chips.js'
 import { suspended, POUND_INCH } from '../engine/linkage.js'
 import { ridden, RIDERS } from '../engine/rider.js'
 import { gauge } from './gauge.js'
@@ -109,8 +110,17 @@ const showSpeed = readout('speed-list', [
   ['Ride against the clock', () => !live ? 'no ride' : pace.rate === null ? 'measuring…' : `${pace.rate.toFixed(2)} × real time`, () => slow()],
   ['Frames a second', () => frames.rate === null ? '…' : frames.rate.toFixed(0), () => frames.rate !== null && frames.rate < 30],
   ['Work for 20 ms of the ride', s => live && s.cost !== undefined ? `${s.cost.toFixed(1)} ms` : 'none', s => live && s.cost > 20],
+  ['The chip in this ride', () => !live || live.kept === undefined ? 'none yet' : live.kept ? 'kept from before' : 'newly made'],
   ["The wheel's time", s => live && s.time !== undefined ? `${s.time.toFixed(1)} s` : 'no ride'],
 ])
+// Throw away the made chips that this browser keeps (chips.js): the next ride makes its own again
+$('forget').addEventListener('click', async () => {
+  let gone = true
+  try { await storage()?.clear() } catch { gone = false }
+  $('forget-say').textContent = gone ? 'Forgotten. The next ride makes a new one.' : 'This browser did not allow it.'
+})
+// A browser gives a page that is out of sight little of the computer's time: what was measured then says nothing about now
+document.addEventListener('visibilitychange', () => { pace.clear(); frames.clear() })
 // Whether a live ride runs slower than the clock on the wall
 const slow = () => Boolean(live) && pace.rate !== null && pace.rate < 0.9
 
@@ -118,7 +128,7 @@ function showPace() {
   $('slow').hidden = !slow()
   if (slow()) $('slow').textContent = `Slow motion: ${pace.rate.toFixed(2)} × real time`
   $('speed-say').textContent = !live ? 'No ride is running.'
-    : pace.rate === null ? '' : slow() ? 'This computer cannot keep up, so the ride is shown in slow motion. What the wheel does is the same; only the watching is slow.'
+    : pace.rate === null ? '' : slow() ? 'The browser does not get enough of the computer\'s time, so the ride is shown in slow motion. What the wheel does is the same; only the watching is slow.'
     : 'The ride runs in real time.'
 }
 
@@ -372,6 +382,7 @@ function startLive(name, firmware) {
     if (data.settings !== undefined) { remote.has(data.settings); layout = data.version }
     if (data.activity) activity.take(data.activity, performance.now() / 1000)
     if (data.radio) radio.take(data.radio)
+    if (data.chip) { live.kept = data.chip.kept; $('forget-say').textContent = '' }
     if (data.made) {                                 // what the models in this ride call themselves
       for (const id of ['pack3', 'pack4']) drawing.detail(id, `In this ride it reports as ${data.made.pack}.`)
       if (data.made.display) drawing.detail('display', `In this ride it reports as version ${data.made.display[0]}.${String(data.made.display[1]).padStart(2, '0')}.`)

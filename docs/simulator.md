@@ -935,7 +935,7 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   the rider and the wheel sped up, with no errors. **It ran in slow motion, at 0.2 to 0.4 of real speed;** the page now says so
   when it cannot keep up. A plain loop took 4.2 times as long in a worker of that Chrome window as in Node on the same
   computer, so the browser, not the page, was slow. The window was driven by a browser tool and may not have been in front;
-  whether a window in front is faster was not tried. It was not tried in Firefox or Safari, or on a phone.
+  a window in front is faster: see [In a Chrome window](#in-a-chrome-window). It was not tried in Firefox or Safari, or on a phone.
 
 **Broken on purpose.** The motor, drive, wheel, rider, recording and 3D-model code, and the faster interrupt bookkeeping, were
 broken in 43 places. Tests caught 37. Four of the six misses showed gaps: the ground under a wheel falling sideways, looking up a
@@ -1133,7 +1133,7 @@ back. The stand is not modelled: parked is taken as the wheel leaning back 45°.
 
 - **At the start** (opening the page, "Start a new ride", or another program chosen) the wheel rests 45° back with
   nobody on it, switched off. While the page says "Getting the wheel ready" it fetches the program, takes a new chip through the first power-on with its
-  calibration, and gives it a serial number. **Nothing of the program runs after that until the power button is pressed;** then it starts from
+  calibration, and gives it a serial number; after the first time it takes a [kept copy](#the-kept-chip) of that chip instead. **Nothing of the program runs after that until the power button is pressed;** then it starts from
   power-on, as a chip does, with no loading left to wait for. Keys pressed before the wheel is ready are ignored.
 - **That first calibration is done upright,** before the wheel is put on its stand: done on the stand, the
   program would take 45° for level ([reference](controller/reference.md#the-lift-switch-and-the-stand)).
@@ -1342,12 +1342,73 @@ ridden for 20 s with the rider leaning 3° forward and back. The ride ends in th
 The computer was an Apple M4 laptop (4 fast cores, 6 slow) on which other programs were working hard most of the time:
 its load average was between 8 and 250. So these numbers are rough, and the comparison side by side says more than
 any one of them. In Chrome it was the headless browser started from the command line, not a window with the 3D view;
-the page itself was not measured. Making the new chip takes 5 to 6 s in Node, about as before: translating pays only
+the page itself was measured later: see [below](#in-a-chrome-window). Making the new chip takes 5 to 6 s in Node, about as before: translating pays only
 after a few seconds.
 
 **What was tried and did not help:** translating an address the fourth time it is reached. The browser's own compiler
 then gets thousands of functions that are run only a few times each, and the whole ride ran five times slower than
 before. Processor time (`node sim/bench.mjs 255 20 cpu`) is a poor measure here: it counts the compiler's threads too.
+
+### In a Chrome window
+Looked at on 2026-12-26 with 2.55 and our display model, on the M4 laptop with a load of 4 to 12. The question was why the page
+took 21 to 27 ms for each 20 ms of a ride in a tab driven by a browser tool, when Node takes 6 to 8.
+
+**The answer: Chrome gives a page that is out of sight the computer's slow processors.** macOS runs such a page's process
+at background priority: `ps -axo pid,pri,%cpu,command` shows 4 for it, and 47 for a page in front. The tab of the browser tool was at
+4 too while it rode, though the page itself was told that it was visible and drew 110 to 120 frames a second. So the
+page cannot tell, and cannot ask for more. The older slow figures from such a tab (0.2 to 0.7 of real time) likely have the same cause.
+
+| Where | Work for 20 ms of the ride | Against the clock |
+|---|---|---|
+| Node, flat out (`sim/bench.mjs`; the page's worker) | 5.7 to 7.9 ms; 6.9 ms | 2.5 to 3.5 x if let run |
+| Node, the page's worker in step with the clock | 7.2 to 8.7 ms | 1.00 |
+| Chrome without a window, the whole page | 7.5 to 11.9 ms | 1.00 |
+| Chrome window in front, own fresh profile | 6.3 to 12.5 ms, one run 10 to 15 ms | 1.00 |
+| The same with drawing switched off | 6.3 to 8.6 ms; with drawing 7.6 to 8.7 ms in the same ride | 1.00 |
+| The same with a debugger attached to page and worker | 11 to 13.5 ms | 1.00 |
+| The page hidden behind another tab, no window | 21 to 26 ms | 0.93 falling to 0.76 |
+| The page hidden behind another tab, in a window | 25 to 44 ms | 0.75 to 0.47 |
+| The browser tool's tab in the owner's Chrome | 25 to 40 ms | 0.60 to 0.73 |
+
+- **What to expect:** in a window in front, real time with about half of the time to spare. A window wholly covered by another, or
+  a tab behind another, may run in slow motion, and nobody sees it.
+- **Not the cause:** the debugger, and the drawing (each a millisecond or two at most, within the noise). Code not yet translated or
+  compiled costs a little: 12 to 13 ms in a ride's first seconds after a new chip was made, 9 to 10 later in the same run; never slow motion in front.
+  In a profile of the worker the time was the chip itself; sending the state did not show.
+- **In step with the clock costs more than flat out,** by about a quarter in Node. Likely the processor slows down or
+  sleeps between the short pieces of work; not looked into.
+- **A fault of ours, mended:** the ride used to owe all the time it had lost. After 20 s out of sight it ran at 1.9 to 2.4 times
+  real time until it had caught up. The same would follow "Stand it up", which holds the worker up. Now at most a tenth of a second is made
+  up (`Beat` in `pace.js`), and after the same 20 s it ran at 1.11 in the first second and 1.00 after that. The page also forgets its
+  measured speed when it comes back into sight.
+
+How it was measured: a Chrome with a fresh profile, with and without a window, driven over its debugging port; the page's own
+`cost` and the wheel's time against the clock, averaged over 5 s pieces of a ride. Other programs were running, so
+differences of 1 or 2 ms mean nothing.
+
+### The kept chip
+A new chip's first power-on takes 12 s of the wheel's time: 3 to 5 s in Chrome in front, and about 9 to 12 s in the browser tool's tab.
+All that comes of it is the chip's flash. So the page's worker keeps that in the browser (`sim/web/chips.js`) and
+starts the next rides from a copy.
+
+| Until the wheel is ready, from the start of the worker | Before | After |
+|---|---|---|
+| Chrome without a window | 3.4 to 5.7 s, every time | the first time 3.2 s; then 0.04 s |
+| Chrome window in front | 4.0 to 5.6 s, every time | the first time 3.6 s; then 0.06 s |
+
+- **Where:** IndexedDB, database `simulator`, table `chips`, 256 KB for each chip. It holds KingSong's program with its saved
+  settings, so it stays in this browser on this computer, like the file itself; it now stays there after the page is closed.
+- **When it is made again:** for another controller file, another serial number, or a change to `chips.js`, `engine/board.js` or any file that
+  one imports. The page reads those files and hashes them, so no version number has to be raised by hand. The chips of
+  an older recipe are deleted when a new one is kept. A copy that does not match its own hash is made again.
+- **What is not kept:** anything saved during a ride. The page never kept settings between rides, and still does not: a new ride
+  starts with a new wheel, as the App settings panel says. Only switching off and on, or "Stand it up", in the same ride keeps them.
+- **To clear it:** "Forget the kept chips" in the Performance panel, which also says whether this ride's chip was kept or newly made.
+- **Without storage** (Node, a browser that refuses it, a page neither from this computer nor over https) the chip is made every time, as before.
+- **How it is checked:** `sim/web/test/chips.test.js`, with a storage in memory: made once, made again when it should be, a ride's changes do not
+  reach it, and a ride of 2.55 from a kept chip ends as one from a chip made afresh (speed, place, tilt, registers, flash, to the last
+  bit). In Chrome with the real storage: 10 s of the page's worker standing upright with a rider, 500 states, the same on a new and on a kept chip.
+- **Messages wait:** what the page sends while the wheel is made ready is kept and handled in order after that.
 
 ## Plan
 Each step starts with a failing test. Expected values come from a formula, a datasheet, or KingSong's own code as these pages describe it.
@@ -1366,10 +1427,9 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 | 9 | Turning and falling sideways | Done, with a simple model of turning |
 
 ## Not known
-- How fast a ride runs in a browser window with the 3D view, on a quiet computer. Headless Chrome ran the benchmark at
-  about three times real time, close to Node: see [Speed of a ride](#speed-of-a-ride). The one window tried earlier ran
-  at 0.2 to 0.4 of real time, and a plain loop ran four times slower there than in Node; why is not known. The owner saw
-  0.7 of real time in a Chrome window before this work, while the computer was busy with other programs.
+- How fast a ride runs in the owner's own Chrome window with their profile and extensions, in front. A Chrome with a fresh
+  profile keeps real time: see [In a Chrome window](#in-a-chrome-window). Why Chrome gives the browser tool's tab background priority
+  while telling it that it is visible was not looked into; nor were Firefox, Safari or battery power tried.
 - Why the same ride ends a little differently in Chrome than in Node: 3.902616 against 3.909044 km/h after the 20 s of the
   benchmark, before this work and after it. Each is the same every time. A likely cause is a mathematical function
   that the two give a last digit apart; it was not looked for.
