@@ -4,11 +4,17 @@
 adds to the cost of a ride is to fall to a tenth, with nothing that it shows or answers changed.
 
 ## Where it stands, 2026-12-27 01:27
-- **Being done now:** measuring what the display chip costs before any change, and where that goes.
-- **Next:** write the breakdown into `docs/simulator.md`, then take the biggest costs first.
+- **Being done now:** the plan below, first step.
+- **Next:** the plan:
+  1. Hot code of the display as whole loops in JavaScript, registers in local variables (`region.js`, new); the idle loop in one go.
+  2. The strips' bits read a whole stretch at a time.
+  3. The screen's pins: look only at pins that changed.
+  4. The converter's measurements worked out when something reads them.
+  5. Smaller: events, rig steps.
 
 ## Done
-- Nothing yet.
+- Measured before any change; the breakdown is in `docs/simulator.md`, "What the display's chip costs": the display adds 3.25 thousand million
+  of Node's instructions to each second of a ride. The goal is 0.33.
 
 ## Where things are
 - The engine: `sim/engine/` (displaychip.js, feed.js, timer.js, transfer.js, leds.js, converter.js, translate.js, core.js, machine.js, rig.js).

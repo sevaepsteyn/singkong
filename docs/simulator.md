@@ -557,6 +557,40 @@ gain; it was not tried.
 - What two timers do in the same cycle, and which of two interrupts asked for in the same cycle comes first, was never
   fixed by anything but the order of events, and cannot be seen by the program; the tests compare those in one order.
 
+### What the display's chip costs
+**Measured before the speed-up of 2026-12-27** (run; controller 2.55, display 1.13, Node 26.15, M4 laptop, load average 60 to 190: other
+programs kept it very busy). Time says little on such a computer: the same 20 s ride took 17 to 27 s of processor time. So the
+number to go by is the machine instructions that Node itself ran, which macOS counts for a program (`/usr/bin/time -l`,
+"instructions retired"): it comes out the same to 2 % however busy the computer is. A ride of 5 s taken away from a ride of 20 s
+leaves the riding alone, without the start.
+
+| For each second of riding | Controller alone | With display 1.13 | What the display adds |
+|---|---|---|---|
+| Node's own instructions, two rounds | 3.23, 3.18 thousand million | 6.48, 6.50 | **3.25, 3.32** |
+| Processor cycles | 1.30, 1.22 thousand million | 2.48, 2.33 | 1.18, 1.11 |
+| Processor time | 0.41, 0.38 s | 0.79, 0.74 s | 0.38, 0.36 s |
+
+The display's chip on its own, with the made-up story of `told()` on its wire, costs 3.15 thousand million a second: the same thing,
+so the rig and the wire cost next to nothing. **Where its own instructions go** (1.13, half a second at a standstill, each instruction
+counted; 1.04, 1.08 and 1.12 have the same loops at other addresses and the same shares within 1 %):
+
+| Part of the program | Share of its 32 million a second |
+|---|---|
+| The idle loop `08006258`, the same 13 instructions as the controller's, but not taken in one go because of the fence over RAM | 48.5 % |
+| Building the strips' buffers from the colours: `080095b4` (strips 2 to 4; 42 instructions a bit) and `08009688` (strip 1; 17 a bit) | 38.5 % |
+| The screen's four drivers, bit by bit on the pins (`080069e8` to `08006adc`, `080056c4`, `080056c8`) | about 5 % |
+| Everything else | about 8 % |
+
+**Where the time goes** (profile of the display alone, 40 s, every 0.5 ms):
+
+| | Share |
+|---|---|
+| The program's instructions: the idle loop 9 %, the strips' buffers 12 %, the rest 23 %, one at a time in `step()` 4 %, choosing the next function 11 %, making functions 3 % | 62 % |
+| The strips' 719,000 periods a second worked out and read bit by bit | 19 % |
+| The screen's pins and drivers | 6 % |
+| Clock, machine and interrupts (105,000 events a second: 42,000 of the converter, 22,000 of the strip timers; 14,000 interrupts) | 5 % |
+| The other timers' registers, the converter and its transfers | 5 % |
+
 ### The microphone
 The display chip's microphone input can be given a sound, so that the display program's music mode has something to
 hear. What the program does with it is in [display/reference.md](display/reference.md#microphone-and-music-mode).
