@@ -1,51 +1,104 @@
-# Progress: main
+# Progress: real-parts
 
-Larger work is done on branches, each in its own worktree with its own `PROGRESS.md`: see [AGENTS.md](AGENTS.md#worktrees-and-progress).
+Branch `real-parts`, worktree `worktrees/real-parts`. Rules for these notes: [AGENTS.md](AGENTS.md#worktrees-and-progress).
 
-## Branches in progress
-| Branch | Worktree | What it is for | State on 2026-12-26 |
-|---|---|---|---|
-| `rename-app` | `worktrees/rename-app` | Move `app/` to `software/android/softtuner/` | Done and up to date with main at `dd8cec2`. **Parked by the owner**: not important now. Its full verify is owed (a complete run, as the move changes every check's record). After a merge, move the ignored files in the main folder by hand (see its `PROGRESS.md`) |
-| `real-parts` | `worktrees/real-parts` | Running KingSong's battery and display programs in the simulator | Display stages and charging merged. An agent (Opus 5.6, medium) is on the battery program: stage B0, the probe run of battery 2.19, is built and being written up; then B1 |
-| `real-display` | `worktrees/real-display` | The real display: the strip timers' cost, the computer's microphone as its input | The strip-timer speed-up and the microphone input are finished and passed their own full verify at `ba040ff`. Nine files conflict with main now: an agent is bringing the branch up to main, then it can be merged |
-| `bluetooth` | `worktrees/bluetooth` | A real phone app connected to the simulator over Bluetooth | Merged three times (see below). Nothing in hand. Not checked: the changed helper on the real radio; a real phone with the page link or the audit log |
-| `architecture` | `worktrees/architecture` | The Architecture panel; panels that pop out into their own windows | Merged four times (see below). Nothing in hand |
-| `suspension` | `worktrees/suspension` | A fuller suspension: the real hardware as far as public sources show, linkage, adjusters, coupling to the ride, a widget | Stage 1 merged (see below). Stage 2 (the tyre as a spring, bumpers, friction) is drafted outside the branch; it waits for the owner's answers on the adjusters, the spring's marking and the measured sag |
-| `code-reading` | `worktrees/code-reading` | Two open questions read in KingSong's code: the converter input that is never read, the strips' LED counts | Merged (see below). Nothing in hand |
-| `3d-models` | `worktrees/3d-models` | The wheel at 33 kg, the tests' rider brought into line with the riders | Merged three times (see below): the 33 kg wheel, then the fall picture and four riders. Nothing in hand. Open: whether the test rides take the default rider; with its inertia 2.37 to 2.53 swing their pedals at speed, and the page's riders do so today |
-| `app-settings` | `worktrees/app-settings` | An App settings panel | Merged twice (see below). Nothing in hand. Open for the owner: a linked phone also gets the wheel's answers to the panel's commands |
-| `firmware-bugs` | `worktrees/firmware-bugs` | Faults in the controller's program, checked in the emulator and the simulator | Findings committed. **Left out of every merge for now, by the owner's word** |
+## Goal
+Run KingSong's own battery and display programs in the simulator, each on its own simulated chip, next to the controller's
+program, so that the page can offer "our model" or "KingSong's program" for each.
 
-The checking rules are loosened for now ([AGENTS.md](AGENTS.md#rules)): a branch is merged once `--changed` passes on it
-with main merged in, run by whoever merges; agents run only the tests of the files they touched; no full run is made
-unless the owner asks. Worktrees and
-branches stay after a merge, for more work. Branches stay on this computer; only main is pushed. New agents run on
-Opus 5.6 at medium effort, by the owner's word.
+## Where it stands
+The owner answered the plan's eight questions (they are in the plan with the answers). Main is merged in at `794d674`
+(`sim-performance`, Bluetooth, the 3D models), and again at `890b66c` (the Architecture panel). The coordinator has given word to go on with the battery stages.
 
-## Merged
-- `second-opinion` on 2026-12-26: the rp2040js second opinion on the interrupt rules and the notes on Unicorn. Checked before the merge: its engine test (12 pass), its new probe test, the doc links.
-- `verify-speed` on 2026-12-26: `verify.py` runs only what a change calls for, remembers passes, limits its processes, and lets one heavy run go at a time. See [Checking](docs/tools.md#checking).
-- `web-performance` on 2026-12-26: the 3D view draws in fewer calls, the worker posts a state per step and gives way between steps. Its worktree stays for more work.
-- `sim-performance` on 2026-12-26: hot code is translated to JavaScript functions; a ride runs about 1.9 times faster in Node. Its worktree stays for more work.
-- `bluetooth` on 2026-12-26: the study, a Swift helper that makes this Mac the radio, and the live simulated wheel a phone app can connect to (`sim/bluetooth/run.sh live`). KingSong's iPhone app connected to the replay in the owner's test; the live version was not yet tried with a phone. Its worktree stays for more work.
-- `3d-models` on 2026-12-26: the wheel and the rider as two drawings, an S16 Pro-like wheel stored as a model file, two riders whose weight and height change the physics, a wheel-only view, a suspension travel bar; recorded rides are off in the page for now. Its worktree stays for more work.
-- `architecture` on 2026-12-26: an Architecture panel in the 3D view: the simulated parts by kind, the links between them, lit from counts taken in the running simulator. Its worktree stays for more work; the owner has four questions open on how it looks.
-- `real-parts`, the display stages, on 2026-12-26: KingSong's display program runs on its own simulated chip beside the controller and drives the screen and strips; the page's Display choice "KingSong's program"; the Architecture panel draws that chip when it is chosen. The default stays our model.
-- On 2026-12-26, evening, seven branches in one batch, at the owner's word without a full run for each: `code-reading` (the
-  converter input that is never read; what the strips' LED counts are), `real-parts` charging (a made-up charger, the battery
-  level, what the controller does with a charger), `suspension` stage 1 (the shock behind a linkage, KingSong's published
-  figures), `architecture` (the last stable version by default, the Changelog panel; then arrows on every link and parts named
-  as what they emulate), `bluetooth` (the phone link in the 3D page, the audit log, what survives in flash), `3d-models` (the
-  wheel weighs 33 kg under the page's riders), `app-settings` (the App settings panel). The conflicts were resolved by hand
-  on main; where two branches met, the join is the coordinator's: the 33 kg wheel on the new linkage (sag 25.2 mm), and the
-  real phone link making the App settings stand-in give up the Bluetooth line (no test of its own; being replaced).
-- `3d-models` on 2026-12-26, late: after a fall the wheel lies on its side with no rider; four riders to choose from, with the average US man of 20 to 29 and "No rider". Its `--changed` passed (33 checks) with main merged in.
-- `app-settings` and `bluetooth` on 2026-12-26, late: the App settings panel reads the settings from the chip's memory and writes through one queue on serial line 1, shared with the phone link (no stand-in module, and none is needed: all 20 versions take commands with nothing answering); the helper's replay mode is gone and `run.sh` and the page's Phone link say plainly what to run. Checked on main after both merges: every "3D view" and Bluetooth check, 40 of 40.
+- **Done, D1:** `python -m sim.probe --part display` runs all 11 display files through one message of each kind
+  (`sim/display.py`, `sim/tests/test_display_probe.py`); `python -m sim.display_boot` writes
+  `sim/engine/test/display-boot.json` (`sim/tests/test_display_boot.py`). The wiring table is in `docs/display/reference.md`.
+- **Done, S0:** a machine has its own speed (`new Machine({ cycles, hz, sleeps })`) and can sleep at "wait for interrupt"
+  (`machine.js`, `system.js` `wakes()`, `core.js` `wait`; `test/machine.test.js`).
+- **Done, S1:** `sim/engine/rig.js`: `Rig`, `SpiWire`, `SerialWire` (`test/rig.test.js`, with the small assembler `test/thumb.js`).
+- **Done, D2:** `sim/engine/displaychip.js`: the display program on its own machine, no made-up answers
+  (`test/displaychip.test.js`, jobs in `test/display-jobs.js`); lock-step of 1.13's first 50 million instructions with
+  Unicorn (`python -m sim.trace display`, `test/lockstep.test.js`).
+- **Done, D3:** 1.13 told the story of `tools/boot_display.py` shows the recorded pictures and strip colours (same test file).
+- **Done, D4:** controller and display, each running its own program, joined in a rig (`test/realdisplay.test.js`): all 20
+  controllers with 1.13, all 11 displays with 2.55.
+- **Done, chip parts and B0's reading:** as before: `spi.js` slave, `timer.js` transfers, sources [57] to [62], `scratch/`.
+- **Done, D5:** the page's Display choice "KingSong's program" (`sim/web/worker.js`, `app.js`, `real.js`, `firmware.js`;
+  `sim/web/test/real.test.js`); `node sim/bench.mjs 255 20 wall 113` measures a ride with the display's chip.
+- **Done:** the new code broken on purpose in 80 places, tests added until every break that can show is caught; the docs
+  (`docs/real-parts-plan.md` "Where the work stands", `docs/simulator.md` "The display on its own chip",
+  `docs/display/reference.md` "When the reply goes out", `docs/tools.md`).
+- **Done, the Architecture panel with the real display:** main's panel merged in (`4eb0fbf`). The panel draws the display
+  as the ride has it: our model, or KingSong's program on its own chip (`sim/web/architecture.js` `when`, `VIEWS`, `shows`;
+  `drawing.js` `show()`; `counters.js` counts for the display's chip; tests in `sim/web/test/`). The page's file list no
+  longer loses display 1.07 (`e025863`).
+- **Done, charging in the engine (`2f75a6b`):** `sim/engine/charger.js` (made up: 84 V, 5 A), `board.js` `charger()` and
+  `charging` (pins B12 and C1), `drive.js` (charge current into the battery model, converter input 10), `pack.js` `reads()`;
+  tests `test/charger.test.js`, `test/pack.test.js`, `test/charging.test.js` (all 20 controllers; jobs `charged` and
+  `chargeLimit` in `test/jobs.js`).
+- **Done, charging on the page:** `sim/web/worker.js` (messages `charger` and `level`; the packs report the battery
+  model), `counters.js`, `architecture.js` (part `charger`, links `charge`, `chargeSense`, `port`, `reported`,
+  `reported3`), tests in `sim/web/test/`. Main merged in at `7c56bfe` (panels that pop out, choices on the drawing): the
+  charger's plug and the battery level are `.choice` divs on the Charger and Battery boxes (`choices.js`, `index.html`, `app.js`).
+- **Done, the worker test that failed under load:** the worker hears a message between two of its turns, which on a busy
+  computer is several turns later; the test counted from the moment it sent the message. It now waits until the worker
+  has heard (`a6a8148`). Not a timing change from the charger.
+- **Done, the charging docs:** `docs/simulator.md` "Charging", `docs/controller/reference.md` "Charging",
+  `docs/controller/changelog.md` (2.50, 2.53), `docs/app.md` (`8A` data byte 9), `docs/troubleshooting.md` (error 25
+  corrected), `docs/tools.md`, README, the plan page's table.
+- **Done, checked (26 December 2026, 20:30), charging in our own models can be merged:** at the commit before this one,
+  `verify.py --jobs 8`: all 87 checks passed, 60 run then and 27 from earlier runs with the same files. The page in
+  headless Chrome: Battery box, level to 50 %; Charger box, plug in: 5.0 A, the box says "plugged in", the display's
+  flags say charging; out again: 0 A. `node sim/bench.mjs 255 20` ends at 3.909044 km/h, 35.984297 m, pitch
+  −0.013232633 as before; its time was 10.9 s on a busy computer (5.5 s on a quiet one before the work), so the speed
+  is not compared yet. The worker test now also waits for both packs' levels on the display, which came 9 to 25 s after
+  the level was set (two runs, 2.55); why so long is not looked into.
+- **Merged:** charging in our own models (`decf7e2`) is in main.
+- **Done, B0, the battery program in the boot probe:** `sim/battery.py`, `--part battery` in `sim/probe.py`,
+  `sim/tests/test_battery_probe.py` (13 tests). Written up in `docs/bms/reference.md` "Chip wiring", `docs/simulator.md`
+  "The battery in the probe", `docs/bms/chips.md`, `docs/bms/bootloader.md`, the plan. 2.19 starts from power-on and answers
+  the controller's four requests on its serial unit 1.
+- **Done, the line speed:** all 20 controllers send 60 bytes at 9,600 baud and change both battery lines to 115,200 before the first
+  request (`sim/engine/test/packs.test.js`, job `lineSpeeds`; read in 2.55 at `080139c0`, `08009030`, `0800fc5c`). Written in
+  `docs/controller/reference.md`; the old "speeds disagree" question is removed everywhere.
 
-## On main itself
-Main is the copy the owner tests in the browser: keep it committed and passing. Only small fixes are made here directly.
+- **Done, B1, the battery's kind of processor:** `new Machine({ small: true })`: `sim/engine/small.js`, `core.js`, `translate.js`,
+  `system.js`, `bus.js`; cases `sim.fuzz … m0plus`; `sim.trace battery`; 2.19's first 40 million instructions in lock-step
+  (`test/lockstep.test.js`). Broken on purpose in 24 places (`scratch/scripts/break-b1.py`). Source [63].
 
-- **Last full verify:** 103 of 105 checks passed on 2026-12-26 after the batch of seven merges (24.8 minutes, the computer busy). The two that failed, "3D view, worker" and "linkage", still expected the 30 kg wheel; both were corrected and pass when run by name, with the Architecture checks. No full run has been made since those fixes, the second `architecture` merge, or the page fixes below.
-- **Pushed:** `66102a1` is on GitHub (2026-12-26). The commits after it are local only.
-- **Small fixes made on main on 2026-12-26:** standing a fallen wheel up restarts it still and upright; the Road choice is in the Scene panel; a run on main goes ahead of waiting worktree runs; a choice on the Architecture drawing starts a new ride at once; the scene's time follows the computer's clock until set by hand; a controller file is taken as KingSong publishes it or already readable (`sim/web/image.js`), and the page no longer speaks of the cipher. Seen in Chrome: the choice and the clock. Not seen: a file picked by hand. Later the same day: sound is a speaker button in the bottom left corner and at the Beeper's box, with a choice of speaker; `tools/serve.py` serves the page at the bare address and lets the browser keep no copy; KingSong's Chinese release notes have our English beside them in the Changelog panel.
-- **The 3D view** (`sim/web/`) starts a live ride by default. Looked at in Chrome by the `3d-models` agent with 2.55 on its branch after merging main; not looked at on main itself since the last three merges.
+## Being done now (26 December 2026, evening)
+**The charger panel**, asked for by the owner: the Charger row leaves the Readings; a Charger panel with a stock charger, two stock
+chargers and a fast charger, to be used only when the wheel is parked. Main merged in at `6d62d4e`.
+Steps: find the chargers' figures (docs/sources.md from [64]); chargers in `sim/engine/charger.js`; `worker.js`; the panel; Chrome; docs.
+B0 and B1 were merged into main before this.
+
+## Next
+1. B2: the chip parts in JavaScript, in the order `sim/battery.py` has them (it is the specification to copy: every part
+   there is marked as taken from names and driver code).
+2. B3: the DVC1124 as a device on two pins (PD05 clock, PD06 data, address `40`/`41`, CRC-8 after each byte: `0x08003BF0` in
+   2.19), and charging in the real battery program.
+- For B2: ARM's Cortex-M0+ technical manual is in `scratch/docs/armv6m/` too (`t.txt`): its table 3-1 gives cycles for each
+  instruction, mostly 1 or 2. The engine's 2 for each is a guess, likely too many, and moves the program's times.
+
+## Where things are
+  - Exploring scripts (ignored by git): `scratch/scripts/explore.py` (a probe with the names of the maker's register
+    list), `baud.mjs` to `baud4.mjs` (the controller's line speeds); charging scripts `charge-probe.mjs`, `charged*.mjs`.
+  - The maker's files: `scratch/docs/bat32g157-pack/x/` (`SVD/BAT32G157.svd`, `Driver/src/*.c`, `Device/Include/*.h`).
+  - Decompiled 2.19: `.venv/bin/python tools/showfn.py analysis/bms/2.19 <address>`.
+
+**Open questions** (none blocks; for the owner or the next agent)
+  - What serial unit 0 of a pack (9,600 baud, `A5`/`AA` before each frame, pack number 2) is joined to on an S16 Pro: the
+    controller asks for pack 1 on both of its lines.
+  - What devices sit on the pins marked "Not traced" in the wiring table, and what the extra status flag of a pack with
+    silent devices means.
+  - Why 1.91 answers no request within 3 s in the probe.
+
+## Open, or not checked
+- No user manual for the BAT32G157 was found; only its register list, header, driver code and datasheet.
+- What the page still lacks for the real display is listed in `docs/real-parts-plan.md`, "What the page still needs".
+- `tools/boot_display.py` gives the display program no timer 2 interrupt. It was left as it is.
+- Last check, 26 December 2026, 17:30, at `e025863`: `verify.py --jobs 8`: all 82 checks passed, 19 run then and 63 taken
+  from earlier runs with the same files. `node --test sim/web/test/`: 84 pass. `node sim/bench.mjs 255 20`: 5.48 s, ending
+  at 3.909044 km/h as before the work. The page was looked at in headless Chrome with each display choice and the
+  Architecture panel open: no errors but a missing favicon. Not looked at in a window by a person.
+- Next, if asked: the strip timers worked out only when needed, for speed; the microphone; the battery stages.
