@@ -1,10 +1,11 @@
-// The land beside the roads, as shapes for the scene: the desert in the very heights the wheel rides on (engine/desert.js), and what lies or grows
+// The land beside the roads, as shapes for the scene: the desert and the hills in the very heights the wheel rides on (engine/desert.js, engine/hills.js), and what lies or grows
 // about: stones and bushes on the sand, tufts on the grass. They are for the eye only: the wheel rides through them.
 //
 // Everything is made for a square round the wheel and made anew when the wheel comes into the next one. Where things are depends on the place alone, so
-// nothing moves then. The sand is one sheet: corners every half metre near the wheel, further and further apart away from it.
+// nothing moves then. The sand is one sheet, and so are the hills: corners every half metre near the wheel, further and further apart away from it.
 
 import { EDGE, LEVEL, desert } from '../engine/desert.js'
+import { START, hills as hilly } from '../engine/hills.js'
 import { PAVED, DIRT } from '../engine/track.js'
 
 export const GRID = 8                                // the size of those squares, and the widest step between corners [m]
@@ -13,19 +14,25 @@ export const GRID = 8                                // the size of those square
 export const middle = (x, z) => [x, z].map(v => Math.floor(v / GRID) * GRID + GRID / 2)
 
 // How far from the middle the sheet's lines are: each [until, step] in metres. Every line lies on a multiple of its step, so it does not wander
-const STEPS = [[12, 0.5], [20, 1], [36, 2], [68, 4], [132, 8]]
-const AWAY = [0]
-for (const [until, step] of STEPS) while (AWAY.at(-1) < until) AWAY.push(AWAY.at(-1) + step)
-const lines = at => [...AWAY.slice(1).map(d => at - d).reverse(), ...AWAY.map(d => at + d)]
+// (the hills finer: a mogul is a few metres long)
+const spread = steps => { const away = [0]; for (const [until, step] of steps) while (away.at(-1) < until) away.push(away.at(-1) + step); return at => [...away.slice(1).map(d => at - d).reverse(), ...away.map(d => at + d)] }
+const lines = spread([[12, 0.5], [20, 1], [36, 2], [68, 4], [132, 8]]), finer = spread([[12, 0.5], [44, 1], [68, 2], [100, 4], [132, 8]])
 
 // The sheet of sand round this middle: { positions, normals, indices }, or null if none of it is near
 export function sand(x, z) {
-  const across = [EDGE, ...lines(z).filter(v => v > EDGE)], along = lines(x)
+  return sheet(lines(x), [EDGE, ...lines(z).filter(v => v > EDGE)], desert)
+}
+
+// The same of the hills on the left
+export function hills(x, z) { return sheet(finer(x), [...finer(z).filter(v => v < START), START], hilly) }
+
+// A sheet with corners where these lines along and across the road cross, as high as `ground` says; null if it has no width
+function sheet(along, across, ground) {
   if (across.length < 2) return null
   const count = along.length * across.length, positions = new Float32Array(count * 3), normals = new Float32Array(count * 3), indices = new Uint16Array((along.length - 1) * (across.length - 1) * 6)
   let p = 0, i = 0
   for (const a of along) for (const c of across) {
-    const [high, ahead, right] = desert(a, c), size = Math.hypot(ahead, 1, right)
+    const [high, ahead, right] = ground(a, c), size = Math.hypot(ahead, 1, right)
     positions[p] = a; positions[p + 1] = high; positions[p + 2] = c
     normals[p] = -ahead / size; normals[p + 1] = 1 / size; normals[p + 2] = -right / size; p += 3
   }
@@ -55,13 +62,13 @@ function strewn(at, cell, reach, part, allowed, add) {
   return { positions: new Float32Array(p), normals: new Float32Array(q), indices: new Uint16Array(t) }
 }
 
-// Tufts of three blades on both sides of the paved road. They are lit like the ground they stand on, so their directions are straight up
+// Tufts of three blades on both sides of the paved road and on the hills. They are lit like the ground they stand on, so their directions are the ground's
 const green = z => z < -PAVED - 0.6 || z > PAVED + 0.6 && z < DIRT.middle - DIRT.half - 0.6
 export const grass = (x, z) => strewn([x, z], 0.9, 26, 0.75, green, (x, z, dice) => {
-  const corners = [], triangles = []
+  const corners = [], triangles = [], [y, ahead, right] = hilly(x, z), size = Math.hypot(ahead, 1, right), up = [-ahead / size, 1 / size, -right / size]
   for (let k = 0; k < 3; k++) {
     const way = (dice(3) + k / 3) * 2 * Math.PI, high = 0.08 + 0.12 * dice(4 + k), c = Math.cos(way), s = Math.sin(way), n = corners.length
-    corners.push([[x - 0.025 * s, 0, z + 0.025 * c], [0, 1, 0]], [[x + 0.025 * s, 0, z - 0.025 * c], [0, 1, 0]], [[x + 0.08 * c, high, z + 0.08 * s], [0, 1, 0]]); triangles.push(n, n + 1, n + 2)
+    corners.push([[x - 0.025 * s, y - 0.02, z + 0.025 * c], up], [[x + 0.025 * s, y - 0.02, z - 0.025 * c], up], [[x + 0.08 * c, y + high, z + 0.08 * s], up]); triangles.push(n, n + 1, n + 2)
   }
   return { corners, triangles }
 })

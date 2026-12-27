@@ -31,9 +31,9 @@ test('where it lies: from the dirt road\'s right edge on, without a step at any 
     for (let z = 3.3; z < 25; z += 0.001) { const h = height(x, z, road); most = Math.max(most, Math.abs(h - last)); last = h }
     assert.ok(most < 1.5e-3, `${x}: ${most}`)
     assert.deepEqual(track.ground(x, EDGE), [0, 0, 0]); assert.equal(height(x, LEVEL, road), 0)
-    assert.equal(height(x, -3.3, road), 0); assert.equal(height(x, -60, road), 0); assert.equal(height(x, 5, road), 0)       // the grass is level
+    assert.equal(height(x, -3.3, road), 0); assert.equal(height(x, 5, road), 0)       // the grass beside the road is level
   }
-  assert.ok(track.on(6.1) && track.on(9.9) && track.on(10) && track.on(500) && !track.on(5.9) && !track.on(-20))
+  assert.ok(track.on(6.1) && track.on(9.9) && track.on(10) && track.on(500) && !track.on(5.9) && !track.on(0))
   assert.equal(track.over(FIRST + 0.5, 8).kind, 'bump'); assert.equal(track.over(FIRST + 0.5, 12), null)
 })
 
