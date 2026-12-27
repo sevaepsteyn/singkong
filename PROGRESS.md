@@ -1,8 +1,10 @@
 # Progress: code-reading (engine review, second job on this branch)
 
 Branch `code-reading`, worktree `worktrees/code-reading`, at main `3fd777a` on 2026-12-26.
-**State (2026-12-27, 01:10):** the five points are in main (`97fd95a`). Main at `6a8c58e` is merged in here. Being done now: the long
-tests that were skipped, with `verify.py --changed --since 3fd777a` (`--changed` alone compares with main, which already has the work).
+**State (2026-12-27, 01:17):** done; nothing is being done now. The five points are in main (`97fd95a`). One small commit after
+that, on the supply's reserve, is not in main yet.
+**Last `verify.py`:** `--changed --since 3fd777a`, main `6a8c58e` merged in, newest versions only: all passed but `3D view, riding`,
+which ran into its 45 s limit at a load near 96 and passed when run again by name. The older versions were not run.
 
 ## Goal
 Five points a code review found in `sim/engine/` (the owner's word: "implement these, starting with verify fixes").
@@ -27,7 +29,7 @@ Written up in `docs/simulator.md`: "The power", "Two faults of time", "Speed of 
   press is let go, not within 10). One fault put right, test first: power that came back for a moment did not fill the reserve again.
 
 ## Next
-The tests above, once the owner allows it. The merge is for whoever merges.
+Merging the last commit. `verify.py --all-versions translate lockstep ride` if the owner wants the older versions run on the new engine code.
 
 ## Open
 - That the board's power hangs on PA12, and that the display goes off with it, is likely, not known.
