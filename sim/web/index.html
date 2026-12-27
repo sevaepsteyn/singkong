@@ -14,6 +14,7 @@
   <div class="mark"><span class="dot"></span><div><b>S16 Pro simulator</b><small id="subtitle">KingSong's own controller program, on a simulated wheel</small></div></div>
   <nav>
     <button class="pill" data-panel="programs">Firmware</button>
+    <button class="pill" data-panel="riders">Rider</button>
     <button class="pill" data-panel="live">Controls</button>
     <button class="pill" data-panel="readings">Readings</button>
     <button class="pill" data-panel="shown">Display</button>
@@ -21,7 +22,7 @@
     <button class="pill" data-panel="world">Scene</button>
     <button class="pill" data-panel="speed">Performance</button>
     <button class="pill" data-panel="charts">Charts</button>
-    <button class="pill" data-panel="rides">Recorded rides</button>
+    <button class="pill" data-panel="alone">Wheel</button>
     <button class="pill" data-panel="about">About</button>
   </nav>
 </header>
@@ -54,10 +55,23 @@
   its button for the switch under the handle. A short press of the power button changes the headlight.</p>
 </section>
 
-<section class="panel" id="rides" style="left:380px; top:132px; width:300px" hidden>
-  <h2>Recorded rides <button class="close" aria-label="Close">×</button></h2>
-  <p class="quiet">Recorded runs of the simulator. Pick one to watch.</p>
-  <ul id="ride-list"></ul>
+<section class="panel" id="riders" style="left:380px; top:132px; width:300px" hidden>
+  <h2>Rider <button class="close" aria-label="Close">×</button></h2>
+  <label class="row">Rider <select id="rider" class="pill small"></select></label>
+  <dl id="rider-list"></dl>
+  <p id="rider-say" class="quiet"></p>
+  <p><button class="pill small" id="rider-ride">Start a new ride with this rider</button></p>
+  <p class="quiet">The rider's weight and height change the ride: the weight that tilts, how high its centre is, how hard
+  it is to turn, the air's drag, and the load on the suspension. The scaling is simple and made up, and so is the wheel's
+  own weight. The average woman is the mean of women aged 20 to 29 in the United States (CDC, 2015 to 2018). One
+  figure is drawn for both riders, in two sizes.</p>
+</section>
+
+<section class="panel" id="alone" style="left:380px; top:420px; width:340px" hidden>
+  <h2>Wheel <button class="close" aria-label="Close">×</button></h2>
+  <canvas id="wheel-view"></canvas>
+  <p class="quiet">The wheel alone, in the same ride. Drag to look around, scroll to move closer. The spring at the back
+  and the shell move with the suspension.</p>
 </section>
 
 <section class="panel" id="readings" style="right:24px; top:132px; width:250px">
@@ -81,6 +95,8 @@
   <label class="row">Rebound damping <output id="rebound-value"></output><input type="range" id="rebound" min="0" max="6000" step="100" value="1600"></label>
   <label class="row">Road <select id="road" class="pill small"><option value="smooth">Smooth</option><option value="bumps">A bump every 20 m</option><option value="rough">Rough</option></select></label>
   <dl id="spring-list"></dl>
+  <div class="travel" id="travel" role="img" aria-label="How far the suspension is pushed in"><span id="travel-used"></span><i id="travel-rest"></i></div>
+  <div class="travel-ends quiet"><span>fully out</span><span>on the stop</span></div>
   <p class="quiet">One spring and one damper with made-up values, not the S16 Pro's parts. The controller's program does
   not feel it here: it changes the picture, not the ride.</p>
 </section>
@@ -100,29 +116,23 @@
 
 <section class="panel" id="charts" style="right:24px; top:400px; width:380px" hidden>
   <h2>Charts <button class="close" aria-label="Close">×</button></h2>
-  <p class="quiet">A recorded ride whole, or the last minute of a live one.</p>
+  <p class="quiet">The last minute of the ride.</p>
   <canvas id="chart" width="700" height="420"></canvas>
 </section>
 
 <section class="panel" id="about" style="left:50%; top:120px; width:440px; transform:translateX(-50%)" hidden>
   <h2>About <button class="close" aria-label="Close">×</button></h2>
-  <p>This page plays rides from a simulator that runs KingSong's own controller program, instruction by instruction, on a
+  <p>This page rides a simulator that runs KingSong's own controller program, instruction by instruction, on a
   model of the chip, the board, the motor, the battery, the wheel and a rider.</p>
   <p><b>Nothing here was tested on a wheel.</b> The motor's values are the ones the program itself works with. The rider,
   the tyre, the motor's inductance and the battery's resistance are made up. A ride shows what the program does with
   these inputs, not what a real wheel does.</p>
-  <p>The model of the wheel and rider is our own drawing. <button class="pill small" id="export">Save it as a glTF file</button></p>
+  <p>The model of the wheel is our own drawing, made to look like the S16 Pro from KingSong's public pictures; the rider
+  is a simple figure. <button class="pill small" id="export">Save both as a glTF file</button></p>
   <p>The page starts a ride with the newest controller program it finds. The display, the light strips and the buttons
-  work in such a ride; a recorded ride holds only the motion.</p>
+  work in the ride.</p>
   <p class="quiet">Drag to look around, scroll to move closer. Details: <code>docs/simulator.md</code>.</p>
 </section>
-
-<footer hidden>
-  <button class="pill round" id="play" aria-label="Play or pause">❚❚</button>
-  <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Place in the ride">
-  <span id="clock">0.0 s</span>
-  <button class="pill small" id="rate">1×</button>
-</footer>
 
 <div id="banner" hidden></div>
 <div id="slow" hidden></div>

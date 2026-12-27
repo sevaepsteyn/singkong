@@ -29,8 +29,8 @@ Read to see what was already known. No finding here depends on them.
 | | Project | Covers |
 |---|---|---|
 | [5] | [s16-companion](https://github.com/leandrosly/s16-companion) (Portuguese) | S16 Pro Bluetooth protocol and ride logs from a wheel on 2.54 |
-| [6] | [FreeWheel, S16 Pro page](https://github.com/nathan234/FreeWheel/blob/HEAD/docs/verification-packs/kingsong-s16-pro.md) | KingSong Bluetooth protocol |
-| [7] | [EUC Planet, KingSong protocol](https://github.com/eried/eucplanet/blob/HEAD/docs/protocols/kingsong.md) | KingSong Bluetooth protocol |
+| [6] | [FreeWheel, S16 Pro page](https://github.com/nathan234/FreeWheel/blob/HEAD/docs/verification-packs/kingsong-s16-pro.md), nathan234; GPL-3.0. On 2026-12-26 its front page and, at commit `7c250f7`, `WheelTypeDetector.kt` and `BleManager.ios.kt` were read too (downloaded to a temporary folder) | KingSong Bluetooth protocol. How this app for Android and iPhone picks out a KingSong wheel: [bluetooth-feasibility.md](bluetooth-feasibility.md) |
+| [7] | [EUC Planet, KingSong protocol](https://github.com/eried/eucplanet/blob/HEAD/docs/protocols/kingsong.md); read again on 2026-12-26; no licence shown on that page; the project's front page says MIT. At commit `73a5626`, `WheelNames.kt`, `CompositeWheelAdapter.kt`, `KingsongAdapter.kt` and `IosScanPorts.kt` were read too (downloaded to a temporary folder) | KingSong Bluetooth protocol, and how the app picks out a KingSong wheel. Its service, characteristic and name pattern are compared with our reading in [bluetooth-feasibility.md](bluetooth-feasibility.md) |
 | [8] | [EUC Studio](https://github.com/tarikbc/euc-studio) | Runs real unicycle firmware in a simulator; its example is a Begode wheel |
 | [9] | [kingsong-softtuner-patched](https://github.com/cyanninfo/kingsong-softtuner-patched) | Patched SoftTuner app in English |
 | [30] | [EUC Studio](https://github.com/tarikbc/euc-studio), Tarik Caramanico; commit `a9e4b6d`; PolyForm Noncommercial 1.0.0 | Runs a Begode Extreme's firmware against a simulated wheel and rider. Its README, architecture page, guide for adding a wheel and Begode board file were read as a model for our [simulator](simulator.md). No code or data was copied, and it has nothing about the S16 Pro's controller |
@@ -40,6 +40,32 @@ Read to see what was already known. No finding here depends on them.
 | [37] | [cortex-emu](https://github.com/Jozo132/cortex-emu), Jozo132; commit `697c400`; no licence file, the README says MIT. Read on 2026-12-26 in a copy; not run | Cortex-M cores in C for WebAssembly, with some STM32F103 parts. Nothing used |
 | [38] | [zmu](https://github.com/jjkt/zmu), jjkt; commit `87cc229`; Apache-2.0. Read on 2026-12-26 in a copy; not run | A Cortex-M emulator in Rust, since 2015. No browser build. Nothing used |
 | [40] | [play.axolotlartcar.com](https://play.axolotlartcar.com/), author not stated on the page; licence: none stated. The page and its style sheet were read on 2026-12-26 | The look of the simulator's [3D view](simulator.md#recordings-and-the-3d-view): a dusk sky, glass buttons, floating panels. Named by the project's owner as the page to take after. No code, model or picture was copied |
+
+## Bluetooth, for the feasibility study
+All opened on 2026-12-26 for [bluetooth-feasibility.md](bluetooth-feasibility.md). Nothing was copied from them, and none was installed or run.
+
+| | Source | What we used | Licence |
+|---|---|---|---|
+| [41] | [Web Bluetooth](https://webbluetoothcg.github.io/web-bluetooth/), draft specification, Web Bluetooth Community Group. The page itself came back empty, so its [source text](https://raw.githubusercontent.com/WebBluetoothCG/web-bluetooth/main/index.bs) was read: the first third only | A page takes the central role only: it connects to devices | W3C community group terms; not checked |
+| [42] | [Web Bluetooth API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Bluetooth_API), MDN | The same; experimental; not available in web workers | Not checked |
+| [43] | [Communicating with Bluetooth devices over JavaScript](https://developer.chrome.com/docs/capabilities/bluetooth), Chrome for Developers; no date seen | The same, in Chrome's words; the platforms it runs on | Not checked |
+| [44] | [Advertisement / Beacon Broadcast Support](https://github.com/WebBluetoothCG/web-bluetooth/issues/231), issue 231, opened April 2016, still open | The maintainers' statements on letting a page advertise, the last in January 2020 | Not applicable |
+| [45] | [startAdvertising(_:)](https://developer.apple.com/documentation/corebluetooth/cbperipheralmanager/startadvertising(_:)), Apple Developer Documentation, read through the page's data file | What a Mac can advertise: a name and service identifiers, 28 bytes plus 10 | Apple's terms |
+| [46] | [CBPeripheralManager](https://developer.apple.com/documentation/corebluetooth/cbperipheralmanager), Apple Developer Documentation, read the same way | What a program on a Mac can offer as a Bluetooth device; nothing to set or read the address | Apple's terms |
+| [47] | [WheelLog for Android](https://github.com/Wheellog/Wheellog.Android), branch `master` as it was that day. Files read: `WheelData.java`, `BluetoothService.kt`, `utils/Constants.kt` (downloaded to a temporary folder and read), `utils/KingsongAdapter.java` and `res/raw/bluetooth_services.json` (read through a summarising tool) | How a third-party app recognises a KingSong wheel, what it asks for and when, its packet size | GPL-3.0 |
+| [48] | [bless](https://github.com/kevincar/bless), Kevin Davis. Its README names no systems; that it works on macOS was not confirmed | A candidate for the helper in Python | MIT |
+| [49] | [bleno](https://github.com/abandonware/bleno), the abandonware copy of Sandeep Mistry's project | A candidate for the helper in Node; its advertising limits | MIT |
+| [50] | [Bumble](https://github.com/google/bumble), Google ("not an official Google product") | A Bluetooth stack in Python for a USB dongle or the Android emulator | Apache-2.0 |
+| [51] | [NimBLE-Arduino](https://github.com/h2zero/NimBLE-Arduino), h2zero | A Bluetooth stack for ESP32 and nRF52 boards. That it can act as a device is inferred from its server example | Apache-2.0 |
+| [52] | [CBPeripheral, name](https://developer.apple.com/documentation/corebluetooth/cbperipheral/name), Apple Developer Documentation, read through the page's data file | Which of a device's two names an iPhone app is given | Apple's terms |
+| [53] | [CBPeer, identifier](https://developer.apple.com/documentation/corebluetooth/cbpeer/identifier), Apple Developer Documentation, read the same way | An iPhone app gets an identifier made up by the system; the page does not mention the address | Apple's terms |
+
+Seen only as search summaries, because Apple's forum refused automated reading: [duplicate Device Information services on a macOS peripheral](https://developer.apple.com/forums/thread/848602),
+[Android phone can't discover services advertised from macOS](https://developer.apple.com/forums/thread/717061) and
+[local name empty on macOS 12](https://developer.apple.com/forums/thread/711191). The feasibility page marks what rests on them.
+
+Also only as search summaries of App Store pages: [nRF Connect for Mobile](https://apps.apple.com/app/id1054362403), [LightBlue](https://apps.apple.com/app/id557428110),
+[DarknessBot](https://apps.apple.com/app/id1108403878) and KingSong's iPhone app, [King Song](https://apps.apple.com/app/id1497491652). None was installed or run.
 
 ## Forums and video
 | | Page | What we used |
@@ -57,6 +83,16 @@ Read to see what was already known. No finding here depends on them.
 | [16] | Firmware server, `https://www.kingsong.site/index.php/api/` | All firmware files, lists and dates, and KingSong's notes for the battery, display and controller. Requests are in [tools.md](tools.md#where-the-files-came-from) |
 
 The firmware files belong to KingSong.
+
+## The wheel's look and the riders
+For the simulator's [3D models and riders](simulator.md#recordings-and-the-3d-view). The numbers start at 54 because another
+branch was using 41 to 53 when these were added.
+
+| | Source | What we used |
+|---|---|---|
+| [54] | [Kingsong S16 Pro, product page](https://www.kingsong.com/products/kingsong-s16-pro), KingSong. Opened in a browser on 2026-12-26. The pictures and text are KingSong's; no licence stated | Its six product pictures were looked at to draw our own model of the wheel: nothing was traced, saved or copied. Its figures: 16 × 3.0 tyre, 88 mm of suspension travel, "X-type" linkage, 750 lb spring, slide rail, "32 × 32 Ride Display", 120 kg load. It gives no weight or size |
+| [55] | Fryar CD, Carroll MD, Gu Q, Afful J, Ogden CL. [Anthropometric reference data for children and adults: United States, 2015–2018](https://www.cdc.gov/nchs/data/series/sr_03/sr03-046-508.pdf). National Center for Health Statistics, Vital and Health Statistics 3(46), 2021. Read 2026-12-26. Public domain, as the report says | Tables 3 and 9: women aged 20 to 29 weigh 74.9 kg (827 measured) and stand 162.6 cm (892 measured) on average. The page's second rider. Tables 5 and 11, men aged 20 to 29 (85.5 kg, 175.8 cm), were used for a rider that has since been taken out |
+| [56] | [Best 16-inch Wheel Yet: KingSong S16](https://freshlycharged.com/the-new-kingsong-s16/), Freshly Charged, 6 January 2024; no author named; no licence stated. Read on 2026-12-26 through a tool that fetches a page and answers questions about it, so not word for word | The S16 (not the Pro): 73 lb, an 88 mm coil suspension, a dot-matrix display, a trolley handle. Used only to say that our 30 kg is not KingSong's figure |
 
 ## Error lists
 | | Page | What we used |
@@ -116,4 +152,5 @@ and [Easypower](https://www.easypowerinc.com/col22/14).
 | [S16 Pro battery imbalance](https://forum.electricunicycle.org/topic/40388-s16-pro-battery-imbalance/), [S16 Pro disassembly](https://forum.electricunicycle.org/topic/41593-s16-pro-dissasembly-concerns-due-to-flat-tire) and [EspritRoue S16 thread, page 151](https://www.espritroue.fr/topic/22419-kingsong-s16/page/151/) | Opened while looking for battery board photos. Nothing used |
 | [S22 error codes for display and BMS](https://forum.electricunicycle.org/topic/32333-s22-error-codes-for-display-and-bms/) | Automated reading was refused, so only a search summary was seen. It gives the same meaning for 217, 222 and 228 as [27] |
 | [STM32-emulator](https://github.com/danish9661/STM32-emulator) (danish9661, MIT), [pinforge12](https://github.com/ChetanVarunKanipakam/pinforge12) (no licence stated), [stm32-emulator](https://github.com/nviennot/stm32-emulator) (Nicolas Viennot, GPL-3.0), [Velxio](https://github.com/davidmonterocrespo24/velxio) (AGPL-3.0), [qemu-wasm](https://github.com/ktock/qemu-wasm), [micropython-unicorn](https://github.com/micropython/micropython-unicorn) | Read on 2026-12-26 while looking for an open Cortex-M3 emulator for the browser. In turn: for another chip (STM32F407) and built on [34]; a one-commit demo; not for the browser and no priorities; runs STM32 on a server, not in the browser; no Cortex-M machine shown; a processor without the chip. Wokwi's own STM32 simulation was only seen in a search summary, which said it is closed |
+| [King Song S16 Pro, frontdeskreview.com](https://frontdeskreview.com/product/electric-unicycles/king-song-s16-pro/), [KS S16 spec, kingsong.com](https://kingsong.com/pages/s16-spec) and an ewheels.com page a search gave for the S16 Pro | Tried on 2026-12-26 for the wheel's weight and size. The first repeats two shops' weights for the S16 Pro (72.7 lb and about 68 lb), and the shops' pages were not opened; the second refused the request; the third was about another wheel. Nothing used |
 | [kingsong-unlock](https://github.com/Laufbursche42/kingsong-unlock) | Guide looked up while searching for the firmware server. Nothing used |

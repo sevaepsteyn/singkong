@@ -412,12 +412,50 @@ pace. When the rider stops balancing, everything falls over as one piece about t
 **The motion sensor** shows what a sensor at the axle would: the tilt, the push of speeding up, the turning rates, and in
 a banked turn no pull to the side.
 
-**Made up:** the rider (80 kg on a wheel of about 30 kg, the weight 0.75 m above the axle), the drag, the rolling
+**Made up:** the test rides' rider (80 kg on a wheel of about 30 kg, the weight 0.75 m above the axle), the drag, the rolling
 resistance, how fast the rider changes lean, and the speed below which leaning stops turning the wheel. The rider does
 not react to anything: no bent knees, no stepping off, no correcting when the pedals move. Turning does not change the
 forwards-and-backwards equations. The tyre never slips and the road is flat.
 
+**Riders with a weight and a height** are in `rider.js`, for the page. `ridden(rider)` puts the rider on the wheel's
+shell and gives the values `Wheel` takes, and the mass the suspension carries:
+
+- the mass that tilts = shell + rider;
+- its centre above the axle = (shell × its centre's height + rider × the rider's centre's height) / the mass;
+- its inertia = each one's own, plus each one's mass × (its distance from the shared centre)²;
+- the drag = the test rider's 0.4 × √(weight × height / (80 kg × 1.75 m)).
+
+**All of the scaling is made up and simple.** The rider's centre is taken to be 0.56 of the height above the soles. The
+rider's own inertia is mass × (height / 4)². The shell is 22 kg with its centre 0.1 m above the axle and 0.6 kg m² of its
+own; 8 kg more turn, as in the test rides. The pedals' top is 0.05 m below the axle with the rider at rest: judged from
+KingSong's picture of the wheel from the front [54], not measured. KingSong does not give the S16 Pro's weight on the
+page we read; a review gives 73 lb (33 kg) for the S16 [56]. Our 30 kg is kept so that only the rider differs from the
+test rides.
+
+| Rider | Weight | Height | Mass that tilts | Centre above the axle | Inertia about it | Drag |
+|---|---|---|---|---|---|---|
+| The test rides' rider (`RIDDEN`): not changed | 80 kg | not given | 102 kg | 0.750 m | 12 kg m² | 0.400 |
+| Man, 6 ft 1 in, 195 lb: the page's default | 88.5 kg | 1.854 m | 110.5 kg | 0.811 m | 33.5 kg m² | 0.433 |
+| Average woman, 20–29 | 74.9 kg | 1.626 m | 96.9 kg | 0.688 m | 22.8 kg m² | 0.373 |
+
+- **The default rider** is 73 in × 2.54 = 185.4 cm and 195 lb × 0.4536 = 88.5 kg: the owner's figures.
+- **The average woman** is the mean weight and height of women aged 20 to 29 in the United States, measured from 2015 to
+  2018: 74.9 kg and 162.6 cm, tables 3 and 9 of [55]. **Which country's average is meant was our choice;** the owner said
+  "average 20-29 female" and no country. One figure is drawn for both riders, so hers is the same shape, smaller.
+- **How the default differs from the test rides.** The page's ride is no longer the tests' ride. The default rider is
+  8.5 kg heavier than `RIDDEN`'s, the weight's centre is 6 cm higher, and the inertia is 2.8 times `RIDDEN`'s 12 kg m².
+  Most of that last is not the rider: an 80 kg rider of 1.75 m gives 102 kg and 0.751 m, as `RIDDEN`, but 27.8 kg m²,
+  because `RIDDEN`'s 12 was a single made-up figure and here the shell and the rider are far apart. Which is nearer a real
+  rider is not known.
+- **What 2.55 does with them** (`test/rider.test.js`, the test rides' own run): let go, both stand upright. Leaning 2°
+  forward for 3 s, the man reaches 3.6 km/h and the woman 3.2 km/h; leaning 3° back for 3 s brings both to a stop; the
+  wheel never tilts more than 1.2°. The same run with `RIDDEN` is what `test/ride.test.js` checks on all 20 versions.
+- **The test rides are not changed.** `RIDDEN` and `SPRUNG` are as they were, and every ride on the 20 versions uses them.
+
 **How it is checked**
+- `test/rider.test.js`: the figures in the table against sums worked by hand; that `RIDDEN` and `SPRUNG` are unchanged; and
+  2.55 carrying each of the two riders: upright when let go, forward on a 2° lean, slower on a 3° lean back, never tilted
+  more than 6°. **Only 2.55 was tried with these riders,** not the other 19 versions.
 - `test/wheel.test.js` and `test/sideways.test.js`, against results worked out by hand: a small tilt grows as
   cosh(t × √(m g l M / (M J − (m l)²))); energy is kept while falling; at the right angle for a torque the wheel holds the
   angle and gains speed at torque / (radius × M); drag and rolling resistance; a full circle of radius speed² / (g tan(lean))
@@ -433,22 +471,33 @@ forwards-and-backwards equations. The tyre never slips and the road is flat.
 What these runs showed about the programs is in [controller/reference.md](controller/reference.md#what-simulated-rides-showed).
 
 ## Recordings and the 3D view
-Step 8 of the plan. `sim/record.mjs` runs rides and writes them to `sim/web/rides/`, 20 rows a second
-(`engine/recording.js`). `sim/web/` is a page that plays them:
+Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
 
-    node sim/record.mjs            # needs the controller files; three rides of 2.55 are already in the repository
     python3 -m http.server 8000 --bind 127.0.0.1     # in the top folder of the repository
     # then open http://localhost:8000/sim/web/
 
-- **What it shows:** the wheel and rider on a road, with readings, charts, a bar to move through a recorded ride, and a
-  camera to drag around. Our own small WebGL renderer and our own drawing of a wheel and rider; no library and nothing of
-  KingSong's design.
+- **What it shows:** the wheel and a rider on a road, with readings, charts, and a camera to drag around. Our own small
+  WebGL renderer, no library. The wheel is our own drawing made to look like the S16 Pro; see "The models" below.
 - **Ride it yourself** is what the page starts with: it runs a controller program live, in a worker, with the motor, the
   battery, a battery pack on each line, the display, the wheel, a rider and the suspension. KingSong's programs are not in
   this repository. Served from the top folder of a copy that has fetched and decrypted them, the page lists the versions it
   finds in `firmware/controller/` (from `manifest-decrypted.csv`) in the **Firmware** panel and rides the newest. Otherwise
-  it shows the recorded rides and asks for a decrypted controller file. The program stays in the browser. **Serve it only
-  to your own computer** (`--bind 127.0.0.1`): the server gives out the whole folder, KingSong's files included.
+  it says that no controller program was found and asks for a decrypted controller file. The program stays in the
+  browser. **Serve it only to your own computer** (`--bind 127.0.0.1`): the server gives out the whole folder, KingSong's
+  files included.
+- **Recorded rides are switched off in the page for now.** It used to play three recorded rides of 2.55 and showed them
+  when it found no firmware. The panel, the bar at the bottom and the playback are taken out. `sim/record.mjs`,
+  `engine/recording.js`, their tests and the three files in `sim/web/rides/` stay; they were made with the test rides'
+  rider. See [Future](#future).
+- **Rider:** the **Rider** panel has a choice of two riders, the man of 6 ft 1 in first, and shows what each makes of the wheel's values
+  ([above](#wheel-and-rider)). The choice changes the ride, not only the picture: the worker makes the wheel and the
+  suspension's load for that rider when a ride starts. With a ride running, the change waits for the next ride; the
+  panel's button starts one with the same controller program. The figure is drawn to the rider's height, and thicker for
+  more weight for each metre of height. The stance is fixed.
+- **The wheel alone:** the **Wheel** panel is a second, small view of the same ride without the rider, from nearer and
+  lower, with its own camera to drag. It is a second copy of the renderer on its own canvas, drawn only while the panel is
+  open. A switch to hide the rider in the main view would have been less code; a second view was chosen because the owner
+  asked for an additional view, and it lets the spring be watched while the rider is watched in the main view.
 - **Battery and display programs** can be chosen in the same panel, from the project's own lists. **Only the controller's
   program really runs.** The battery and the display are our models of battery program 2.19 and display program 1.13
   (above); choosing another only changes the name and version they report to the controller. The panel has a choice
@@ -461,20 +510,26 @@ Step 8 of the plan. `sim/record.mjs` runs rides and writes them to `sim/web/ride
   number on the 16 x 16 screen, the battery bar, and the light strips (red at the third alarm speed, red when braking,
   amber when turning). The rules are the ones read in the display program ([overview](display/overview.md)); the digits,
   the padlock and the riding and standing colours are our own, and music mode and the moving effects are left out. Which
-  turning bit is the left side is not known; the first is drawn on the left. A recorded ride does not hold these messages.
+  turning bit is the left side is not known; the first is drawn on the left. KingSong's product page calls the screen a
+  "32 × 32 Ride Display" [54]; the display program we read keeps 16 x 16 dots ([reference](display/reference.md)). The two
+  disagree and we have not found why: see [Not known](#not-known).
 - **Headlight:** the controller's own doing. The page shows the brightness the program gives timer 4's fourth output
   ([reference](controller/reference.md#the-headlight)), with a pool of light on the road. A short press of the power button
   steps through on, half, off. The light sensor follows the time of day with two made-up levels, dark and bright, so in
   the automatic mode the light comes on at night.
-- **Chart:** a recorded ride whole, or the last minute of a live one, from the same readings.
+- **Chart:** the last minute of the ride, from the same readings.
 - **Sound:** off until the Sound button is pressed. A beep for each time the beeper's pin goes high, and the browser's own
   voice for a voice message. Both are stand-ins: the beeper's pitch is not known, and the wheel's speech is not in
   KingSong's programs, so the voice says the message's number and what it is for.
 - **Suspension:** `engine/suspension.js` is one spring and one damper between the wheel and everything on it, with hard
   stops: stiffness, preload, and separate damping going in and coming out, each with a slider, and a smooth, bumpy or rough
   road. `test/suspension.test.js` checks it against hand-worked results (the sag, the period of the bounce, the stops).
-  **All its values are made up;** the S16 Pro's spring and damper were not looked up. It moves the picture only: the
-  controller's program, the motion sensor and the ride do not feel it, and the road's bumps do not slow the wheel.
+  **All its values are made up.** KingSong's page gives 88 mm of travel and a 750 lb spring [54]; ours has 80 mm and
+  25 N/mm, as before, and what "750 lb" measures is not said there. It carries the chosen rider and the shell. It moves the
+  picture only: the controller's program, the motion sensor and the ride do not feel it, and the road's bumps do not slow
+  the wheel. In the picture the shell, the pedals and the rider ride up and down on it, and the spring at the back gets
+  longer and shorter. A bar in the panel shows how far it is pushed in between fully out and the stop, with a mark where
+  it rests (`gauge.js`).
 - **Time of day:** a slider for the sky and the light (`sky.js`): sunrise at 6, noon overhead, sunset at 18.
 - **Performance:** the panel shows how fast the ride runs against the clock, pictures a second and the computer's work
   for each 20 ms of the ride. Below 0.9 of real time the page says "slow motion" at the bottom. A slow ride shows the same
@@ -506,14 +561,34 @@ Step 8 of the plan. `sim/record.mjs` runs rides and writes them to `sim/web/ride
   - *Left alone:* drawing at the screen's full sharpness and at up to 120 pictures a second, the blur behind the panels
     themselves, and the charts, drawn whole for every picture while their panel is open. Each costs something; changing the
     first three changes the look.
-- **The model as a file:** "Save it as a glTF file" in the About panel writes the wheel and rider for other 3D programs.
-  The format is written from memory of the standard and the file was not opened in another program.
+- **The models.** The wheel and the rider are two lists of parts (`wheel.js`, `rider.js`); the view, the pose and the
+  saved file take either or both. Each part moves with one of five groups: the tyre's turning, the fork that stays on the
+  axle, the shell that rides on the suspension, the spring stretched between those two, and the rider.
+  - **The wheel is our own drawing, made to look like the S16 Pro.** It was drawn from the six product pictures on
+    KingSong's page and the figures given there: a 16 x 3.0 tyre, 88 mm of travel, a linkage and a spring [54]. It has the
+    battery boxes beside the tyre with their grey caps and light strips, the orange frame with two lamps on each front leg,
+    a mudguard, the top with the display and the handle, pedals, and a coil spring with its arms at the back. **Nothing was
+    traced or copied, and no model, drawing or picture of KingSong's is in the repository.** The sizes were judged by eye
+    against the tyre, so they are not the wheel's real sizes. KingSong's name and marks are left off. It is made of about
+    45 simple shapes, so it is a likeness, not a copy.
+  - **It is kept as a model file,** `sim/web/models/s16-pro.gltf`, which the page loads with our own small reader in
+    `gltf.js`. `node sim/web/models/build.mjs` writes the file from `wheel.js`; change the drawing there and run it again.
+    A test fails if the file and the drawing differ. The reader reads what our writer writes and no more.
+  - **The rider** is built in code for a height and a weight; the scaling is made up.
+  - "Save both as a glTF file" in the About panel writes the wheel and the rider on it for other 3D programs.
+    The format is written from memory of the standard, and **no file of ours was opened in another program.**
 - **The look** follows a page the project's owner liked, [40] in [sources.md](sources.md#related-projects): a dusk sky,
   glass buttons and floating panels. Only its style sheet was looked at; no code or pictures were copied.
-- **How it is checked:** `sim/web/test/` checks the matrices, the shapes (every face looks outward), the poses, the
-  glTF file, the display's picture and lights, the sky, the rate meter, the lists of programs, the renderer's calls
-  (against a stand-in for WebGL) and the helpers of `pace.js` without a browser. The page itself was looked at in Chrome: the three rides played, with no errors in the
-  console. The live mode was run in Chrome with 2.55: riding about 25 s after the file was chosen, the arrow keys leaned
+- **How it is checked:** `sim/web/test/` checks the matrices, the shapes (every face looks outward; volumes against sums
+  worked by hand), the poses, the spring's ends, the rider's height, the glTF file written and read back, the model file
+  against the drawing, the display's picture and lights, the sky, the rate meter, the suspension's bar, the lists of
+  programs, the renderer's calls (against a stand-in for WebGL) and the helpers of `pace.js` without a browser. On
+  2026-12-26 the page with the new models was looked at in Chrome with 2.55: the wheel
+  in the Wheel panel from four sides and in the main view, both riders riding, the bar moving over the bumps, and the
+  page with no firmware in reach, with no errors in the console. After the faster engine and the page's saved work were merged in, it was looked at
+  again the same way: both views drawn by the renderer that hands a shape over once, both riders riding, the bar moving,
+  no errors. Saving the glTF file from the page was not tried. **How good the likeness is, is for the owner to judge.**
+  Earlier, before these changes, the live mode was run in Chrome with 2.55: riding about 25 s after the file was chosen, the arrow keys leaned
   the rider and the wheel sped up, with no errors. **It ran in slow motion, at 0.2 to 0.4 of real speed;** the page now says so
   when it cannot keep up. A plain loop took 4.2 times as long in a worker of that Chrome window as in Node on the same
   computer, so the browser, not the page, was slow. The window was driven by a browser tool and may not have been in front;
@@ -523,6 +598,15 @@ Step 8 of the plan. `sim/record.mjs` runs rides and writes them to `sim/web/ride
 broken in 43 places. Tests caught 37. Four of the six misses showed gaps: the ground under a wheel falling sideways, looking up a
 recording's exact row, where a part sits in the exported 3D file, and the battery-current sensor. A test was added for each and
 now catches it. One miss made no difference to any result. One is a guard in the 3D file's padding that no shape reaches.
+
+## Future
+Wanted, not built:
+- **A better stance for the rider:** arms out, and knees that bend with the suspension. The owner liked it and put it
+  off. Today the figure is stiff, and the suspension lifts it whole.
+- **Recorded rides in the page again:** playing a recording, with its bar. They were switched off on 2026-12-26 to be
+  come back to. The recordings hold only the motion, and were made with the test rides' rider; with riders to choose
+  from, a recording would need to say which rider it had.
+- **More riders,** or a rider of any height and weight. `ridden()` and `riderParts()` already take any.
 
 ## Speed of a ride
 A live ride must run at least as fast as the wheel: 36 million instructions a second, with over 30,000 interrupts a
@@ -613,6 +697,11 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 - Why the program leaves the tick at the most urgent priority. It is still so two seconds after power-on, with everything started (2.55).
 - The motor's and the current sensors' real values. Until they are measured, a simulated ride can show what the program does with
   made-up inputs, not what a wheel does.
+- What a rider's and the wheel's real figures are: where the weight's centre is, the inertia, the drag, the shell's weight
+  and where it sits. All are made up, and the page's riders give 1.9 and 2.8 times the inertia of the test rides' rider.
+- Why KingSong's page calls the screen 32 × 32 [54] when the display program keeps 16 x 16 dots. The page may count
+  something else, or the program may drive more than we read.
+- Whether the wheel's drawing has the real wheel's sizes. They were judged by eye from pictures.
 - How a real rider changes a ride. The model rider is stiff and does not react, which matters most for tilt-back.
 - How a real tyre turns when leaned. The banked-turn rule is the simplest that keeps a rider upright.
 - What the memory chip on the display's bus holds, and what the program does with it.
@@ -626,3 +715,5 @@ Our own code and runs. The chip parts follow ST's manual RM0008: [31] in [source
 choice of 2 cycles an instruction follow EUC Studio: [30] in [sources.md](sources.md#related-projects). Its documents were read; no code was copied.
 The second opinion on the interrupt rules is rp2040js: [33] in [sources.md](sources.md#tools). It was run, and what it did is saved; no code was copied.
 The other emulators are [34] to [38] in [sources.md](sources.md#related-projects).
+The wheel's look and KingSong's figures for it are from KingSong's product page [54]; the average woman's weight and height from the CDC's
+tables [55]; the S16's weight from a review [56]: all in [sources.md](sources.md#the-wheels-look-and-the-riders).

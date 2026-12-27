@@ -82,10 +82,11 @@ export function lifted(file) {
 }
 
 // A rider on the wheel, forwards and backwards only. Held upright while it is switched on, let go, then the rider leans
-// 2 degrees forward for 3 s and 3 degrees back for 3 s. Returns the state at the end of each part and the worst pitch
-export function ridden(file) {
+// 2 degrees forward for 3 s and 3 degrees back for 3 s. Returns the state at the end of each part and the worst pitch.
+// shape: the wheel's values, for a rider other than RIDDEN's
+export function ridden(file, shape) {
   const named = names(file), board = new Board(prepared(file).flash), v = name => value(board.machine, named, name)
-  const wheel = new Wheel(RIDDEN), drive = new Drive(board, { motor: new Motor(S16.motor), battery: new Battery(S16.battery), load: wheel })
+  const wheel = new Wheel(shape ?? RIDDEN), drive = new Drive(board, { motor: new Motor(S16.motor), battery: new Battery(S16.battery), load: wheel })
   const degrees = 180 / Math.PI
   let worst = 0
   const now = () => ({ time: board.time, motionstep: v('motionstep'), warnings: v('allwarnbit') >>> 0, pitch: wheel.pitch * degrees, itsPitch: v('pintch') / 4096,
