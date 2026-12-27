@@ -139,7 +139,7 @@ export function answers(write, message) {
 }
 
 // Writes records as lines of JSON through `append`. Times given to its methods are seconds on one clock that only goes
-// forward: the wheel's time for the live wheel, the helper's for the replay. `clock()` gives the date for the record.
+// forward: the wheel's time. `clock()` gives the date for the record.
 // wait: seconds after which a write counts as unanswered. seconds: the name of the time field in the records
 export class Audit {
   #pending = []                      // writes waiting for an answer or for the time to run out
@@ -162,7 +162,7 @@ export class Audit {
   // Something other than a write: subscribed, unsubscribed, read. phone: its number in this session
   event(kind, phone, at, more = {}) { this.#flush(); this.#emit({ ...this.#stamp(at), phone, event: kind, ...more }) }
 
-  // A write from the phone. bridge: 'passed', 'held', or 'replay' when a recording answers
+  // A write from the phone. bridge: 'passed' or 'held'. (Logs from before the replay was removed can also say 'replay': a recording answered)
   write(phone, bytes, bridge, at) {
     const d = describe(bytes); this.#writes++; this.#last = d.command
     const record = { ...this.#stamp(at), phone, event: 'write', bytes: hex(bytes), command: d.command, sub: d.sub, name: d.name, fields: d.fields, changes: d.changes, bridge }
@@ -172,7 +172,7 @@ export class Audit {
     if (bridge === 'held') { record.answer = 'not passed on'; this.#done(waiting) } else this.#pending.push(waiting)
   }
 
-  // A whole message from the wheel (or, in the replay, the recording's answer). Status messages are only counted
+  // A whole message from the wheel. Status messages are only counted
   fromWheel(message, at) {
     if (isStatus(message)) { this.#status++; return }
     const asked = this.#pending.find(p => answers(p.raw, message))

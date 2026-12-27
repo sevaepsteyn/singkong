@@ -1,4 +1,4 @@
-// A simulated wheel that a phone app can connect to: KingSong's controller program runs here in real time, with the motor,
+// A simulated wheel in the terminal that a phone app can connect to (for the wheel in the 3D page, see page.mjs): KingSong's controller program runs here in real time, with the motor,
 // battery, packs, display and a rider, and its Bluetooth line is joined to this Mac's radio by the Swift helper
 // (helper/main.swift, started here with --pipe). docs/bluetooth-feasibility.md says how to use it and what was found.
 //   sim/bluetooth/run.sh live [--script] [--name KSN-S16P-SIM] [--version 255] [--seconds N] [--no-radio] [--all-commands]

@@ -257,7 +257,7 @@ function drawChart() {
 const drawing = new Drawing($('arch'), $('arch-words'), $('arch-legend'), $('arch-choices')), activity = new Activity({ thresholds: thresholds() })
 let watching = false                               // whether the worker of this ride has been asked for its counts
 // The phone link: off until its switch is on. While the helper is there, the drawing shows the phone as a live link
-const radio = new Radio($('radio'), { send: message => live?.worker.postMessage(message), changed: on => drawing.link(on) })
+const radio = new Radio($('radio'), { send: message => { live?.worker.postMessage(message); return Boolean(live) }, changed: on => drawing.link(on) })
 function showBuilt(now) {
   const open = !$('built').hidden
   if (open !== watching) { watching = open; live?.worker.postMessage({ watch: open }) }

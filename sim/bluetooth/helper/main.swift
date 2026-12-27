@@ -1,19 +1,12 @@
 // The radio for a simulated wheel: makes this Mac a Bluetooth device with the wheel's service (FFE0) and characteristic
-// (FFE1), and replays messages that KingSong's controller program sent in the simulator (recording.json). An experiment:
-// docs/bluetooth-feasibility.md says what it is for and how to use it. It talks to nothing but the phone that connects.
-//   sim/bluetooth/run.sh start [--name KSN-S16P-SIM] [--unasked] [--piece 20] [--seconds N]
+// (FFE1). Another program is the wheel and starts this one: live.mjs or page.mjs (sim/bluetooth/run.sh live, or page).
+// It talks to nothing but that program and the phone that connects. docs/bluetooth-feasibility.md says what it is for.
+//   build/wheel --pipe [--name KSN-S16P-SIM] [--log FILE]
 //   build/wheel --check        only says whether macOS lets this program use Bluetooth; uses no Bluetooth
-//   build/wheel --pipe         another program is the wheel (sim/bluetooth/live.mjs starts the helper this way): the phone's
-//                              writes go out as lines "write <hex>", lines "send <hex>" come in and go to the phone, and the
-//                              helper stops when its input closes. Other lines out: see --events
-// --events    with a recording: also write what the phone does as lines on the normal output, for the audit log
-//             (replay.mjs reads them), and the log on the error output. The lines, with P the phone's number in this run:
-//             advertising NAME, subscribed P MOST, unsubscribed P, read P, write P HEX, answer HEX (the recording's answer)
-//             The phone's own identifier is in no line and in no log: phones are numbered in the order they are first seen
-// --log FILE  also write the log to this file (run.sh gives build/helper.log)
-// --unasked   start the status messages when a phone switches notifications on, without waiting for its model request
-// --piece N   the most bytes in one notification (20, as a phone that has not asked for more would get)
-// --seconds N stop by itself after this long
+// Lines in: "send HEX", a message for the phone. The helper stops when its input closes, so it is never left advertising.
+// Lines out, with P the phone's number in this run: advertising NAME, subscribed P MOST, unsubscribed P, read P, write P HEX
+// The phone's own identifier is in no line and in no log: phones are numbered in the order they are first seen
+// The log goes to the error output, and with --log also to the file
 import CoreBluetooth
 import Foundation
 
@@ -21,18 +14,16 @@ setlinebuf(stdout)
 let began = ProcessInfo.processInfo.systemUptime
 // Seconds on a clock that only goes forward
 func now() -> Double { ProcessInfo.processInfo.systemUptime }
-let piped = CommandLine.arguments.contains("--pipe")
-let events = piped || CommandLine.arguments.contains("--events")
 var logFile: FileHandle? = nil
-// One line of the log, with the seconds since the start: to the screen (the error output with --pipe, where the normal
-// output belongs to the other program) and to the log file if there is one
+// One line of the log, with the seconds since the start: to the error output (the normal output belongs to the other
+// program) and to the log file if there is one
 func say(_ text: String) {
     let line = String(format: "%8.3f  ", now() - began) + text + "\n"
-    (events ? FileHandle.standardError : FileHandle.standardOutput).write(Data(line.utf8))
+    FileHandle.standardError.write(Data(line.utf8))
     logFile?.write(Data(line.utf8))
 }
 // A line for the program on the other end of the pipe
-func tell(_ line: String) { if events { FileHandle.standardOutput.write(Data((line + "\n").utf8)) } }
+func tell(_ line: String) { FileHandle.standardOutput.write(Data((line + "\n").utf8)) }
 
 // The value after an option, or nothing
 func option(_ name: String) -> String? {
@@ -53,29 +44,22 @@ func permission() -> String {
 }
 
 if CommandLine.arguments.contains("--check") { print("Bluetooth permission: \(permission())"); exit(0) }
+if !CommandLine.arguments.contains("--pipe") {
+    print("This is only the radio: another program starts it. Use sim/bluetooth/run.sh page or sim/bluetooth/run.sh live"); exit(2)
+}
 
 if let path = option("--log") {
     FileManager.default.createFile(atPath: path, contents: nil)
     logFile = FileHandle(forWritingAtPath: path)
 }
-// With --pipe there is no recording: an empty one keeps the replay quiet
-var recording = Recording(answers: [:], seconds: 1, messages: [])
-if !piped {
-    guard let path = option("--recording"), let data = FileManager.default.contents(atPath: path), let read = try? Recording(json: data) else {
-        print("needs --recording with the path of recording.json (made by: node sim/bluetooth/record.mjs), or --pipe"); exit(2)
-    }
-    recording = read
-}
 let name = option("--name") ?? "KSN-S16P-SIM"
-let unasked = CommandLine.arguments.contains("--unasked")
-let pieceSize = max(1, Int(option("--piece") ?? "") ?? 20)
+let pieceSize = 20   // the most bytes in one notification, as a phone that has not asked for more would get
 let service = CBUUID(string: "FFE0"), characteristicID = CBUUID(string: "FFE1")
 
-// The Bluetooth device: offers the service, takes the phone's writes, sends the answers and the recorded messages
+// The Bluetooth device: offers the service, passes on the phone's writes, sends the wheel's messages
 final class Wheel: NSObject, CBPeripheralManagerDelegate {
     var manager: CBPeripheralManager!
     var characteristic: CBMutableCharacteristic!
-    var replay: Replay
     var outbox = Outbox(size: pieceSize)
     var subscribers = 0
     var phones: [UUID: Int] = [:]
@@ -87,8 +71,6 @@ final class Wheel: NSObject, CBPeripheralManagerDelegate {
         return phones.count
     }
     var sent = 0, lastReport = 0.0
-
-    init(_ recording: Recording) { replay = Replay(recording) }
 
     // Start: macOS may ask the user here whether the program may use Bluetooth
     func begin() { manager = CBPeripheralManager(delegate: self, queue: .main) }
@@ -124,8 +106,7 @@ final class Wheel: NSObject, CBPeripheralManagerDelegate {
         if let error { say("could not advertise: \(error.localizedDescription)"); exit(5) }
         say("Advertising as \"\(name)\" with service FFE0, characteristic FFE1 (read, write, write without response, notify)")
         tell("advertising \(name)")
-        if piped { say("The wheel is the program on the other end of the pipe") }
-        else { say("Status messages start \(unasked ? "when a phone switches notifications on" : "when a phone sends the model request (9B), as on the controller"). Ctrl-C stops") }
+        say("The wheel is the program on the other end of the pipe")
     }
 
     // A phone switched notifications on
@@ -133,7 +114,6 @@ final class Wheel: NSObject, CBPeripheralManagerDelegate {
         subscribers += 1
         say("Phone \(number(central)) switched notifications on: takes up to \(central.maximumUpdateValueLength) bytes in one")
         tell("subscribed \(number(central)) \(central.maximumUpdateValueLength)")
-        if unasked && !piped { replay.start(at: now()); say("Status messages started, unasked") }
     }
 
     // A phone switched notifications off, or went away
@@ -141,7 +121,7 @@ final class Wheel: NSObject, CBPeripheralManagerDelegate {
         subscribers = max(0, subscribers - 1)
         say("Phone \(number(central)) switched notifications off or left. \(sent) bytes were sent")
         tell("unsubscribed \(number(central))")
-        if subscribers == 0 { replay.stop(); outbox = Outbox(size: pieceSize) }
+        if subscribers == 0 { outbox = Outbox(size: pieceSize) }
     }
 
     // A phone read the characteristic: a wheel has nothing to give that way
@@ -152,19 +132,14 @@ final class Wheel: NSObject, CBPeripheralManagerDelegate {
         peripheral.respond(to: request, withResult: .success)
     }
 
-    // A phone wrote: log it, answer as the recording says, and start the status messages on a model request
+    // A phone wrote: log it and pass it on
     func peripheralManager(_ peripheral: CBPeripheralManager, didReceiveWrite requests: [CBATTRequest]) {
         for request in requests {
             let write = [UInt8](request.value ?? Data())
             let number = commandNumber(write).map { String(format: "command %02X", $0) } ?? "not a 20-byte command"
             let phone = self.number(request.central)
             tell(pipeLine("write \(phone)", write))
-            if piped { say("Phone \(phone) wrote \(write.count) bytes (\(number)): \(hex(write))"); continue }
-            let wasRunning = replay.running
-            let answers = replay.received(write, at: now())
-            say("Phone \(phone) wrote \(write.count) bytes (\(number)): \(hex(write))" + (answers.isEmpty ? "   no recorded answer" : ""))
-            for answer in answers { say("  answer: \(hex(answer))"); tell(pipeLine("answer", answer)); outbox.add(answer) }
-            if replay.running && !wasRunning { say("Status messages started") }
+            say("Phone \(phone) wrote \(write.count) bytes (\(number)): \(hex(write))")
         }
         if let first = requests.first { peripheral.respond(to: first, withResult: .success) }
         flush()
@@ -173,11 +148,10 @@ final class Wheel: NSObject, CBPeripheralManagerDelegate {
     // The radio has room again
     func peripheralManagerIsReady(toUpdateSubscribers peripheral: CBPeripheralManager) { flush() }
 
-    // Called 50 times a second: queue the recorded messages that are due, and send
+    // Called 50 times a second: send what waits, and report every five seconds
     func tick() {
-        for message in replay.due(at: now()) { outbox.add(message) }
         flush()
-        if (replay.running || (piped && subscribers > 0)) && now() - lastReport >= 5 { lastReport = now(); say("\(sent) bytes sent so far, \(outbox.waiting) pieces waiting") }
+        if subscribers > 0 && now() - lastReport >= 5 { lastReport = now(); say("\(sent) bytes sent so far, \(outbox.waiting) pieces waiting") }
     }
 
     // Send what waits, until the radio is full
@@ -200,7 +174,7 @@ final class Wheel: NSObject, CBPeripheralManagerDelegate {
     }
 }
 
-let wheel = Wheel(recording)
+let wheel = Wheel()
 say("Permission before starting: \(permission()). If macOS now asks whether this may use Bluetooth, the owner must answer")
 wheel.begin()
 
@@ -209,32 +183,27 @@ timer.schedule(deadline: .now(), repeating: .milliseconds(20))
 timer.setEventHandler { wheel.tick() }
 timer.resume()
 
-// With --pipe: read the other program's lines; when it closes the pipe or dies, stop, so that the helper is never left advertising
-if piped {
-    var rest = Data()
-    FileHandle.standardInput.readabilityHandler = { handle in
-        let data = handle.availableData
-        DispatchQueue.main.async {
-            if data.isEmpty { say("The other program has gone"); wheel.end(); exit(0) }
-            rest.append(data)
-            while let end = rest.firstIndex(of: 0x0A) {
-                let line = String(decoding: rest[rest.startIndex..<end], as: UTF8.self)
-                rest.removeSubrange(rest.startIndex...end)
-                if let message = pipeMessage(line) { wheel.send(message) }
-            }
+// Read the other program's lines; when it closes the pipe or dies, stop, so that the helper is never left advertising
+var rest = Data()
+FileHandle.standardInput.readabilityHandler = { handle in
+    let data = handle.availableData
+    DispatchQueue.main.async {
+        if data.isEmpty { say("The other program has gone"); wheel.end(); exit(0) }
+        rest.append(data)
+        while let end = rest.firstIndex(of: 0x0A) {
+            let line = String(decoding: rest[rest.startIndex..<end], as: UTF8.self)
+            rest.removeSubrange(rest.startIndex...end)
+            if let message = pipeMessage(line) { wheel.send(message) }
         }
     }
 }
 
-// Ctrl-C, a kill, or the time given with --seconds: stop cleanly
+// Ctrl-C or a kill: stop cleanly
 var stoppers: [DispatchSourceSignal] = []
 for sig in [SIGINT, SIGTERM] {
     signal(sig, SIG_IGN)
     let source = DispatchSource.makeSignalSource(signal: sig, queue: .main)
     source.setEventHandler { wheel.end(); exit(0) }
     source.resume(); stoppers.append(source)
-}
-if let seconds = Double(option("--seconds") ?? "") {
-    DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { wheel.end(); exit(0) }
 }
 dispatchMain()
