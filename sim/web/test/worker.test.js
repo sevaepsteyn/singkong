@@ -92,10 +92,10 @@ test('a ride in the worker: samples come only when asked for, and show what the 
     assert.equal(got.samples.length, count, 'a sample came after the panel was closed')
 
     // a softer spring and some preload, sent as the page's sliders send them: 550 lb/in is 96.320 N/mm, 32.351 N/mm at the
-    // wheel; 4 mm of preload push 96.320 x 4 x 51 / 88 = 223.29 N; so it sinks (1000.62 - 223.29) / 32.351 = 24.03 mm
+    // wheel; 4 mm of preload push 96.320 x 4 x 51 / 88 = 223.29 N; so it sinks (1030.05 - 223.29) / 32.351 = 24.94 mm
     worker.postMessage({ spring: { rate: 550 * 175.1268 } }); worker.postMessage({ spring: { preload: 0.004 } })
     const then = got.states; await Promise.race([failed, until(() => got.states >= then + 150)])
-    assert.ok(Math.abs(got.state.used - 0.024028) < 2e-4, `${got.state.used}`)
+    assert.ok(Math.abs(got.state.used - 0.024938) < 2e-4, `${got.state.used}`)
   } finally { await worker.terminate() }
 })
 
