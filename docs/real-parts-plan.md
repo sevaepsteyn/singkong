@@ -24,7 +24,8 @@ repository), **counted** (in the firmware file, on 26 December 2026, by pattern,
 | D4 | **Done.** `realdisplay.test.js`: controller 2.55 and display 1.13 from power-on in a rig; all 20 controllers with 1.13, and all 11 displays with 2.55, for a shorter time |
 | D5 | **Done,** with gaps listed [below](#what-the-page-still-needs). The page's Display choice "KingSong's program", the file list, the dots and the four strips; `sim/web/real.js`, `sim/web/test/real.test.js`; looked at in headless Chrome |
 | B0, reading only | **Done:** the chip documents were opened and the "Not known" list below corrected. The battery chip is likely a BAT32G157, not a BAT32G139 |
-| B0 (the probe run) to B7 | Not started. They wait for the owner's word |
+| Charging in our own models | **Done.** A made-up charger (`sim/engine/charger.js`), the board's charging pins, its current into the battery model, the stand-in packs reporting that model; what all 20 controllers do with it (`charging.test.js`, [controller reference](controller/reference.md#charging)); the plug and the level on the Architecture drawing. See [simulator.md](simulator.md#charging) |
+| B0 (the probe run) to B7 | The owner gave the word. Not started yet |
 
 **Broken on purpose.** After the stages the new code was changed in one place at a time, and the tests run: 19 places in the
 machine's sleeping and its helpers (`machine.js`, `system.js`, `core.js`, `translate.js`), 26 in `rig.js`, 23 in
@@ -42,7 +43,9 @@ them at first. Tests were added until each is caught, except seven:
 - Between replies the display sends zeros, with the last reply's check sum left in two bytes.
 - Displays 1.04 and 1.05 light the screen with no controller on the wire; 1.06 and later stay dark until a message comes.
 - With controller 2.55's own messages the strips light only their first 29, 17, 29 and 65 LEDs while "KS 16" stands. The
-  made-up story of `tools/boot_display.py` lights all 80. Which message makes the difference was not looked for.
+  made-up story of `tools/boot_display.py` lights all 80. Answered since by reading the code: the controller's
+  light-settings message asks for style 2 of the start-up effect, a wipe that uses only those LEDs
+  ([display/reference.md](display/reference.md#screen-and-light-outputs)).
 
 **Speed** (Node 26.15, on a computer other agents were using; more in [simulator.md](simulator.md#the-display-on-its-own-chip)):
 | | 20 s of ride took | Times real time | The ride ends at |

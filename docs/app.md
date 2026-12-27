@@ -115,11 +115,13 @@ The controller adds 0.5 V to the voltage in `A9` and caps the result at 84.5 V. 
 | `85`, `98`; `87` | Speed alarms and tilt-back; ride mode | Set: only below about 3 km/h. Read: yes |
 | `88` | Beep | Yes. With voice on, it plays voice message 3 |
 | `89`; `8A` | Level calibration; balance angles | Yes. Calibration only when nearly stopped; the controller then restarts |
+| `8A` with first data byte 9 (8 to read) | The charge limit, 50 to 100 %, in data bytes 2 and 3 | Yes, at a standstill: set to 80 % in the simulator, all 20 versions then stopped charging a battery at 90 % with error 24 ([controller](controller/reference.md#charging)) |
 | `95` | Volume up, volume down, next and previous track | Yes: voice messages 17, 18, 19 and 20 |
 | `99`, `9A` | Read and set the speed password | Handled, not studied. Command `85` must carry this password; on a new chip it is `123456` ([controller](controller/reference.md#what-simulated-rides-showed)) |
 | `9B` | Ask for the model. Starts the messages above | Yes |
 | `74` to `79` | Read, clear and switch off the batteries | Handled differently: see [controller/reference.md](controller/reference.md#commands-passed-on-to-the-battery) |
 | `48`, `4A`, `60`, `65`, `7B`, `8B` | Older or scooter settings | No |
+| `7A` | 1.3.9: clear battery 1's cycle count | Not as the app means it: in 2.55 `7A` is the battery update, and needs a checksum ([updates.md](updates.md#battery-update)) |
 
 `95` can do more than the app uses: with byte 2 = 1 it plays the voice message given in byte 3, and it can make a different message play in place of one.
 

@@ -127,7 +127,10 @@ export class Wheel {
   }
 }
 
-// An S16 Pro with a rider, for rides. Only the radius is from KingSong's program (motor.js). The rest is made up to be
-// plausible: a rider of 80 kg on a wheel of about 30 kg, of which 8 kg turn; the centre of the tilting weight 0.75 m above
-// the axle; a standing person's drag; a soft tyre's rolling resistance; the pedal touches the road at about 45 degrees
+// An S16 Pro with a rider, for the test rides. Only the radius is from KingSong's program (motor.js). The rest is made up
+// to be plausible: a rider of 80 kg on a wheel of about 30 kg, of which 8 kg turn; the centre of the tilting weight 0.75 m
+// above the axle; a standing person's drag; a soft tyre's rolling resistance; the pedal touches the road at about 45 degrees.
+// Not the page's riders (rider.js), and on purpose: with the default rider's 35 kg m^2 here in place of 12, the versions up
+// to 2.53 swing their pedals by several degrees from about 18 km/h on, and the rides behind the findings move. See
+// "Wheel and rider" in docs/simulator.md before changing these
 export const RIDDEN = { radius: S16.radius, wheelMass: 8, wheelInertia: 0.2, bodyMass: 102, height: 0.75, bodyInertia: 12, drag: 0.4, rolling: 0.01, ground: Math.PI / 4 }

@@ -11,14 +11,17 @@ import { Meter } from './meter.js'
 import { History } from './history.js'
 import { spoken, Heard, Speaker } from './sound.js'
 import { differs } from './pace.js'
-import { Suspension, SPRUNG } from '../engine/suspension.js'
+import { suspended, POUND_INCH } from '../engine/linkage.js'
 import { ridden, RIDERS } from '../engine/rider.js'
 import { gauge } from './gauge.js'
 import { Drawing } from './drawing.js'
 import { Activity } from './activity.js'
 import { thresholds } from './architecture.js'
-import { CHOICES, carriers, label, told as says, fit } from './choices.js'
+import { tag, preferred, WORDS } from './status.js'
+import { changelog } from './changes.js'
+import { CHOICES, carriers, label, plug, told as says, fit } from './choices.js'
 import { popouts } from './windows.js'
+import { Radio } from './radio.js'
 import { Remote } from './remote.js'
 import { controls } from './remotepanel.js'
 
@@ -80,7 +83,9 @@ const READINGS = [
   ['Rider leaning', s => `${(s.lean * DEGREES).toFixed(1)}°`],
   ['Lean to the side', s => `${(s.roll * DEGREES).toFixed(1)}°`],
   ['Motor torque', s => `${s.torque.toFixed(0)} N·m`],
-  ['Battery current', s => `${s.amps.toFixed(1)} A`],
+  ['Battery current', s => `${(s.amps - (s.charging ?? 0)).toFixed(1)} A`],
+  ['Charger', s => !s.plugged ? 'out' : `in, ${(s.charging ?? 0).toFixed(1)} A`],
+  ['Battery level', s => `${((s.level ?? 1) * 100).toFixed(1)} %`],
   ['Battery voltage', s => `${s.volts.toFixed(1)} V`],
   ['Motor', s => s.fallen ? 'fallen' : s.driven ? 'driving' : 'off', s => s.fallen || !s.driven],
 ]
@@ -149,18 +154,27 @@ function showDisplay(shown, rows, strips, real) {
 
 // ---- the suspension --------------------------------------------------------------------------------------------------------
 
-// The page's own copy of the suspension: for the settings and the resting height, with the chosen rider's load
-const sprung = new Suspension(SPRUNG)
-const SETTINGS = [['stiffness', 1000, v => `${v} N/mm`], ['preload', 1, v => `${v} N`], ['compression', 1, v => `${v} N·s/m`], ['rebound', 1, v => `${v} N·s/m`]]
-for (const [name, factor, text] of SETTINGS) {
-  const set = () => { sprung[name] = $(name).value * factor; $(`${name}-value`).textContent = text($(name).value); live?.worker.postMessage({ suspension: { [name]: sprung[name] } }) }
+// The page's own copy of the suspension: for the settings and the resting height, with the chosen rider's load. It is
+// KingSong's travel, shock travel and spring behind an even linkage (engine/linkage.js); the load is set in mount()
+const sprung = suspended(0)
+// Each slider: its name, whether it belongs to the spring behind the linkage or to the suspension itself, what one step
+// of the slider is in the engine's units, and how it is shown. The spring in pounds an inch, the preload in mm of spring
+const SETTINGS = [['rate', 'spring', POUND_INCH, v => `${v} lb/in`], ['preload', 'spring', 0.001, v => `${v} mm`],
+  ['compression', 'suspension', 1, v => `${v} N·s/m`], ['rebound', 'suspension', 1, v => `${v} N·s/m`]]
+const holder = where => where === 'spring' ? sprung.spring : sprung
+// What the worker is told of the settings: { spring: { rate, preload }, suspension: { compression, rebound } }
+const settings = () => { const all = { spring: {}, suspension: {} }; for (const [name, where] of SETTINGS) all[where][name] = holder(where)[name]; return all }
+for (const [name, where, factor, text] of SETTINGS) {
+  const set = () => { holder(where)[name] = $(name).value * factor; $(`${name}-value`).textContent = text($(name).value); live?.worker.postMessage({ [where]: { [name]: holder(where)[name] } }) }
   $(name).addEventListener('input', set); set()
 }
 $('road').addEventListener('change', () => { scene.bumps = $('road').value === 'bumps'; live?.worker.postMessage({ road: $('road').value }) })
 const mm = metres => `${(metres * 1000).toFixed(0)} mm`
 const showSprings = readout('spring-list', [
+  ['Spring, felt at the wheel', () => `${(sprung.spring.stiffness(sprung.sag) / 1000).toFixed(1)} N/mm`],
   ['Sag at rest', () => `${mm(sprung.sag)}, ${(sprung.sag / sprung.travel * 100).toFixed(0)} % of ${mm(sprung.travel)}`, () => sprung.sag <= 0 || sprung.sag >= sprung.travel],
   ['Pushed in now', s => mm(s.used ?? sprung.sag), s => s.used >= sprung.travel],
+  ['Shock pushed in now', s => `${mm(sprung.spring.shock(s.used ?? sprung.sag))} of ${mm(sprung.spring.stroke)}`],
   ['Hit the stop', s => live ? `${s.hits ?? 0} times` : 'no ride', s => live && s.hits > 0],
 ])
 // The bar under them: how far it is pushed in between fully out and the stop, with a mark where it rests. Written only on a change
@@ -235,6 +249,8 @@ function drawChart() {
 // while the panel is open, and the drawing is lit only then
 const drawing = new Drawing($('arch'), $('arch-words'), $('arch-legend'), $('arch-choices')), activity = new Activity({ thresholds: thresholds() })
 let watching = false                               // whether the worker of this ride has been asked for its counts
+// The phone link: off until its switch is on. While the helper is there, the drawing shows the phone as a live link
+const radio = new Radio($('radio'), { send: message => live?.worker.postMessage(message), changed: on => drawing.link(on) })
 function showBuilt(now) {
   const open = !$('built').hidden
   if (open !== watching) { watching = open; live?.worker.postMessage({ watch: open }) }
@@ -290,9 +306,10 @@ const picked = new Map()
 function picks() {
   const real = $('screen-kind').value === 'real'
   return {
-    controller: label('controller', { name: $('version').selectedOptions[0]?.textContent }),
-    display: label('display', real ? { kind: 'real', file: $('screen-file').selectedOptions[0]?.textContent } : { kind: 'model', version: picked.get($('screen').value)?.version }),
+    controller: label('controller', { name: $('version').selectedOptions[0]?.dataset.label }),
+    display: label('display', real ? { kind: 'real', file: $('screen-file').selectedOptions[0]?.dataset.label } : { kind: 'model', version: picked.get($('screen').value)?.version }),
     pack: label('pack', { kind: 'model', version: picked.get($('pack').value)?.version }),
+    charger: plug($('charger').classList.contains('on')),
   }
 }
 let running = {}                                   // the same for the ride that is running: what it was started with
@@ -300,7 +317,8 @@ let running = {}                                   // the same for the ride that
 function showChoices() {
   const now = picks()
   for (const choice of Object.keys(CHOICES)) {
-    const { text, note } = says(choice, { running: running[choice] ?? null, picked: now[choice] })
+    // the charger's plug works at once: the ride has what is picked
+    const { text, note } = says(choice, { running: choice === 'charger' ? now.charger : running[choice] ?? null, picked: now[choice] ?? null })
     if (text !== null) for (const part of carriers(choice)) drawing.name(part.id, part.line, fit(text, part.box[2]))
     $(`note-${choice}`).textContent = note
   }
@@ -315,9 +333,11 @@ function startLive(name, firmware) {
   state = { ...STANDING, rise: sprung.travel - sprung.sag }      // not the last picture of the ride before
   const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
   live = { worker, lean: 0, tip: 0 }; pace.clear(); history.clear(); activity.clear(); watching = false; remote.forget(); line = 'ours'
+  radio.reset()                                    // a new ride has a new worker, whose link is off
   // the Architecture panel draws the display as this ride has it: our model, or KingSong's program on its own chip,
   // and its boxes show what this ride was started with
   const parts = chosenParts()
+  $('charger').classList.remove('on')                             // a new ride starts with the charger out
   running = { ...picks(), controller: label('controller', { name }) }
   drawing.show(parts.displayFile ? 'real' : 'model'); showChoices()
   for (const id of ['power', 'lift']) $(id).classList.remove('held')
@@ -327,6 +347,7 @@ function startLive(name, firmware) {
     if (data.heard) remote.heard(data.heard)
     if (data.line) line = data.line
     if (data.activity) activity.take(data.activity, performance.now() / 1000)
+    if (data.radio) radio.take(data.radio)
     if (data.made) {                                 // what the models in this ride call themselves
       for (const id of ['pack3', 'pack4']) drawing.detail(id, `In this ride it reports as ${data.made.pack}.`)
       if (data.made.display) drawing.detail('display', `In this ride it reports as version ${data.made.display[0]}.${String(data.made.display[1]).padStart(2, '0')}.`)
@@ -339,20 +360,32 @@ function startLive(name, firmware) {
     }
   }
   worker.onerror = error => { $('live-state').textContent = `It stopped: ${error.message}`; banner(null) }
-  worker.postMessage({ firmware, rider: { mass: rider.mass, height: rider.height }, parts, suspension: Object.fromEntries(SETTINGS.map(([name]) => [name, sprung[name]])), road: $('road').value, daylight: daylight() })
+  worker.postMessage({ firmware, name, level: $('level').value / 100, rider: { mass: rider.mass, height: rider.height }, parts, ...settings(), road: $('road').value, daylight: daylight() })
 }
 $('firmware').addEventListener('change', async e => { const file = e.target.files[0]; if (file) startLive(file.name, new Uint8Array(await file.arrayBuffer())) })
-$('ride').addEventListener('click', async () => { const option = $('version').selectedOptions[0]; if (option) startLive(option.textContent, await bytes(option.value)) })
+$('ride').addEventListener('click', async () => { const option = $('version').selectedOptions[0]; if (option) startLive(option.dataset.label, await bytes(option.value)) })
+
+// The Changelog panel, opened from a box's choice at the version that box has now, or from its own button
+const changes = changelog($)
+const versionOf = { controller: () => picks().controller?.short, display: () => picks().display?.short, bms: () => picks().pack?.short }
+for (const button of document.querySelectorAll('[data-changes]')) button.addEventListener('click', () => {
+  changes(button.dataset.changes, versionOf[button.dataset.changes]()?.match(/\d\.\d\d/)?.[0])
+  document.querySelector('[data-panel=changes]').classList.add('on')
+})
+document.querySelector('[data-panel=changes]').addEventListener('click', () => { if (!$('changes').hidden) changes($('changes-part').value, $('changes-version').value) })
 
 // Offer the controller files that this copy of the project holds, if the page is served from one, with the battery and
-// display programs it lists, and start a ride with the newest controller. Without them, say so and point at the file chooser
+// display programs it lists, and start a ride with the newest controller that is on KingSong's main list. Without them, say so and point at the file chooser
 async function offerLocal() {
   const [files, packs, screens, programs] = await Promise.all([available(), parts('bms'), parts('display'), displayFiles()])
   // KingSong's display program can be chosen if this copy of the project holds display files
-  programs.forEach(item => { const option = document.createElement('option'); option.value = item.file; option.textContent = item.label; $('screen-file').append(option) })
+  // a program's option says its standing and how that is known (status.js); the page starts with the newest stable one
+  const offer = (id, list) => { list.forEach(item => { const option = new Option(`${item.label} · ${tag(item.name)}`, item.file); option.dataset.label = item.label; $(id).append(option) }); $(id).selectedIndex = preferred(list) }
+  offer('screen-file', programs)
   if (programs.length) $('screen-kind').querySelector('[value=real]').disabled = false
   const fill = (id, list, key) => list.forEach((item, k) => { const option = document.createElement('option'); option.value = key(item, k); option.textContent = item.label; $(id).append(option) })
-  fill('version', files, item => item.file)
+  offer('version', files)
+  $('standing').textContent = Object.values(WORDS).join(' ')
   fill('pack', packs, (item, k) => { picked.set(`pack ${k}`, item); return `pack ${k}` })
   fill('screen', screens, (item, k) => { picked.set(`screen ${k}`, item); return `screen ${k}` })
   showChoices()
@@ -373,6 +406,9 @@ function hold(id, message) {
   return set
 }
 const press = hold('power', 'button'), lift = hold('lift', 'lifted')
+// The charger is plugged in and out with one button. The battery's level is ours to set: at the start of a ride, and during it
+$('charger').addEventListener('click', () => { if (live) { const plugged = !$('charger').classList.contains('on'); $('charger').classList.toggle('on', plugged); live.worker.postMessage({ charger: plugged }); showChoices() } })
+$('level').addEventListener('input', () => { $('level-say').textContent = `${$('level').value} %`; live?.worker.postMessage({ level: $('level').value / 100 }) })
 $('stand').addEventListener('click', () => { if (live) { live.lean = 0; live.tip = 0; live.worker.postMessage({ stand: true }) } })
 
 // Sound: off until the button is pressed, as browsers ask. Beeps for the beeper's pin, the browser's voice for the messages

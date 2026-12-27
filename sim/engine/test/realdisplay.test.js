@@ -57,11 +57,20 @@ test('the screen shows the recorded pictures of the start: "KS" being drawn, the
   const r = await pair(), seen = moment => r.passes.findIndex(pass => same(pass.rows, recording.moments[moment].rows))
   const drawing = seen(0), whole = seen(1)
   assert.ok(drawing > 150 && whole > drawing, `"KS" at pass ${drawing}, "KS 16" at pass ${whole}`)
-  // The orange of the start, as recorded: green 33, red CC, blue 00. The recording has it on all 80 LEDs of each strip; here
-  // only the first 29, 17, 29 and 65 are lit. The controller's own light-settings message came before, which the
-  // recording's made-up story does not send: the next test shows that the difference is not the wire's
+  // The orange of the start, as recorded: green 33, red CC, blue 00. The recording has it on all 80 LEDs of each strip: its
+  // made-up story sends no light-settings message, so the display keeps style 1 of the start-up effect, which fades all 80
+  // in (08009354 in display 1.13). Controller 2.55 sends its saved styles first, and a new chip's are 2 for the start-up
+  // effect (set in 080188d8, sent by 0801648c): a wipe that lights LEDs 0 to 16 of strip 2 and 0 to 64 of strip 4, then
+  // 0 to 28 of strips 1 and 3, and no others (080093f0, read in the code). By "KS 16" it is over
+  const styles = r.messages.map(([, bytes]) => bytes).find(bytes => bytes.startsWith('a555090000'))
+  assert.equal(styles.slice(10, 30), '02020201020102010101')  // the styles of effects 1 to 10; the first is the start-up effect
   const lit = r.passes[whole].strips.map(strip => strip.match(/^((?:33cc00)*)(?:000000)*$/)?.[1].length / 6)
   assert.deepEqual(lit, [29, 17, 29, 65])
+  // On its way the wipe only adds LEDs, and never more than those
+  const counts = r.passes.slice(0, whole + 1).map(pass => pass.strips.map(strip => strip.match(/.{6}/g).filter(led => led !== '000000').length))
+  for (let k = 1; k <= whole; k++) for (const strip of [0, 1, 2, 3]) assert.ok(counts[k][strip] >= counts[k - 1][strip] && counts[k][strip] <= lit[strip], `pass ${k}, strip ${strip + 1}`)
+  const full = counts.findIndex(n => n[3] === 65)             // strip 4 is whole before strips 1 and 3 have more than their first LED
+  assert.ok(full > 0 && counts[full][0] <= 1 && counts[full][2] <= 1 && counts[full][1] === 17, `${counts[full]}`)
   // From 5 s on the picture stands still: the battery picture in the lowest four rows, and digits above it
   const end = r.passes.at(-1).rows
   for (const pass of r.passes.slice(500)) assert.deepEqual(pass.rows.slice(12), end.slice(12))

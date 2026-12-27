@@ -1,11 +1,11 @@
 // Puts the Architecture panel's drawing on the page: the boxes and lines of architecture.js as SVG, lit from an Activity,
 // with the words for the part or line that is pointed at. The page calls light() for each picture while the panel is
 // open; an element is written only when its light has changed by a step, so a quiet drawing costs nothing.
-import { KINDS, PARTS, LINKS, VIEWS, shows, route, trace, facts } from './architecture.js'
+import { KINDS, PARTS, LINKS, VIEWS, shows, route, trace, facts, as } from './architecture.js'
 
 const SVG = 'http://www.w3.org/2000/svg'
 const STEPS = 10                                     // a light has this many steps between dark and full
-const CORNER = { kingsong: 9, model: 9, input: 24, absent: 9 }       // an input's box is rounded like a pill
+const CORNER = { kingsong: 9, model: 9, input: 24, absent: 9, outside: 24 }       // an input's box is rounded like a pill
 const HELP = 'Point at a part or a line, or click one to keep it. A box marked ▾ carries a choice: click it to change the program or the model there. A line lights when something passes along it in the running simulator, a box when that part is at work; both fade in under a second.'
 
 // A new SVG element with these attributes, inside a parent
@@ -24,6 +24,7 @@ export class Drawing {
   #pointed = null; #chosen = null
   #svg; #variant = null
   #choices                       // the element that holds the controls of the choices, or none
+  #linked = false                // whether the page's phone link is on: the phone and its line are then drawn as live
   #said = ''
   #title; #kind; #about; #facts
 
@@ -37,7 +38,7 @@ export class Drawing {
       const glow = make(group, 'path', { class: 'glow', d: path })
       make(group, 'path', { class: 'hit', d: path })
       if (link.label) { const [x, y, text, at] = link.label; make(group, 'text', { class: 'tag', x, y, 'text-anchor': at }, text) }
-      this.#listen(group, link); this.#lights.push({ glow, names: link.signals ?? [], step: 0 })
+      this.#listen(group, link); this.#lights.push({ glow, item: link, names: link.signals ?? [], step: 0 })
     }
     for (const part of PARTS) {
       const [x, y, width, height] = part.box, frame = Boolean(part.frame)
@@ -50,7 +51,7 @@ export class Drawing {
       this.#lines.set(part.id, part.name.map((line, k) => make(group, 'text', { x: left, y: top + k * 13, 'text-anchor': part.label ? 'start' : 'middle', class: k ? 'second' : '' }, line)))
       if (part.choice) make(group, 'text', { class: 'mark', x: x + width - 5, y: y + 13, 'text-anchor': 'end' }, '▾')
       this.#listen(group, part)
-      if (glow) this.#lights.push({ glow, names: part.signals ?? [], step: 0 })
+      if (glow) this.#lights.push({ glow, item: part, names: part.signals ?? [], step: 0 })
     }
     for (const [kind, text] of Object.entries(KINDS)) { const item = legend.appendChild(document.createElement('span')); item.className = `key ${kind}`; item.textContent = text }
     const lit = legend.appendChild(document.createElement('span')); lit.className = 'key lit'; lit.textContent = 'Lit: active now'
@@ -94,6 +95,21 @@ export class Drawing {
   // Keep a part's words and controls shown, as a click on its box does
   choose(id) { this.#choose(PARTS.find(part => part.id === id) ?? null) }
 
+  // The page's phone link came on or went off: the parts and links that have another face for it (architecture.js,
+  // `linked`) change their kind, their name and what lights them
+  link(on) {
+    if (on === this.#linked) return
+    this.#linked = on
+    for (const item of [...PARTS, ...LINKS]) {
+      if (!item.linked) continue
+      const now = as(item, on), group = this.#groups.get(item.id)
+      if (item.kind) { group.classList.remove(...Object.keys(KINDS)); group.classList.add(now.kind); for (const box of group.querySelectorAll('rect')) box.setAttribute('rx', CORNER[now.kind]) }
+      this.#lines.get(item.id)?.forEach((line, k) => { line.textContent = now.name[k] ?? '' })
+      for (const light of this.#lights) if (light.item === item) light.names = now.signals ?? []
+    }
+    this.#said = ''
+  }
+
   // Change one line of a part's name: the controller program's version
   name(id, line, text) { this.#lines.get(id)[line].textContent = text }
 
@@ -106,7 +122,7 @@ export class Drawing {
       const step = light.names.length ? Math.round(activity.glow(light.names, now) * STEPS) : 0
       if (step !== light.step) { light.step = step; light.glow.style.opacity = step / STEPS }
     }
-    const item = this.#pointed ?? this.#chosen
+    const item = (this.#pointed ?? this.#chosen) && as(this.#pointed ?? this.#chosen, this.#linked)
     const lines = !item ? [] : !riding ? ['No ride is running.'] : facts(item, activity)
     const said = `${item?.id} ${this.#details.get(item?.id)} ${lines.join('|')}`
     if (said === this.#said) return

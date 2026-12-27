@@ -4,7 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { carriers, label, told, fit, CHOICES } from '../choices.js'
+import { carriers, label, plug, told, fit, CHOICES } from '../choices.js'
 import { PARTS } from '../architecture.js'
 
 const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), script = readFileSync(new URL('../app.js', import.meta.url), 'utf8')
@@ -13,6 +13,7 @@ test('which box carries which choice: the program its version, the display its k
   assert.deepEqual(carriers('controller').map(p => p.id), ['program'])
   assert.deepEqual(carriers('display').map(p => p.id), ['display', 'displayProgram'])        // one in each way the display is drawn
   assert.deepEqual(carriers('pack').map(p => p.id), ['pack3', 'pack4'])
+  assert.deepEqual(carriers('charger').map(p => p.id), ['charger']); assert.deepEqual(carriers('battery').map(p => p.id), ['battery'])
   assert.deepEqual([...new Set(PARTS.flatMap(p => p.choice ?? []))].sort(), Object.keys(CHOICES).sort())
   // the line of the box's name that shows the choice is one the box has
   for (const p of PARTS) if (p.choice) assert.ok(p.line >= 1 && p.line < p.name.length, p.id)
@@ -66,11 +67,22 @@ test('told: with no controller file found, the controller\'s box says so and ask
   assert.deepEqual(told('controller', { running: own, picked: null }), { text: 'KS-S16Pt_v255-decrypted.bin', note: '' })
 })
 
+test('the charger works at once: its box says whether it is plugged in, and nothing waits for a new ride; the battery\'s box keeps its words', () => {
+  assert.deepEqual(told('charger', { running: plug(true), picked: plug(true) }), { text: 'plugged in', note: '' })
+  assert.deepEqual(told('charger', { running: plug(false), picked: plug(false) }), { text: 'not plugged in', note: '' })
+  assert.deepEqual(told('battery', { running: null, picked: null }), { text: null, note: '' })
+  // the words fit the charger's box, and the box starts with the words for "not plugged in"
+  const box = PARTS.find(p => p.id === 'charger')
+  for (const state of [true, false]) assert.equal(fit(plug(state).short, box.box[2]), plug(state).short)
+  assert.equal(box.name[box.line], plug(false).short)
+})
+
 test('fit: a text too long for its box is cut, with a mark that it was', () => {
   assert.equal(fit('2.55 (KS-S16Pt)', 200), '2.55 (KS-S16Pt)')
   assert.equal(fit('our model, as 1.13', 120), 'our model, as 1.13')                       // 18 letters in the display's box
   const cut = fit('a-very-long-file-name-of-a-controller-program-decrypted.bin', 200)
   assert.equal(cut.length, 32); assert.ok(cut.endsWith('…')); assert.ok(cut.length * 5.9 <= 200 - 6)
-  // every box that carries a choice has room for the shortest thing it may have to show
-  for (const p of PARTS) if (p.choice) assert.equal(fit('our model, as 1.13', p.box[2]), 'our model, as 1.13', p.id)
+  // every box that carries a choice of program or model has room for the shortest thing it may have to show
+  // (the charger's box is checked with its own words above; the battery's box keeps its words)
+  for (const p of PARTS) if (['controller', 'display', 'pack'].includes(p.choice)) assert.equal(fit('our model, as 1.13', p.box[2]), 'our model, as 1.13', p.id)
 })

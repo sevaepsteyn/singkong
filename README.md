@@ -16,7 +16,7 @@ emulator and in the simulator, public datasheets and one repair video. "Likely" 
   KingSong's own release notes.
 - **A simulator:** KingSong's controller program runs instruction by instruction on a model of its chip, with a motor,
   a battery, a wheel and a rider. All 20 versions start and ride in it. The motor, the rider and the tyre are made up, so
-  it shows what the program does, not what a real wheel does. See [simulator.md](docs/simulator.md).
+  it shows what the program does, not what a real wheel does. A made-up charger can be plugged in. See [simulator.md](docs/simulator.md).
 - **A 3D view in the browser:** ride any controller version with the arrow keys and watch the display, the light strips,
   the headlight and the readings. The wheel is our own drawing made to look like the S16 Pro, and the rider can be
   chosen. An Architecture panel shows which parts are KingSong's program, which are our models and which are made-up
@@ -57,6 +57,11 @@ This list covers problems found so far. Other builds have not been shown to be s
 - KingSong's release notes are mostly accurate but leave out changes that affect riding, such as later tilt-back in 2.46 and 2.54.
 
 - Low battery voltage, too much discharge current or a battery chip cut-off gives a tilt-back below 20 km/h. A hot battery only gives a warning.
+- Charging, as the controller's program does it (read and run in the simulator, not tested on a wheel): it stops the charge current above
+  12 A, above 86 V, at your charge limit and when a battery reports that it is too hot to charge. For a battery's "too cold", "too much
+  charge current" and "pack voltage high" it only shows error 26 and the current flows on (run in four versions); there the battery's
+  own switch has to act. A wheel that balances goes on
+  balancing when a charger is plugged in. See [controller/reference.md](docs/controller/reference.md#charging).
 - A phone cannot send the battery's power-off command through controller 2.55. It can restart a battery into update mode while the wheel is
   stopped, using a fixed, public code. See [controller/reference.md](docs/controller/reference.md#commands-passed-on-to-the-battery).
 
@@ -103,7 +108,8 @@ After the commands above, in the top folder:
     python3 -m http.server 8000 --bind 127.0.0.1
     # then open http://localhost:8000/sim/web/
 
-The page starts a ride with the newest controller program it finds. Lean with the arrow keys; hold `P` for the power
+The page starts a ride with the newest controller program on KingSong's main list that it finds: 2.54, not 2.55, which
+is on a side list that is likely for tests (a guess). A Changelog panel shows KingSong's notes and, apart from them, what the code shows. Lean with the arrow keys; hold `P` for the power
 button. Panels show the display, the suspension, a choice of rider, the wheel alone, the time of day and how fast the
 ride runs. Keep `--bind 127.0.0.1`: the server gives out the whole folder, KingSong's files included. Without the
 firmware the page asks for a decrypted controller file. Details and limits: [simulator.md](docs/simulator.md#recordings-and-the-3d-view).
@@ -132,6 +138,7 @@ firmware the page asks for a decrypted controller file. Details and limits: [sim
 | **KingSong's app:** error texts, Bluetooth messages, what it sends to KingSong | [app.md](docs/app.md) |
 | Rebuilding the firmware from source | [rebuilding.md](docs/rebuilding.md) |
 | Simulator: KingSong's controller program riding a simulated wheel, with a 3D view | [simulator.md](docs/simulator.md) |
+| The suspension: what KingSong publishes about it, what the simulator makes of that, and the plan for more | [suspension-plan.md](docs/suspension-plan.md) |
 | Running the display's own program in the simulator, on a second simulated chip (built); the battery's (plan, not built) | [simulator.md](docs/simulator.md#the-display-on-its-own-chip), [real-parts-plan.md](docs/real-parts-plan.md) |
 | A simulated wheel that a phone app can connect to over Bluetooth: the study, the helper, and what KingSong's iPhone app wrote to it | [bluetooth-feasibility.md](docs/bluetooth-feasibility.md) |
 | **Tools,** and where the files came from | [tools.md](docs/tools.md) |

@@ -347,7 +347,8 @@ itself is the helper's and is not slowed. KingSong's iPhone app repeats a questi
 real speed it would start asking twice.
 
 ### Design note: the page's worker in place of Node
-Not built. A page cannot start a program or open a pipe; it can open a WebSocket to this computer.
+Built since, a little differently: see [section 12](#12-the-wheel-in-the-3d-page-behind-the-radio). The note is kept as it was written.
+A page cannot start a program or open a pipe; it can open a WebSocket to this computer.
 
 - **How:** the helper gets a third mode that listens on `127.0.0.1` only and speaks the same lines (`write`, `send`,
   `subscribed`) over a WebSocket. Apple's network library, which is on the Mac already, can do this. The page's worker imports
@@ -363,13 +364,204 @@ Not built. A page cannot start a program or open a pipe; it can open a WebSocket
     front. The phone would see slow motion. The speed work on other branches may have changed this.
   - Two things would then drive one radio if Node's version is also running; the helper should take one at a time.
 
+## 9. The audit log
+Every write a phone makes to the simulated wheel is written down, in both `run.sh start` (the replay) and `run.sh live`.
+
+- **Where:** `sim/bluetooth/log/audit.jsonl`. Git ignores the folder. Each run adds to the file; nothing empties it, and a
+  rebuild does not touch it (the helper's own log, `build/helper.log`, is still started anew by each run).
+- **What a line is:** one JSON record. A run starts with a `session` record and ends with an `end` record that counts the
+  writes. A write looks like this (from the test run with a stand-in phone, shortened):
+
+      {"time":"2026-12-27T02:11:40.123Z","wheel":4.44,"session":"20261227021135817","phone":1,"event":"write",
+       "bytes":"aa 55 00 … 00 63 14 5a 5a","command":"63","sub":null,"name":"Read the serial number","fields":"",
+       "changes":null,"bridge":"passed","answer":[{"kind":"B3","bytes":"aa 55 4b 53 53 45 … b3 44 30 30","after":0.02}],"count":1}
+
+  - `time` is the clock on the wall; `wheel` is the seconds the simulated wheel has lived in this run. The replay has no
+    wheel, so it gives `run`, the seconds since it started.
+  - `phone` is a number: 1 for the first phone seen in the run. The identifier that macOS gives for a phone is in no line of
+    this log, nor in the helper's own log.
+  - `name` and `fields` say what the command is, from [app.md](app.md) and [controller/reference.md](controller/reference.md),
+    or "Not known". `changes` says what it changes: `lock`, `password`, `settings`, `clock`, `battery`, `power-off`, `reset`,
+    `update`, `serial number`, `calibration`, `sound`, `test mode`, `not known`, or nothing for a question.
+  - `bridge` is `passed`, `held` (the bridge did not pass it on: `70`), or `replay`. A write that is not a 20-byte command has
+    `malformed` with the reason, and is still passed on.
+  - `answer` lists what the controller sent back that belongs to the write: the kind, the bytes, and how long after. If
+    nothing came it says `none in 0.5 s`; for a held write, `not passed on`. The status messages that come twice a second are
+    only counted (`status` in the `end` record). Any other message from the wheel that answers no write gets a line of its own.
+- **Folding:** the same question, from the same phone, unanswered, many times in a row becomes one line with `count` and
+  `until` (at most 100 in one line). KingSong's iPhone app writes an empty command every second; this keeps that readable.
+  Anything that changes the wheel or may, anything answered, held or malformed, always has its own line.
+- **Other events:** `subscribed` (a phone switched notifications on; with the most bytes it takes in one), `unsubscribed`,
+  `read`, and in the live wheel `power-on` and `power-off`. **macOS does not tell a program when a phone connects or
+  disconnects,** only these (Apple's page on the peripheral manager, source [10], lists no such call). A phone that connects
+  and does nothing leaves no line.
+- **Reading it:** `sim/bluetooth/run.sh log` prints the sessions, the commands by kind with how often each was written and
+  answered, and in full every write that changes the wheel or may. `--last` gives only the last session.
+- **How it is checked:** `sim/bluetooth/test/audit.test.js` (the decoding and the records, with the 28 writes of the owner's
+  iPhone test as the example), `live.test.js` and `replay.test.js` (both programs with a stand-in for the radio).
+- **Not checked:** the log with a real phone. The helper was started for a few seconds in both modes after the change; it
+  advertised, and the log got its session lines.
+
+## 10. What a phone's commands change, and what survives
+All of this was run on controller 2.55 in the simulator, through the bridge, with the display and both packs
+(`sim/bluetooth/test/survives.test.js`). Nothing was tried on a wheel.
+
+- **There is no EEPROM chip in our model, and none is needed.** KingSong's program keeps everything in the controller chip's
+  own flash, above the program. The simulator models that flash and the chip's rules for writing it
+  ([simulator.md](simulator.md)); `board.flash()` gives a copy of all of it. Whether a real board has another memory chip is
+  not known; the program does not use one for these things.
+- **The settings are one block of 272 bytes, kept twice:** at `0803C000` and `0803C800` (read: `0801881c` writes a copy and
+  adds a sum of the block; `080187ac` writes both and reads them back; `080186e8` loads one; `08018e88` chooses at power-on).
+  In it, counted from the start of the block: the three alarm speeds and the tilt-back speed at `4E`, the serial number at
+  `62`, the lock at `90`, the connection password at `92` (four characters as plain text; `FF FF FF FF` means none), the idle
+  time before power-off at `A0`, the speed password at `A6`.
+- **A change is saved at once.** After a command that changes a setting, both copies were different within a second, and
+  only those two pages. Questions (`5E`, `45`, `98`, `3F`, `99`, `63`) changed no byte.
+
+| Command | What it did | Answer | Flash |
+|---|---|---|---|
+| `85` alarms 20, 25, 30, tilt-back 35, with the speed password | Alarms changed | `A4` | Both copies, at `4E` |
+| `3F` set 900 s | Idle time changed from 600 | `3F` | Both copies, at `A0` |
+| `5D` lock | Locked; `5E` then says so | `5F` | Both copies, at `90` |
+| `41` set password `1234` | Password set | `43` | Both copies, at `92` |
+| `40` switch off | The wheel switched off | none | Two bytes at `0803A000`; the settings not touched |
+| `66` factory settings | Alarms 18, 19, 20 and 20 again; idle time 600 s; lock off; no password. The serial number stayed. The wheel stayed on | none | Both copies; `0803A000` erased; 20 bytes added in `0803E000` and in `0803F000` |
+
+- **All of it survives a power-off.** After `40` and a new start from the same flash the wheel was still locked, the idle
+  time and alarms were as set, and the password was asked for: until the phone logged in (`44`), `5E` got no answer.
+- **Factory settings puts the lock back to off, because the lock is one of the settings** (run; read: `0800d938` calls
+  `080188d8`, which writes the defaults, and `08016134`, which erases `0803A000`). No reply to a challenge is needed for
+  `66`, as it is for unlocking with `5D`. On a wheel with a password the phone must have logged in first: before that the
+  controller handles only `9B`, `44` and `45` (read, `08010380`).
+- **Other pages the program writes:** `0803A000` at power-off and `0803E000`, `0803F000` after a reset. What they hold was not
+  worked out. Pairs of pages (`0803B000`/`0803B800`, `0803E000`/`0803E800`, `0803F000`/`0803F800`) start with a mark `EEEE`
+  or `0000` (read, `0800a5a4`). That is how ST's example code for keeping values in flash marks its
+  pages, so likely the program uses it; ST's note was not opened.
+
+### Keeping the wheel between runs
+- **Off unless asked for.** `sim/bluetooth/run.sh live` starts every run from the same new wheel: serial number
+  `KSSE61SIMULATED00`, not locked, no password. So nothing an app does can leave the simulated wheel locked or behind a
+  password the next time. This is the safer choice while KingSong's app, which can lock a wheel on its server's word
+  ([app.md](app.md)), is being tried.
+- **`--keep`** saves the chip's flash when the run ends and when the wheel switches off, to
+  `sim/bluetooth/state/wheel-v255.bin`, and the next run with `--keep` starts from it. **`--keep --fresh`** throws the kept
+  file away first. A run without `--keep` neither reads nor changes the file. The audit log's `session` line says which it was.
+- **The file holds KingSong's program** as well as the settings. Git ignores the folder; do not add it.
+- Inside one run, the power button (`p`) already carried the flash over: that has not changed.
+- Checked in `live.test.js`: an idle time set in one run is there in the next with `--keep`, and not without it or with `--fresh`.
+
+## 11. A firmware update from the phone
+What would happen if an app tried to update the simulated wheel. **Nothing can be flashed: the simulator has no bootloader,
+and that is the part that takes a file.** A bootloader for the controller or display would be a later stage of
+[the plan](real-parts-plan.md); KingSong does not publish either. Every attempt is in the audit log in full, never folded.
+
+| Part | What starts it | The bridge | What the simulated wheel does (run, 2.55) |
+|---|---|---|---|
+| Controller | `70` (read in the older app: `updateFirmware`; in the controller: `08010350`, only when stopped) | **Holds it**, says so on the screen, logs it | If passed (`--all-commands`): writes the mark `55AAAA55` at `0803D000`, does not answer, and goes on running. At the next start the program erases the mark and runs as usual |
+| Battery | `7A` with a checksum; step `10` starts a file (read in `08010350`; the commands of KingSong's apps for it were not read) | Passes it | Answers `7A` step `30` and notes the start at `08020800` in its own flash, where it keeps the file. It would send a whole file on to the packs; the model packs do not take one |
+| Battery, older way | `E3` / `E4` with battery command `FF`, argument `50` ([controller/reference.md](controller/reference.md#commands-passed-on-to-the-battery)) | Passes it | Nothing came back; no flash changed. The model pack has no update mode |
+| Display | `1D` with a checksum; step `10` becomes the display's `B0` (read in `08010350`; [display](display/reference.md#update-entry)) | Passes it | Nothing came back; no flash changed. The model display does not answer `B0` |
+
+- **What KingSong's older Android app would do after a held `70` (read, not tried):** it writes `70` once, then waits for the
+  letter `C` from the wheel, which is how a YMODEM receiver asks for a file (`DeviceUpdateViewModel`, `BleFirmwareUtil`).
+  Nothing in those two places repeats the `70` or gives up after a time. So the app would likely sit at the start of its
+  progress window until it is closed. Before that it must download the file from KingSong's server, which a phone that is
+  offline, as it should be for these tests, cannot do.
+- **The newer Android app and the iPhone app:** their update code was not read. Whatever they write is logged.
+- **If `70` is passed on a real wheel,** the bootloader would presumably find the mark at the next start and wait for a file
+  ([updates.md](updates.md)). The simulator starts the program directly, so the mark does nothing here.
+- The program sets a flag in memory after writing the mark (`20000502`). What reads it was not found; the simulated chip did
+  not restart in the six seconds watched.
+
+## 12. The wheel in the 3D page, behind the radio
+The phone app can talk to the same wheel that the [3D page](simulator.md) shows and rides, in place of the separate wheel of
+`run.sh live`.
+
+### Steps for the owner
+1. Serve the page as usual, to this computer only: `python3 -m http.server 8000 --bind 127.0.0.1` in the top folder.
+2. In another terminal: `sim/bluetooth/run.sh page`. It builds and starts the radio, and prints an address like
+   `http://localhost:8000/sim/web/#radio=8377.` followed by 32 letters and digits. `--page URL` if the page is served elsewhere,
+   `--port N` for another port than 8377.
+3. Open that address. When the ride has started, switch on **Phone link** in the Controls panel. (The part after `#radio=` is
+   the key; it can also be pasted into the box beside the switch.) The line under it should say "On the air as KSN-S16P-SIM".
+4. On the phone, **offline as before**, connect the app. The line then says "A phone is connected" with the writes and bytes each way.
+5. Ctrl-C in the terminal stops the radio. Switching the link off, a new ride, or closing the page ends the session; the radio
+   stays on the air until the terminal's program stops.
+
+### How it is put together
+- **The radio side** is `sim/bluetooth/page.mjs`, a small Node program. It starts the Swift helper as `run.sh live` does and
+  passes the helper's lines to and from one WebSocket. No package is used: the few frames it needs are in `websocket.mjs`.
+  The Swift helper is unchanged, so there is still one program that touches Bluetooth.
+- **The wheel's side** is `sim/bluetooth/link.js`, in the page's worker (`sim/web/worker.js`). It puts `bridge.js` between the
+  controller's serial line 1 and the socket, exactly as `live.mjs` does, and makes the audit log's records.
+- **The same rules as the live wheel:** `70` is held back and the page says so; every write is in the audit log, in a session
+  marked `"mode":"page"` (the worker makes the records, the relay adds them to the file); the page's wheel now always has the
+  serial number `KSSE61SIMULATED00`. **The page keeps nothing:** a new ride is a new wheel. There is no `--keep` for the page.
+- **A write while no page is connected** cannot reach a wheel. The relay logs it itself, as `"bridge":"no page"`.
+- **In the Architecture panel** the phone's box changes from "not connected" to "Phone app, by this computer's own radio",
+  in a kind of its own, "Real, outside the simulator": the app and the radio are real things, not ours and not modelled.
+  It lights with the bytes the phone writes and gets. Serial line 1 says that our bridge stands where the module would.
+- **For other parts of the page:** `Radio` in `sim/web/radio.js` calls `changed(on)` when the helper comes or goes. A simulated
+  phone in the page (planned on another branch) should stand aside there while a real one is connected.
+
+### Who can reach the socket
+A socket on this computer can be tried by any web page open in any browser here, so the relay checks four things before it
+accepts one (`websocket.mjs`, `test/websocket.test.js`, `test/page.test.js`):
+
+- **It listens on `127.0.0.1` only,** so no other computer can connect.
+- **The `Origin` header must be a page served from this computer** over plain http (`localhost`, `127.0.0.1` or `[::1]`, any
+  port). A browser sets this header itself; a page cannot forge it. A page on the internet is refused.
+- **The `Host` header must be this computer's own name,** which stops a page elsewhere that makes the browser look this
+  computer up under its own domain name.
+- **The token must be this run's:** 32 letters and digits made anew at each start. So another page served from this computer
+  (any local development server) cannot connect without the key.
+- **Only one page at a time;** a second is refused while the first is connected.
+
+What is left:
+- **Another program on this computer** is not a browser: it can send any `Origin`. It still needs the token, which is shown in
+  the terminal and is in the page's address (after `#`, which the browser does not send to the page's server).
+- **Whoever connects can make the radio send any bytes to a connected phone, and add lines to the audit log.** It cannot
+  run anything, and cannot read files: the relay takes only `send` with bytes and `log` with one JSON record.
+- The link is plain `ws://`, not encrypted; it never leaves this computer. A page served over `https` may not be allowed
+  to open it. Not tried.
+- The worker only ever opens `ws://127.0.0.1:` with a port and token from a well-formed key, so a made-up key cannot send it elsewhere.
+
+### What the owner should see
+Run in the page's own worker with a stand-in for the socket (`test/worker-link.test.js`), controller 2.55:
+
+| The phone does | In the page |
+|---|---|
+| Connects, and the app opens (the 28 writes of section 7) | "A phone is connected", counts rising; the Architecture panel's phone box lit; speed and voltage in the app follow the ride |
+| Locks the wheel (`5D`) **while it is lifted** (Lift switch) | The padlock on the Display panel; the motor stays off |
+| Locks the wheel while someone rides it | Nothing: the lock was not taken with the motor on (run; watched for a minute of the wheel's time) |
+| Starts a controller update (`70`) | "Held back, not passed to the wheel: 70" in the link's line; the wheel goes on |
+| Switches the wheel off (`40`), when stopped | "Switched off", and the wheel is held as after the power button |
+
+- **Lights and horn: not checked in the page.** In a short run without a rider, the headlight command (`53`) changed nothing
+  the page shows, and the beep command (`88`) did not move the beeper's pin; [app.md](app.md) says `88` plays a voice
+  message when the voice is on. Whether the page's display or sound shows either was not looked at.
+- **Tried in a browser (Chrome, 2026-12-26), with the real helper and no phone:** the page took the key from its address,
+  the switch brought "On the air as KSN-S16P-SIM", the relay said the page was connected, the phone's box changed in the
+  Architecture panel, the audit log got the session and, on switching off, its end. **Not tried: a phone.**
+
+### Slow motion
+- **The bridge's pacing holds at any speed,** because it is counted in the wheel's time: a write still gets the line to
+  itself with a pause after it. Run under a heavy load in Node (the worker at about a third of real speed): the opening
+  writes were answered as at full speed.
+- **The phone sees the wheel's time stretched.** At half speed the status messages come once a second and an answer takes
+  twice as long. KingSong's iPhone app repeats a question after 0.3 s (section 7), so much below a tenth of real speed it
+  would ask twice. The radio link itself does not slow down.
+- **A page in a background tab** may be slowed by the browser. How much a worker is slowed was not measured.
+
 ## How to repeat
 - `node sim/bluetooth_line.mjs` runs 2.55 in the simulator, prints what section 1 reports, and exits with 1 if it differs. It
   needs the decrypted controller file and takes about four minutes.
 - `node sim/bluetooth/record.mjs` makes the recording again (needs the same file; under a minute).
 - `sim/bluetooth/run.sh test` builds and runs the helper's tests. No radio, no controller file.
-- `node --test sim/bluetooth/test/` runs the bridge's tests and the live program against a stand-in radio (about half a minute).
-- `tools/verify.py` runs the last two, as "Bluetooth helper" and "Simulator engine: Bluetooth, ...".
+- `node --test sim/bluetooth/test/` runs the bridge's and the audit log's tests, and the live program and the replay against a stand-in radio (about two minutes).
+- `node --test sim/bluetooth/test/survives.test.js` runs section 10 and the table of section 11 (about twenty seconds).
+- Section 12: `websocket.test.js`, `link.test.js`, `page.test.js` and `worker-link.test.js` in the same folder; the page's control in `sim/web/test/radio.test.js`.
+- `tools/verify.py` runs the tests, as "Bluetooth helper" and "Simulator engine: Bluetooth, ...".
 
 ## Not known
 - Which Bluetooth module the S16 Pro has, what it answers to `BC ... 13`, what it adds to the name, and what `AT+ULKTE` is for.
@@ -380,15 +572,20 @@ Not built. A page cannot start a program or open a pipe; it can open a WebSocket
 - What a Mac presents to a phone: its address, extra services, and the name after connecting. KingSong's iPhone app took it
   for a wheel (section 7), but nobody has looked with a scanner app. The address needs an Android phone.
 - What KingSong's iPhone app sends to KingSong, and whether it did in the owner's test. Only the Android versions were read.
-- What `F9` sub `23` and `1B` are, what the app's highlighted lock button means, and what a real wheel answers where the
+- What `F9` sub `23` is and what the display answers to `1B` on a wheel (the controller passes `1B` on to the display: read, `08010350`), what the app's highlighted lock button means, and what a real wheel answers where the
   simulator gave nothing (section 7).
-- Whether a phone works with the live simulator (section 8), and whether a third-party app accepts the helper.
+- Whether a phone works with the live simulator (section 8) or with the page (section 12), and whether a third-party app accepts the helper.
+- What the headlight and beep commands show in the page, and how much a browser slows a worker in a background tab.
 - How EUC World, DarknessBot and KingSong's newer app pick out a wheel when scanning, and whether any of them checks the address.
   EUC Planet and FreeWheel were read: see section 6.
 - Whether any app gives up when messages come more slowly than on a real wheel.
 - Whether a real wheel's Bluetooth link keeps strangers out (also open in [updates.md](updates.md)).
 - How the real module cuts the long battery pages into packets.
 - Whether KingSong's newer app works with the phone offline.
+- What the pages `0803A000`, `0803E000` and `0803F000` hold, and what the rest of the settings block means.
+- Whether a real controller restarts by itself after `70`, and what its bootloader then does.
+- Which commands KingSong's newer Android app and its iPhone app use for updates.
+- Whether `66` is answered on a wheel, and whether the app shows the reset.
 - Versions other than 2.55 were not run for this page.
 
 ## Source

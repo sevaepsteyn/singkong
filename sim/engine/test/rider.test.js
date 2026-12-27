@@ -16,36 +16,41 @@ test('the two riders: 6 ft 1 in and 195 lb in metres and kilograms, and the mean
   assert.match(RIDERS[0].name, /6 ft 1 in/); assert.match(RIDERS[1].name, /woman/)
 })
 
-test('the test rides\' values are not touched: RIDDEN and SPRUNG are what they were', () => {
+test('the wheel alone weighs 33 kg: 8 kg that turn and a 25 kg shell', () => {
+  assert.equal(BODY.wheelMass + BODY.shell, 33); assert.equal(BODY.wheelMass, 8); assert.equal(BODY.radius, S16.radius)
+})
+
+test('the test rides keep their own rider for now: RIDDEN and SPRUNG are what they were', () => {
+  // the default rider's values in their place make the versions up to 2.53 swing at speed: held back until the owner decides
   assert.deepEqual(RIDDEN, { radius: S16.radius, wheelMass: 8, wheelInertia: 0.2, bodyMass: 102, height: 0.75, bodyInertia: 12, drag: 0.4, rolling: 0.01, ground: Math.PI / 4 })
   assert.deepEqual(SPRUNG, { mass: 102, travel: 0.08, stiffness: 25000, preload: 400, compression: 800, rebound: 1600 })
 })
 
-test('an 80 kg rider of 1.75 m on the 22 kg shell: 102 kg, its centre 0.7510 m above the axle, the drag of RIDDEN', () => {
-  // the rider's centre: -0.05 + 0.56 x 1.75 = 0.93 m. Together: (22 x 0.1 + 80 x 0.93) / 102 = 76.6 / 102 = 0.75098 m
-  // inertia: 0.6 + 22 x 0.65098^2 + 80 x 0.4375^2 + 80 x 0.17902^2 = 0.6 + 9.3231 + 15.3125 + 2.5639 = 27.7995 kg m^2
+test('an 80 kg rider of 1.75 m on the 25 kg shell: 105 kg, its centre 0.7324 m above the axle, a drag of 0.4', () => {
+  // the rider's centre: -0.05 + 0.56 x 1.75 = 0.93 m. Together: (25 x 0.1 + 80 x 0.93) / 105 = 76.9 / 105 = 0.73238 m
+  // inertia: 0.6 + 25 x 0.63238^2 + 80 x 0.4375^2 + 80 x 0.19762^2 = 0.6 + 9.9976 + 15.3125 + 3.1243 = 29.0344 kg m^2
   const { wheel, carried } = ridden({ mass: 80, height: 1.75 })
-  assert.equal(wheel.bodyMass, 102); assert.equal(carried, 102); near(wheel.height, 0.75098, 1e-5); near(wheel.bodyInertia, 27.7995, 1e-3); near(wheel.drag, 0.4, 1e-12)
-  for (const name of ['radius', 'wheelMass', 'wheelInertia', 'rolling', 'ground']) assert.equal(wheel[name], RIDDEN[name], name)
+  assert.equal(wheel.bodyMass, 105); assert.equal(carried, 105); near(wheel.height, 0.73238, 1e-5); near(wheel.bodyInertia, 29.0344, 1e-3); near(wheel.drag, 0.4, 1e-12)
+  for (const name of ['radius', 'wheelMass', 'wheelInertia', 'rolling', 'ground']) assert.equal(wheel[name], BODY[name], name)
 })
 
-test('the man of 6 ft 1 in: 110.5 kg, centre 0.8114 m up; the average woman: 96.9 kg, centre 0.6879 m up, less drag', () => {
-  // the man: rider's centre -0.05 + 0.56 x 1.854 = 0.98824; (2.2 + 88.5 x 0.98824) / 110.5 = 89.65924 / 110.5 = 0.81140
-  //   inertia 0.6 + 22 x 0.71140^2 + 88.5 x 0.4635^2 + 88.5 x 0.17684^2 = 0.6 + 11.1339 + 19.0127 + 2.7678 = 33.5144
+test('the man of 6 ft 1 in: 113.5 kg, centre 0.7926 m up; the average woman: 99.9 kg, centre 0.6702 m up, less drag', () => {
+  // the man: rider's centre -0.05 + 0.56 x 1.854 = 0.98824; (2.5 + 88.5 x 0.98824) / 113.5 = 89.95924 / 113.5 = 0.79259
+  //   inertia 0.6 + 25 x 0.69259^2 + 88.5 x 0.4635^2 + 88.5 x 0.19565^2 = 0.6 + 11.9921 + 19.0127 + 3.3876 = 34.9924
   //   drag 0.4 x sqrt(88.5 x 1.854 / 140) = 0.4 x sqrt(1.17199) = 0.43303
-  // the woman: -0.05 + 0.56 x 1.626 = 0.86056; (2.2 + 74.9 x 0.86056) / 96.9 = 66.65594 / 96.9 = 0.68788
-  //   inertia 0.6 + 22 x 0.58788^2 + 74.9 x 0.4065^2 + 74.9 x 0.17268^2 = 0.6 + 7.6034 + 12.3767 + 2.2333 = 22.8134
+  // the woman: -0.05 + 0.56 x 1.626 = 0.86056; (2.5 + 74.9 x 0.86056) / 99.9 = 66.95594 / 99.9 = 0.67023
+  //   inertia 0.6 + 25 x 0.57023^2 + 74.9 x 0.4065^2 + 74.9 x 0.19033^2 = 0.6 + 8.1290 + 12.3766 + 2.7133 = 23.8190
   //   drag 0.4 x sqrt(74.9 x 1.626 / 140) = 0.4 x sqrt(0.86991) = 0.37308
   const [man, woman] = RIDERS.map(r => ridden(r))
-  assert.equal(man.wheel.bodyMass, 110.5); assert.equal(man.carried, 110.5); near(man.wheel.height, 0.81140, 1e-5)
-  near(man.wheel.bodyInertia, 33.5144, 2e-3); near(man.wheel.drag, 0.43303, 1e-5)
-  near(woman.wheel.bodyMass, 96.9, 1e-9); near(woman.carried, 96.9, 1e-9); near(woman.wheel.height, 0.68788, 1e-5)
-  near(woman.wheel.bodyInertia, 22.8134, 2e-3); near(woman.wheel.drag, 0.37308, 1e-5)
+  assert.equal(man.wheel.bodyMass, 113.5); assert.equal(man.carried, 113.5); near(man.wheel.height, 0.79259, 1e-5)
+  near(man.wheel.bodyInertia, 34.9924, 2e-3); near(man.wheel.drag, 0.43303, 1e-5)
+  near(woman.wheel.bodyMass, 99.9, 1e-9); near(woman.carried, 99.9, 1e-9); near(woman.wheel.height, 0.67023, 1e-5)
+  near(woman.wheel.bodyInertia, 23.8190, 2e-3); near(woman.wheel.drag, 0.37308, 1e-5)
 })
 
-test('a heavier rider sinks the suspension further: 110.5 kg sits (110.5 x 9.81 - 400) / 25000 = 27.36 mm in, 96.9 kg 22.02 mm', () => {
+test('a heavier rider sinks the suspension further: 113.5 kg sits (113.5 x 9.81 - 400) / 25000 = 28.54 mm in, 99.9 kg 23.20 mm', () => {
   const sag = rider => new Suspension({ ...SPRUNG, mass: ridden(rider).carried }).sag
-  near(sag(RIDERS[0]), 0.027360, 1e-6); near(sag(RIDERS[1]), 0.022024, 1e-6)
+  near(sag(RIDERS[0]), 0.028537, 1e-6); near(sag(RIDERS[1]), 0.023201, 1e-6)
 })
 
 test('another shell changes the result, and the one given is not changed', () => {
