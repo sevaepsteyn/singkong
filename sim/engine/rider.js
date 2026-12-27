@@ -10,14 +10,15 @@
 //
 // The rider's own figures are simple and made up: the centre of the weight 0.56 of the height above the soles, the weight
 // spread as if a quarter of the height from that centre (inertia = mass x (height / 4)^2), and a front that grows with
-// height and girth. Only the riders' weights and heights, the wheel's radius and its weight come from somewhere: see
-// RIDERS and BODY. One figure is drawn for every rider, so a woman's and a man's differ in size only.
+// height and girth. Only the averages' weights and heights, the wheel's radius and its weight come from somewhere: see
+// RIDERS and BODY. A rider's build, female or male, changes the figure drawn (web/rider.js) and nothing here: the same weight
+// and height ride the same.
 //
 // With no rider only the shell tilts. The sideways balance of wheel.js stays as it is, though it stands for what a rider
 // does: a real wheel with nobody on it would likely fall over sideways.
 //
 // RIDDEN (wheel.js) and SPRUNG (suspension.js) are not made here: the test rides on the 20 controller versions keep
-// their own rider of 80 kg on a 30 kg wheel. Putting the first rider here in their place was tried and held back: see
+// their own rider of 80 kg on a 30 kg wheel. Putting a rider from here in their place was tried and held back: see
 // "Wheel and rider" in docs/simulator.md. These riders are for the page. This file takes nothing from wheel.js.
 
 import { S16 } from './motor.js'
@@ -36,16 +37,16 @@ const CENTRE = 0.56                                  // the centre of a standing
 const SPREAD = 0.25                                  // the rider's weight sits as if this part of the height from that centre
 const REFERENCE = { mass: 80, height: 1.75 }         // the rider whose drag is BODY's
 
-// The riders the page offers, the first by default: mass [kg], height [m].
-// The first: 6 ft 1 in = 73 in x 0.0254 = 1.854 m; 195 lb x 0.4536 = 88.5 kg.
-// The second and third: the mean weight and height of women and of men aged 20 to 29 in the United States, measured
-// 2015 to 2018 (CDC, Vital and Health Statistics 3(46): tables 3 and 9, 74.9 kg and 162.6 cm; tables 5 and 11, 85.5 kg
-// and 175.8 cm). The country was our choice, kept by the owner.
+// The riders the page offers, in the owner's order, the first by default: mass [kg], height [m], and the build that is drawn.
+// The two averages are the same kind of figure: the mean weight and height of women and of men aged 20 to 29 in the United
+// States, measured 2015 to 2018, in one report (CDC, Vital and Health Statistics 3(46): tables 3 and 9, 74.9 kg and
+// 162.6 cm; tables 5 and 11, 85.5 kg and 175.8 cm). The country was our choice, kept by the owner.
+// Custom starts as the first; what somebody enters in its place is in web/custom.js.
 // The last: nobody on the wheel. A mass of 0 means no rider, here and in the page
 export const RIDERS = [
-  { name: 'Man, 6 ft 1 in, 195 lb', mass: 88.5, height: 1.854 },
-  { name: 'Average woman, 20–29', mass: 74.9, height: 1.626 },
-  { name: 'Average man, 20–29', mass: 85.5, height: 1.758 },
+  { name: 'Average female', build: 'female', mass: 74.9, height: 1.626 },
+  { name: 'Average male', build: 'male', mass: 85.5, height: 1.758 },
+  { name: 'Custom', custom: true, build: 'female', mass: 74.9, height: 1.626 },
   { name: 'No rider', mass: 0, height: 0 },
 ]
 

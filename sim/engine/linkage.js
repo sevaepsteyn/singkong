@@ -28,7 +28,7 @@ export const POUND_INCH = 4.4482216152605 / 0.0254
 export const PUBLISHED = { travel: 0.088, stroke: 0.051, rate: 750 * POUND_INCH }
 
 // Our damping at the wheel for the page [N s/m]. Made up: a quarter (going in) and a half (coming out) of the damping at
-// which the default rider on this spring would just not bounce, as the older made-up values were for theirs
+// which the average male on this spring would just not bounce, as the older made-up values were for theirs
 export const DAMPING = { compression: 1100, rebound: 2200 }
 
 export class Linkage {
