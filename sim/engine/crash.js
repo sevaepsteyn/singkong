@@ -30,13 +30,14 @@ const HARD = { stiff: 8e5, damp: 2500, grip: 0.45, catches: 2 }      // the shel
 const STRIKE = 3000                                  // from about this push on [N] it catches fully: ten times the wheel's weight. Without this a wheel would only skid on its nose. Made up
 const WORN = 1000                                     // and the corners are ground round by rubbing: after this much work [J] they catch a third as well. Made up
 const DENT = 0.06                                    // a corner gives and crumbles as the wheel turns over it: a push off the point by this much [m], against the turning. Made up
+const SOFT = 1.3                                     // what the shell digs in besides its friction: a drag of this part of the ground's push, that does not turn the wheel. Made up, so that it stops as soon as the owner has seen real ones stop
 const FLAP = 40                                      // what a pedal takes to fold up [N], made up
 const BEARING = 0.5                                  // what the hub's own drag takes from the tyre's spin [N m], made up
 const SLIP = 0.05                                    // friction has its full force from this speed on [m/s]
 const FINEST = 1e-4                                  // the longest step it is worked out in [s]
 const KICK = 2                                       // how fast the leaving rider's feet tip the wheel to a side [rad/s], made up
 const PUSH = 45                                      // and how much rider and wheel push one another aside [N s], at 3 m/s and faster; so that they do not lie on one spot. Made up
-const VEER = 200                                     // how fast the pull to one side grows on a wheel that rolls on with nobody on it [rad/s^2 for each second]. Made up, so that it is down as soon as the owner has seen real ones go down
+const VEER = 400                                     // how fast the pull to one side grows on a wheel that rolls on with nobody on it [rad/s^2 for each second]. Made up, so that it is down as soon as the owner has seen real ones go down
 const LYING = 0.8                                    // the wheel lies on its side when its axle stands this steep (1: straight up)
 const LONG = 12                                      // seconds after which a fall is brought to an end by a growing drag: so that it always ends
 export const SIDE = 0.75                                   // the lean to the side at which a ridden wheel counts as going over [rad]: 43 degrees, just past the 40 at which KingSong's program cuts the motor
@@ -219,6 +220,8 @@ export class Crash {
       grip += axial
       for (let k = 0; k < 3; k++) { force[k] += push[k]; moment[k] += turning[k] - axial * right[k] }
     })
+    // digging in: against the way it goes, and never more than half of that in one step
+    const flat = Math.hypot(v[0], v[2]), soft = Math.min(SOFT * dents / Math.max(SLIP, flat), 0.5 * mass / h); force[0] -= soft * v[0]; force[2] -= soft * v[2]
     // the motor turns the tyre one way and the shell the other; the hub drags on both
     const drive = torque - BEARING * Math.tanh(this.speed / 0.5), late = Math.max(0, this.time - LONG)
     const m = [dot(moment, ahead), dot(moment, up), dot(moment, right) + drive]
