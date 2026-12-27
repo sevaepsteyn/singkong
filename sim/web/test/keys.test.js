@@ -3,7 +3,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { leaned, tapped, LEAN, TIP, TAP } from '../keys.js'
+import { leaned, tapped, LEAN, TIP, TAP, FAR } from '../keys.js'
 
 const still = { ahead: 0, side: 0, upright: false }
 // Hold these keys for so many seconds, in pictures of 1/60 s
@@ -40,4 +40,17 @@ test('every press leans the rider by a step, however short it was, within the sa
   assert.deepEqual(tapped({ lean: 0, tip: 3 }, 2), { lean: 2 * TAP, tip: 3 })
   assert.deepEqual(tapped({ lean: 2 * TAP, tip: 0 }, -2), { lean: 0, tip: 0 })          // as many back as forward: upright, exactly
   assert.equal(tapped({ lean: LEAN, tip: 0 }, 1).lean, LEAN)
+})
+
+test('with Shift the keys lean much further and faster; without it a lean that far only comes back', () => {
+  const far = hold({ lean: 0, tip: 0 }, { ahead: 1, side: -1, far: true }, 5)
+  assert.deepEqual([far.lean, far.tip], [FAR.lean, -FAR.tip])
+  assert.ok(FAR.lean > 2 * LEAN && FAR.tip > TIP)
+  assert.ok(hold({ lean: 0, tip: 0 }, { ahead: 1, far: true }, 0.2).lean > hold({ lean: 0, tip: 0 }, { ahead: 1 }, 0.2).lean)
+  assert.equal(tapped({ lean: 0, tip: 0 }, 1, true).lean, FAR.tap)
+  // Shift let go: the forward key adds nothing to a lean past its own limit, and does not pull it back; the back key takes it back
+  const kept = { lean: far.lean, tip: 0 }
+  assert.equal(hold(kept, { ahead: 1 }, 1).lean, FAR.lean); assert.equal(tapped(kept, 2).lean, FAR.lean)
+  assert.ok(hold(kept, { ahead: -1 }, 0.5).lean < FAR.lean); assert.equal(tapped(kept, -1).lean, FAR.lean - TAP)
+  assert.equal(hold(kept, { upright: true }, 2).lean, 0)
 })
