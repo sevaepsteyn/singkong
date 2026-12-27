@@ -1399,12 +1399,12 @@ recording's exact row, where a part sits in the exported 3D file, and the batter
 now catches it. One miss made no difference to any result. One is a guard in the 3D file's padding that no shape reaches.
 
 ### The Architecture panel
-The **Architecture** button opens a drawing of the simulator as the page runs it: 39 boxes and 31 lines
+The **Architecture** button opens a drawing of the simulator as the page runs it: 38 boxes and 28 lines
 (`sim/web/architecture.js`). It is there so that nobody takes a model for the real thing.
 
 **The display is drawn as the ride has it.** The page starts with "Display firmware" at the display's box, on the newest
 display file this copy holds (the owner's choice); without one it starts with "Emulated display 1.13". With the emulated display the
-drawing is as described below. With the display firmware it changes from the next new ride: 53 boxes and 37 lines, with a
+drawing is as described below. With the display firmware it changes from the next new ride: 52 boxes and 34 lines, with a
 second chip drawn beside the first. See [With KingSong's display program](#with-kingsongs-display-program).
 
 **The firmware choices are on the drawing,** at the part each one changes. There is no Firmware panel any more. A box
@@ -1500,21 +1500,21 @@ the page marks its pages; what each card holds). Seen in Chrome with 2.55 and di
 |---|---|---|
 | KingSong's own program, run as it is | Orange, filled, thick outline | The controller program, with its version. The only one, unless KingSong's display program is chosen: then that one too |
 | An emulated part, or a model of our own | Blue, thin outline | The processor core; the parts of the emulated STM32F103 (serial lines 1, 3 and 4, SPI buses 1 and 3, timers 1, 3 and 5, the two converters, the two transfer controllers, the pins, flash, RAM, the watchdog, the clocks); the emulated ICM-42688-P motion sensor; the emulated display and battery packs; and our own models: the motor, the battery, the wheel and rider, the suspension; the screen and light strips as the page draws them; the power hold, the beeper and the headlight as the page follows them |
-| An input: yours, made up or fixed | Violet, rounded like a pill | The rider's lean (the keys), the [Wheel settings panel](#the-wheel-settings-panel) (its commands go into serial line 1), the power button, the lift switch, the charger (yours to plug in; made up), the light sensor (from the time of day in the Scene panel; its two levels, dark and bright, are made up), and the converter inputs with nothing behind them (the temperatures and two of unknown use at half of the range, the reference at 1.2 V); with KingSong's display program also the microphone (fixed, made up, or yours) |
+| An input: yours, made up or fixed | Violet, rounded like a pill | The rider's lean (the keys), the power button, the lift switch, the charger (yours to plug in; made up), the light sensor (from the time of day in the Scene panel; its two levels, dark and bright, are made up), and the converter inputs with nothing behind them (the temperatures and two of unknown use at half of the range, the reference at 1.2 V); with KingSong's display program also the microphone (fixed, made up, or yours) |
 | Real, outside the simulator | Green, long dashes, rounded | The phone app and this computer's own Bluetooth radio, only while the **Phone link** in the Controls panel is on ([bluetooth-feasibility.md](bluetooth-feasibility.md#12-the-wheel-in-the-3d-page-behind-the-radio)) |
 | Not modelled, or not connected | Grey, dashed | The Bluetooth module on serial line 1, unless the **Phone link** is on; the external flash on the display's bus (every byte reads 0), which the [controller's page](controller/reference.md#board-wiring) calls the memory chip, and timers 4 and 8 with the other plain registers |
 
-**The Wheel settings panel** has three lines (`sim/web/store.js`, `odometer.js`, `worker.js`). The last two are no wires of the wheel: the page looks past the program.
+**The Wheel settings panel is not drawn:** it is no part of a wheel (the owner's choice, 2026-12-27; before, it had a box and three lines). What it does is
+said in the cards of the parts it uses (`sim/web/store.js`, `odometer.js`, `worker.js`):
 
-| Line | Goes | Lit |
+| Card | Says | Count |
 |---|---|---|
-| Commands | From the panel into serial line 1: every change but the odometer. The program takes it into RAM and saves it in flash itself | When a command is sent |
-| Read while on | From RAM to the panel: all it shows, the settings and the counters, while the wheel is on | With each look, ten a second while the panel is open |
-| Odometer | To flash: an odometer set in the panel. From flash: what the panel shows while the wheel is off (settings, odometer, time in all) | Each way by itself. The Flash box lights too when the odometer is set |
+| Serial line 1 | Every change but the odometer arrives here as a command, on pin B7. The box lights | `settingsSent` |
+| RAM | While the wheel is on, all that the panel shows is read here: the settings, by name, and the counters. A change is put here first, then saved in flash | `settingsRead` |
+| Flash | While the wheel is off, the settings, the odometer and the time in all are read here. An odometer set in the panel is written here by the page; the box lights then | `settingsFlashRead`, `odometerSet` |
 
-The panel does not read the headlight's mode and flashing while the wheel is off, as flash does not keep them. For a file that is not one of the 20 known, nothing is read and
-neither line lights. The Readings panel also reads RAM, for its dials; that is not drawn. Which settings lie where is told in the RAM and Flash cards. Counts:
-`settingsRead` (RAM), `settingsFlashRead`, `odometerSet`; test: `sim/web/test/worker-settings.test.js`.
+Flash does not keep the headlight's mode and flashing, so they are not known while the wheel is off. For a file that is not one of the 20 known, nothing is read.
+The Readings panel also reads RAM, for its dials. Test: `sim/web/test/worker-settings.test.js`.
 
 **What the names say.** "Emulated" and a part number means that the part's registers or signals are followed, from its maker's
 document. It does not mean that the wheel has that part:
