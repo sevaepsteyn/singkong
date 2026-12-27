@@ -229,6 +229,12 @@ flash before and after each command: [bluetooth-feasibility.md](../bluetooth-fea
 - **Command `70`** writes `55AAAA55` at `0803D000` when the wheel is stopped (read in `08010350`; run). At the next start the
   program erases it (run, with no bootloader before the program).
 
+### How the program divides RAM
+Read from each file's linker table (the one `tools/ram_values.py` uses) and its first word, in all 20 versions: the starting values begin at `20000000`, the part set to 0
+follows, and the main stack starts at the end of that and goes down. In 2.55: `A00` bytes of values, `8418` bytes of zeros, stack top `20008E18`, so 35.5 KB in all.
+Two seconds after a power-on the main stack had been about 220 bytes deep (run: 2.37, 2.49, 2.55). The simulator's page shows this live: see
+[What is in the chips' memory](../simulator.md#what-is-in-the-chips-memory). Tests: `sim/web/test/memory.test.js`.
+
 ### The odometer
 How far the wheel has gone since it was new. It decides which speeds the program takes from the app. **How it is known:** read in 2.55; run in the
 simulator in all 20 versions (`sim/web/test/odometer.test.js`, with `KS_VERSIONS=all` for the 19 older ones). Nothing was tested on a wheel.
@@ -443,7 +449,7 @@ manual was opened later, for the parts the simulator models; read every "use" be
 | Input | PC13 | Pulled down | The power button, high when pressed |
 | Input (full start) | PA11 | | The lift switch in the handle, high when lifted |
 | Watchdog | | Restarts the chip if not served for about 4.4 s. Its clock is a rough one: the chip's manual allows 3 to 6 s for this setting | |
-| Flash | | Seven 2 KB pages are erased when the chip is new: `0803B000`, `0803B800`, the four from `0803E000` to `0803FFFF` and, later in the start, `0803A000`. The program then writes a few half-words (27 in 2.55), follows the chip's rules for flash, and locks flash again | Saved values; the settings themselves are at `0803C000` and `0803C800`: see [Where the settings are kept](#where-the-settings-are-kept). So the chip has at least 256 KB of flash |
+| Flash | | Seven 2 KB pages are erased when the chip is new: `0803B000`, `0803B800`, the four from `0803E000` to `0803FFFF` and, later in the start, `0803A000`. An eighth, `0803A800`, is erased when the calibration ends, 6.6 to 8.3 s after the press (run: 2.37, 2.49, 2.55). The program then writes a few half-words (27 in 2.55), follows the chip's rules for flash, and locks flash again | Saved values; the settings themselves are at `0803C000` and `0803C800`: see [Where the settings are kept](#where-the-settings-are-kept). So the chip has at least 256 KB of flash |
 
 - **Motion sensor.** The program reads the sensor's ID from register `75`. For ID `47` it sets registers `11`, `4E`, `50` and `4F`; for any other
   ID it sets `6B`, `19`, `1A`, `1C`, `1B` and `38`. It then checks that the ID reads the same again and is not zero (`0800c160`).
@@ -868,7 +874,7 @@ The starting values of RAM hold 7 pointers into the program: see [rebuilding.md]
   the list. Whether it disturbs the battery-current reading: converter 1 measures PA0 too, at times that overlap, and for
   converters working as a pair the manual warns against that [31, 11.9.1]. Here they are not a pair.
 - Whether a wheel's board keeps the real-time clock running with the power off.
-- What the page `0803B000` holds. It and the [odometer's pages](#the-odometer) start with a mark `EEEE` or `0000` (`0800a5a4`), likely ST's way of keeping values in flash.
+- What the numbers in the page `0803B000` mean. Nine of 2 bytes, each followed by its key, `5501` to `5509`, are written at one moment, 6.7 s into a new wheel's first power-on, as its sensor calibration ends (run: 2.55; 2.37 and 2.49 write the same number of them). So they are likely what it measured of the motion sensor. What `0803A800` is for. `0803B000` and the [odometer's pages](#the-odometer) start with a mark `EEEE` or `0000` (`0800a5a4`), likely ST's way of keeping values in flash.
 - Whether a real S16 Pro's serial number has a `3` or `4` as its sixth character. Whether the 8 mm for each step of the Hall sensors is right for a real tyre. The unit of the energy.
 - What reads the flag `20000502` that command `70` sets, and whether the controller restarts by itself after it.
 - What converter 1's inputs on PC1 and PC0 measure, how the temperature inputs are scaled, and what PB12 is for.

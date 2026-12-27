@@ -131,6 +131,7 @@ const showSpeed = readout('speed-list', [
 $('forget').addEventListener('click', async () => {
   let gone = true
   try { await storage()?.clear() } catch { gone = false }
+  if (remembering) sayKept()
   $('forget-say').textContent = gone ? 'Forgotten. The next ride makes a new one.' : 'This browser did not allow it.'
 })
 // A browser gives a page that is out of sight little of the computer's time: what was measured then says nothing about now
@@ -367,6 +368,7 @@ function showCharger() {
 // The Architecture panel: the drawing, and what the worker counted between the parts. The worker sends its counts only
 // while the panel is open, and the drawing is lit only then
 const drawing = new Drawing($), activity = new Activity({ thresholds: thresholds() })
+let remembering = false                            // whether it has been asked for what lies in the chips' memory: only while a memory card is open
 let watching = false                               // whether the worker of this ride has been asked for its counts
 // The phone link: off until its switch is on. While the helper is there, the drawing shows the phone as a live link
 const radio = new Radio($('radio'), { send: message => { live?.worker.postMessage(message); return Boolean(live) }, changed: on => drawing.link(on) })
@@ -374,6 +376,15 @@ function showBuilt(now) {
   const open = !$('built').hidden || drawing.open    // a card can be open without the panel
   if (open !== watching) { watching = open; live?.worker.postMessage({ watch: open }) }
   if (open) drawing.light(activity, now / 1000, Boolean(live))
+  const wanted = Boolean(live) && drawing.remembers
+  if (wanted !== remembering) { remembering = wanted; live?.worker.postMessage({ memory: wanted }); if (wanted) sayKept() }
+}
+// Say in the memory card what chip this ride has and what this browser keeps (chips.js)
+async function sayKept() {
+  const keys = await storage()?.keys().catch(() => null), n = keys?.length
+  const ride = live?.kept === undefined ? '' : live.kept ? "This ride's chip was kept by this browser from an earlier one. " : "This ride's chip was newly made. "
+  const kept = n ? `The browser keeps ${n > 1 ? `${n} made chips, each` : '1 made chip,'} 224 KB: the flash after a new wheel's first power-on, with its sensor calibrated and a made-up serial number. ` : 'The browser keeps no made chip. '
+  drawing.kept(`${ride}${kept}Every ride works on a copy: what it saves is gone with the next new ride.`)
 }
 
 // ---- the settings of KingSong's app --------------------------------------------------------------------------------------
@@ -465,7 +476,7 @@ function startLive(name, firmware) {
   stopLive(); last = { name, firmware }; mount(chosen())
   state = { ...RESTING }; sayRider()      // not the last picture of the ride before
   const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
-  live = { worker, lean: 0, tip: 0, busy: true, real: Boolean(realDisplay) }; pace.clear(); history.clear(); activity.clear(); watching = false; remote.forget(); reading = false; layout = undefined; distance = null
+  live = { worker, lean: 0, tip: 0, busy: true, real: Boolean(realDisplay) }; pace.clear(); history.clear(); activity.clear(); watching = false; remembering = false; remote.forget(); reading = false; layout = undefined; distance = null
   radio.reset()                                    // a new ride has a new worker, whose link is off
   // the Architecture panel draws the display as this ride has it: our model, or KingSong's program on its own chip,
   // and its boxes show what this ride was started with
@@ -480,7 +491,8 @@ function startLive(name, firmware) {
     if (data.wound) distances.answer(data.wound)
     if (data.activity) activity.take(data.activity, performance.now() / 1000)
     if (data.radio) radio.take(data.radio)
-    if (data.chip) { live.kept = data.chip.kept; $('forget-say').textContent = '' }
+    if (data.memory && live?.worker === worker) drawing.memory(data.memory)
+    if (data.chip) { live.kept = data.chip.kept; $('forget-say').textContent = ''; if (remembering) sayKept() }
     if (data.made) {                                 // what the models in this ride call themselves
       for (const id of ['pack3', 'pack4']) drawing.detail(id, `In this ride it reports as ${data.made.pack}.`)
       if (data.made.display) drawing.detail('display', `In this ride it reports as version ${data.made.display[0]}.${String(data.made.display[1]).padStart(2, '0')}.`)
