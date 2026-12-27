@@ -9,6 +9,7 @@ Larger work is done on branches, each in its own worktree with its own `PROGRESS
 | `real-parts` | `worktrees/real-parts` | Running KingSong's battery and display programs in the simulator | Display stages merged. An agent is building charging in our own models, then the battery stages (the owner's word, 2026-12-26) |
 | `real-display` | `worktrees/real-display` | The real display: the strip timers' cost, the computer's microphone as its input | An agent is building it |
 | `bluetooth` | `worktrees/bluetooth` | A real phone app connected to the simulator over Bluetooth | Merged once (see below). An agent is adding an audit log of every phone command and the option to keep the wheel's flash between runs |
+| `architecture` | `worktrees/architecture` | The Architecture panel; panels that pop out into their own windows | Merged once (see below). An agent is making every panel able to pop out |
 | `firmware-bugs` | `worktrees/firmware-bugs` | Faults in the controller's program, checked in the emulator and the simulator | Findings committed. **Left out of every merge for now, by the owner's word** |
 
 A branch needs a full `verify.py` pass first, one heavy run at a time. After each merge the
