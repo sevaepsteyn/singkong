@@ -13,7 +13,6 @@
 <header>
   <div class="mark"><span class="dot"></span><div><b>S16 Pro simulator</b><small id="subtitle">KingSong's own controller program, on a simulated wheel</small></div></div>
   <nav>
-    <button class="pill" data-panel="programs">Firmware</button>
     <button class="pill" data-panel="riders">Rider</button>
     <button class="pill" data-panel="live">Controls</button>
     <button class="pill" data-panel="readings">Readings</button>
@@ -28,40 +27,14 @@
   </nav>
 </header>
 
-<section class="panel" id="programs" style="left:24px; top:132px; width:330px">
-  <h2>Firmware <button class="close" aria-label="Close">×</button></h2>
-  <div id="local" hidden>
-    <label class="row">Controller <select id="version" class="pill small"></select></label>
-    <label class="row">Battery <select id="pack-kind" class="pill small"><option value="model">Our model of 2.19</option><option value="real" disabled>KingSong's program (not built yet)</option></select></label>
-    <label class="row sub">reports as <select id="pack" class="pill small"></select></label>
-    <label class="row">Display <select id="screen-kind" class="pill small"><option value="model">Our model of 1.13</option><option value="real" disabled>KingSong's program</option></select></label>
-    <label class="row sub" id="screen-row">reports as <select id="screen" class="pill small"></select></label>
-    <label class="row sub" id="screen-file-row" hidden>file <select id="screen-file" class="pill small"></select></label>
-    <p><button class="pill small" id="ride">Start a new ride</button></p>
-    <p class="quiet">The controller's program is KingSong's own and really runs. The battery and the display are our
-    small models, made to answer as battery program 2.19 and display program 1.13 do; the version chosen is only what
-    they report to the controller. For the display, "KingSong's program" runs the display's own program as well, on a
-    second simulated chip: it takes about twice the computer's time, and applies from the next new ride. Running
-    KingSong's battery program is not built yet.</p>
-  </div>
-  <p class="quiet" id="own">KingSong's programs are not part of this project: choose a decrypted controller file from your own
-  copy (<code>firmware/controller/…-decrypted.bin</code>).</p>
-  <label class="pill small file">Choose a controller file<input type="file" id="firmware" accept=".bin"></label>
-</section>
-
-<section class="panel" id="live" style="left:24px; top:480px; width:330px">
+<section class="panel" id="live" style="left:24px; top:132px; width:330px">
   <h2>Controls <button class="close" aria-label="Close">×</button></h2>
   <p id="live-state" class="quiet">Nothing loaded.</p>
   <p><button class="pill small" id="power">Power button</button> <button class="pill small" id="lift">Lift switch</button>
-  <button class="pill small" id="stand">Stand it up</button> <button class="pill small" id="sound">Sound</button>
-  <button class="pill small" id="charger">Charger</button></p>
-  <label class="row">Battery level <input type="range" id="level" min="0" max="100" value="100"> <span id="level-say">100 %</span></label>
+  <button class="pill small" id="stand">Stand it up</button> <button class="pill small" id="sound">Sound</button></p>
   <p class="quiet">Lean with <kbd>↑</kbd> <kbd>↓</kbd> or <kbd>W</kbd> <kbd>S</kbd>, steer with <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd>.
   <kbd>Space</kbd> stands the rider upright. Hold <kbd>P</kbd> or the button for the power button, and <kbd>L</kbd> or
   its button for the switch under the handle. A short press of the power button changes the headlight.</p>
-  <p class="quiet">The charger is made up: up to 5 A, less as the battery nears 84 V. What the controller's program does
-  with it is its own doing: it tells the display, and stops the current above 12 A, above 86 V or at your charge limit.
-  The level slider sets our battery model by hand, so that there is something to charge. No pack protects anything here.</p>
 </section>
 
 <section class="panel" id="riders" style="left:380px; top:132px; width:300px" hidden>
@@ -134,6 +107,46 @@
   <h2>Architecture <button class="close" aria-label="Close">×</button></h2>
   <svg id="arch" role="img" aria-label="The parts of the simulator and the links between them"></svg>
   <div id="arch-legend" class="quiet"></div>
+  <!-- The choices that sit on boxes of the drawing (choices.js): each is shown when a box that carries it is clicked -->
+  <div id="arch-choices" hidden>
+    <div class="choice" data-choice="controller" hidden>
+      <label class="row" id="local" hidden>Controller program <select id="version" class="pill small"></select></label>
+      <span class="quiet" id="own">KingSong's programs are not part of this project: choose a decrypted controller file from your own
+      copy (<code>firmware/controller/…-decrypted.bin</code>).</span>
+      <label class="pill small file">Choose a controller file<input type="file" id="firmware" accept=".bin"></label>
+      <span class="note" id="note-controller"></span>
+    </div>
+    <div class="choice" data-choice="display" hidden>
+      <label class="row">Display <select id="screen-kind" class="pill small"><option value="model">Our model of 1.13</option><option value="real" disabled>KingSong's program</option></select></label>
+      <label class="row" id="screen-row">reports as <select id="screen" class="pill small"></select></label>
+      <label class="row" id="screen-file-row" hidden>file <select id="screen-file" class="pill small"></select></label>
+      <span class="note" id="note-display"></span>
+      <span class="quiet more">Our model answers as display program 1.13 does; the version chosen is only what it reports to the
+      controller. "KingSong's program" runs the display's own program as well, on a second simulated chip: it takes about
+      twice the computer's time.</span>
+    </div>
+    <div class="choice" data-choice="pack" hidden>
+      <label class="row">Both battery packs <select id="pack-kind" class="pill small"><option value="model">Our model of 2.19</option><option value="real" disabled>KingSong's program (not built yet)</option></select></label>
+      <label class="row">report as <select id="pack" class="pill small"></select></label>
+      <span class="note" id="note-pack"></span>
+      <span class="quiet more">Our model answers as battery program 2.19 does; the version chosen is only what both packs report to
+      the controller. Running KingSong's battery program is not built yet.</span>
+    </div>
+    <div class="choice" data-choice="charger" hidden>
+      <button class="pill small" id="charger">Charger</button>
+      <span class="note" id="note-charger"></span>
+      <span class="quiet more">The charger is made up: up to 5 A, less as the battery nears 84 V. It works at once, in the ride
+      that is running. What the controller's program does with it is its own doing: it tells the display, and stops the
+      current above 12 A, above 86 V or at your charge limit. No pack protects anything here.</span>
+    </div>
+    <div class="choice" data-choice="battery" hidden>
+      <label class="row">Battery level <input type="range" id="level" min="0" max="100" value="100"> <span id="level-say">100 %</span></label>
+      <span class="note" id="note-battery"></span>
+      <span class="quiet more">Sets our battery model's level by hand, at once and for the next ride, so that there is something
+      to charge. Nothing on a wheel can do this.</span>
+    </div>
+    <button class="pill small" id="ride">Start a new ride</button>
+  </div>
   <div id="arch-words"></div>
 </section>
 

@@ -76,9 +76,9 @@ export const PARTS = [
   { id: 'chip', kind: 'model', frame: true, box: [230, 120, 440, 328], name: ['The chip:', 'our model, from', "ST's manual"], label: [242, 366], title: 'The chip',
     source: [M + 'controller.js', M + 'bus.js'],
     about: "The chip the program runs on, as our model of it: the parts the program uses, each written from ST's manual for the STM32F103 family. The chip is only likely to be of this family; no board was looked at. What the program uses and we have not modelled is a plain register that keeps what was written." },
-  { id: 'program', kind: 'kingsong', box: [350, 176, 200, 56], name: ["KingSong's own", 'controller program', ''], title: "KingSong's controller program", signals: ['steps'],
+  { id: 'program', choice: 'controller', line: 2, kind: 'kingsong', box: [350, 176, 200, 56], name: ["KingSong's own", 'controller program', ''], title: "KingSong's controller program", signals: ['steps'],
     source: [M + 'controller.js', W + 'firmware.js'],
-    about: "KingSong's controller program, the file itself, run instruction by instruction from power-on. Nothing in it is changed or left out. It is the only program of KingSong's that runs in the page, unless the display's own is chosen in the Firmware panel. The version is the one chosen there." },
+    about: "KingSong's controller program, the file itself, run instruction by instruction from power-on. Nothing in it is changed or left out. It is the only program of KingSong's that runs in the page, unless the display's own is chosen at the display's box. Click this box to choose the version." },
   { id: 'core', kind: 'model', box: [350, 238, 200, 36], name: ['Our Cortex-M3 core,', 'interrupts and clock'], title: 'The processor', signals: ['steps'],
     source: [M + 'core.js', M + 'translate.js', M + 'system.js', M + 'clock.js', M + 'machine.js'],
     about: 'Our own model of the processor, an ARM Cortex-M3, with its interrupt controller and the one clock everything runs on. Every instruction takes 2 cycles here; on the chip it takes 1 to 12. The core was checked against Unicorn, one instruction at a time and on KingSong\'s own start-up.' },
@@ -116,20 +116,20 @@ export const PARTS = [
   // ---- on the buses ----
   { id: 'picture', when: 'model', kind: 'model', box: [14, 40, 150, 44], name: ['Screen and lights', 'as the page draws them'], title: 'The screen and the light strips in the page', signals: ['displayMessages'],
     source: [W + 'screen.js'], about: "The dots and the light strips as this page draws them, from the controller's last live-status message. The rules were read in KingSong's display program; the digits, the padlock and the colours are our own, and music mode and the moving effects are left out." },
-  { id: 'display', when: 'model', kind: 'model', box: [300, 40, 120, 44], name: ['Display:', 'our model'], title: 'The display', signals: ['displayMessages'], last: ['display', 'Last message taken', MESSAGES],
+  { id: 'display', choice: 'display', line: 1, when: 'model', kind: 'model', box: [300, 40, 120, 44], name: ['Display:', 'our model'], title: 'The display', signals: ['displayMessages'], last: ['display', 'Last message taken', MESSAGES],
     source: [M + 'display.js'], about: "Our small model of the display. It takes the controller's 21-byte message while pin D2 is low and answers in the next transfer, with the bytes KingSong's display program 1.13 gives in the emulator. It draws nothing and drives no lights. KingSong's display program itself does not run here." },
   { id: 'memory', kind: 'absent', box: [432, 40, 106, 44], name: ['Memory chip:', 'not modelled'], title: 'A memory chip', also: ['otherBytes'],
     source: [M + 'spi.js'], about: "A memory chip that the program reads on the display's bus, selected by pin A15. Not modelled: nothing is known of what it holds, so every byte reads 0. The program runs all the same." },
   { id: 'imu', kind: 'model', box: [552, 40, 130, 44], name: ['Motion sensor:', 'our model'], title: 'The motion sensor', signals: ['imuBytes'],
     source: [M + 'sensor.js'], about: 'Our model of the motion sensor as an ICM-42688-P, from its datasheet: it answers while pin A4 is low with its identity, its settings and 14 bytes of readings. The readings come from the wheel model. No noise, offset, delay or filter. Which sensor an S16 Pro has, and how it is mounted, is not known.' },
 
-  // ---- KingSong's display program on its own chip: only when that is chosen in the Firmware panel ----
+  // ---- KingSong's display program on its own chip: only when that is chosen at the display's box ----
   { id: 'displayChip', when: 'real', kind: 'model', frame: true, box: [200, -150, 470, 178], name: ["The display's chip: our model, from ST's manual"], label: [212, -134], title: "The display's chip",
     source: [M + 'displaychip.js', M + 'rig.js', M + 'bus.js'],
     about: "A second simulated chip, for the display, run beside the controller's in steps of 0.1 ms. Its parts are the controller chip's models at an STM32F103's addresses, which the display's chip is only taken to be. Backup registers, power control and pin remap are plain registers. Both chips start at the same moment, which is made up." },
-  { id: 'displayProgram', when: 'real', kind: 'kingsong', box: [330, -112, 200, 56], name: ["KingSong's own", 'display program', ''], title: "KingSong's display program", signals: ['displaySteps'],
+  { id: 'displayProgram', choice: 'display', line: 2, when: 'real', kind: 'kingsong', box: [330, -112, 200, 56], name: ["KingSong's own", 'display program', ''], title: "KingSong's display program", signals: ['displaySteps'],
     source: [M + 'displaychip.js', W + 'firmware.js'],
-    about: "KingSong's display program, the file itself, run instruction by instruction from power-on on its own chip. Nothing in it is changed or left out. The file is the one chosen in the Firmware panel. Nothing was tried on a display." },
+    about: "KingSong's display program, the file itself, run instruction by instruction from power-on on its own chip. Nothing in it is changed or left out. Click this box to choose the file, or to go back to our model. Nothing was tried on a display." },
   { id: 'displayCore', when: 'real', kind: 'model', box: [330, -50, 200, 36], name: ['Our Cortex-M3 core,', 'interrupts and clock'], title: "The display chip's processor", signals: ['displaySteps'],
     source: [M + 'core.js', M + 'translate.js', M + 'system.js', M + 'clock.js', M + 'machine.js'],
     about: "A second copy of our processor model, at the 64 MHz the display program sets. Every instruction takes 2 cycles here too. It repeated 50 million instructions of display 1.13's start as Unicorn ran them." },
@@ -161,15 +161,15 @@ export const PARTS = [
   // ---- on the serial lines ----
   { id: 'phone', kind: 'absent', box: [14, 171, 150, 44], name: ['Phone or Bluetooth', 'module: not connected'], title: 'The phone', also: ['serial1Out', 'serial1In'],
     source: [M + 'board.js', 'bluetooth_line.mjs'], about: "The wheel's Bluetooth module and a phone behind it. Not connected in the page: what the program sends goes nowhere and nothing answers. The serial number was given on this line before the ride began. From the terminal, sim/bluetooth/ lets a phone app talk to a simulated wheel." },
-  { id: 'pack3', kind: 'model', box: [14, 239, 150, 44], name: ['Battery pack, line 3:', 'our model'], title: 'The battery pack on line 3', signals: ['pack3Requests'], last: ['pack3', 'Last request answered', REQUESTS],
+  { id: 'pack3', choice: 'pack', line: 1, kind: 'model', box: [14, 239, 150, 44], name: ['Battery pack, line 3:', 'our model'], title: 'The battery pack on line 3', signals: ['pack3Requests'], last: ['pack3', 'Last request answered', REQUESTS],
     source: [M + 'pack.js'], about: "Our small model of a battery pack. It answers the controller's four requests with the layout of KingSong's battery program 2.19, 5 ms after each (a made-up delay). It reports the battery model's voltage spread evenly over 20 cells, half of its current and its level; 25 °C, no faults. It protects nothing." },
-  { id: 'pack4', kind: 'model', box: [14, 299, 150, 44], name: ['Battery pack, line 4:', 'our model'], title: 'The battery pack on line 4', signals: ['pack4Requests'], last: ['pack4', 'Last request answered', REQUESTS],
+  { id: 'pack4', choice: 'pack', line: 1, kind: 'model', box: [14, 299, 150, 44], name: ['Battery pack, line 4:', 'our model'], title: 'The battery pack on line 4', signals: ['pack4Requests'], last: ['pack4', 'Last request answered', REQUESTS],
     source: [M + 'pack.js'], about: 'A second copy of the same pack model, reporting the same. The controller asks for pack number 1 on both lines, and both answer as pack 1.' },
 
   // ---- the motor and the world ----
   { id: 'motor', kind: 'model', box: [730, 171, 100, 44], name: ['Motor:', 'our model'], title: 'The motor', signals: ['driven'], also: ['torque'],
     source: [M + 'motor.js', M + 'drive.js'], about: 'Our model of the motor: three phases with resistance, inductance, flux and pole pairs, and three Hall sensors. Resistance, flux and pole pairs are the values the program itself works with; the inductance is made up. No saturation, no losses in the iron, no dead time, and nothing heats up.' },
-  { id: 'battery', kind: 'model', box: [730, 336, 100, 48], name: ['Battery:', 'our model'], title: 'The battery', signals: ['amps', 'chargeAmps'], also: ['volts'],
+  { id: 'battery', choice: 'battery', line: 1, kind: 'model', box: [730, 336, 100, 48], name: ['Battery:', 'our model'], title: 'The battery', signals: ['amps', 'chargeAmps'], also: ['volts'],
     source: [M + 'motor.js', M + 'drive.js'], about: 'Our model of the battery that feeds the motor: 20 cells in a row, 84 V full, with one made-up resistance. Its voltage falls with the charge taken out and the current drawn, and the charger\'s current goes into it. The two packs the controller talks to report its state and do nothing else.' },
   { id: 'wheel', kind: 'model', box: [878, 171, 110, 44], name: ['Wheel and rider:', 'our physics'], title: 'The wheel and the rider', signals: ['kmh'], also: ['torque'],
     source: [M + 'wheel.js', M + 'rider.js'], about: "Our model of the wheel on the road with a rider on it: a body that tilts on a wheel, with drag, rolling resistance, turning and falling over. The rider's weight and height come from the Rider panel. The scaling, the tyre and the wheel's own weight are made up." },
@@ -193,7 +193,7 @@ export const PARTS = [
     source: [M + 'board.js', W + 'app.js'], about: 'A made-up input on converter input 15 (pin C5): one of two levels, dark or bright, from the time of day in the Scene panel. Low is dark to the program.' },
   { id: 'fixed', kind: 'input', box: [700, 500, 120, 44], name: ['Other inputs:', 'fixed levels'], title: 'Converter inputs with nothing behind them', also: ['fixedSamples'],
     source: [M + 'controller.js', M + 'drive.js'], about: "Fixed inputs. The driver's temperature (input 8), the motor's (13), the chip's (16) and input 11, which is pin C1 that the program also drives as an output, stay at half of the range; the chip's reference (17) at 1.2 V. Nothing heats up in the simulator, so no ride here shows what the program does when hot." },
-  { id: 'charger', kind: 'input', box: [832, 500, 110, 44], name: ['Charger:', 'yours to plug'], title: 'The charger', signals: ['plugged'], also: ['chargeAmps'],
+  { id: 'charger', choice: 'charger', line: 1, kind: 'input', box: [832, 500, 110, 44], name: ['Charger:', 'not plugged in'], title: 'The charger', signals: ['plugged'], also: ['chargeAmps'],
     source: [M + 'charger.js', M + 'drive.js', W + 'worker.js'], about: "Your input: the Charger button in the Controls panel. A made-up charger: up to 5 A, less as the battery nears 84 V, and nothing taken back. KingSong's charger was not looked at. Plugged into a wheel that is off, it starts the chip: that the charger powers the board is likely, not known." },
 ]
 

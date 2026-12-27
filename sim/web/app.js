@@ -17,8 +17,11 @@ import { gauge } from './gauge.js'
 import { Drawing } from './drawing.js'
 import { Activity } from './activity.js'
 import { thresholds } from './architecture.js'
+import { CHOICES, carriers, label, plug, told as says, fit } from './choices.js'
+import { popouts } from './windows.js'
 
-const $ = id => document.getElementById(id)
+// An element of the page by its id. A panel can be in a window of its own (windows.js): its elements are found there
+const $ = popouts({ say: text => { $('banner').hidden = !text; $('banner').textContent = text ?? '' } })
 const scene = new Scene($('view'))
 // The wheel's parts come from our model file (made by models/build.mjs from wheel.js); the rider is built for a height and weight
 const wheelModel = read(await (await fetch(new URL('./models/s16-pro.gltf', import.meta.url))).json())
@@ -42,7 +45,7 @@ for (const button of document.querySelectorAll('[data-panel]')) {
   mark()
   const heading = panel.querySelector('h2')
   heading.addEventListener('pointerdown', down => {
-    if (down.target.closest('.close')) return
+    if (down.target.closest('.close, .pop') || panel.ownerDocument !== document) return      // not from a button, and not in a window of its own
     const box = panel.getBoundingClientRect(), dx = down.clientX - box.left, dy = down.clientY - box.top
     panel.style.transform = 'none'; panel.style.right = 'auto'
     const move = e => { panel.style.left = `${Math.max(0, Math.min(innerWidth - 80, e.clientX - dx))}px`; panel.style.top = `${Math.max(0, Math.min(innerHeight - 60, e.clientY - dy))}px` }
@@ -230,7 +233,7 @@ function drawChart() {
 
 // The Architecture panel: the drawing, and what the worker counted between the parts. The worker sends its counts only
 // while the panel is open, and the drawing is lit only then
-const drawing = new Drawing($('arch'), $('arch-words'), $('arch-legend')), activity = new Activity({ thresholds: thresholds() })
+const drawing = new Drawing($('arch'), $('arch-words'), $('arch-legend'), $('arch-choices')), activity = new Activity({ thresholds: thresholds() })
 let watching = false                               // whether the worker of this ride has been asked for its counts
 function showBuilt(now) {
   const open = !$('built').hidden
@@ -265,8 +268,31 @@ async function chooseDisplay() {
   $('screen-row').hidden = real; $('screen-file-row').hidden = !real
   realDisplay = real && $('screen-file').value ? await displayBytes($('screen-file').value) : null
 }
-$('screen-kind').addEventListener('change', chooseDisplay); $('screen-file').addEventListener('change', chooseDisplay)
 const picked = new Map()
+
+// The choices on the Architecture drawing's boxes (choices.js). What is picked now, in words, for each choice
+function picks() {
+  const real = $('screen-kind').value === 'real'
+  return {
+    controller: label('controller', { name: $('version').selectedOptions[0]?.textContent }),
+    display: label('display', real ? { kind: 'real', file: $('screen-file').selectedOptions[0]?.textContent } : { kind: 'model', version: picked.get($('screen').value)?.version }),
+    pack: label('pack', { kind: 'model', version: picked.get($('pack').value)?.version }),
+    charger: plug($('charger').classList.contains('on')),
+  }
+}
+let running = {}                                   // the same for the ride that is running: what it was started with
+// Write each choice on the boxes that carry it, and say under the drawing when a choice waits for the next ride
+function showChoices() {
+  const now = picks()
+  for (const choice of Object.keys(CHOICES)) {
+    // the charger's plug works at once: the ride has what is picked
+    const { text, note } = says(choice, { running: choice === 'charger' ? now.charger : running[choice] ?? null, picked: now[choice] ?? null })
+    if (text !== null) for (const part of carriers(choice)) drawing.name(part.id, part.line, fit(text, part.box[2]))
+    $(`note-${choice}`).textContent = note
+  }
+}
+for (const id of ['version', 'screen', 'pack', 'pack-kind']) $(id).addEventListener('change', showChoices)
+for (const id of ['screen-kind', 'screen-file']) $(id).addEventListener('change', async () => { await chooseDisplay(); showChoices() })
 let last = null                                    // the controller program of the last ride started: { name, firmware }
 
 // Start a live ride with a controller program and the chosen rider: the program's name for the title, and its bytes
@@ -275,13 +301,13 @@ function startLive(name, firmware) {
   state = { ...STANDING, rise: sprung.travel - sprung.sag }      // not the last picture of the ride before
   const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
   live = { worker, lean: 0, tip: 0 }; pace.clear(); history.clear(); activity.clear(); watching = false
-  drawing.name('program', 2, name.length > 32 ? `${name.slice(0, 31)}…` : name)
-  // the Architecture panel draws the display as this ride has it: our model, or KingSong's program on its own chip
+  // the Architecture panel draws the display as this ride has it: our model, or KingSong's program on its own chip,
+  // and its boxes show what this ride was started with
   const parts = chosenParts()
-  drawing.show(parts.displayFile ? 'real' : 'model')
-  if (parts.displayFile) drawing.name('displayProgram', 2, $('screen-file').selectedOptions[0]?.textContent ?? '')
+  $('charger').classList.remove('on')                             // a new ride starts with the charger out
+  running = { ...picks(), controller: label('controller', { name }) }
+  drawing.show(parts.displayFile ? 'real' : 'model'); showChoices()
   for (const id of ['power', 'lift']) $(id).classList.remove('held')
-  $('charger').classList.remove('on')
   $('subtitle').textContent = `Live · ${name}`
   worker.onmessage = ({ data }) => {
     if (data.say) { $('live-state').textContent = data.say; banner(data.busy ? data.say : null) }
@@ -314,9 +340,10 @@ async function offerLocal() {
   fill('version', files, item => item.file)
   fill('pack', packs, (item, k) => { picked.set(`pack ${k}`, item); return `pack ${k}` })
   fill('screen', screens, (item, k) => { picked.set(`screen ${k}`, item); return `screen ${k}` })
-  if (!files.length) {
-    const say = 'No controller program was found here. Choose a decrypted controller file in the Firmware panel.'
-    $('live-state').textContent = say; banner(say); $('programs').hidden = false; document.querySelector('[data-panel=programs]').classList.add('on'); return
+  showChoices()
+  if (!files.length) {                               // open the Architecture panel at the controller's box, where a file can be chosen
+    const say = "No controller program was found here. Choose a decrypted controller file at the controller program's box in the Architecture panel."
+    $('live-state').textContent = say; banner(say); $('built').hidden = false; document.querySelector('[data-panel=built]').classList.add('on'); drawing.choose('program'); return
   }
   $('local').hidden = false
   $('own').textContent = 'Or choose another decrypted controller file:'
@@ -332,7 +359,7 @@ function hold(id, message) {
 }
 const press = hold('power', 'button'), lift = hold('lift', 'lifted')
 // The charger is plugged in and out with one button. The battery's level is ours to set: at the start of a ride, and during it
-$('charger').addEventListener('click', () => { if (live) { const plugged = !$('charger').classList.contains('on'); $('charger').classList.toggle('on', plugged); live.worker.postMessage({ charger: plugged }) } })
+$('charger').addEventListener('click', () => { if (live) { const plugged = !$('charger').classList.contains('on'); $('charger').classList.toggle('on', plugged); live.worker.postMessage({ charger: plugged }); showChoices() } })
 $('level').addEventListener('input', () => { $('level-say').textContent = `${$('level').value} %`; live?.worker.postMessage({ level: $('level').value / 100 }) })
 $('stand').addEventListener('click', () => { if (live) { live.lean = 0; live.tip = 0; live.worker.postMessage({ stand: true }) } })
 
