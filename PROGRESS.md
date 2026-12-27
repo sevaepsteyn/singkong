@@ -3,7 +3,7 @@
 The Architecture panel, after the owner's review of it at a window of 1363 x 732 (2026-12-26). Main is merged in at `7d21802`.
 
 ## State (2026-12-27)
-**Done, being checked:** the owner's "wheel settings is in RAM/flash? maybe move that info and lines to there?" The panel reads RAM while the wheel is on and flash while it
+**Done, ready to merge:** the owner's "wheel settings is in RAM/flash? maybe move that info and lines to there?" The panel reads RAM while the wheel is on and flash while it
 is off (`store.js`), and writes only the odometer, into flash (`odometer.js`). So: `remembered` starts at the RAM box, a new line `kept` joins the panel and the Flash
 box (read one way, odometer the other), and the two cards say which settings lie there. Seen in Chrome (2.55, display 1.13).
 
@@ -18,7 +18,7 @@ part on each emulated chip, each with its own box and card (`sim/web/memory.js` 
 5. Live numbers on boxes and lines; each way lit by itself, with dashes that run faster for more.
 
 ## Checked
-`node --test`, all pass: `memory`, `cards`, `architecture`, `counters`, `viewport`, `choices`. `verify.py --changed`: all 29 checks passed (2026-12-27), on `fbc7969`, with the rename to "External flash". Ready to merge.
+`node --test`, all pass: `memory`, `cards`, `architecture`, `counters`, `store`, `viewport`, `choices`, `worker-settings`. `verify.py --changed`: all 33 checks passed (2026-12-27), on `8a33015`, with main at `7d21802`. Main has moved on since; it merges without a conflict but for this file, not run together.
 
 ## Open
 - Not checked: Firefox, Safari, a phone, touch, a screen reader; how the panel's own window looks; frame rate on a quiet computer.
