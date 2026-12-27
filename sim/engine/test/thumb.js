@@ -15,6 +15,8 @@ export class Thumb {
   adds(rd, value) { return this.#op(0x3000 | rd << 8 | value) }                    // rd += value
   add(rd, rn, rm) { return this.#op(0x1800 | rm << 6 | rn << 3 | rd) }             // rd = rn + rm
   lsls(rd, rm, by) { return this.#op(by << 6 | rm << 3 | rd) }                     // rd = rm << by; flags follow the result
+  lsrs(rd, rm, by) { return this.#op(0x0800 | by << 6 | rm << 3 | rd) }            // rd = rm >> by; flags follow the result
+  strh(rt, rn, offset) { return this.#op(0x8000 | offset >> 1 << 6 | rn << 3 | rt) }    // half-word at rn + offset = rt
   str(rt, rn, offset) { return this.#op(0x6000 | offset >> 2 << 6 | rn << 3 | rt) }     // word at rn + offset = rt
   ldr(rt, rn, offset) { return this.#op(0x6800 | offset >> 2 << 6 | rn << 3 | rt) }     // rt = word at rn + offset
   strb(rt, rn, offset) { return this.#op(0x7000 | offset << 6 | rn << 3 | rt) }    // byte at rn + offset = rt
