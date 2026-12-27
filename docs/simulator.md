@@ -1251,10 +1251,28 @@ refused in both places.
 
 **Using it.** The drawing fills the panel and keeps its size whatever is clicked. Scroll over it, or press + and −, to come
 nearer or go back; drag to move it once it is nearer; **Whole** shows all of it. Pointing at a box or a line says its name and numbers in the panel's
-heading. A click opens a card beside it with what it is, its numbers and its choice; a second click, the card's × or Esc
+heading. A click opens a card beside it with what it is, its numbers and its choice; a second click on the box, the card's × or Esc
 closes it. With the keyboard, Tab goes through the ▾ buttons and then the boxes, and Enter opens the card. Space does not: it
-belongs to the ride. The lines cannot be reached with the keyboard. Which part of the drawing is in sight and where the card goes is in `sim/web/viewport.js`
+belongs to the ride. The lines cannot be reached with the keyboard. Which part of the drawing is in sight and where a card goes is in `sim/web/viewport.js`
 (tests: `test/viewport.test.js`).
+
+**The cards stand by themselves** (`sim/web/cards.js`; tests: `test/cards.test.js`):
+
+- Any number can be open. A new one goes beside its box, clear of the others while there is room; the one touched last lies on top.
+- A card can be dragged by its heading. It stays where it is when the drawing is zoomed or moved, and stays open and live when the panel is closed.
+- Its ↗ opens it in a window of its own, live as in the page. A click on its box then brings that window to the front. ↙ puts it
+  back in the page; × or closing the window closes the card. These windows are not offered again after a reload, unlike the panels'.
+- Boxes that carry the same choice share one card, because the choice's controls exist once: the two battery packs, and the
+  emulated display and the display firmware. The card turns to the box that was clicked last.
+- With the panel in its own window, a card opens there, beside its box. If that window is closed, its open cards go into the page.
+
+**A fault, mended (2026-12-27): an empty card.** A click on a box opened its card at once, but the title, the words and the
+card's place were written only with the next picture of the page. A browser draws no pictures for a page that is wholly covered
+or out of sight, as the page can be behind the panel's own window. A box with a choice then still showed its controls; an input
+such as the rider's lean or the light sensor has none, so its card was empty, or had the words of the card before. A card is now
+filled as it opens. Repeated in Chrome by holding back the page's pictures, not by covering the window. The ride itself still
+waits while the page is out of sight, so the numbers stand still then. The number fields in the Rider panel also no longer ask
+the browser for its list of old entries, which can come up with nothing in it; that list was not seen here.
 
 **Kinds of box,** told apart by colour and by outline, with a key under the drawing:
 
@@ -1602,6 +1620,7 @@ when the window is closed or its ↙ button is pressed. Several can be out at on
   for this page only (`ks-sim-windows`: panel names and window places, checked when read). After a reload the page
   does not open windows by itself, as browsers block that: a **Restore N windows** button appears among the nav
   buttons, with a × to forget them. Chrome allows one window for each click, so each click restores one, and the page says so.
+- **The drawing's cards** use the same code: `find.add()` in `windows.js` takes any element with an id and a heading.
 - **A blocked pop-up** is said in the page's banner, and the panel stays where it was.
 
 Seen in Chrome (2026-12-26, with 2.55): Architecture, Wheel, Charts and Controls each in a window, live (lit lines,

@@ -114,7 +114,8 @@ body.popped #dots { width: min(60vw, calc(100vh - 220px)); height: auto; aspect-
 
 /* The Architecture panel: boxes and lines. A part's kind is told by its colour and by its outline: KingSong's own is
    filled and thick, our models are thin, inputs are rounded like pills, and what is missing is dashed */
-#built { --kingsong: #ff7a3d; --model: #8ad7ff; --input: #c9a8ff; --absent: #fff9f08c; --outside: #8ff0a4; padding: 10px 14px 8px;
+#built, .card { --kingsong: #ff7a3d; --model: #8ad7ff; --input: #c9a8ff; --absent: #fff9f08c; --outside: #8ff0a4; }
+#built { padding: 10px 14px 8px;
   width: min(calc(100vw - 32px), 1800px, max(560px, calc((100vh - 246px) * var(--aspect) + 28px))); }
 /* as wide as the picture needs at the height there is: the same proportions as VIEWS in architecture.js */
 #built { --aspect: calc(1230 / 516); } #built[data-variant=real] { --aspect: calc(1608 / 600); }
@@ -134,16 +135,21 @@ body.popped #arch-stage { flex: 1 0 200px; aspect-ratio: auto; min-height: 200px
 #arch-marks .pick i { flex: none; font-style: normal; font-size: 1.1em; }
 #arch-marks .pick.kingsong { border-color: var(--kingsong); background: #6b3527; } #arch-marks .pick.input { border-color: var(--input); }
 #arch-marks .pick:hover, #arch-marks .pick[aria-expanded=true] { background: var(--ink); color: #15132f; }
-#arch-marks .pick:focus-visible, .list button:focus-visible, #arch-zoom button:focus-visible, .panel .close:focus-visible, .panel .pop:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#arch-marks .pick:focus-visible, .list button:focus-visible, #arch-zoom button:focus-visible, .panel .close:focus-visible, .panel .pop:focus-visible, .card button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 #arch-zoom { flex: none; display: flex; gap: 4px; }
 #arch-zoom button { min-width: 26px; height: 24px; padding: 0 8px; font: inherit; font-size: 12px; color: var(--ink); background: #15132fd0; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
-/* The card of the part that was clicked: its choice, its numbers, its words. Its heading stays, the rest scrolls */
-#arch-card { position: absolute; left: 0; top: 0; z-index: 2; display: flex; flex-direction: column; width: min(330px, calc(100% - 16px)); max-height: calc(100% - 16px); padding: 10px 12px; font-size: 13px;
+/* The cards of the parts that were clicked (cards.js): any number, over the panels. The heading stays, the rest scrolls */
+.card { position: fixed; left: 0; top: 0; display: flex; flex-direction: column; width: min(330px, calc(100vw - 16px)); max-height: min(460px, calc(100vh - 16px)); padding: 10px 12px; font-size: 13px;
   background: #1d1a40f7; border: 1px solid #ffffff70; border-radius: 14px; box-shadow: 0 10px 30px #0a0b1ea0; }
-#arch-card[hidden] { display: none; }
-#arch-head { flex: none; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
-#arch-more { min-height: 0; overflow: auto; overscroll-behavior: contain; }
-#arch-head .kind { display: block; }
+.card[hidden] { display: none; }
+.card h2 { flex: none; display: flex; align-items: flex-start; gap: 4px; margin: 0; font-size: 13px; cursor: move; touch-action: none; user-select: none; -webkit-user-select: none; }
+.card .body { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.card .body p { margin: 3px 0; color: var(--quiet); }
+.card .body .facts { color: var(--ink); font-variant-numeric: tabular-nums; }
+.card .kind { display: block; font-size: 12px; font-weight: 400; color: var(--model); }
+.card .kind.kingsong { color: var(--kingsong); } .card .kind.input { color: var(--input); } .card .kind.absent { color: var(--absent); } .card .kind.outside { color: var(--outside); }
+.card.out { position: static; width: auto; max-height: none !important; height: 100vh; border: 0; border-radius: 0; box-shadow: none; background: none; }
+.card.out h2 { cursor: default; } .card.out .body { flex: 1 1 0; }
 #arch text { font-size: 11.5px; fill: var(--ink); pointer-events: none; }
 #arch text.second { fill: var(--quiet); }
 #arch .tag { font-size: 10px; fill: var(--quiet); }
@@ -193,13 +199,13 @@ body.popped #arch-stage { flex: 1 0 200px; aspect-ratio: auto; min-height: 200px
 #changes-ours th, #changes-ours td { border: 1px solid rgba(255, 255, 255, .18); padding: 3px 6px; text-align: left; vertical-align: top; }
 #changes-ours a { color: inherit; }
 #changes-ours .chosen { outline: 2px solid var(--accent); }
-#arch-choices { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0; padding: 6px 0; border: solid var(--line); border-width: 1px 0; }
+.choices { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0; padding: 6px 0; border: solid var(--line); border-width: 1px 0; }
 select[data-list] { display: none; }
 .list { display: grid; gap: 3px; width: 100%; max-height: 176px; overflow: auto; padding: 2px; }
 .list button { font: inherit; font-size: 12px; text-align: left; white-space: normal; color: var(--ink); background: #ffffff12; border: 1px solid transparent; border-radius: 8px; padding: 4px 8px; cursor: pointer; }
 .list button:hover { border-color: #ffffff80; } .list button[aria-pressed=true] { background: var(--ink); color: #15132f; } .list button:disabled { opacity: 0.45; cursor: default; }
 .choice .row:has([data-list]) { display: grid; grid-template-columns: 1fr; width: 100%; gap: 3px; }
-#arch-choices[hidden], .choice[hidden] { display: none; }
+#arch-choices, .choices button[hidden], .choice[hidden] { display: none; }
 .choice { display: contents; }
 .choice .row { display: inline-flex; gap: 8px; margin: 0; white-space: nowrap; }
 .choice .row[hidden], .choice .row:has(select:empty) { display: none !important; }
@@ -209,12 +215,6 @@ select[data-list] { display: none; }
 #microphone { display: contents; }
 #microphone .listening { color: #e5484d; font-weight: 600; }
 #microphone .listening[hidden], #microphone button[hidden] { display: none; }
-#arch-choices:has(.choice[data-choice="microphone"]:not([hidden])) #ride { display: none; }
-#arch-choices:has(#local[hidden]) #ride { display: none; }
-#arch-words p { margin: 3px 0; color: var(--quiet); }
-#arch-words .facts { color: var(--ink); font-variant-numeric: tabular-nums; }
-#arch-head .kind { font-size: 12px; color: var(--model); }
-#arch-head .kind.kingsong { color: var(--kingsong); } #arch-head .kind.input { color: var(--input); } #arch-head .kind.absent { color: var(--absent); } #arch-head .kind.outside { color: var(--outside); }
 
 /* The phone link, in the Controls panel: a switch, the key that run.sh page printed, and how the link stands */
 #radio { margin-top: 10px; padding-top: 8px; border-top: 1px solid #ffffff26; font-size: 13px; }

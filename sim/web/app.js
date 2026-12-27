@@ -356,7 +356,7 @@ let watching = false                               // whether the worker of this
 // The phone link: off until its switch is on. While the helper is there, the drawing shows the phone as a live link
 const radio = new Radio($('radio'), { send: message => { live?.worker.postMessage(message); return Boolean(live) }, changed: on => drawing.link(on) })
 function showBuilt(now) {
-  const open = !$('built').hidden
+  const open = !$('built').hidden || drawing.open    // a card can be open without the panel
   if (open !== watching) { watching = open; live?.worker.postMessage({ watch: open }) }
   if (open) drawing.light(activity, now / 1000, Boolean(live))
 }
