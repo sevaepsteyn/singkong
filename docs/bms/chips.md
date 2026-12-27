@@ -106,7 +106,14 @@ oscillator. A debug tool maker's page gives the same addresses.
 What this does not show: which package, or whether it is the BAT32G157 or the "-S" kind (same addresses). Of 57 chip addresses
 named in 2.19, 23 are registers in that list; the rest were counted by pattern and many are bases, not registers, or data that looks
 like an address. `0x40082120` and its neighbours are not in the list and are not explained. The pin names on these pages, such as
-P3.4, are the firmware's numbers; the BAT32G157 calls its ports A to D and H. Matching them is still to do.
+P3.4, are the firmware's numbers: its ports 0 to 3 are the BAT32G157's A to D, so P3.4 is PD04 (read, 2.19 at `0x08007F98`; the pins are in
+[reference.md](reference.md#chip-wiring)).
+
+**What 2.19 and 1.91 do on it** (run from power-on in the boot probe, whose chip answers are made up; not on a board): both work out a clock
+of 48 MHz and set a 1 ms tick. 2.19 talks to the DVC1124 by moving pins PD05 and PD06 itself; it uses no bus part of the chip for that.
+In the first 1.67 s of its time 2.19 uses only instructions and addresses that a Cortex-M0+ has (run on the simulator's core, which refuses
+others: [simulator.md](../simulator.md#the-smaller-processor-of-the-batterys-chip)). That fits the BAT32G157; it does not prove it.
+
 The chip's user manual was not found; the pack has the register list, the header and the maker's driver code.
 
 ## Photo search (25 December 2026)

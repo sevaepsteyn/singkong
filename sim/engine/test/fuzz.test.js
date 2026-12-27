@@ -34,6 +34,25 @@ test('an instruction the core does not know is reported, not thrown', () => {
   assert.match(check([['made up', 'ffffffff', 1, before, after, []]])[0], /not known/)
 })
 
+test('a case that must be refused is reported if the core runs it', () => {
+  assert.match(check([['cbz r0, 4', '00b1', 1, before, null]])[0], /must be refused, but it ran/)
+  assert.deepEqual(check([['cbz r0, 4', '00b1', 1, before, null]], false, undefined, true), [])
+})
+
+test('as a Cortex-M0+ the core runs every kind of instruction in ARM\'s list as Unicorn does, and refuses the rest and unaligned addresses', { skip: !existsSync(PYTHON) && 'needs .venv' }, () => {
+  const folder = mkdtempSync(join(tmpdir(), 'fuzz-')), file = join(folder, 'cases.jsonl')
+  try {
+    execFileSync(PYTHON, ['-m', 'sim.fuzz', '300', '2', file, 'm0plus'], { cwd: ROOT })
+    const cases = readFileSync(file, 'utf8').trim().split('\n').map(line => JSON.parse(line)), runs = cases.filter(c => c[4] !== null)
+    const kinds = new Set(runs.map(c => c[0].split(' ')[0]))
+    assert.ok(runs.length > 12_000 && kinds.size >= 55 && cases.length - runs.length > 15_000, `${runs.length} that run, of ${kinds.size} kinds; ${cases.length - runs.length} refused`)
+    assert.deepEqual(check(cases, false, undefined, true).slice(0, 5), [])
+    const made = { count: 0 }
+    assert.deepEqual(check(cases, true, made, true).slice(0, 5), [])
+    assert.ok(made.count > 10_000, `only ${made.count} cases were translated`)
+  } finally { rmSync(folder, { recursive: true }) }
+})
+
 test('every kind of Cortex-M3 instruction gives the same result as Unicorn, in step() and translated', { skip: !existsSync(PYTHON) && 'needs .venv' }, () => {
   const folder = mkdtempSync(join(tmpdir(), 'fuzz-')), file = join(folder, 'cases.jsonl')
   try {

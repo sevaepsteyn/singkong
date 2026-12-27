@@ -16,6 +16,7 @@ export class Bus {
   #parts = []                  // { first, end, part }
   #rest = []                   // the same, for stand-ins: used only where no part owns the address
   #last = null                 // the part that owned the last address asked for: the next one is most often its neighbour
+  bands = true                 // the processor has bit-band; the battery's, a Cortex-M0+, does not
   #plain = true                // no part or stand-in lies where flash and RAM are: fetch() and store() need not look
 
   // Give the addresses from `first` on, `size` bytes of them, to a part
@@ -72,7 +73,7 @@ export class Bus {
   read(address, size) {
     address >>>= 0
     this.before?.()
-    const bit = Bus.#bit(address)
+    const bit = this.bands ? Bus.#bit(address) : null
     if (bit) return this.#word(bit[0]) >>> bit[1] & 1
     return this.#owner(address).read(address, size)
   }
@@ -80,7 +81,7 @@ export class Bus {
   write(address, size, value) {
     address >>>= 0
     this.before?.()
-    const bit = Bus.#bit(address)
+    const bit = this.bands ? Bus.#bit(address) : null
     if (!bit) return this.#owner(address).write(address, size, value)
     const word = (this.#word(bit[0]) & ~(1 << bit[1]) | (value & 1) << bit[1]) >>> 0, part = this.#owner(bit[0])
     if (part) part.write(bit[0], 4, word); else this.memory.write32(bit[0], word)

@@ -274,3 +274,12 @@ test('what ends a sleep: a request that could start if no mask held every interr
   core.basepri = 0xC0
   assert.deepEqual([system.next(), system.wakes()], [15, true])
 })
+
+test('a machine with the small processor joins its parts: a compare-and-branch is refused, and four levels of priority are kept', () => {
+  const m = new Machine({ small: true, sleeps: true, hz: 48_000_000 })
+  m.load(BASE, hex('0010002009800008' + '00b1'))                            // cbz r0
+  m.reset(BASE)
+  assert.throws(() => m.run(1), /not known: b100 at 08008008/)
+  m.system.write(0xE000E400, 4, 0xFF); assert.equal(m.system.read(0xE000E400, 4), 0xC0)
+  assert.equal(m.bus.bands, false)
+})

@@ -9,11 +9,15 @@
 // Interrupts: the core does not decide when one comes. Something outside calls enter(number) between two instructions.
 // To let that happen at the right moment, run() stops early when `attention` is set. The core sets it itself when the
 // program changes an interrupt mask, and tells `watch` about every handler that starts or ends.
+// The battery's chip has a smaller processor, a Cortex-M0+. With { small: true } the core refuses what that one does not have:
+// other instructions (small.js), and loads and stores at an address that is not a multiple of their size. Both would be a fault
+// there; here they stop the run with an error.
 // Speed: step() runs one instruction and is the description of the processor. run() does the same work faster where it can:
 // code in flash that has been run a few times is turned into JavaScript functions, each for a run of instructions
 // (translate.js), and those are called instead. Both ways give the same result; `translating = false` leaves only step().
 
 import { translate } from './translate.js'
+import { small as known } from './small.js'
 
 const FLASH = 0x08000000, FLASH_SIZE = 0x80000, RAM = 0x20000000, RAM_SIZE = 0x20000
 const HALVES = FLASH_SIZE >> 1                       // places in flash where an instruction can start
@@ -56,8 +60,9 @@ export class Core {
   #heat = new Uint16Array(HALVES)                     // how often run() came to each place that has no function yet
   #covered = new Uint8Array(FLASH_SIZE >> 8)         // 256-byte pieces of flash that a function or a refusal was made from
 
-  constructor(bus) {
-    this.bus = bus
+  // small: a Cortex-M0+ and not a Cortex-M3
+  constructor(bus, { small = false } = {}) {
+    this.bus = bus; this.small = small
     this.flash = new DataView(new ArrayBuffer(FLASH_SIZE)); this.ram = new DataView(new ArrayBuffer(RAM_SIZE))
     new Uint8Array(this.flash.buffer).fill(0xFF)
   }
@@ -103,6 +108,7 @@ export class Core {
 
   read16(a) {
     a >>>= 0
+    if (a & 1 && this.small) this.unaligned(a, 2)
     let o = (a - RAM) >>> 0; if (o < RAM_SIZE - 1) return this.ram.getUint16(o, true)
     o = (a - FLASH) >>> 0; if (o < FLASH_SIZE - 1) return this.flash.getUint16(o, true)
     return this.bus.read(a, 2) & 0xFFFF
@@ -110,6 +116,7 @@ export class Core {
 
   read32(a) {
     a >>>= 0
+    if (a & 3 && this.small) this.unaligned(a, 4)
     let o = (a - RAM) >>> 0; if (o < RAM_SIZE - 3) return this.ram.getUint32(o, true)
     o = (a - FLASH) >>> 0; if (o < FLASH_SIZE - 3) return this.flash.getUint32(o, true)
     return this.bus.read(a, 4) >>> 0
@@ -125,6 +132,7 @@ export class Core {
 
   write16(a, v) {
     a >>>= 0
+    if (a & 1 && this.small) this.unaligned(a, 2)
     let o = (a - RAM) >>> 0; if (o < RAM_SIZE - 1) return this.ram.setUint16(o, v, true)
     o = (a - FLASH) >>> 0
     if (o < FLASH_SIZE - 1) { if (this.flashGuard) return this.flashGuard(a, 2, v & 0xFFFF); this.flash.setUint16(o, v, true); return this.#changed(o, o + 1) }
@@ -133,11 +141,15 @@ export class Core {
 
   write32(a, v) {
     a >>>= 0
+    if (a & 3 && this.small) this.unaligned(a, 4)
     let o = (a - RAM) >>> 0; if (o < RAM_SIZE - 3) return this.ram.setUint32(o, v, true)
     o = (a - FLASH) >>> 0
     if (o < FLASH_SIZE - 3) { if (this.flashGuard) return this.flashGuard(a, 4, v >>> 0); this.flash.setUint32(o, v, true); return this.#changed(o, o + 3) }
     this.bus.write(a, 4, v >>> 0)
   }
+
+  // The small processor used an address that it cannot: a fault there. Translated functions call this too
+  unaligned(a, size) { throw new Error(`address ${a.toString(16).padStart(8, '0')} is not a multiple of ${size}`) }
 
   // Flash was written from offset `first` to `last`: if anything was translated from there, forget every translation
   #changed(first, last) {
@@ -362,7 +374,7 @@ export class Core {
     const heat = this.#heat[place]
     if (heat === NEVER) return false
     if (heat + 1 < this.hot) { this.#heat[place] = heat + 1; return false }
-    const found = translate(this.flash, FLASH + place * 2), built = found && build(found.source)
+    const found = translate(this.flash, FLASH + place * 2, undefined, this.small), built = found && build(found.source)
     this.#covered[place >>> 7] = 1; this.#covered[(place * 2 + 3) >>> 8] = 1
     if (!built) { this.#heat[place] = NEVER; return false }
     for (const address of found.used) { this.#covered[(address - FLASH) >>> 8] = 1; this.#covered[(address - FLASH + 3) >>> 8] = 1 }
@@ -373,6 +385,7 @@ export class Core {
   // Run one instruction
   step() {
     const r = this.r, pc = r[15], hw = this.read16(pc), wide = hw >= 0xE800
+    if (this.small && !known(hw, wide ? this.read16(pc + 2) : 0)) this.#unknown(pc, hw, wide ? this.read16(pc + 2) : undefined)
     this.steps++
     r[15] = pc + (wide ? 4 : 2)
     const inGroup = this.it !== 0

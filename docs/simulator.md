@@ -34,6 +34,25 @@ wire (a message is put straight into the program's memory), the microphone reads
 pins of a screen refresh and the strips' compare values, in `sim/engine/test/display-boot.json`.
 This is the first stage of [running the display's own program](real-parts-plan.md) in the simulator.
 
+### The battery in the probe
+`python -m sim.probe --part battery [2.19 | 1.91 | boot | another version]` starts a battery program on what is likely its
+chip, a CMSemicon BAT32G157 (`sim/battery.py`). **No manual for that chip was found.** Where a register is and what its
+bits are called is from the maker's register list; how it is used is from the maker's driver code, which KingSong's
+program repeats nearly word for word ([sources](sources.md) [60]). Every answer below is made up from those two, and
+none says how the chip behaves in time:
+
+- flash reports "finished" at once; the converter finishes at once and gives half of its range for every input;
+- each interrupt source has a flag byte and a mask byte, and asks for its handler when flagged and not masked;
+- a serial unit's speed is worked out by the driver code's formula; bytes can be given to a unit from outside;
+- the transfer controller sends a block of bytes to a serial unit, one byte's time apart;
+- timer unit 1's channels ask after (count + 1) x divider cycles; the tick counter counts down;
+- pins read 0 unless set; **no device on the pins answers**: not the battery chip, not the sensors, not the memory.
+
+Program 2.19 is given the bootloader's bytes below it, as in a pack, because its clock comes from an option byte there.
+It starts at its own first instruction, not through the bootloader. What the runs showed is in
+[bms/reference.md](bms/reference.md#chip-wiring); `sim/tests/test_battery_probe.py` holds it. The probe class takes its
+memory map from a subclass now (`plain`, `devices`, `bits`), so that the same code serves both chips.
+
 ### What is made up
 - **The hardware.** A register keeps what was written to it and does nothing. The exceptions are six answers in `sim/controller.py`,
   each with its reason: clocks are ready at once, flash is never busy and erases a page when asked, converter calibration ends at
@@ -110,6 +129,27 @@ and idle code. The motor interrupt and the chip's parts will cost more, so it do
 
 Two more things about Unicorn 2.1.4 turned up. It keeps its translation of an instruction when the bytes are replaced, until told
 to forget it. And its instruction count does not count the "IT" instruction that starts a conditional group.
+
+### The smaller processor of the battery's chip
+The battery's chip is taken to have a Cortex-M0+ (likely: [bms/chips.md](bms/chips.md#microcontroller)). `new Machine({ small: true })` makes one.
+The rules are from ARM's user guide for that processor ([sources](sources.md) [63]):
+
+- **Instructions:** those of the guide's table 3-1 only (`sim/engine/small.js`). Any other one stops the run with an error, where the chip would have a fault.
+- **Addresses:** a load or store at an address that is not a multiple of its size stops the run too.
+- **Interrupts:** four levels of urgency and not sixteen, 32 interrupts, no priority grouping, and only one mask (PRIMASK).
+- **No bit-band.**
+
+Time is as for the other chips: every instruction counts as 2 cycles, a guess.
+
+**How it is checked**
+- `sim/fuzz.py` with `m0plus`: up to 300 random cases of each kind of instruction. Unicorn gives the results of those the processor has; the
+  guide's list says which must be refused. Unicorn 2.1.4 cannot say that: its Cortex-M0 model divides, and loads from odd addresses, without
+  complaint (`sim/tests/test_fuzz.py`).
+- **Battery 2.19's first 40 million instructions** (1.67 s of its time, with one request answered) give the same states, register
+  uses and interrupts as in the probe (`test/lockstep.test.js`). The core refused nothing. So in that stretch the program keeps to
+  the Cortex-M0+'s instructions and addresses, which fits the likely chip. The register values in it are the probe's made-up ones.
+  The first 20 million instructions of 1.91 did the same, tried once by hand.
+- The new code was broken on purpose in 24 places; tests were added until each was caught.
 
 ## Machine
 `sim/engine/machine.js` joins the core to the clock, a bus and the interrupt controller. This is what the chip's parts will plug into:
@@ -237,7 +277,7 @@ to the serial lines or to SPI bus 3 yet: what the program sends can be seen, and
   1,600 timer interrupts (1,200 before 2.42), the two current results must be those of the two inputs in the program's list, and the nine levels given to
   converter 1 must be in the program's table, in the order the program asked for.
 - The same 20 runs check the newer parts: the pins end up set the same way in every version, the motion sensor gets the same
-  first bytes as in the probe, always with its select pin low, and both battery lines first send the same 60 bytes at 9,600 baud. On a blank chip the program
+  first bytes as in the probe, always with its select pin low, and both battery lines first send the same 60 bytes at 9,600 baud (they [change to 115,200](controller/reference.md#board-wiring) before their first request). On a blank chip the program
   erases seven settings pages and writes its first settings with no write refused. A change on a Hall pin is seen by timer 3.
   The display gets a well-formed message every 20 ms, and the watchdog is served.
 - Clock control and the real-time clock have 13 tests from the manual: the speeds KingSong's settings give, a count of exactly
