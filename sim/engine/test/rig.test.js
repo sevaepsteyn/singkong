@@ -71,6 +71,13 @@ test('the rig counts time in a unit that every machine\'s cycle divides, and bri
   assert.deepEqual([a.clock.now, b.clock.now], [72_002, 64_002])
 })
 
+test('a machine that ran before it joined counts from when it joined', () => {
+  const idle = () => machine(SLOW, new Thumb().at('end').b('end'), () => []), old = idle(), rig = new Rig()
+  old.run(500); assert.equal(old.clock.now, 1000)                                  // 500 instructions of 2 cycles
+  rig.add(old); rig.add(idle()); assert.equal(rig.time(old), 0)
+  rig.run(0.001); assert.equal(old.clock.now, 65_000); assert.equal(rig.time(old), rig.now)
+})
+
 test('a machine cannot join a rig that has started', () => {
   const { rig } = pair()
   rig.run(0.0001)

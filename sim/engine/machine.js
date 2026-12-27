@@ -31,7 +31,7 @@ export class Machine {
 
   rested = null                                      // called at the end of every run(), and with true just before the power goes: for a part that puts work off (feed.js)
   offAt = null                                       // the clock's time when the chip lost its power, or null while it has it
-  slept = 0                                          // instruction times skipped while asleep or without power: they are part of core.steps too
+  slept = 0                                          // instruction times skipped while asleep, stalled, in an idle loop (spin()) or without power: they are part of core.steps too
 
   // cycles: processor cycles counted for each instruction. hz: processor cycles a second, for those who turn cycles into
   // seconds. sleeps: "wait for interrupt" stops the processor until an interrupt is asked for. small: a Cortex-M0+
@@ -57,7 +57,7 @@ export class Machine {
   load(address, bytes) { this.core.load(address, bytes) }
 
   // Start as after power-on, with the program whose table of handlers is at this address. The clock is not set back
-  reset(table) { this.core.reset(table); this.#start = this.clock.now; this.#asleep = false }
+  reset(table) { this.core.reset(table); this.#stalled = 0; this.#start = this.clock.now; this.#asleep = false }
 
   // The clock's time when the processor was last reset: the clock stands at start + core.steps * cycles between instructions
   get start() { return this.#start }
@@ -67,10 +67,20 @@ export class Machine {
 
   #start = 0                                         // the clock's time when the processor was last reset
   #asleep = false                                    // stopped at a "wait for interrupt"
-  #due = -0.5                                         // the time of the next event when the processor was last set running
+  #stalled = 0                                       // instruction times the processor still has to stand still
+  #round = 0                                         // the length of a loop that changes nothing, when the program has just been found in one
+  #due = -0.5                                        // the time of the next event when the processor was last set running
 
   // Stop for good after the present instruction, for a reason: the chip would restart here, which is not modelled
   stop(why) { this.stopped ??= why; this.core.attention = true }
+
+  // The processor stands still for this many cycles from the end of the present instruction on, while the chip's parts and the
+  // world go on: the battery's chip does that while it writes its flash. Interrupts wait until it is over
+  stall(cycles) { this.#stalled += Math.ceil(cycles / this.cycles); this.core.attention = true }
+
+  // The program is in a loop of this many instructions that changes nothing: pass as many whole rounds of it as fit before the
+  // next event. A part of the chip that can prove it says so, in the middle of an instruction (bat32-idle.js)
+  spin(steps) { this.#round = steps; this.core.attention = true }
 
   // Take the chip's power away, in the middle of an instruction or between two
   cut() { if (this.offAt === null) { this.rested?.(true); this.offAt = this.clock.now; this.clock.cut(); this.core.attention = true } }
@@ -94,6 +104,11 @@ export class Machine {
         }
         this.#asleep = false
       }
+      if (this.#stalled > 0) {
+        const skip = Math.min(this.#stalled, end - core.steps)
+        this.#stalled -= skip; core.steps += skip; this.slept += skip
+        continue
+      }
       const number = system.next()
       if (number) core.enter(number)
       core.attention = false
@@ -101,6 +116,11 @@ export class Machine {
       const due = clock.next()
       let count = end - core.steps
       if (due !== Infinity) count = Math.min(count, Math.max(1, Math.ceil((due - clock.now) / cycles)))
+      if (this.#round > 0) {
+        const skip = number ? 0 : count - count % this.#round
+        this.#round = 0
+        if (skip > 0) { core.steps += skip; this.slept += skip; continue }
+      }
       this.#due = due
       core.run(count)
     }

@@ -1,4 +1,4 @@
-// For the tests of the App settings panel: one of KingSong's controller programs on a board with a display, the queue into its serial
+// For the tests of the Wheel settings panel: one of KingSong's controller programs on a board with a display, the queue into its serial
 // line 1, and the store that reads its settings. Nothing answers on that line; what the program says there is only
 // overheard, in `said` and `answers`. Not a test itself.
 import { files, image } from '../../engine/test/versions.js'

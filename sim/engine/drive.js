@@ -43,7 +43,8 @@ export class Drive {
 
   #step() {
     const { timer1 } = this.board.machine.parts, dt = this.#period() / HZ
-    const on = timer1.drives(1) && timer1.drives(2) && timer1.drives(3)
+    // a chip without power drives nothing, whatever its timer's registers still hold
+    const on = !this.board.machine.off && timer1.drives(1) && timer1.drives(2) && timer1.drives(3)
     const duty = on ? [timer1.duty(1), timer1.duty(2), timer1.duty(3)] : null
     const before = this.motor.sixth(), halls = this.motor.hall()
     this.motor.step(dt, duty && duty.map(d => d * this.volts), this.load.speed)

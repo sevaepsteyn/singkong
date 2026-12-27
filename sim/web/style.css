@@ -54,8 +54,8 @@ dd.warn { color: var(--accent); }
 
 /* The notices: a strip at the bottom, clear of the header and of every panel's heading; panels end above it */
 #notes, #near, #sound { z-index: 1000; }           /* over any panel that was dragged there */
-#notes { position: fixed; left: 370px; right: 16px; bottom: 10px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; pointer-events: none; }
-@media (max-width: 1000px) { #notes { left: 16px; bottom: 62px; } }      /* above the wheel's own buttons, if there is no room beside them */
+#notes { position: fixed; left: 370px; right: 290px; bottom: 10px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; pointer-events: none; }
+@media (max-width: 1000px) { #notes { left: 16px; right: 16px; bottom: 62px; } }      /* above the wheel's own buttons, if there is no room beside them */
 #banner { background: #ff7a3de0; color: #15132f; border-radius: 50px; padding: 8px 18px; font-weight: 600; }
 #banner[hidden] { display: none; }
 @media (max-width: 760px) { .mark small { display: none; } }
@@ -90,6 +90,7 @@ select.pill option { color: #15132f; }
 #remote-list .word { margin: -4px 0 8px; font-size: 12px; }
 #remote-list .word:empty { display: none; }
 #remote-list .refused { color: var(--accent); }
+#remote-list input[type=text] { width: 90px; font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px; }
 #remote-list :disabled { opacity: 0.45; cursor: default; }
 .colours { display: flex; gap: 6px; }
 .colours input { width: 34px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; cursor: pointer; }
@@ -148,6 +149,26 @@ body.popped #arch-stage { flex: 1 0 200px; aspect-ratio: auto; min-height: 200px
 .card .body .facts { color: var(--ink); font-variant-numeric: tabular-nums; }
 .card .kind { display: block; font-size: 12px; font-weight: 400; color: var(--model); }
 .card .kind.kingsong { color: var(--kingsong); } .card .kind.input { color: var(--input); } .card .kind.absent { color: var(--absent); } .card .kind.outside { color: var(--outside); }
+.card.wide { width: min(460px, calc(100vw - 16px)); max-height: min(560px, calc(100vh - 16px)); }
+/* What lies in a chip's memory (memoryview.js): a square for each page of flash, filled as far as it is used, and one for every 256 bytes of RAM */
+.memory { --boot: #8d8aa8; --program: #ff7a3d; --hours: #ffd166; --values: #f78fb3; --settings: #6ee7a8; --odometer: #8ad7ff; --mark: #c9a8ff; --free: #ffffff30; margin: 6px 0; padding: 6px 0; border: solid var(--line); border-width: 1px 0; }
+.memory h3 { margin: 10px 0 6px; font-size: 13px; font-weight: 600; } .memory h3:first-child { margin-top: 0; }
+.memory .map { display: grid; gap: 2px; }
+.memory .pages { grid-template-columns: repeat(16, 1fr); } .memory .cells { grid-template-columns: repeat(auto-fill, minmax(9px, 1fr)); }
+.memory .map i { aspect-ratio: 1; border-radius: 2px; background: #ffffff0d; }
+.memory .pages i { position: relative; overflow: hidden; border: 1px solid var(--part); }
+.memory .pages b { position: absolute; left: 0; right: 0; bottom: 0; background: var(--part); }
+.memory .pages .over { border-color: #fff; } .memory .pages .fresh { border-color: #fff; box-shadow: 0 0 6px 1px #fff0b8; }
+.memory .cells .c1 { background: #4f7fb0; } .memory .cells .c2 { background: #fff0b8; }
+.memory .legend { grid-column: 1 / -1; font-size: 12px; color: var(--quiet); }
+.memory > .now:empty { display: none; }
+.memory .under { min-height: 2.8em; font-size: 12px; }
+.memory ul { list-style: none; margin: 0; padding: 0; } .memory li { padding: 5px 0; border-top: 1px solid #ffffff1a; } .memory li p { margin: 1px 0 0 17px; font-size: 12px; }
+.memory .head { display: flex; align-items: center; gap: 7px; } .memory .head i { flex: none; width: 10px; height: 10px; border-radius: 2px; background: var(--part); } .memory .head code { margin-left: auto; } .memory .head span { min-width: 5em; text-align: right; font-variant-numeric: tabular-nums; }
+.card .memory .now { color: var(--ink); font-variant-numeric: tabular-nums; }
+.memory .named li { display: flex; align-items: center; gap: 7px; } .memory .named code { margin-left: auto; } .memory .named b { min-width: 8em; text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; }
+.r-boot { --part: var(--boot); } .r-program { --part: var(--program); } .r-free, .r-free2 { --part: var(--free); } .r-hours, .r-hours2 { --part: var(--hours); } .r-values { --part: var(--values); }
+.r-settings, .r-settings2, .r-colours { --part: var(--settings); } .r-mark { --part: var(--mark); } .r-odometer, .r-odometer2 { --part: var(--odometer); }
 .card.out { position: static; width: auto; max-height: none !important; height: 100vh; border: 0; border-radius: 0; box-shadow: none; background: none; }
 .card.out h2 { cursor: default; } .card.out .body { flex: 1 1 0; }
 #arch text { font-size: 11.5px; fill: var(--ink); pointer-events: none; }

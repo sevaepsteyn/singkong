@@ -1,6 +1,6 @@
 # Plan: run KingSong's battery and display programs in the simulator
 
-**The display half of this plan is built. Of the battery half, stages B0 and B1 are done: the program starts in the boot probe, and the engine has the battery's kind of processor, but not yet the parts of its chip: see [Where the work stands](#where-the-work-stands).**
+**The display half of this plan is built. Of the battery half, stages B0 to B4 are done: the battery program runs on a simulated chip of its own with a simulated battery chip and cells, on the controller's line. Two packs that feed the wheel, and the page's choice, are not: see [Where the work stands](#where-the-work-stands).**
 The owner has answered the [questions](#6-risks-questions-sizes). The [simulator](simulator.md) runs the controller's program,
 and can now run KingSong's display program beside it on a second simulated chip: at the display's box in the page's Architecture panel, the display can be
 set to "KingSong's program". The battery is still a small model of our own, `sim/engine/pack.js`, made to answer as battery
@@ -12,7 +12,7 @@ repository), **counted** (in the firmware file, on 26 December 2026, by pattern,
 (general knowledge, no document opened) or **likely**. Nothing was tested on a wheel.
 
 ## Where the work stands
-26 December 2026. Nothing was tested on a display or a battery.
+27 December 2026. Nothing was tested on a display or a battery.
 
 | Stage | State |
 |---|---|
@@ -27,7 +27,10 @@ repository), **counted** (in the firmware file, on 26 December 2026, by pattern,
 | Charging in our own models | **Done.** A made-up charger (`sim/engine/charger.js`), the board's charging pins, its current into the battery model, the stand-in packs reporting that model; what all 20 controllers do with it (`charging.test.js`, [controller reference](controller/reference.md#charging)); the Charger panel, and the same plug and the level on the Architecture drawing. See [simulator.md](simulator.md#charging) |
 | B0 (the probe run) | **Done.** `sim/battery.py`, `sim/tests/test_battery_probe.py`: 2.19 starts from power-on in the probe and answers the controller's four requests; 1.91 and the bootloader start. The wiring is in [bms/reference.md](bms/reference.md#chip-wiring). The controller's battery lines and the battery's unit 1 run at the same speed. **Worth going on:** the program needs few chip parts, and talks to the battery chip by moving two pins itself |
 | B1 | **Done.** `new Machine({ small: true })`: a Cortex-M0+, which refuses what that processor does not have (`sim/engine/small.js`). `fuzz.test.js`, `system.test.js`, `core.test.js`; the first 40 million instructions of 2.19 in lock-step with the probe. See [simulator.md](simulator.md#the-smaller-processor-of-the-batterys-chip) |
-| B2 to B7 | Not started |
+| B2 | **Done.** `sim/engine/bat32-*.js` (interrupts, flash, pins, serial units, transfers, converter, timer, watchdog) and `batterychip.js`, which joins them. The times and rules are from the user manual of two sister chips [140], found on 27 December, so this was not guesswork; the few made-up places are listed in [simulator.md](simulator.md#the-batterys-chip). `bat32.test.js` (worked by hand), `batterychip.test.js` (2.19 and the bootloader against a recording of the probe, `python -m sim.battery_boot`; all 11 newer files start) |
+| B3 | **Done.** `cells.js`, `i2c.js`, `dvc1124.js`; `dvc1124.test.js` by hand from the datasheet [17]. Which register holds what is not in the datasheet and was read in 2.19 ([bms/chips.md](bms/chips.md#dvc1124)) |
+| B4 | **Done.** `realpack.js`: 2.19 with those parts, on controller 2.55's line. `realpack.test.js`: its replies against our `Pack` and `pack-frames.json`, eight faults caused physically, balancing, the "in use" rule, the controller's reactions; all eight programs with DVC1124 code start. The idle loop is passed over in one go, so that a pack costs little. See [simulator.md](simulator.md#a-real-pack) |
+| B5 to B7 | Not started |
 
 **Broken on purpose.** After the stages the new code was changed in one place at a time, and the tests run: 19 places in the
 machine's sleeping and its helpers (`machine.js`, `system.js`, `core.js`, `translate.js`), 26 in `rig.js`, 23 in
@@ -151,11 +154,10 @@ restart routines replaced. **Since B0 the whole of 2.19 also starts from power-o
 those calls sent: four replies with every reading zero, and the status with each of 17 fault flags.
 
 ### Not known
-- **No user manual for the battery chip was found.** What was opened ([60], [61]): the maker's pack for the BAT32G157 with its
-  register list (462 registers with their bits), header and driver code, and the datasheet. The register list says where each
-  register is and what its bits are called; the maker's driver code shows how they are meant to be used; neither says how the
-  parts behave in time. So B2 would be written from names and example code, and checked only against what KingSong's program
-  expects. This is still the largest gap in the plan, though smaller than before.
+- **The battery chip's own user manual was not found.** What was opened: the maker's pack for the BAT32G157 with its
+  register list, header and driver code [60], its datasheet [61], and the user manual of two sister chips [140], whose registers sit at the
+  same places. B2 is written from those. Whether the BAT32G157's parts work as its sisters' do is likely, not known
+  ([bms/chips.md](bms/chips.md#microcontroller)).
 - Whether the chip really is a BAT32G157: it is the only one of six CMSemicon chips looked at whose addresses fit, but no board
   was seen. Which package, and whether the plain or the "-S" kind. What `0x40082120` and its neighbours are.
 - The DVC1124's register list. The datasheet [17] has none; the meanings in [bms/chips.md](bms/chips.md#dvc1124) come from the firmware.
@@ -211,8 +213,7 @@ those calls sent: four replies with every reading zero, and the status with each
   when the master's byte ends. Bytes passed while the two ends' settings differ are counted, and none are.
 - `sim/engine/displaychip.js`: **built.** `display(image)`, the display program on a machine, as `controller.js` does for the controller; `attach(rig, board, image)` joins it to a board.
 - `sim/engine/leds.js`: **built.** The LED driver chip and the strip decoder (section 4).
-- For the battery: a new set of chip parts, one file each, written from the chip's manual once it is opened; `batterychip.js`
-  to join them; `dvc1124.js`; `cells.js` (section 4).
+- For the battery: a new set of chip parts, one file each, `bat32-*.js`, and `batterychip.js` to join them (**built**); `dvc1124.js`; `cells.js` (section 4).
 - `sim/probe.py` and `sim/trace.py` take the part as an argument (**done for the display**), so that the display and battery programs can be started in
   Unicorn with every register logged. That is how the controller's wiring was found.
 
@@ -298,7 +299,7 @@ strip colours on the page early. The battery needs a chip manual nobody has open
 
 ## 6. Risks, questions, sizes
 **Risks**
-- The battery chip's manual may not be found, or may not say enough. Then B2 is guesswork and should stop.
+- The battery chip's own manual was not found; its sister chips' was, and B2 rests on it. Where the two chips differ without our seeing it, the model is wrong.
 - The chip may not be a BAT32G157 either. The parts used in B0's runs fit its register list, but a few addresses named in the program do not, and no board was seen.
 - A DVC1124 model built from the firmware agrees with the firmware by construction. It cannot show a firmware mistake about the chip.
 - Riders may read a simulated pack cutting power as a fact about their wheel. Every screen and page must say what is made up.

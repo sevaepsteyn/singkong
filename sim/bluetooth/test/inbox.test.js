@@ -1,5 +1,5 @@
 // The one queue into serial line 1: messages go whole and one after another, whoever writes them. First on a line made by
-// hand; then on controller 2.55 with a phone behind the bridge and the App settings panel's commands at the same time.
+// hand; then on controller 2.55 with a phone behind the bridge and the Wheel settings panel's commands at the same time.
 // Run: node --test sim/bluetooth/test/inbox.test.js
 import test from 'node:test'
 import assert from 'node:assert/strict'

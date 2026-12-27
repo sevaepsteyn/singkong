@@ -25,6 +25,10 @@ function drop(list, n) { const last = list.pop(); if (last !== n) list[list.inde
 
 export class System {
   resetAsked = false                                 // the program asked for a restart of the chip
+  // For a chip whose parts hold an interrupt's line up until the program has dealt with it: line(n) tells whether the line of the chip's
+  // interrupt n is up. Then the interrupt comes again on return from its handler, and its request cannot be cleared (ARM's guide [63],
+  // section 4.2.6). null: an interrupt is asked for once, as above
+  line = null
   #priority = new Uint8Array(COUNT)
   #pending = new Uint8Array(COUNT)
   #waiting = 0                                       // how many are pending: most of the time none, and then there is nothing to work out
@@ -100,7 +104,12 @@ export class System {
   entered(n) { this.#pend(n, 0); if (!this.#active[n]) { this.#active[n] = 1; this.#handling.push(n) } this.core.attention = true }
 
   // The processor returned from the handler of interrupt n
-  returned(n) { if (this.#active[n]) { this.#active[n] = 0; drop(this.#handling, n) } this.#stale = true; this.core.attention = true }
+  returned(n) {
+    if (this.#active[n]) { this.#active[n] = 0; drop(this.#handling, n) }
+    this.#stale = true
+    if (this.line !== null && n >= IRQ && this.line(n - IRQ)) this.#pend(n, 1)
+    this.core.attention = true
+  }
 
   // ---- registers ----------------------------------------------------------------------------------------------------
 
@@ -157,7 +166,7 @@ export class System {
     if (o >= 0x100 && o < 0x120) return each(IRQ + (o - 0x100) * 8, n => { this.#on[n] = 1 })
     if (o >= 0x180 && o < 0x1A0) return each(IRQ + (o - 0x180) * 8, n => { this.#on[n] = 0 })
     if (o >= 0x200 && o < 0x220) return each(IRQ + (o - 0x200) * 8, n => this.#pend(n, 1))
-    if (o >= 0x280 && o < 0x2A0) return each(IRQ + (o - 0x280) * 8, n => this.#pend(n, 0))
+    if (o >= 0x280 && o < 0x2A0) return each(IRQ + (o - 0x280) * 8, n => { if (this.line === null || !this.line(n - IRQ)) this.#pend(n, 0) })
     if ((o >= 0x400 && o < 0x4F0) || (o >= 0xD18 && o < 0xD24)) {
       const from = o >= 0xD18 ? 4 + o - 0xD18 : IRQ + o - 0x400
       for (let b = 0; b < 4; b++) if (mask >>> b * 8 & 0xFF) this.#priority[from + b] = value >>> b * 8 & this.kept

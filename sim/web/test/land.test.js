@@ -1,0 +1,71 @@
+// The land beside the roads as it is drawn: the desert in the very heights that are ridden, and what grows or lies about.
+// Run: node --test sim/web/test/land.test.js
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { sand, grass, stones, bushes, middle, GRID } from '../land.js'
+import { track, PAVED, DIRT, height } from '../../engine/track.js'
+import { EDGE } from '../../engine/desert.js'
+import { RIDERS } from '../../engine/rider.js'
+import { ride, more, DEGREES } from './riding.js'
+
+const corners = s => Array.from({ length: s.positions.length / 3 }, (_, k) => [...s.positions.slice(3 * k, 3 * k + 3)])
+
+test('the sand is drawn at the heights the wheel rides on: at every corner, and within 1 cm between them near the wheel', () => {
+  for (const at of [[0, 12], [437, 60], [-123, 25], [90, 0]]) {
+    const from = middle(...at), s = sand(...from), all = corners(s)
+    for (const [k, [x, y, z]] of all.entries()) {
+      const [high, ahead, right] = track.ground(x, z); assert.ok(z >= EDGE && Math.abs(y - high) < 1e-4, `${x} ${z}: ${y} ${high}`)
+      const n = s.normals.slice(3 * k, 3 * k + 3); assert.ok(Math.abs(n[0] + ahead * n[1]) < 1e-4 && Math.abs(n[2] + right * n[1]) < 1e-4 && Math.abs(Math.hypot(...n) - 1) < 1e-5)
+    }
+    // the middles of the triangles round the wheel, against the ground there
+    let looked = 0
+    for (let k = 0; k < s.indices.length; k += 3) {
+      const [a, b, c] = [0, 1, 2].map(i => all[s.indices[k + i]]), [x, y, z] = [0, 1, 2].map(d => (a[d] + b[d] + c[d]) / 3)
+      if (Math.abs(x - at[0]) > 4 || Math.abs(z - at[1]) > 4) continue
+      looked++; assert.ok(Math.abs(y - track.ground(x, z)[0]) < 0.01, `${x} ${z}: ${y} ${track.ground(x, z)[0]}`)
+    }
+    if (at[1] > 12) assert.ok(looked > 400, `${looked}`)
+  }
+})
+
+test('one sheet without holes, small enough for the graphics card\'s 16-bit counting, and none when the desert is far away', () => {
+  const s = sand(...middle(50, 60)), n = s.positions.length / 3; assert.ok(n < 12000 && Math.max(...s.indices) === n - 1, `${n}`)
+  // seen from above the triangles cover all of it exactly once: their areas add up to the whole
+  const all = corners(s), xs = all.map(p => p[0]), zs = all.map(p => p[2]), least = v => v.reduce((a, b) => Math.min(a, b)), most = v => v.reduce((a, b) => Math.max(a, b)); let area = 0
+  for (let k = 0; k < s.indices.length; k += 3) { const [a, b, c] = [0, 1, 2].map(i => all[s.indices[k + i]]), one = ((b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2])) / 2; assert.ok(one > 0); area += one }
+  assert.ok(Math.abs(area - (most(xs) - least(xs)) * (most(zs) - least(zs))) < 1); assert.equal(least(zs), EDGE); assert.ok(most(xs) - 50 > 120)
+  assert.equal(sand(...middle(0, -300)), null)
+})
+
+test('it stays put while the wheel rolls: the same for every place in one square, and nothing has moved in the next', () => {
+  assert.deepEqual(middle(1, 41), middle(3, 43)); assert.notDeepEqual(middle(1, 41), middle(1 + GRID, 41))
+  for (const make of [grass, stones, bushes]) {
+    const key = p => p.map(v => v.toFixed(3)).join(), here = corners(make(...middle(40, 20))), there = new Set(corners(make(...middle(40 + GRID, 20))).map(key))
+    const both = here.filter(([x]) => Math.abs(x - 44) < 12); assert.ok(both.length > 0, make.name); assert.ok(both.every(p => there.has(key(p))), make.name)
+  }
+})
+
+test('grass grows on the grass, and stones and bushes lie on the sand, on the ground and off the roads', () => {
+  const blades = corners(grass(...middle(60, 0))); assert.ok(blades.some(p => p[2] < -15) && blades.some(p => p[2] > PAVED))
+  assert.ok(blades.every(([, y, z]) => y >= 0 && y < 0.3 && (z < -PAVED - 0.3 || z > PAVED + 0.3 && z < DIRT.middle - DIRT.half - 0.3)))
+  for (const make of [stones, bushes]) { const all = corners(make(...middle(60, 30))); assert.ok(all.length > 50 && all.every(([x, y, z]) => z > EDGE + 0.6 && y > height(x, z, () => 0) - 0.25 && y < height(x, z, () => 0) + 0.9)) }
+})
+
+test('in the page\'s worker: from the paved road over grass and dirt onto the sand, on for 60 m and back, and the rider stays on', more, () => ride(RIDERS[0], async ({ send, until, last, states }) => {
+  const go = async (side, met) => { const end = last().time + 60; while (!met(last())) { const s = last(), t = s.time; assert.ok(t < end && !s.fallen, JSON.stringify(s))
+    const want = Math.max(-0.5, Math.min(0.5, (side - s.z) * 0.2)); send({ lean: (15 - s.kmh) / 3.6 * 0.04 + 0.02, tip: Math.max(-0.25, Math.min(0.25, (want - s.heading) * 0.5)) }); await until(s => s.time > t + 0.09) } }
+  await go(30, s => s.z > 20); const from = last().x
+  await go(30, s => s.x > from + 60)
+  const on = states.filter(s => s.z > 18), used = on.map(s => s.used * 1000), pedals = on.map(s => s.pitch * DEGREES)
+  assert.ok(on.every(s => Math.abs(s.ground - track.ground(s.x, s.z)[0]) < 1e-9 || s.air > 0)); assert.ok(Math.max(...used) - Math.min(...used) > 8); assert.ok(Math.max(...pedals) - Math.min(...pedals) > 1)
+  assert.equal(last().obstacle, null)
+  await go(0, s => Math.abs(s.z) < 2); assert.equal(last().ground, 0)
+}))
+
+test('a fall on the sand: wheel and rider come to rest on the ground that is there', more, () => ride(RIDERS[0], async ({ send, until, last }) => {
+  // steered onto the sand as above, then a turn far beyond what the wheel can lean
+  const end = last().time + 60; while (last().z < 22) { const s = last(), t = s.time; assert.ok(t < end && !s.fallen); const want = Math.max(-0.5, Math.min(0.5, (30 - s.z) * 0.2)); send({ lean: (15 - s.kmh) / 3.6 * 0.04 + 0.02, tip: Math.max(-0.25, Math.min(0.25, (want - s.heading) * 0.5)) }); await until(s => s.time > t + 0.09) }
+  send({ lean: 0, tip: 1.2 }); await until(s => s.fallen, 10); send({ tip: 0 }); await until(s => s.crash?.done ?? s.crash?.settled ?? s.time > end, 40)
+  const { axle, rider } = last().crash, high = ([x, , z]) => track.ground(x, z)[0]
+  assert.ok(axle[2] > 12 && axle[1] - high(axle) > 0.02 && axle[1] - high(axle) < 0.4, `${axle} over ${high(axle)}`); if (rider) assert.ok(rider.place[1] - high(rider.place) > 0 && rider.place[1] - high(rider.place) < 1.2)
+}))

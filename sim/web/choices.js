@@ -35,8 +35,8 @@ export function label(choice, pick) {
 // The charger's plug in words, for its box. kind: the one of engine/charger.js's CHARGERS that is in
 export const plug = (plugged, kind) => { const words = plugged ? `${kind.short}: in` : 'not plugged in'; return { short: words, long: words } }
 
-// The page's sound in words, for the beeper's box: its beeps are played here, or only counted
-export const played = on => ({ short: on ? 'played here' : 'counted', long: on ? 'played here' : 'counted' })
+// The page's sound in words, for the beeper's box: its beeps are played here, or the sound is off
+export const played = on => ({ short: on ? 'played here' : 'sound off', long: on ? 'played here' : 'sound off: the speaker button blinks' })
 
 // The battery model's level in words, for its box: from 0 to 1, as it is now
 export const charged = level => { const words = `level ${Math.round(level * 100)} %`; return { short: words, long: words } }

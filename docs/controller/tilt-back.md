@@ -28,6 +28,9 @@ over the limit:
 |---|---|---|---|---|---|
 | Tilt | 1.5° | 4.6° | 7.7° | 12.2° | 15.2° |
 
+**It goes away more slowly still:** 34 s from 16° to level, 25 s from 8°, however slowly the wheel goes by then. See
+[reference.md](reference.md#how-fast-the-tilt-back-goes-away).
+
 **The beep has no such delay.** It compares speed directly with the alarm settings.
 
 **On simulated rides:** with the voice on no version beeped before the pedals moved, and the

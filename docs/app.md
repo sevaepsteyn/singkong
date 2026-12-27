@@ -83,8 +83,8 @@ are sent low byte first. The battery messages, which have a checksum, end differ
 
 | Message | Bytes: content |
 |---|---|
-| `A9` | 2-3 voltage, 4-5 speed, 6-9 total distance, 10-11 current, 12-13 temperature of the motor electronics, 14 ride mode if byte 15 is `E0` |
-| `B9` | 2-5 trip distance, 6-7 time, 8-9 top speed, 10 light, 11 voice, 12 fan, 13 charging (0 no, 1 yes, 2 to 4 the battery warnings above), 14-15 motor temperature |
+| `A9` | 2-3 voltage, 4-5 speed, 6-9 total distance in metres (high half first, each half low byte first; see [the odometer](controller/reference.md#the-odometer)), 10-11 current, 12-13 temperature of the motor electronics, 14 ride mode if byte 15 is `E0` |
+| `B9` | 2-5 trip distance, the same way, 6-7 time, 8-9 top speed, 10 light, 11 voice, 12 fan, 13 charging (0 no, 1 yes, 2 to 4 the battery warnings above), 14-15 motor temperature |
 | `F5` | 6 output short circuit, 7 gyroscope, 8 Hall sensor, 9 serial number (not read by the app), 14 processor load, 15 motor drive in % |
 | `F6` | 2-3 current speed limit, 12-13 total riding time, 14-15 **error number + 200** |
 | `C9` | 15, bit `10`: motor too hot |
@@ -106,7 +106,7 @@ The controller adds 0.5 V to the voltage in `A9` and caps the result at 84.5 V. 
 | `53`, `54`; `6C`, `6D` | Headlight flashing; ring light | Yes, but `6D`, the app's question whether the ring light is on, [gets no answer](controller/reference.md#settings-from-the-app) |
 | `56`, `57` | Bluetooth music on or off, read | Yes |
 | `61`, `63` | Set and read the serial number | Yes |
-| `66` | Factory settings | Yes |
+| `66` | Factory settings | Yes. It also puts the odometer to 0 (run) |
 | `69`, `6A`; `73` | Voice language; voice and light on or off | Yes |
 | `70` | Start a controller update | Yes, only when stopped |
 | `7D`, `80`; `96`, `97` | Music light on or off; its pattern | On or off: yes. `7D` run in the simulator: it sets and clears the music bit of the display's message ([display/reference.md](display/reference.md#microphone-and-music-mode)). The pattern is stored and has no effect |

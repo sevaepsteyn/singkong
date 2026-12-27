@@ -8,7 +8,7 @@ import { beside } from './viewport.js'
 import { lie } from './panels.js'
 
 const EDGE = 8, OVER = 500                           // between a card and the window's edge; cards lie over the panels and under the notices
-const TALL = 460                                     // no card in a page is taller, so that several have room: its body scrolls (style.css has the same number)
+const TALL = 460, TALLER = 560                       // no card in a page is taller, so that several have room: its body scrolls; the second is for a wide one (style.css has the same numbers)
 const STRIP = 62                                     // the notices and the wheel's own buttons at the foot of the page: a card is not put over them
 
 // The id of the card a part or a line has. Boxes that carry the same choice share one card, as the choice's controls exist once
@@ -24,12 +24,13 @@ export function words(item, { activity = null, riding = false, more = '' } = {})
 
 export class Cards {
   #cards = new Map()             // id -> { root, item, title, kind, facts, about, choices, again, at: its place, moved: dragged, opener, size: what it was last placed for }
-  #home; #windows; #say; #choice; #changed; #ride; #ready; #front = 0
+  #home; #windows; #say; #choice; #more; #changed; #ride; #ready; #front = 0
 
-  // home: the page. windows: find() of windows.js. say(item): the words now. choice(name): the element with a choice's controls. changed(): a card
+  // home: the page. windows: find() of windows.js. say(item): the words now. choice(name): the element with a choice's controls. more(item): one more
+  // element for a part's card, over its words, or null; such a card is wider. changed(): a card
   // opened, closed or turned to another part. ride(): starts a new ride, if ready() says there is a program for it
-  constructor({ home, windows, say, choice, changed = () => {}, ride = () => {}, ready = () => true }) {
-    this.#home = home; this.#windows = windows; this.#say = say; this.#choice = choice; this.#changed = changed; this.#ride = ride; this.#ready = ready
+  constructor({ home, windows, say, choice, more = () => null, changed = () => {}, ride = () => {}, ready = () => true }) {
+    this.#home = home; this.#windows = windows; this.#say = say; this.#choice = choice; this.#more = more; this.#changed = changed; this.#ride = ride; this.#ready = ready
   }
 
   // The parts whose cards are open now
@@ -41,7 +42,7 @@ export class Cards {
     const add = (parent, name, kind, text = '') => { const element = this.#home.createElement(name); element.className = kind; element.textContent = text; parent.append(element); return element }
     const root = add(this.#home.body, 'section', 'card'), heading = add(root, 'h2', ''), said = add(heading, 'span', '')
     root.id = cardOf(item); root.hidden = true; root.setAttribute('role', 'dialog')
-    const card = { root, item, title: add(said, 'b', ''), kind: add(said, 'small', 'kind'), at: null, moved: false, opener: null, size: '' }
+    const card = { root, item, title: add(said, 'b', ''), kind: add(said, 'small', 'kind'), at: null, moved: false, opener: null, size: '', tall: TALL }
     const close = add(heading, 'button', 'close', '×'); close.setAttribute('aria-label', 'Close the card')
     const body = card.body = add(root, 'div', 'body')
     if (item.choice) {
@@ -49,7 +50,10 @@ export class Cards {
       card.again = add(card.choices, 'button', 'pill small', 'Start a new ride'); card.again.addEventListener('click', () => this.#ride())
       card.choices.addEventListener('change', () => { this.lists(); this.#settle(card) })          // one choice can change the other lists
     }
-    card.facts = add(body, 'p', 'facts'); card.about = add(body, 'p', 'about')
+    card.facts = add(body, 'p', 'facts')
+    const more = this.#more(item)
+    if (more) { root.className = 'card wide'; card.tall = TALLER; body.append(more) }
+    card.about = add(body, 'p', 'about')
     close.addEventListener('click', () => this.#close(card, true))
     root.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); this.#close(card, true) } })
     root.addEventListener('pointerdown', () => this.#raise(card))
@@ -145,11 +149,11 @@ export class Cards {
   #settle(card) {
     const { root, body } = card, view = root.ownerDocument.defaultView
     if (!view || !card.at || this.#windows.out(root.id)) return
-    const height = Math.min(TALL, root.offsetHeight - body.clientHeight + body.scrollHeight), size = [height, root.offsetWidth, view.innerWidth, view.innerHeight, card.at.left, card.at.top].join()
+    const height = Math.min(card.tall, root.offsetHeight - body.clientHeight + body.scrollHeight), size = [height, root.offsetWidth, view.innerWidth, view.innerHeight, card.at.left, card.at.top].join()
     if (size === card.size) return
     card.size = size
     const { left, top, most } = lie({ ...card.at, width: root.offsetWidth, height }, { room: { width: view.innerWidth, height: view.innerHeight }, head: 0, foot: this.#foot(root.ownerDocument), moved: card.moved })
-    Object.assign(root.style, { left: `${left}px`, top: `${top}px`, maxHeight: `${Math.min(TALL, most)}px` })
+    Object.assign(root.style, { left: `${left}px`, top: `${top}px`, maxHeight: `${Math.min(card.tall, most)}px` })
   }
 
   // Take the keyboard into the card: to its first control, or its ×

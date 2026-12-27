@@ -22,7 +22,7 @@ emulator and in the simulator, public datasheets and one repair video. "Likely" 
   chosen. An Architecture panel shows which parts are KingSong's program, which are our models and which are made-up
   inputs, and lights the links in use. With KingSong's display program chosen there, its music mode can be given a test
   tone or this computer's microphone, which is asked for only when you choose it. A Music panel plays one track in SoundCloud's own
-  player, and in Chrome its sound can be shared with that display. An App settings panel changes the
+  player, and in Chrome its sound can be shared with that display. A Wheel settings panel changes the
   wheel's settings with the commands of KingSong's app. See [Try the simulator](#try-the-simulator).
 - **KingSong's app:** its error texts, its Bluetooth messages and what it sends to KingSong: [app.md](docs/app.md).
 - **Updates and rebuilding:** how updates reach each part and what is checked ([updates.md](docs/updates.md)), and source
@@ -81,6 +81,8 @@ This list covers problems found so far. Other builds have not been shown to be s
   and the hot-charging limit from 55 °C to 65 °C.
 - The newer program does not cut power for low voltage, and not for any fault while the controller reports the wheel in use. The rider must act on the
   warnings. The older 1.91 does ask for the output to be switched off when a cell is too low.
+- A cell that fails suddenly is reported after about 20 seconds, not 10, as the program smooths the cell voltages first (2.19, run in the simulator with
+  simulated cells): see [bms/overview.md](docs/bms/overview.md#3-checks-and-faults).
 - KingSong's notes for the battery are short and leave out changes to the protection limits.
 - A newer version may not change the limits: newer builds keep those already saved in the battery.
 - Packs come in two hardware types. One uses a DVC1124 battery chip (very strong match), the other four SPI chips not yet identified.
@@ -152,6 +154,7 @@ firmware the page asks for a decrypted controller file. Details and limits: [sim
 | The suspension: what KingSong publishes about it, what the simulator makes of that, and the plan for more | [suspension-plan.md](docs/suspension-plan.md) |
 | Running the display's own program in the simulator, on a second simulated chip (built); the battery's (it starts and answers in the boot probe; not in the simulator yet) | [simulator.md](docs/simulator.md#the-display-on-its-own-chip), [real-parts-plan.md](docs/real-parts-plan.md) |
 | A simulated wheel that a phone app can connect to over Bluetooth: the study, the helper, and what KingSong's iPhone app wrote to it | [bluetooth-feasibility.md](docs/bluetooth-feasibility.md) |
+| The state machines in our own code (the page, its worker, `verify.py`), a TLA+ model of each, and the faults the models found | [state-machines.md](docs/state-machines.md) |
 | **Tools,** and where the files came from | [tools.md](docs/tools.md) |
 | **Sources and credits** | [sources.md](docs/sources.md) |
 
@@ -190,5 +193,6 @@ Each page lists its own smaller questions.
 | `app/` | `manifest.csv` with the versions of KingSong's app. The files and their decompiled code are not in git |
 | `sim/` | The simulator and its 3D view: see [simulator.md](docs/simulator.md) |
 | `tools/` | Scripts to download, decrypt, decompile, search and emulate: see [tools.md](docs/tools.md) |
+| `tla/` | TLA+ models of our own code's state machines, checked with `tools/tla_check.py`: see [state-machines.md](docs/state-machines.md) |
 | `rebuild/` | Made by `tools/disassemble.py`, not in git: source that builds to KingSong's files |
 | `.venv/`, `.tools/` | Python environment; Ghidra, Java, jadx and the Arm toolchain. All can be recreated |

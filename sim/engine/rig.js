@@ -23,7 +23,7 @@ export class Rig {
   now = 0                        // the rig's time, in its own unit
   unit = 1                       // units a second
   beats = false                  // does anything wait for a beat? SerialWire sets it; so must anyone else who uses post()
-  #members = new Map()           // machine -> { per: units in one of its cycles, running }
+  #members = new Map()           // machine -> { per: units in one of its cycles, running, from: its clock's time when it was added }
   #posted = []                   // what waits for the next beat
   #beat = 0                      // units in a beat; 0 until the rig starts
   #quantum
@@ -31,10 +31,10 @@ export class Rig {
   // quantum: the length of a beat in seconds
   constructor({ quantum = 0.0001 } = {}) { this.#quantum = quantum }
 
-  // Add a machine. Its speed is machine.hz
+  // Add a machine. Its speed is machine.hz. It may have run before, as a battery pack has when the wheel is switched on: the rig counts from here
   add(machine) {
     if (this.#beat) throw new Error('the rig has started: a machine cannot be added now')
-    this.#members.set(machine, { per: 1, running: false })
+    this.#members.set(machine, { per: 1, running: false, from: machine.clock.now })
     let unit = 1
     for (const m of this.#members.keys()) unit = unit / gcd(unit, m.hz) * m.hz
     this.unit = unit
@@ -46,11 +46,11 @@ export class Rig {
   order(machine) { return [...this.#members.keys()].indexOf(machine) }
 
   // A machine's own time now, in the rig's unit. In the middle of its run this is the time of the instruction or event at work
-  time(machine) { return machine.clock.now * this.#members.get(machine).per }
+  time(machine) { const member = this.#members.get(machine); return (machine.clock.now - member.from) * member.per }
 
   // Bring a machine up to a time, if it is behind. A machine that has stopped for good stays where it is
   until(machine, time) {
-    const member = this.#members.get(machine), target = Math.ceil(time / member.per)
+    const member = this.#members.get(machine), target = member.from + Math.ceil(time / member.per)
     if (machine.clock.now >= target) return
     if (member.running) throw new Error('two machines wait for each other: a wire leads back to the machine that is running')
     member.running = true

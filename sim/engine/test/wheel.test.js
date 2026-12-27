@@ -131,7 +131,7 @@ test('a rider who steps off and on changes the weight that tilts, and nothing of
 // ---- a rider who keeps their own balance (POISE): made-up behaviour, so these fix what it is meant to do ----
 
 test('with their own balance, the rider\'s weight goes where it was asked for, whatever the pedals do', () => {
-  const wheel = new Wheel(SHAPE); wheel.poise = POISE
+  const wheel = new Wheel(SHAPE); wheel.poise = POISE; wheel.pushing = true
   // the pedals held 5 degrees forward, then 10 back, by a torque that leaves the shell no push: only the lean is looked at
   for (const [pedals, asked] of [[5, 0], [-10, 0], [-5, 4]]) {
     wheel.asked = asked / 180 * Math.PI
@@ -144,6 +144,14 @@ test('pedals that tilt back further than the ankles bend take the weight back wi
   const wheel = new Wheel(SHAPE); wheel.poise = { ...POISE, reach: 12 / 180 * Math.PI }; wheel.asked = 5 / 180 * Math.PI
   for (let i = 0; i < 2 / DT; i++) { Object.assign(wheel, { pitch: -15 / 180 * Math.PI, rate: 0, velocity: 5 }); wheel.step(DT, 0) }
   assert.ok(Math.abs(wheel.lean - 12 / 180 * Math.PI) < 1e-3, `${wheel.lean}`)      // 15 back and 12 of ankle: the weight 3 degrees behind
+})
+
+test('a forward lean that is only kept gives way to pedals tilted back at speed; one that is pushed, or a slow ride, does not', () => {
+  const weight = (pedals, velocity, pushing) => { const wheel = new Wheel(SHAPE); Object.assign(wheel, { poise: POISE, asked: 0.07, pushing })
+    for (let i = 0; i < 2 / DT; i++) { Object.assign(wheel, { pitch: pedals, rate: 0, velocity }); wheel.step(DT, 0) } return pedals + wheel.lean }
+  const near = (value, expected) => assert.ok(Math.abs(value - expected) < 1e-3, `${value}, expected ${expected}`)
+  near(weight(-POISE.heed / 2, 7, false), 0.035); near(weight(-POISE.heed, 7, false), 0); near(weight(0.03, 7, false), 0.07)
+  near(weight(-POISE.heed, 7, true), 0.07); near(weight(-POISE.heed, 2, false), 0.07)
 })
 
 test('asked to stop, the rider leans back against the roll at any speed, no further than `brake`, and not once it stands', () => {

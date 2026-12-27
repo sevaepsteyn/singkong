@@ -37,21 +37,34 @@ Firmware addresses are for S16 BMS 2.18.
 | Registers | `0x00` to `0x8F` | Highest one read is `0x8F` |
 | Cell voltage | 0.1 mV per step | Same |
 | Current (fast reading) | Signed 16-bit, 5 uV per step | Signed 16-bit, 5 mA per step: fits a 1 milliohm shunt (inferred) |
-| Second overcurrent level | 4 mV and 4 ms steps | Threshold and delay divided by 4 |
-| Short circuit | 10 mV and 7.81 us steps | Threshold divided by 10, delay by 8 |
+| Second overcurrent level | 4 mV and 4 ms steps, 4 to 256 mV, at most 1,020 ms | Threshold and delay divided by 4 |
+| Short circuit | 10 mV and 7.81 us steps, 10 to 640 mV | Threshold divided by 10, delay by 8 |
 
 The smaller DVC1110, DVC1114 and DVC1117 have too few cell inputs for a 20-cell pack (inferred from their names).
 
-**Registers written.** The datasheet has no register list, so these meanings come from the firmware:
+**Registers.** The datasheet has no register list, so these meanings come from the firmware: read in 2.19, and run in the simulator, where a chip built from this table gives the program the right
+cells, current and temperatures ([simulator.md](../simulator.md#a-real-pack), `sim/engine/test/realpack.test.js`). Two bytes: the higher first.
 
 | Register | Use |
 |---|---|
-| `0x01` | Mode or setup, `0x0E` / `0x0F` |
-| `0x51` | Charge and discharge switches |
-| `0x5E`-`0x61` | Overcurrent thresholds and delays |
-| `0x62`-`0x63` | Short-circuit threshold and delay |
-| `0x67`-`0x69` | Cells to balance |
-| `0x55`, `0x6A`, `0x70`, `0x76` | Fixed setup values, not decoded |
+| `0x00` | What cut the current, kept until written as 0. Bit 0: short circuit ("battery chip cut-off 2" in the status reply); bit 1: charge current; bit 2: discharge current ("cut-off 1") |
+| `0x01` | Mode: `0x0E` sleep, `0x0F` shut down |
+| `0x02`-`0x03` | Current, fast reading. Positive is out of the pack; the program turns the sign round |
+| `0x04`-`0x06` | Current, slow reading, 20 bits. In the last four bits, bit 1: output on, bit 0: charging on |
+| `0x07`-`0x0C` | Voltage of the cells' row, at PACK, at LOAD: 12.8 mV per step |
+| `0x0D`-`0x10` | The chip's own temperature, its 1.8 V |
+| `0x11`, `0x13`, `0x17` | The three thermistors (inputs GP1, GP2, GP4) |
+| `0x1D`-`0x4C` | The 24 cell inputs. The 20 cells are on inputs 1 to 16, 18, 20, 22 and 24 |
+| `0x51` | Switches: bits 0 and 1 charging, 2 and 3 output. Bit 4 is always set; not decoded |
+| `0x5E`, `0x5F` | Overcurrent thresholds for discharging and charging (likely in this order). Bit 6: in use |
+| `0x60`, `0x61` | Their delays, 4 ms per step |
+| `0x62`-`0x63` | Short-circuit threshold (bit 6: in use) and delay |
+| `0x67`-`0x69` | Cells to balance: inputs 24 to 17, 16 to 9, 8 to 1 |
+| `0x55`-`0x58`, `0x6A`, `0x70`, `0x76` | Fixed setup values, not decoded |
+
+**What all eight programs with DVC1124 code set** (run, 2.14 to 3.18, the same in each): `0x5E` = `59`, `4A`, `12`, `FF`; `0x62` = `54`, `3F`. That is 25 steps of 4 mV for one direction after 72 ms, 10 steps for
+the other after 1.02 s, and 20 steps of 10 mV for a short circuit after about 0.5 ms. With a 1 milliohm shunt: 100 A, 40 A and 200 A. If the chip counts its steps from
+one, as its range of 4 to 256 mV in six bits suggests, they are 104, 44 and 210 A.
 
 Register `0x8F` is read as a type or revision number. The datasheet does not explain it, so the variant with value
 `0x18`, which gets the 2.18 current correction, is still unknown.
@@ -114,7 +127,13 @@ of 48 MHz and set a 1 ms tick. 2.19 talks to the DVC1124 by moving pins PD05 and
 In the first 1.67 s of its time 2.19 uses only instructions and addresses that a Cortex-M0+ has (run on the simulator's core, which refuses
 others: [simulator.md](../simulator.md#the-smaller-processor-of-the-batterys-chip)). That fits the BAT32G157; it does not prove it.
 
-The chip's user manual was not found; the pack has the register list, the header and the maker's driver code.
+**The chip's own user manual was not found, but that of two sister chips was** (27 December 2026): BAT32A239 and BAT32A279 ([140] in [sources.md](../sources.md#chip-documents)).
+For the parts that 2.19 uses, the registers in it have the names and the places that the BAT32G157's own register list [60] gives. Seen to differ:
+- **Transfer controller:** which table entry belongs to which source; and two registers with which a program asks for a transfer itself (`IFPRCR` at `+0C`, `DMAIF` at `+10` and `+14`), which the manual does not have. What those two do is known only from their names and from how 2.19 uses them (`0x08004E68`).
+- **Interrupts:** the numbers of the sources, and 64 of them against 96.
+- **Pins:** 16 on a port against 8.
+
+A part that has the same registers most likely works the same way. That is an inference: nothing was compared on a chip.
 
 ## Photo search (25 December 2026)
 No photo of an S16 or S16 Pro battery board with its chips visible was found. The chip identification above still

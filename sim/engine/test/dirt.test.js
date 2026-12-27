@@ -6,7 +6,7 @@ import { Wheel } from '../wheel.js'
 import { Dirt } from '../dirt.js'
 import { suspended, PUBLISHED, Linkage } from '../linkage.js'
 import { Knees } from '../knees.js'
-import { ridden, RIDERS } from '../rider.js'
+import { ridden, RIDERS, POISE } from '../rider.js'
 import { track, profile, obstacle, height, SERIES, SIZES, PERIOD, DIRT, PAVED } from '../track.js'
 
 const near = (a, b, by, what = '') => assert.ok(Math.abs(a - b) <= by, `${what} ${a}, expected ${b}`)
@@ -138,6 +138,19 @@ test('in the air the motor spins the wheel freely and turns the body the other w
   near(wheel.velocity, meet, 1e-3); near(wheel.spun * wheel.radius, meet, 1e-3)
 })
 
+test('in the air the motor turns the shell alone, not the rider: weightless feet hold no pedal; on landing they are one again', () => {
+  // the shell about the axle: 0.6 + 25 x 0.1^2 = 0.85 kg m^2. 5 N m for 20 ms turn it at 5 x 0.02 / 0.85 = 0.1176 rad/s, and the wheel by 5 x 0.02 / 0.2 = 0.5 rad/s
+  const { wheel, suspension, dirt } = on(() => [0, 0], RIDER.wheel, 0); dirt.rider = RIDERS[0]
+  wheel.step(DT, 0); suspension.used = 0; suspension.set(0.3, 0); dirt.air = DT; wheel.step(DT, 0)
+  const spin = wheel.spun, rate = wheel.rate; for (let k = 0; k < 0.02 / DT; k++) wheel.step(DT, 5)
+  near(wheel.rate - rate, -5 * 0.02 / 0.85, 1e-3); near(wheel.spun - spin, 0.5, 1e-6)
+  for (let k = 0; k < 0.1 / DT; k++) wheel.step(DT, 0)
+  assert.ok(dirt.air); assert.ok(wheel.pitch < -0.01); near(wheel.pitch + wheel.lean, 0, 1e-3, 'where the rider is')
+  // down again the shell's turning is shared with a body of 68.7 kg m^2 in all: next to nothing is left of it
+  const last = wheel.rate; while (dirt.air) wheel.step(DT, 0)
+  near(wheel.rate, last * 0.85 / wheel.about, 0.01)
+})
+
 test('in the air gravity turns nothing: a rider leaning 5 degrees ahead, with no torque, stays at that angle', () => {
   // on the ground the same lean would turn the body at 99.9 x 9.81 x 0.670 x sin 5 / (68.7 - 67.0^2 / 111.7) = 2.0 rad/s^2: 23 degrees a second after 0.2 s.
   // In the air only the 5 ms over which the fall is felt are left of it: 2.0 x 0.005 = 0.01 rad/s, about half a degree a second
@@ -145,6 +158,17 @@ test('in the air gravity turns nothing: a rider leaning 5 degrees ahead, with no
   wheel.lean = 5 * Math.PI / 180; wheel.step(DT, 57); suspension.used = 0; suspension.set(1, 0); dirt.air = DT
   const spin = wheel.spun; for (let k = 0; k < 0.2 / DT; k++) wheel.step(DT, 0)
   assert.ok(dirt.air > 0.19); near(wheel.rate, 0, 0.02); near(wheel.pitch, 0, 0.004); near(wheel.spun, spin, 1e-9)
+})
+
+test('in the air the rider brings the legs back under the weight: thrown forward at 60 degrees a second, they land as they lean', () => {
+  // like a swing with just enough damping, of 12 a second: from x0 beyond the wanted lean, turning at v, x(t) = (x0 + (v + 12 x0) t) e^(-12 t).
+  // From 5 degrees beyond it at 60 degrees a second: after 0.1 s (5 + 120 x 0.1) x 0.3012 = 5.12, after 0.3 s (5 + 36) x 0.02732 = 1.12 degrees. Left alone it would be 23
+  const { wheel, suspension, dirt } = on(() => [0, 0], { ...RIDER.wheel, drag: 0 }, 6), deg = Math.PI / 180; dirt.rider = RIDERS[0]
+  wheel.poise = POISE; wheel.asked = 3 * deg; wheel.lean = 8 * deg; wheel.step(DT, 0)
+  suspension.used = 0; suspension.set(2, 0); dirt.air = DT; suspension.knees.speed = 0; wheel.lean = 8 * deg - wheel.pitch; wheel.rate = 60 * deg
+  const beyond = () => (wheel.pitch + wheel.lean) / deg - 3
+  for (let k = 0; k < 0.1 / DT; k++) wheel.step(DT, 0); near(beyond(), 5.12, 0.15)
+  for (let k = 0; k < 0.2 / DT; k++) wheel.step(DT, 0); near(beyond(), 1.12, 0.15); assert.ok(dirt.air > 0.29)
 })
 
 test('the knees: at rest they carry the rider, and a landing bends them as far as its energy says', () => {
