@@ -375,14 +375,14 @@ under [Switching on](controller/reference.md#switching-on).
 power hangs on it is likely, not known: no board was looked at.
 
 - **What gives the controller power:** the power button while it is pressed, pin PA12 while the program holds it high, and
-  a charger while one is plugged in. When the last of the three goes, the power goes.
+  a charger while one is plugged in. When the last of the three goes, the power goes, a moment later: see the reserve below.
 - **What the programs do:** with the button pressed, PA12 goes high 0.55 s after power-on. Switched off with the button, held for 3 s,
   the program lets go of PA12 2.5 s after the button. By then the motor is off and nothing is being written to flash. Left
   with its power for 3 s more, the program writes nothing, does not drive the motor and does not hold PA12 again. So stopping there loses nothing.
 - **The supply's reserve:** the chip runs on for 20 ms after the last of the three goes, as if on the supply's capacitors, and stops only
   if none has come back by then. The 20 ms is made up; no board was measured. It is needed for a long press from off: the program
-  takes PA12 at 0.55 s, lets go of it while the button is still held (2.1 s after the press in 2.55, 3.45 s in 2.40) and takes it again within 10 ms
-  of the button's release (run with 2.55, 2.40 and 2.37: `sim/engine/test/power.test.js`). Without the reserve a press of three seconds
+  takes PA12 at 0.55 s, lets go of it while the button is still held (2.1 s after the press in 2.55, 3.45 s in 2.40) and takes it again 12 ms
+  after the button's release (run in all 20 versions, 11.7 to 11.9 ms; `sim/engine/test/power.test.js` repeats 2.55). Power that comes back fills the reserve again. Without the reserve a press of three seconds
   switched the wheel on and off again: seen on the page on 2026-12-27. What a real wheel does on a long press was not tried.
 - **A short tap does nothing:** a press shorter than about 0.55 s ends before PA12 is high, so the chip loses its power and the wheel stays off.
   The owner says a real S16 Pro does the same: a short tap of the power button does nothing (the owner's word, 2026-12-27; no figure for how short).
@@ -1172,6 +1172,12 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   glass buttons and floating panels. Only its style sheet was looked at; no code or pictures were copied.
 - **The camera** starts a quarter of the way round from straight behind the wheel (0.45 rad; it was 0.9 until 2026-12-26, the owner's choice).
   The Wheel panel has buttons for the front, top, rear and side views, and "3D" for the slanted view it opens with; a view turned by hand counts as 3D.
+- **The third button's words follow the wheel** (the owner's wish, 2026-12-27; `sim/web/corner.js`): "Stand it up" on the stand or on the way
+  there; "Park" while the program balances the wheel, greyed above 3 km/h; "Reset" after a fall, or when the wheel is off with nothing
+  holding it. Park does what a rider does by hand: it brakes to a standstill with the lift switch held, the program stops the motor,
+  the rider steps off and the wheel goes onto its stand; then the switch is let go. It gives up after 8 s. Space is unchanged: it never parks.
+  The fall messages say "Reset" too. Tests: `sim/web/test/corner.test.js`,
+  and the Park ride in `sim/web/test/pause.test.js`. Not seen in a browser.
 - **The wheel's buttons are also in the bottom left corner,** beside the speaker: Power, Lift switch and Stand it up (the owner's wish,
   2026-12-26). They are the same buttons as in the Controls panel. The page's messages name the button, not a key: "Hold the power button", not "Hold P".
 - **Out of sight, the ride waits** (the owner's choice, 2026-12-26): when the page's tab is hidden the worker stops stepping, and goes on from
@@ -1250,10 +1256,28 @@ refused in both places.
 
 **Using it.** The drawing fills the panel and keeps its size whatever is clicked. Scroll over it, or press + and −, to come
 nearer or go back; drag to move it once it is nearer; **Whole** shows all of it. Pointing at a box or a line says its name and numbers in the panel's
-heading. A click opens a card beside it with what it is, its numbers and its choice; a second click, the card's × or Esc
+heading. A click opens a card beside it with what it is, its numbers and its choice; a second click on the box, the card's × or Esc
 closes it. With the keyboard, Tab goes through the ▾ buttons and then the boxes, and Enter opens the card. Space does not: it
-belongs to the ride. The lines cannot be reached with the keyboard. Which part of the drawing is in sight and where the card goes is in `sim/web/viewport.js`
+belongs to the ride. The lines cannot be reached with the keyboard. Which part of the drawing is in sight and where a card goes is in `sim/web/viewport.js`
 (tests: `test/viewport.test.js`).
+
+**The cards stand by themselves** (`sim/web/cards.js`; tests: `test/cards.test.js`):
+
+- Any number can be open. A new one goes beside its box, clear of the others while there is room; the one touched last lies on top.
+- A card can be dragged by its heading. It stays where it is when the drawing is zoomed or moved, and stays open and live when the panel is closed.
+- Its ↗ opens it in a window of its own, live as in the page. A click on its box then brings that window to the front. ↙ puts it
+  back in the page; × or closing the window closes the card. These windows are not offered again after a reload, unlike the panels'.
+- Boxes that carry the same choice share one card, because the choice's controls exist once: the two battery packs, and the
+  emulated display and the display firmware. The card turns to the box that was clicked last.
+- With the panel in its own window, a card opens there, beside its box. If that window is closed, its open cards go into the page.
+
+**A fault, mended (2026-12-27): an empty card.** A click on a box opened its card at once, but the title, the words and the
+card's place were written only with the next picture of the page. A browser draws no pictures for a page that is wholly covered
+or out of sight, as the page can be behind the panel's own window. A box with a choice then still showed its controls; an input
+such as the rider's lean or the light sensor has none, so its card was empty, or had the words of the card before. A card is now
+filled as it opens. Repeated in Chrome by holding back the page's pictures, not by covering the window. The ride itself still
+waits while the page is out of sight, so the numbers stand still then. The number fields in the Rider panel also no longer ask
+the browser for its list of old entries, which can come up with nothing in it; that list was not seen here.
 
 **Kinds of box,** told apart by colour and by outline, with a key under the drawing:
 
@@ -1601,6 +1625,7 @@ when the window is closed or its ↙ button is pressed. Several can be out at on
   for this page only (`ks-sim-windows`: panel names and window places, checked when read). After a reload the page
   does not open windows by itself, as browsers block that: a **Restore N windows** button appears among the nav
   buttons, with a × to forget them. Chrome allows one window for each click, so each click restores one, and the page says so.
+- **The drawing's cards** use the same code: `find.add()` in `windows.js` takes any element with an id and a heading.
 - **A blocked pop-up** is said in the page's banner, and the panel stays where it was.
 
 Seen in Chrome (2026-12-26, with 2.55): Architecture, Wheel, Charts and Controls each in a window, live (lit lines,

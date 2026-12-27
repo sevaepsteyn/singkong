@@ -3,11 +3,11 @@
 // canvas is drawn again PICTURES times a second; the SVG, which costs more, is written only where something has changed: a box's
 // light by a step, a live number at most every quarter of a second. So nothing moves in the SVG itself.
 //
-// The drawing keeps its size whatever is clicked. The words and the choice of the clicked part are in a card beside it
-// (viewport.js places it), and what is pointed at is said in one line in the panel's heading.
-import { KINDS, PARTS, LINKS, VIEWS, shows, drawn, heads, trace, facts, as, ways, pace, reading, pinsOf, plainPins } from './architecture.js'
-import { whole, nearer, shifted, spot, beside } from './viewport.js'
-import { spread } from './choices.js'
+// The drawing keeps its size whatever is clicked. The words and the choice of a clicked part are in a card beside it
+// (cards.js), and what is pointed at is said in one line in the panel's heading.
+import { KINDS, PARTS, LINKS, VIEWS, shows, drawn, heads, trace, as, ways, pace, reading, pinsOf, plainPins } from './architecture.js'
+import { whole, nearer, shifted, spot } from './viewport.js'
+import { Cards, words } from './cards.js'
 
 const SVG = 'http://www.w3.org/2000/svg'
 const STEPS = 10                                     // a box's light has this many steps between dark and full
@@ -16,7 +16,7 @@ const DASH = 7                                       // a dash and the gap after
 const LIT = '#fff0b8'
 const CORNER = { kingsong: 9, model: 9, input: 24, absent: 9, outside: 24 }       // an input's box is rounded like a pill
 const HELP = 'Point at a part for its numbers, click it for what it is. Scroll or + to come nearer, drag to move.'
-const LEGEND = { kingsong: "KingSong's own program", model: 'Emulated, or a model of ours', input: 'Input: yours, made up or fixed', absent: 'Not modelled or not connected', outside: 'Real, outside the simulator' }
+const LEGEND = { kingsong: "KingSong's firmware", model: 'Emulated, or a model of ours', input: 'Input: yours, made up or fixed', absent: 'Not modelled or not connected', outside: 'Real, outside the simulator' }
 const LEGENDS = [['lit', 'Lit: active, that way; faster for more']]
 
 // A new SVG element with these attributes, inside a parent
@@ -43,16 +43,22 @@ export class Drawing {
   #chips = new Map()             // a chip's id -> the group its pins are in
   #details = new Map()           // id -> one more sentence for its words, set by the page
   #blocked = []                  // where the names of pins lie: the light does not run over them
-  #pointed = null; #chosen = null; #opener = null
+  #pointed = null
+  #cards                         // the cards that were opened
+  #activity = null; #riding = false                  // what light() was last given
   #parts                         // the elements of the panel, by their short names
   #variant = null; #size = { width: 0, height: 0 }; #view = null; #moved = false
   #linked = false                // whether the page's phone link is on: the phone and its line are then drawn as live
-  #drew = 0; #wrote = 0; #said = ''; #placed = ''
+  #drew = 0; #wrote = 0; #said = ''
 
-  // $: finds an element of the page by its id, wherever the panel is
+  // $: finds an element of the page by its id, wherever the panel is (windows.js)
   constructor($) {
-    const svg = $('arch'), names = ['stage', 'marks', 'flow', 'zoom', 'card', 'head', 'words', 'legend', 'choices', 'say', 'more']
+    const svg = $('arch'), names = ['stage', 'marks', 'flow', 'zoom', 'legend', 'say']
     this.#parts = { svg, ...Object.fromEntries(names.map(name => [name, $(`arch-${name}`)])) }
+    this.#cards = new Cards({
+      home: svg.ownerDocument, windows: $, say: item => this.#about(item), choice: name => $('arch-choices').querySelector(`[data-choice="${name}"]`),
+      changed: () => this.#mark(), ride: () => $('ride').click(), ready: () => !$('local').hidden,
+    })
     for (const link of LINKS) {
       const group = make(svg, 'g', { class: 'link' }), [path, tips] = shapes(link)
       make(group, 'path', { class: 'wire', d: path }); make(group, 'path', { class: 'tip', d: tips }); make(group, 'path', { class: 'hit', d: path })
@@ -82,14 +88,10 @@ export class Drawing {
     const name = () => { mark.setAttribute('aria-label', `${part.title}: ${said.textContent}. Choose`); mark.title = said.textContent }
     name(); this.#marks.set(part.id, mark)
     this.#lines.set(part.id, part.name.map((_, k) => k === part.line ? { set textContent(text) { said.textContent = text; name() } } : lines[k < part.line ? k : k - 1]))
-    mark.addEventListener('click', event => {
-      const close = this.#chosen === part
-      this.#choose(close ? null : part, event.detail === 0 ? mark : null)
-      if (!close && event.detail === 0) this.#into()                 // pressed with a key: go on in the card
-    })
+    mark.addEventListener('click', event => this.#toggle(part, event.detail === 0 ? mark : null))       // 0: pressed with a key, so go on in the card
     for (const [name, on] of [['pointerenter', true], ['pointerleave', false], ['focus', true], ['blur', false]]) mark.addEventListener(name, () => {
       if (name === 'focus' && !mark.matches(':focus-visible')) return
-      if (on) { this.#pointed = part; if (name === 'focus') this.#reveal(part) } else if (this.#pointed === part) this.#pointed = null
+      if (on) { this.#point(part); if (name === 'focus') this.#reveal(part) } else if (this.#pointed === part) this.#point(null)
     })
   }
 
@@ -142,8 +144,11 @@ export class Drawing {
     this.#blocked = []; for (const names of svg.querySelectorAll('.pin-names')) names.remove()
     for (const part of PARTS) if (part.frame && shows(part, variant)) this.#pins(part, variant)
     this.#route()
-    // a chosen box that is not in this picture hands over to the box that carries the same choice here
-    if (this.#chosen && !shows(this.#chosen, variant)) this.#choose(PARTS.find(part => this.#chosen.choice && part.choice === this.#chosen.choice && shows(part, variant)) ?? null)
+    // a card whose box is not in this picture goes on with the box that carries the same choice here
+    for (const item of this.#cards.items) if (!shows(item, variant)) {
+      const other = PARTS.find(part => item.choice && part.choice === item.choice && shows(part, variant))
+      if (other) this.#cards.turn(item, other); else this.#cards.close(item)
+    }
     this.#pointed = null
   }
 
@@ -154,11 +159,11 @@ export class Drawing {
 
   // Zooming and dragging: the wheel and the two buttons, and a drag from anywhere on the drawing. A drag is not a click
   #look() {
-    const { stage, zoom, card, head, choices } = this.#parts
+    const { stage, zoom } = this.#parts
     const place = event => { const box = stage.getBoundingClientRect(); return [event.clientX - box.left, event.clientY - box.top] }
     const zooms = (by, at) => { const view = nearer(this.#view, by, at, VIEWS[this.#variant], this.#size); this.#moved = view.scale > whole(VIEWS[this.#variant], this.#size).scale; this.#see(view) }
     stage.addEventListener('wheel', event => {
-      if (!this.#view || event.target.closest('#arch-card')) return
+      if (!this.#view) return
       if (event.deltaY > 0 && !this.#moved) return                   // nothing further away to show: the panel may scroll instead
       event.preventDefault(); zooms(Math.exp(-event.deltaY * (event.deltaMode ? 16 : 1) * (event.ctrlKey ? 0.01 : 0.002)), place(event))
     }, { passive: false })
@@ -167,7 +172,7 @@ export class Drawing {
     let dragged = false
     stage.addEventListener('pointerdown', down => {
       dragged = false
-      if (down.button || !this.#view || down.target.closest('#arch-card')) return
+      if (down.button || !this.#view) return
       const start = this.#view
       const move = event => {
         const by = [event.clientX - down.clientX, event.clientY - down.clientY]
@@ -177,27 +182,14 @@ export class Drawing {
       const end = () => { stage.removeEventListener('pointermove', move); for (const name of ['pointerup', 'pointercancel']) stage.removeEventListener(name, end) }
       stage.addEventListener('pointermove', move); for (const name of ['pointerup', 'pointercancel']) stage.addEventListener(name, end)
     })
-    stage.addEventListener('click', event => {
-      if (dragged) { dragged = false; event.stopPropagation(); return }
-      if (!event.target.closest('.part, .link, .pick, #arch-card')) this.#choose(null)
-    }, true)
-    head.querySelector('.close').addEventListener('click', () => this.#shut())
-    stage.addEventListener('keydown', event => { if (event.key === 'Escape' && this.#chosen) { event.stopPropagation(); this.#shut() } })
-    // a choice in the card can change the other lists and the card's height
-    choices.addEventListener('change', () => { this.#lists(); this.#placed = '' })
-    new ResizeObserver(() => { this.#placed = '' }).observe(card)
+    stage.addEventListener('click', event => { if (dragged) { dragged = false; event.stopPropagation() } }, true)
+    stage.addEventListener('keydown', event => { if (event.key === 'Escape' && this.#cards.closeFront(stage.ownerDocument)) event.stopPropagation() })
   }
-
-  // Close the card and give the keyboard back to where it was opened from
-  #shut() { const back = this.#opener; this.#choose(null); back?.focus({ preventScroll: true }) }
-
-  // Take the keyboard into the card: to its first control, or its ×
-  #into() { const { card, choices } = this.#parts; ([...choices.querySelectorAll('button, select, input')].find(control => control.offsetParent && !control.disabled) ?? card.querySelector('.close')).focus() }
 
   // Show this part of the drawing
   #see(view) {
     const { svg, stage, marks } = this.#parts, { width, height } = this.#size
-    this.#view = view; this.#drew = 0; this.#placed = ''
+    this.#view = view; this.#drew = 0
     svg.setAttribute('viewBox', `${view.x} ${view.y} ${width / view.scale} ${height / view.scale}`)
     stage.classList.toggle('near', this.#moved)
     // the buttons are never smaller than can be read and pressed, however small the drawing; near by they grow a little. They lie at the foot of their boxes, and are hardly wider than those
@@ -215,51 +207,46 @@ export class Drawing {
     if (left < 0 || top < 0 || left + wide * scale > width || top + high * scale > height) this.#see(shifted(this.#view, [width / 2 - left - wide * scale / 2, height / 2 - top - high * scale / 2], VIEWS[this.#variant], this.#size))
   }
 
-  // The size of the stage and the card's place, after a change of either. The canvas has a point for each point of the screen
+  // The size of the stage, after a change. The canvas has a point for each point of the screen
   #fit() {
-    const { stage, flow, card } = this.#parts, width = stage.clientWidth, height = stage.clientHeight, sharp = stage.ownerDocument.defaultView?.devicePixelRatio ?? 1
+    const { stage, flow } = this.#parts, width = stage.clientWidth, height = stage.clientHeight, sharp = stage.ownerDocument.defaultView?.devicePixelRatio ?? 1
     if (!width || !height) return false
     if (flow.width !== Math.round(width * sharp) || flow.height !== Math.round(height * sharp)) { flow.width = Math.round(width * sharp); flow.height = Math.round(height * sharp) }
     if (width !== this.#size.width || height !== this.#size.height || !this.#view) { this.#size = { width, height }; this.#moved = false; this.#see(whole(VIEWS[this.#variant], this.#size)) }
-    if (this.#chosen && this.#placed !== this.#chosen.id) {
-      this.#placed = this.#chosen.id
-      const [x, y, wide, high] = this.#chosen.box ?? this.#around(this.#chosen), { scale } = this.#view, [left, top] = spot(this.#view, [x, y])
-      const at = beside([left, top, wide * scale, high * scale], { width: card.offsetWidth, height: card.offsetHeight }, this.#size)
-      card.style.left = `${at.left}px`; card.style.top = `${at.top}px`
-    }
     return true
   }
-
-  // The room a link's line takes
-  #around(link) { const { x, y, width, height } = this.#groups.get(link.id).querySelector('.wire').getBBox(); return [x, y, width, height] }
 
   // Pointing at a part or a link says its numbers; a click, or Enter with the keyboard on it, opens its card, and a second one closes it
   #listen(group, item) {
     this.#groups.set(item.id, group)
-    group.addEventListener('pointerenter', () => { this.#pointed = item })
-    group.addEventListener('pointerleave', () => { if (this.#pointed === item) this.#pointed = null })
-    group.addEventListener('focus', () => { if (group.matches(':focus-visible')) { this.#pointed = item; this.#reveal(item) } })
-    group.addEventListener('blur', () => { if (this.#pointed === item) this.#pointed = null })
-    group.addEventListener('click', () => this.#choose(this.#chosen === item ? null : item))
-    group.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); this.#choose(this.#chosen === item ? null : item, group); if (this.#chosen) this.#into() } })
+    group.addEventListener('pointerenter', () => this.#point(item))
+    group.addEventListener('pointerleave', () => { if (this.#pointed === item) this.#point(null) })
+    group.addEventListener('focus', () => { if (group.matches(':focus-visible')) { this.#point(item); this.#reveal(item) } })
+    group.addEventListener('blur', () => { if (this.#pointed === item) this.#point(null) })
+    group.addEventListener('click', () => this.#toggle(item))
+    group.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); this.#toggle(item, group) } })
   }
 
-  // Open the card of a part or a link, or close it with null. opener: what the keyboard goes back to
-  #choose(item, opener = null) {
-    const mark = part => this.#marks.get(part?.id)
-    if (this.#chosen) { this.#groups.get(this.#chosen.id).classList.remove('chosen'); mark(this.#chosen)?.setAttribute('aria-expanded', false) }
-    this.#chosen = item; this.#opener = opener; this.#placed = ''; this.#said = ''
-    if (item) { this.#groups.get(item.id).classList.add('chosen'); mark(item)?.setAttribute('aria-expanded', true) }
-    const { card, choices, more } = this.#parts
-    for (const choice of choices.querySelectorAll('.choice')) choice.hidden = choice.dataset.choice !== item?.choice      // the controls of the choice this box carries
-    choices.hidden = !item?.choice; card.hidden = !item; more.scrollTop = 0; this.#lists()
-  }
+  // Where a part is on the screen: its box, or a link's line. Read now, not kept from the last picture
+  #where(item) { return this.#groups.get(item.id).querySelector('.box, .wire').getBoundingClientRect() }
 
-  // Write out the lists of the open choice again, as they are now
-  #lists() { for (const select of this.#parts.choices.querySelectorAll('.choice:not([hidden]) select[data-list]')) spread(select) }
+  // A part or a link was clicked, or pressed with a key at `opener`: its card opens, or closes if it is open
+  #toggle(item, opener = null) { this.#cards.toggle(item, this.#where(item), this.#parts.svg.ownerDocument, opener) }
 
-  // Open a part's card, as a click on its box does
-  choose(id) { this.#choose(PARTS.find(part => part.id === id) ?? null) }
+  // Open a part's card, or bring it to the front
+  choose(id) { const part = PARTS.find(part => part.id === id); this.#cards.open(part, this.#where(part), this.#parts.svg.ownerDocument) }
+
+  // Whether any card is open, in the page or in a window: it is kept up to date then, also with the panel closed
+  get open() { return this.#cards.items.length > 0 }
+
+  // Light the outlines of the parts whose cards are open
+  #mark() { for (const item of [...PARTS, ...LINKS]) { const on = this.#cards.shows(item); this.#groups.get(item.id).classList.toggle('chosen', on); this.#marks.get(item.id)?.setAttribute('aria-expanded', on) } }
+
+  // What a card says of a part now, and the colour of its kind
+  #about(item) { const now = as(item, this.#linked); return { ...words(now, { activity: this.#activity, riding: this.#riding, more: this.#details.get(item.id) }), colour: now.kind } }
+
+  // Something is pointed at, or nothing: said at once
+  #point(item) { this.#pointed = item; this.#say() }
 
   // The page's phone link came on or went off: the parts and links that have another face for it (architecture.js,
   // `linked`) change their kind, their name and what lights them
@@ -282,7 +269,7 @@ export class Drawing {
   }
 
   // Change one line of a part's name, such as the controller program's version; a line that shows a choice is its button's
-  name(id, line, text) { this.#lines.get(id)[line].textContent = text; if (this.#chosen?.id === id) this.#lists() }
+  name(id, line, text) { this.#lines.get(id)[line].textContent = text; this.#cards.lists() }
 
   // One more sentence for a part's words, such as what a pack reports as; nothing takes it away again
   detail(id, text) { if (text) this.#details.set(id, text); else this.#details.delete(id); this.#said = '' }
@@ -291,24 +278,24 @@ export class Drawing {
   light(activity, now, riding) {
     const since = now - this.#drew
     if (since >= 0 && since < 1 / PICTURES - 0.004) return
-    this.#drew = now
-    if (!this.#fit()) return
+    this.#drew = now; this.#activity = activity; this.#riding = riding
+    const seen = this.#fit(), write = !(now - this.#wrote >= 0 && now - this.#wrote < WRITE) || this.#said !== this.#key()
+    if (write) { this.#wrote = now; this.#say(); this.#cards.tell() }
+    if (!seen) return                                                // the panel is closed; its cards may be open
     this.#run(activity, now, Math.min(since, 0.1))
     for (const light of this.#lights) {
       const step = light.names.length ? Math.round(activity.glow(light.names, now) * STEPS) : 0
       if (step !== light.step) { light.step = step; light.glow.style.opacity = step / STEPS }
     }
-    if (now - this.#wrote >= 0 && now - this.#wrote < WRITE && this.#said === this.#key()) return
-    this.#wrote = now
+    if (!write) return
     for (const number of this.#numbers) {
       const text = riding ? reading(number.what, activity) : ''
       if (text !== number.said) { number.said = text; number.element.textContent = text }
     }
-    this.#words(activity, riding)
   }
 
-  // What the words are about now
-  #key() { return `${this.#pointed?.id} ${this.#chosen?.id}` }
+  // What the line in the heading is about now
+  #key() { return `about ${this.#pointed?.id}` }
 
   // The moving light: each way of each link that is lit, as a dim line with bright dashes running along it, and its arrowhead
   #run(activity, now, seconds) {
@@ -328,17 +315,10 @@ export class Drawing {
     for (const [left, top, wide, high] of this.#blocked) c.clearRect(left, top, wide, high)
   }
 
-  // The words: one line for what is pointed at, in the panel's heading, and the card of what was clicked
-  #words(activity, riding) {
-    const { say, head, words } = this.#parts, put = (element, text) => { if (element.textContent !== text) element.textContent = text }
-    const numbers = item => riding ? facts(item, activity) : ['No ride is running.']
+  // The line in the panel's heading: what is pointed at, with its numbers
+  #say() {
+    const { say } = this.#parts, near = this.#pointed && this.#about(this.#pointed), text = near ? [near.title, near.facts].filter(Boolean).join(' · ') : HELP
     this.#said = this.#key()
-    const near = this.#pointed && as(this.#pointed, this.#linked), item = this.#chosen && as(this.#chosen, this.#linked)
-    put(say, near ? [near.title, ...numbers(near)].join(' · ') : HELP)
-    if (!item) return
-    const [title, kind] = head.querySelectorAll('b, small')
-    put(title, item.title); put(kind, item.kind ? KINDS[item.kind] : `A link, ${item.flow === 'both' ? 'both ways' : 'one way'}`)
-    kind.className = `kind ${item.kind ?? ''}`
-    put(words.querySelector('.facts'), numbers(item).join(' · ')); put(words.querySelector('.about'), [item.about, this.#details.get(item.id)].filter(Boolean).join(' '))
+    if (say.textContent !== text) say.textContent = text
   }
 }

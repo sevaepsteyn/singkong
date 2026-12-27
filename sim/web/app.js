@@ -1,6 +1,7 @@
 // The page: runs a controller program live with a chosen rider, and shows the ride in the 3D view with readings and charts.
 // Recorded rides are switched off here for now (docs/simulator.md, "Future"); sim/record.mjs still makes them.
 import { Scene } from './scene.js'
+import { offered } from './corner.js'
 import { leaned, tapped } from './keys.js'
 import { Held } from './held.js'
 import { Programs, OWN } from './programs.js'
@@ -355,7 +356,7 @@ let watching = false                               // whether the worker of this
 // The phone link: off until its switch is on. While the helper is there, the drawing shows the phone as a live link
 const radio = new Radio($('radio'), { send: message => { live?.worker.postMessage(message); return Boolean(live) }, changed: on => drawing.link(on) })
 function showBuilt(now) {
-  const open = !$('built').hidden
+  const open = !$('built').hidden || drawing.open    // a card can be open without the panel
   if (open !== watching) { watching = open; live?.worker.postMessage({ watch: open }) }
   if (open) drawing.light(activity, now / 1000, Boolean(live))
 }
@@ -451,7 +452,6 @@ function startLive(name, firmware) {
   running = { ...picks(), controller: label('controller', { name }) }
   drawing.show(parts.displayFile ? 'real' : 'model'); showChoices()
   for (const id of ['power', 'lift', 'power-near', 'lift-near']) $(id).classList.remove('held')
-  $('subtitle').textContent = `Live · ${name}`
   worker.onmessage = ({ data }) => {
     if (data.say) { if (live?.worker === worker) live.busy = Boolean(data.busy); $('live-state').textContent = data.say; banner(data.busy || data.hint ? data.say : null) }
     if (data.swapped && live?.worker === worker) swapped(data.swapped)
@@ -465,6 +465,7 @@ function startLive(name, firmware) {
     }
     if (data.state) {
       state = data.state; live.ready = true          // the wheel is made: from now on its buttons work
+      offer3()
       pace.add(performance.now() / 1000, state.time); history.add(state)
       const fresh = heard.take({ beeps: state.beeps, voice: state.shown?.voice })
       if (speaker) { if (fresh.beeps) speaker.beep(fresh.beeps); if (fresh.voice) speaker.say(fresh.voice) }
@@ -557,7 +558,12 @@ for (const id of ['level', 'fill']) $(id).addEventListener('input', () => {
   $('level').value = $('fill').value = percent; $('level-say').textContent = $('fill-say').textContent = `${percent} %`
   live?.worker.postMessage({ level: percent / 100 })
 })
-$('stand').addEventListener('click', () => { if (live?.ready) { live.lean = 0; live.tip = 0; live.worker.postMessage({ stand: true }) } })
+$('stand').addEventListener('click', () => { if (live?.ready) { live.lean = 0; live.tip = 0; live.worker.postMessage({ [offered(state).act]: true }) } })
+// its words follow the wheel: Stand it up, Park or Reset (corner.js)
+function offer3() {
+  const now = offered(state)
+  for (const id of ['stand', 'stand-near']) { const b = $(id); if (b.textContent !== now.label) b.textContent = now.label; b.disabled = now.off; b.title = now.title }
+}
 
 // Sound: off until the speaker in the bottom left corner is pressed, as browsers ask. Beeps for the beeper's pin, the browser's voice for the messages
 let speaker = null

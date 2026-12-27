@@ -11,7 +11,14 @@
 <div class="dusk"></div>
 
 <header>
-  <div class="mark"><span class="dot"></span><div><b>S16 Pro simulator</b><small id="subtitle">KingSong's own controller program, on a simulated wheel</small></div></div>
+  <!-- the sign: our own small drawing of a wheel like this one from the side, shell over the tyre, the pedal at the axle -->
+  <div class="mark"><svg class="sign" viewBox="0 0 40 40" width="40" height="40" aria-hidden="true">
+    <circle cx="20" cy="25" r="12.5" fill="none" stroke="currentColor" stroke-width="4.5"/>
+    <path d="M8 26 V13 C8 6.5 12 4 20 4 S32 6.5 32 13 V26 L28.5 29 H11.5 Z" fill="#ff7a3d"/>
+    <path d="M14.5 4.6 V2.4 H25.5 V4.6" fill="none" stroke="#ff7a3d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="20" cy="25" r="2" fill="#15132f"/>
+    <rect x="12" y="30" width="16" height="2.6" rx="1.3" fill="currentColor"/>
+  </svg><b>S16 Pro</b></div>
   <nav>
     <button class="pill" data-panel="riders">Rider</button>
     <button class="pill" data-panel="live">Controls</button>
@@ -50,10 +57,10 @@
   <label class="row">Rider <select id="rider" class="pill small"></select></label>
   <div id="rider-custom" hidden>
     <label class="row">Build <select id="rider-build" class="pill small"><option value="female">Female</option><option value="male">Male</option></select></label>
-    <div class="row"><span>Height</span><span class="units"><label><input type="number" id="rider-cm" step="any" aria-label="Height in centimetres"> cm</label> or
-      <label><input type="number" id="rider-feet" step="any" aria-label="Height, feet"> ft</label> <label><input type="number" id="rider-inches" step="any" aria-label="Height, inches"> in</label></span></div>
-    <div class="row"><span>Weight</span><span class="units"><label><input type="number" id="rider-kg" step="any" aria-label="Weight in kilograms"> kg</label> or
-      <label><input type="number" id="rider-pounds" step="any" aria-label="Weight in pounds"> lb</label></span></div>
+    <div class="row"><span>Height</span><span class="units"><label><input type="number" autocomplete="off" id="rider-cm" step="any" aria-label="Height in centimetres"> cm</label> or
+      <label><input type="number" autocomplete="off" id="rider-feet" step="any" aria-label="Height, feet"> ft</label> <label><input type="number" autocomplete="off" id="rider-inches" step="any" aria-label="Height, inches"> in</label></span></div>
+    <div class="row"><span>Weight</span><span class="units"><label><input type="number" autocomplete="off" id="rider-kg" step="any" aria-label="Weight in kilograms"> kg</label> or
+      <label><input type="number" autocomplete="off" id="rider-pounds" step="any" aria-label="Weight in pounds"> lb</label></span></div>
     <p id="rider-refused" role="status"></p>
   </div>
   <dl id="rider-list"></dl>
@@ -161,18 +168,17 @@
 <section class="panel" id="built" style="left:50%; top:84px; transform:translateX(-50%)" hidden>
   <h2>Architecture <span id="arch-say" class="quiet"></span><span id="arch-zoom"><button aria-label="Nearer" title="Nearer">+</button><button aria-label="Further away" title="Further away">−</button><button title="Show the whole drawing">Whole</button></span><button class="close" aria-label="Close">×</button></h2>
   <!-- The drawing (drawing.js): it keeps its size whatever is clicked. Over it lie the buttons on the boxes that carry a choice,
-       the moving light, and the card with the words and the choice of the part that was clicked -->
+       and the moving light. The cards with the words and the choices are made by cards.js -->
   <div id="arch-stage">
   <div id="arch-marks"></div>
   <svg id="arch" role="group" aria-label="The parts of the simulator and the links between them"></svg>
   <canvas id="arch-flow" aria-hidden="true"></canvas>
-  <div id="arch-card" hidden>
-  <div id="arch-head"><span><b></b><small class="kind"></small></span><button class="close" aria-label="Close the card">×</button></div>
-  <div id="arch-more">
-  <!-- The choices that sit on boxes of the drawing (choices.js): each is shown when a box that carries it is clicked -->
+  </div>
+  <!-- The choices that sit on boxes of the drawing (choices.js): each moves into the card of its box when that is first
+       opened (cards.js), so nothing is seen here -->
   <div id="arch-choices" hidden>
     <div class="choice" data-choice="controller" hidden>
-      <label class="row" id="local" hidden>Controller program <select data-list aria-label="Controller program" id="version" class="pill small"></select></label>
+      <label class="row" id="local" hidden>Controller firmware <select data-list aria-label="Controller firmware" id="version" class="pill small"></select></label>
       <span class="quiet" id="own">KingSong's programs are not part of this project: choose a controller file from your own
       copy, as KingSong's update server gives it.</span>
       <label class="pill small file">Choose a controller file<input type="file" id="firmware" accept=".bin"></label>
@@ -182,17 +188,17 @@
       <span class="quiet more" id="standing"></span>
     </div>
     <div class="choice" data-choice="display" hidden>
-      <label class="row">Display <select data-list aria-label="Display" id="screen-kind" class="pill small"><option value="model">Emulated display 1.13</option><option value="real" disabled>KingSong's program</option></select></label>
+      <label class="row">Display <select data-list aria-label="Display" id="screen-kind" class="pill small"><option value="model">Emulated display 1.13</option><option value="real" disabled>Display firmware</option></select></label>
       <label class="row" id="screen-row">reports as <select data-list aria-label="The display reports as" id="screen" class="pill small"></select></label>
-      <label class="row" id="screen-file-row" hidden>file <select data-list aria-label="KingSong's display program" id="screen-file" class="pill small"></select></label>
+      <label class="row" id="screen-file-row" hidden>file <select data-list aria-label="Display firmware" id="screen-file" class="pill small"></select></label>
       <button class="pill small" data-changes="display">Changelog</button>
       <span class="note" id="note-display"></span>
       <span class="quiet more">The emulated display answers as display program 1.13 does; the version chosen is only what it reports to the
-      controller. "KingSong's program" runs the display's own program as well, on a second simulated chip: it takes about
+      controller. "Display firmware" runs KingSong's display program as well, on a second simulated chip: it takes about
       twice the computer's time.</span>
     </div>
     <div class="choice" data-choice="pack" hidden>
-      <label class="row">Both battery packs <select data-list aria-label="Both battery packs" id="pack-kind" class="pill small"><option value="model">Emulated pack 2.19</option><option value="real" disabled>KingSong's program (not built yet)</option></select></label>
+      <label class="row">Both battery packs <select data-list aria-label="Both battery packs" id="pack-kind" class="pill small"><option value="model">Emulated pack 2.19</option><option value="real" disabled>Battery firmware (not built yet)</option></select></label>
       <label class="row">report as <select data-list aria-label="Both packs report as" id="pack" class="pill small"></select></label>
       <button class="pill small" data-changes="bms">Changelog</button>
       <span class="note" id="note-pack"></span>
@@ -230,10 +236,6 @@
       lets the microphone go at once.</span>
     </div>
     <button class="pill small" id="ride">Start a new ride</button>
-  </div>
-  <div id="arch-words"><p class="facts"></p><p class="about"></p></div>
-  </div>
-  </div>
   </div>
   <div id="arch-legend" class="quiet"></div>
 </section>
