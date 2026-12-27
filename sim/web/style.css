@@ -133,6 +133,8 @@ body.popped #changes-body { max-height: calc(100vh - 110px); }
 #changes-theirs .note-of { margin: 6px 0; padding: 6px 8px; border-left: 4px solid var(--accent); white-space: pre-wrap; }
 #changes-theirs .note-of.chosen { background: rgba(255, 255, 255, .08); }
 #changes-theirs .note-of b { display: block; white-space: normal; }
+#changes-theirs .in-english, #changes-theirs .as-written { display: block; }
+#changes-theirs .as-written { margin-top: 4px; font-size: 12px; }
 #changes-ours { border-left: 4px solid #6aa9ff; padding-left: 8px; }
 #changes-ours h3, #changes-ours h4, #changes-ours h5 { margin: 12px 0 4px; }
 #changes-ours table { border-collapse: collapse; margin: 6px 0; }

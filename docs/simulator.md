@@ -996,6 +996,10 @@ Seen in Chrome (2026-12-26): the page started with "Live · 2.54 (KS-S16P)", wit
 The **Changelog** button, and a button of that name at each box's choice in the Architecture panel, opens a panel with
 two parts that are never mixed, for the controller, the display or the battery:
 
+Most of KingSong's controller notes are in Chinese. Under each such note's heading the panel gives this project's own
+English first, marked "(our translation)", then KingSong's words as written
+(`docs/controller/release-notes-en.json`; `test/notes.test.js` checks that every Chinese note has one).
+
 - **KingSong's own notes** (orange bar): word for word as KingSong published them, mostly in Chinese for the controller,
   with the list's name and the day of each note. The controller's come from `firmware/controller/release-notes.json`
   (the note's own time on the server, as a day in UTC; it can differ from the upload day in the file's address), the
