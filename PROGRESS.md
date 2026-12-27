@@ -3,8 +3,8 @@
 **Goal:** repair the faults that the TLA+ models found in our own code (branch `state-machines`, [docs/state-machines.md](docs/state-machines.md)).
 Test first for each. Worktree `worktrees/found-fixes`, made from main at `43da415` on 2026-12-27.
 
-## Being done now (2026-12-27 01:21)
-Trying faults 2 and 5 in the page in Chrome (own server on port 8123).
+## Being done now (2026-12-27 01:24)
+Main is merged in; `verify.py --changed` is running, once. The page was tried in Chrome: faults 2, 5 and the music light are repaired there.
 
 ## Done
 - `state-machines` merged.
