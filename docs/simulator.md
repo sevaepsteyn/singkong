@@ -685,7 +685,6 @@ Now the page's lean is how far the weight is ahead of the **vertical**. The equa
 **How it is checked:** `web/test/riding.test.js`, `engine/test/wheel.test.js`; ridden in Chrome on 2026-12-26 with 2.55 and the 88.5 kg man, at about 0.7 of real speed, before
 the last merge of main: two short taps to 8.4 km/h, Space held to a stop, switched off onto the stand, switched on, ridden to
 10.5 km/h, stopped, parked with L, stood up, 47 km/h with tilt-back to 13°, stopped from there; and steering both ways and backwards; no errors. With main merged in and the average female: 19 km/h, a stop, switched off, on again, parked with L.
-In a hidden tab the keys do nothing until it is shown again, as a browser draws no frames there: a lean already given goes on.
 
 **Sideways** it is simpler and less of it is physics. While the rider balances, the lean to the side follows the angle
 the rider asks for, and the wheel turns at the rate of a banked turn: g × tan(lean) / speed, fading out below walking
