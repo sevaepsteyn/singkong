@@ -63,6 +63,7 @@ export class Bus {
 
   // For a bit-band address: the word it stands for and the bit's number. Otherwise null
   static #bit(address) {
+    if (address >>> 25 !== 0x21 && address >>> 25 !== 0x11) return null          // most addresses, told at once
     for (const [alias, target] of BANDS) {
       const o = address - alias
       if (o >= 0 && o < BAND_SIZE) return [target + (o >>> 5 & ~3), o >>> 2 & 31]

@@ -57,7 +57,7 @@ export function display(image, { quick = true } = {}) {
   const pinsA = new Pins({ high: PINS_A_HIGH }), pinsB = new Pins({ low: PINS_B_LOW })
   const transfers = new Transfers({ system, bus, irqs: [11, 12, 13, 14, 15, 16, 17] })
   machine.sound = null
-  const converter = new Converter({ clock, system, irq: 18, input: n => n === MICROPHONE && machine.sound !== null ? machine.sound(clock.now / HZ) : machine.analog[n], period: CONVERTER_PERIOD })
+  const converter = new Converter({ clock, system, irq: 18, input: (n, time) => n === MICROPHONE && machine.sound !== null ? machine.sound(time / HZ) : machine.analog[n], period: CONVERTER_PERIOD })
   const timer1 = new Timer({ clock, system, update: 25 })
   const timer2 = new Timer({ clock, system, update: 28, plain: true }), timer3 = new Timer({ clock, system, update: 29, plain: true })
   const timer6 = new Timer({ clock, system, update: 54, plain: true })
@@ -81,16 +81,46 @@ export function display(image, { quick = true } = {}) {
   const screen = machine.screen = new Screen(), ports = { A: pinsA, B: pinsB }
   for (const [port, pin] of Screen.pins()) ports[port].watch(pin, level => screen.pin(port, pin, level))
   const strips = [0, 1, 2, 3].map(() => new StripDecoder())
-  machine.feeds = quick ? feeds(machine, transfers, [[timer1, 2], [timer3, 6]]) : null
+  machine.core.regions = quick
+  machine.feeds = quick ? feeds(machine, transfers, [[timer1, 2], [timer3, 6]], undefined, { converter, channel: 1 }) : null
   // The strips as they stand at the clock's time, or when the power went: a timer that works ahead is first brought up to it
-  Object.defineProperty(machine, 'strips', { get() { const time = machine.offAt ?? clock.now; timer1.catchUp(time); timer3.catchUp(time); return strips } })
+  Object.defineProperty(machine, 'strips', { get() { const time = machine.offAt ?? clock.now; timer1.catchUp(time); timer3.catchUp(time); read1(); read3(); return strips } })
   const feed = (timer, outputs) => {
+    // Periods that the timer worked out many at a time (timer.js, batch) are noted here, the compare values in use in each,
+    // and read by the strips in long pieces: when the note is full, or before anything else happens to the timer
+    const noted = new Uint16Array(6 * 1024)
+    let held = 0, start = 0, wide = 0                           // values noted; the first output they are for, from 0; values in a period
+    const read = () => {
+      if (held === 0) return
+      const counts = timer.top + 1, ns = timer.divider * 1e9 / HZ, periods = held / wide
+      held = 0
+      for (const [output, strip] of outputs) strip.periods(noted, output - 1 - start, wide, periods, counts, ns)
+    }
     timer.updated = () => {
-      const counts = timer.get(0x2C) + 1, ns = (timer.get(0x28) + 1) * 1e9 / HZ
+      read()
+      const counts = timer.top + 1, ns = timer.divider * 1e9 / HZ
       for (const [output, strip] of outputs) strip.period(timer.drives(output) ? timer.compare(output) : 0, counts, ns)
     }
+    timer.batch = (values, first, bytes, at, each, periods) => {
+      if (first !== start || each !== wide) { read(); start = first; wide = each }
+      // An output that is not driven, or whose value the transfers do not bring, is not worth a quick way: one period at a time
+      if (!outputs.every(([output]) => timer.drives(output) && output - 1 >= first && output - 1 < first + each)) {
+        read()
+        const counts = timer.top + 1, ns = timer.divider * 1e9 / HZ
+        for (const [output, strip] of outputs) for (let j = 0; j < periods; j++) {
+          const place = output - 1 - first
+          strip.period(!timer.drives(output) ? 0 : j > 0 && place >= 0 && place < each ? bytes[at + (j - 1) * each + place] : values[output - 1], counts, ns)
+        }
+        return
+      }
+      if (held + periods * each > noted.length) read()
+      for (let i = 0; i < each; i++) noted[held++] = values[first + i]
+      for (let k = 0, more = (periods - 1) * each; k < more; k++) noted[held++] = bytes[at + k]
+    }
+    timer.moved = read
+    return read
   }
-  feed(timer3, [[3, strips[0]]]); feed(timer1, [[2, strips[1]], [3, strips[2]], [4, strips[3]]])
+  const read3 = feed(timer3, [[3, strips[0]]]), read1 = feed(timer1, [[2, strips[1]], [3, strips[2]], [4, strips[3]]])
   machine.supply = () => (pinsB.mode(SUPPLY) & 3) !== 0 && pinsB.level(SUPPLY) === 1      // an output, and high
   machine.microphone = MICROPHONE
   machine.parts = { clocks, flash, pinsA, pinsB, transfers, converter, timer1, timer2, timer3, timer6, spi2 }

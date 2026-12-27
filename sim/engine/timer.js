@@ -54,6 +54,12 @@ export class Timer extends Part {
   // than 2 for none. clear() ends that care. plain() serves periods whose transfers only bring a byte each.
   // While periods are worked out late, `updated` is called for each as ever, but must not look at the transfer channel
   coast = null
+  // batch(values, first, bytes, at, each, periods): if set, called once in place of `updated` for many plain periods in a
+  // row. In the first of them the compare values in use are values[0..3]; in each one after it, `each` of them, from place
+  // `first` (0 to 3) on, are the next bytes from bytes[at] on. moved(): if set, called before anything else can change the
+  // timer's settings or its outputs, for a batch that is only noted
+  batch = null
+  moved = null
   coasted = 0                    // periods worked out late, for those who measure
   #coasting = false              // #event is for a period further on, and the periods from #next on are still to be worked out
   #within = false                // those periods are being worked out now: a write here is one of their transfers
@@ -154,6 +160,15 @@ export class Timer extends Part {
           const bytes = coast.bytes, mask = coast.mask, each = coast.each, into = coast.offset === DMAR ? r[DCR >> 2] & 31 : coast.offset >> 2
           let at = coast.at, loose = 0                       // loose: the compare values that are in use as soon as written
           for (let i = 0; i < each; i++) { const n = into + i - first + 1; if (!(r[(n < 3 ? CCMR1 : CCMR2) >> 2] >> (n & 1 ? 3 : 11) & 1)) loose |= 1 << i }
+          if (this.batch !== null && loose === 0 && (mask & 0xFFFF) === 0xFFFF && plain > 1) {
+            live[0] = r[first]; live[1] = r[first + 1]; live[2] = r[first + 2]; live[3] = r[first + 3]
+            this.batch(live, into - first, bytes, at, each, plain)
+            at += (plain - 2) * each                        // the last period but one brought what is in use in the last
+            for (let i = 0; i < each; i++) { live[into - first + i] = bytes[at + i]; r[into + i] = bytes[at + each + i] }
+            r[SR >> 2] |= 3
+            left -= plain; next += plain * period
+            continue
+          }
           for (let j = 0; j < plain; j++) {
             live[0] = r[first]; live[1] = r[first + 1]; live[2] = r[first + 2]; live[3] = r[first + 3]
             r[SR >> 2] |= 1
@@ -202,6 +217,9 @@ export class Timer extends Part {
 
   // For coast's owner: work out the periods up to this time now, because what they read is about to change
   catchUp(time) { if (this.#coasting && !this.#within) this.#catch(time) }
+
+  // For coast's owner: how many periods up to this time are not worked out yet
+  owed(time) { return this.#coasting && !this.#within && time >= this.#next ? Math.floor((time - this.#next) / this.#period) + 1 : 0 }
 
   // For coast's owner: what ahead() answered may no longer hold, so ask again
   recoast() { if (this.coast !== null && !this.#within) { this.#land(); this.#glide() } }
@@ -307,6 +325,10 @@ export class Timer extends Part {
     return this.#r[CCER >> 2] >> (4 * (n - 1) + 1) & 1 ? 1 - active : active          // the polarity bit turns it over
   }
 
+  // The top value and the divider as numbers: for those who read the outputs, without looking at the timer through its registers
+  get top() { return this.#top() }
+  get divider() { return this.#tick() }
+
   // Does output n drive its pin?
   drives(n) { return (this.#r[CCER >> 2] >> 4 * (n - 1) & 1) === 1 && (this.plain || (this.#r[BDTR >> 2] & 0x8000) !== 0) }
 
@@ -319,6 +341,7 @@ export class Timer extends Part {
 
   set(offset, value, mask) {
     if (this.coast === null) return this.#write(offset, value, mask)
+    if (!this.#within && this.moved !== null) { this.#land(); this.moved() }
     if (this.#within) return this.#take(offset, value, mask)
     this.#land(); this.#write(offset, value, mask); this.#glide()
   }

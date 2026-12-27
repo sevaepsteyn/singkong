@@ -16,7 +16,7 @@
 import { FENCE } from './translate.js'
 
 const RAM = 0x20000000
-const EN = 1, HTIE = 4, DIR = 0x10, PINC = 0x40, MINC = 0x80
+const EN = 1, TCIE = 2, HTIE = 4, DIR = 0x10, CIRC = 0x20, PINC = 0x40, MINC = 0x80
 const IDLE = 4096                                    // periods to leave for later while the channel copies nothing
 
 export class Feed {
@@ -74,6 +74,14 @@ export class Feed {
     return run
   }
 
+  // Would the next `periods` periods read any of these `size` bytes of RAM, from offset `o` on? In doubt, yes
+  reads(o, size, periods) {
+    const c = this.transfers.channel(this.channel), copies = periods * this.each
+    if (this.each === 0 || copies > c.count) return true
+    const first = c.memory - RAM + c.done
+    return o < first + copies && o + size > first
+  }
+
   // Take our pieces of the fence away
   clear() {
     if (this.#marked === null) return
@@ -82,20 +90,71 @@ export class Feed {
   }
 }
 
+// The display's converter, whose results all go to one place in RAM (converter.js, "The display's converter"): puts off its
+// measurements until something looks. The place is marked for reads (core.glass) and for writes (core.fence)
+class Drip {
+  #marked = null                 // the pieces marked now: [first, last], or null
+
+  constructor({ converter, transfers, channel, core }) { this.converter = converter; this.transfers = transfers; this.channel = channel; this.core = core; converter.coast = this }
+
+  // Only a transfer that goes round and round from the converter's result into RAM, with no interrupt, and not into the
+  // buffer of a transfer that goes out
+  may() {
+    const c = this.transfers.channel(this.channel), { control } = c
+    if ((control & (EN | TCIE | HTIE | DIR | CIRC | PINC)) !== (EN | CIRC) || c.whole === 0 || c.register !== this.converter.base + 0x4C) return false
+    const [first, end] = this.#place()
+    if (first < RAM || end > RAM + this.core.ram.byteLength) return false
+    for (let n = 1; n <= this.transfers.irqs.length; n++) {
+      const o = this.transfers.channel(n)
+      if (o.control & EN && o.control & DIR && o.memory < end && first < o.memory + (o.whole << (o.control >> 10 & 3))) return false
+    }
+    return true
+  }
+
+  // The bytes of RAM that the transfer writes: [first, end]
+  #place() { const c = this.transfers.channel(this.channel), far = 1 << (c.control >> 10 & 3); return [c.memory, c.memory + (c.control & MINC ? c.whole : 1) * far] }
+
+  // Of n results owed, the last round of the transfer and what is over: the rounds before it leave nothing
+  least(n) { const { whole } = this.transfers.channel(this.channel); return n <= whole ? n : whole + n % whole }
+
+  hold() {
+    const [first, end] = this.#place()
+    this.#marked = [Math.max(0, first - RAM - 3) >>> FENCE, (end - 1 - RAM) >>> FENCE]
+    for (let i = this.#marked[0]; i <= this.#marked[1]; i++) { this.core.fence[i]++; this.core.glass[i]++ }
+  }
+
+  release() { for (let i = this.#marked[0]; i <= this.#marked[1]; i++) { this.core.fence[i]--; this.core.glass[i]-- } this.#marked = null }
+}
+
 // Join feeds to their machine: its processor's fence, and the transfer controller's hooks. Returns the feeds, with
-// `hits`, the number of writes that met the fence, on the array
-export function feeds(machine, transfers, wiring, window) {
+// `hits`, the number of writes that met the fence, on the array. drip: { converter, channel }, a converter whose results
+// may be put off
+export function feeds(machine, transfers, wiring, window, drip = null) {
   const core = machine.core, clock = machine.clock
   const fence = core.fence = new Uint8Array(core.ram.byteLength >>> FENCE)
   const all = wiring.map(([timer, channel]) => new Feed({ timer, transfers, channel, fence, bytes: new Uint8Array(core.ram.buffer), window }))
   all.hits = 0
+  const converter = drip?.converter ?? null
+  if (converter) {
+    core.glass = new Uint8Array(core.ram.byteLength >>> FENCE)
+    new Drip({ ...drip, transfers, core })
+    core.looked = () => converter.settle(Math.max(clock.now, machine.start + (core.steps - 1) * machine.cycles))
+    // At the end of a run RAM is as it should be: anyone may look at it, and the sound may change. Without power it is over
+    machine.rested = cut => { converter.settle(clock.now); if (cut) converter.halt() }
+  }
+  // A period that has passed but is not worked out must read what was there before a write; a period still to come reads
+  // what the write brings, and nothing need be done
   // A write to fenced RAM: by an instruction, which began at the time worked out here, or by a transfer, at the clock's time
-  core.fenced = () => {
+  core.fenced = (o, size) => {
     const time = Math.max(clock.now, machine.start + (core.steps - 1) * machine.cycles)
     all.hits++
-    for (const feed of all) feed.timer.catchUp(time)
+    for (const feed of all) {
+      const owed = feed.timer.owed(time)
+      if (owed > 0 && feed.reads(o, size, owed)) feed.timer.catchUp(time)
+    }
+    converter?.settle(time)
   }
-  transfers.before = () => { for (const feed of all) feed.timer.catchUp(clock.now) }
-  transfers.changed = () => { for (const feed of all) feed.timer.recoast() }
+  transfers.before = () => { for (const feed of all) feed.timer.catchUp(clock.now); converter?.settle(clock.now) }
+  transfers.changed = () => { for (const feed of all) feed.timer.recoast(); converter?.recoast() }
   return all
 }

@@ -101,9 +101,9 @@ export class Counters {
     }
     const real = around.real
     if (real) {
-      const { screen } = real.machine, pin = screen.pin.bind(screen), converter = real.machine.parts.converter, input = converter.input, microphone = real.machine.microphone
+      const { screen } = real.machine, pin = screen.pin.bind(screen), microphone = real.machine.microphone
       screen.pin = (port, number, level) => { totals.screenEdges++; pin(port, number, level) }
-      converter.input = n => { if (n === microphone) totals.micSamples++; return input(n) }
+      real.machine.parts.converter.counted = (n, times = 1) => { if (n === microphone) totals.micSamples += times }
     }
     const hall = board.hall.bind(board)
     board.hall = (a, b, c) => { totals.hallEdges++; hall(a, b, c) }

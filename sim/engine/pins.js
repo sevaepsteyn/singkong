@@ -16,6 +16,8 @@ export class Pins extends Part {
   #lock = 0
   #outside = new Array(16).fill(null)                    // what the board drives each pin to: 0, 1 or null for nothing
   #watchers = []                 // { pin, run, level }: each is told of every change
+  #watched = 0                   // one bit for each pin that somebody watches
+  #moved = false                 // the board drove a pin since the watchers were last told: look at all of them next time
   #listeners = new Map()         // pin -> run: told when the board changes the pin
 
   // low, high: the two setting registers after reset, if not all floating inputs
@@ -38,7 +40,7 @@ export class Pins extends Part {
   // The board drives a pin to 0 or 1, or lets go of it with null
   drive(pin, level) {
     const before = this.level(pin)
-    this.#outside[pin] = level
+    this.#outside[pin] = level; this.#moved = true
     if (this.level(pin) !== before) this.#listeners.get(pin)?.(this.level(pin))
   }
 
@@ -46,12 +48,16 @@ export class Pins extends Part {
   sense(pin, run) { this.#listeners.set(pin, run) }
 
   // Call run(level) whenever the program changes the level of this pin as an output
-  watch(pin, run) { this.#watchers.push({ pin, run, level: this.#driven(pin) ? this.level(pin) : null }) }
+  watch(pin, run) { this.#watchers.push({ pin, run, level: this.#driven(pin) ? this.level(pin) : null }); this.#watched |= 1 << pin }
 
-  // Tell the watchers whose pin has changed
-  #tell() {
+  // Tell the watchers whose pin has changed. pins: one bit for each pin that can have
+  #tell(pins = 0xFFFF) {
+    if (this.#moved) { pins = 0xFFFF; this.#moved = false }
+    if ((pins & this.#watched) === 0) return
     for (const watcher of this.#watchers) {
-      const { pin } = watcher, level = this.#driven(pin) ? this.level(pin) : null
+      const { pin } = watcher
+      if (!(pins >> pin & 1)) continue
+      const level = this.#driven(pin) ? this.level(pin) : null
       if (level !== watcher.level) { watcher.level = level; if (level !== null) watcher.run(level) }
     }
   }
@@ -68,6 +74,7 @@ export class Pins extends Part {
   }
 
   set(offset, value, mask) {
+    const before = this.#out
     switch (offset) {
       case CRL: this.#low = (this.#low & ~mask | value) >>> 0; break
       case CRH: this.#high = (this.#high & ~mask | value) >>> 0; break
@@ -76,6 +83,7 @@ export class Pins extends Part {
       case BRR: this.#out &= ~value & 0xFFFF; break
       case LCKR: this.#lock = (this.#lock & ~mask | value) >>> 0; break
     }
-    this.#tell()
+    // The program sets the display's screen pins 190,000 times a second: only the pins of the bits that changed are looked at
+    this.#tell(offset === CRL || offset === CRH ? 0xFFFF : before ^ this.#out)
   }
 }

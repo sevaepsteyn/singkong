@@ -27,6 +27,7 @@ export class System {
   #waiting = 0                                       // how many are pending: most of the time none, and then there is nothing to work out
   #on = new Uint8Array(COUNT).fill(1, 0, IRQ)        // the processor's own interrupts cannot be switched off
   #active = new Uint8Array(COUNT)
+  #handling = []                                     // the interrupts whose #active is 1: seldom more than two
   #group = 0xFF                                      // the bits of a priority that count for interrupting a handler
   #grouping = 0
   #other = new Map()                                 // registers with no effect here: they keep what was written
@@ -57,10 +58,8 @@ export class System {
   // Work the two kept answers out again
   #refresh() {
     let best = 0, running = 256
-    for (let n = 1, top = this.#top; n <= top; n++) {
-      if (this.#waiting && this.#pending[n] && this.#on[n] && (best === 0 || this.#priority[n] < this.#priority[best])) best = n
-      if (this.#active[n] && (this.#priority[n] & this.#group) < running) running = this.#priority[n] & this.#group
-    }
+    if (this.#waiting) for (let n = 1, top = this.#top; n <= top; n++) if (this.#pending[n] && this.#on[n] && (best === 0 || this.#priority[n] < this.#priority[best])) best = n
+    for (const n of this.#handling) if ((this.#priority[n] & this.#group) < running) running = this.#priority[n] & this.#group
     this.#kept = best; this.#running = running; this.#stale = false
   }
 
@@ -89,10 +88,10 @@ export class System {
   }
 
   // The processor started the handler of interrupt n
-  entered(n) { this.#pend(n, 0); this.#active[n] = 1; this.core.attention = true; if (n > this.#top) this.#top = n }
+  entered(n) { this.#pend(n, 0); if (!this.#active[n]) { this.#active[n] = 1; this.#handling.push(n) } this.core.attention = true; if (n > this.#top) this.#top = n }
 
   // The processor returned from the handler of interrupt n
-  returned(n) { this.#active[n] = 0; this.#stale = true; this.core.attention = true }
+  returned(n) { if (this.#active[n]) { this.#active[n] = 0; this.#handling.splice(this.#handling.indexOf(n), 1) } this.#stale = true; this.core.attention = true }
 
   // ---- registers ----------------------------------------------------------------------------------------------------
 

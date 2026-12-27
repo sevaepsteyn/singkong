@@ -59,6 +59,7 @@ export class Clock {
   advance(to) {
     whole(to)
     if (to < this.now) throw new RangeError(`the clock cannot go backwards: ${to} is before ${this.now}`)
+    if (this.#heap.length === 0 || this.#heap[0].time > to) { this.now = to; return }          // nothing is due: the usual case when a register is used
     while (this.next() <= to) {
       const event = this.#pop()
       this.now = event.time

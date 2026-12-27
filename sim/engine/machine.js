@@ -29,6 +29,7 @@ export class Machine {
   taken = new Uint32Array(256)                       // how many times each interrupt's handler was started
   stopped = null                                     // why the machine has stopped for good, or null while it can run
 
+  rested = null                                      // called at the end of every run(), and with true just before the power goes: for a part that puts work off (feed.js)
   offAt = null                                       // the clock's time when the chip lost its power, or null while it has it
   slept = 0                                          // instruction times skipped while asleep or without power: they are part of core.steps too
 
@@ -72,7 +73,7 @@ export class Machine {
   stop(why) { this.stopped ??= why; this.core.attention = true }
 
   // Take the chip's power away, in the middle of an instruction or between two
-  cut() { if (this.offAt === null) { this.offAt = this.clock.now; this.clock.cut(); this.core.attention = true } }
+  cut() { if (this.offAt === null) { this.rested?.(true); this.offAt = this.clock.now; this.clock.cut(); this.core.attention = true } }
 
   // Has the chip lost its power?
   get off() { return this.offAt !== null }
@@ -105,6 +106,7 @@ export class Machine {
     }
     this.#due = -1
     if (!this.stopped) clock.advance(this.#start + core.steps * cycles)
+    if (this.rested !== null && this.offAt === null) this.rested(false)
     return core.steps - from
   }
 }
