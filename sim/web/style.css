@@ -12,9 +12,9 @@ header { position: fixed; left: 0; right: 0; top: 0; display: flex; justify-cont
   gap: 16px; padding: 18px 24px; pointer-events: none; align-items: flex-start; }
 header > * { pointer-events: auto; }
 .mark { display: flex; align-items: center; gap: 12px; }
-.mark b { display: block; font-size: 18px; letter-spacing: 0.01em; }
+.mark b { display: block; font-size: 18px; letter-spacing: 0.01em; white-space: nowrap; }
 .mark small { color: var(--quiet); font-size: 12.5px; }
-.dot { width: 30px; height: 30px; border-radius: 50%; border: 5px solid var(--ink); box-shadow: 0 0 0 2px #12142c, 0 0 18px #ff7a3d99; background: var(--accent); }
+.sign { flex: none; color: var(--ink); }
 nav { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 
 .pill { font: inherit; color: var(--ink); background: var(--glass); border: 1px solid var(--line); border-radius: 50px;
