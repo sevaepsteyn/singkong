@@ -45,10 +45,11 @@ Two things for KingSong's display program on its own simulated chip (`sim/engine
 
 - **Main (`a932296`) merged in** (nine files with conflicts, both sides kept). To fit main: the microphone's words say
   "small emulated display"; its link stays one way and now says that its reading can change; the music-light switch is
-  `remote.set('music', ...)`, the App settings panel's own "Music spectrum", so it has no message or bytes of its own.
+  `remote.set('music', ...)`, the App settings panel's own "Music spectrum", so it has no message or bytes of its own;
+  since main's `41a2364` that goes through the one queue on serial line 1.
 
 ## Being done now
-- 2026-12-26 21:30: nothing. Ready to merge: main (`f937100`) is in. `verify.py --changed` was not run to its end (the checking rules
+- 2026-12-26 21:30: nothing. Ready to merge: main (`41a2364`) is in. `verify.py --changed` was not run to its end (the checking rules
   changed); it is for whoever merges. The two questions below wait for the owner.
 
 ## Measurements (20 s of riding; the computer was busy with other agents throughout)
@@ -62,8 +63,7 @@ Ends: controller alone 3.909044 km/h, 35.984297 m, pitch -0.013232633 (Node), as
 3.896520 km/h, 35.966947 m (Node); 3.889499 km/h, 35.960330 m (Chrome).
 
 ## Not checked
-- The music-light switch does not follow a change made in the App settings panel, and does nothing while a real phone has the
-  Bluetooth line. The branch `app-settings` replaces that line's stand-in; the switch calls only `remote.set('music', ...)`.
+- The music-light switch does not follow a change made in the App settings panel or by a real phone.
 - The computer's real microphone: never switched on. Only the tone, the sweep and, in tests, a made-up stream.
 - Speed on a quiet computer, in Chrome without a window, and of the whole page (it showed slow motion at a load of 30 to 70).
 - The wheel's microphone, amplifier and their levels: made up (silence is half of the range).

@@ -9,7 +9,9 @@
 // samples from the computer's microphone, which the page sends as they come (engine/microphone.js). They are kept for a
 // quarter of a second at most, and go nowhere but to the simulated chip.
 // The suspension's settings come as { suspension: its damping } and { spring: the rate and preload of the spring behind the linkage }.
-// Commands of KingSong's app (settings.js) go to the program on its Bluetooth line, and its answers come back as `heard`.
+// Commands of KingSong's app (settings.js) go to the program on its serial line 1, whole and one after another, through the one
+// queue that the phone link uses too (bluetooth/inbox.js). While the page's App settings panel is open, what the wheel holds
+// is read from the chip's memory (store.js) and sent as `settings` when it has changed.
 // While the page's Architecture panel is open it also sends, ten times a second of the wheel's time, what passed between the parts.
 // If the page asks for the phone link, the wheel's Bluetooth line is joined to a socket on this computer, behind which
 // sim/bluetooth/run.sh page has a real radio: a phone app then talks to this wheel (bluetooth/link.js).
@@ -29,7 +31,8 @@ import { Microphone } from '../engine/microphone.js'
 import { soon } from './pace.js'
 import { Counters } from './counters.js'
 import { Link, address } from '../bluetooth/link.js'
-import { Phone } from './phone.js'
+import { Inbox } from '../bluetooth/inbox.js'
+import { Store } from './store.js'
 
 let board, wheel, drive, timer, display, motor, battery, packs
 const charger = new Charger()                      // the page's charger: made up, 84 V and 5 A
@@ -42,23 +45,14 @@ let daylight = 0.5                                 // the light sensor's level, 
 let beeps = 0                                      // how many times the beeper's pin went high
 const microphone = new Microphone()                // the sound on the real display's microphone input: off unless the page says
 const counters = new Counters()                    // what passes between the parts, for the Architecture panel
-let watched = false, since = 0                     // whether that panel is open, and steps since the last sample was sent
-const phone = new Phone()                          // the App settings panel's end of the Bluetooth line; silent until that panel, or the microphone's music switch, is used
+let watched = false, since = 0                     // whether that panel is open, and steps since the last look for this panel and for App settings
+const inbox = new Inbox()                          // the one way into serial line 1, for the App settings panel and the phone link
+let store = null, shown = null                     // reads the settings of this ride's program; what the page was last told, null while its panel is closed
 const SAMPLE = 5                                   // a sample every so many steps: ten a second
 const suspension = suspended(0)                    // KingSong's travel and spring behind an even linkage; the load comes with the rider
 const SERIAL = 'KSSE61SIMULATED00'                 // the wheel's serial number: plainly made up, in case a phone app passes it on
-// What the link says of itself goes to the page. Only one phone can have the wheel's Bluetooth line: while the helper is
-// joined, the App settings panel's stand-in leaves it, and comes back when the helper goes
-let taken = false
-function told(status) {
-  postMessage({ radio: status })
-  const now = status.state === 'connected' || status.state === 'phone'
-  if (now === taken) return
-  taken = now; if (now) phone.leave(); else phone.back()
-  postMessage({ line: now ? 'taken' : 'ours' })
-}
 // The link to a phone, through the radio that run.sh page starts. Off until the page asks; then the page is told how it stands
-const link = new Link({ open: url => new WebSocket(url), tell: told, note: (name, by) => counters.note(name, by), about: { serial: SERIAL } })
+const link = new Link({ open: url => new WebSocket(url), tell: status => postMessage({ radio: status }), inbox, note: (name, by) => counters.note(name, by), about: { serial: SERIAL } })
 
 // The state the 3D view draws
 const state = () => ({ x: wheel.place[0], z: wheel.place[1], heading: wheel.heading, roll: wheel.roll, pitch: wheel.pitch, lean: wheel.lean,
@@ -81,10 +75,9 @@ function power(flash) {
   drive = new Drive(board, { motor, battery, load: wheel, charger })
   board.daylight(daylight)
   board.machine.parts.serial1.sent = byte => link.heard(byte)                 // the Bluetooth line: nowhere, unless the link is on
-  link.attach(board)
+  inbox.attach(board); link.attach(board)
   board.machine.parts.pinsB.watch(8, level => { if (level === 1) { beeps++; counters.note('beeps') } })       // the beeper, on pin B8
   counters.attach(board, { display, real, packs, drive, wheel, suspension, charger })
-  phone.attach(board)                                // after the counters, so that they count its bytes too
   postMessage({ made: { pack: packs[3].name, display: real ? null : display.version } })       // what the models call themselves; no display model answers when KingSong's program runs
 }
 
@@ -109,14 +102,20 @@ function step() {
   run(0.02); ridden += 0.02
   // the two packs report the battery model: its voltage, half of its current each, and its level
   for (const line of [3, 4]) packs[line].reads(drive.volts, (drive.current - drive.charging) / 2, battery.charge)
-  const heard = phone.step(); if (heard.length) postMessage({ heard })
   if (board.machine.system.resetAsked) power(board.flash())       // the program asked for a restart of its chip, as it does for the level calibration
   for (let k = 1; k <= 20; k++) suspension.step(0.001, road(from + (wheel.place[0] - from) * k / 20))
-  link.step(ridden)
+  link.step(ridden); inbox.step()                    // the link first: its answer to the program's question for the module's name goes ahead
   cost += (performance.now() - began - cost) * 0.1
   // switched off and at a standstill a hand takes the wheel, and lets go when the program balances again
   if (!board.powered && Math.abs(wheel.velocity) < 0.3 && !wheel.fallen) wheel.held = true
   else if (wheel.held && board.powered && timer.drives(1)) wheel.held = false
+}
+
+// While the page's App settings panel is open: tell the page what the wheel's memory holds, when that has changed
+function tell() {
+  counters.note('settingsRead')
+  const settings = store.read(board), text = JSON.stringify(settings)
+  if (text !== shown) { shown = text; postMessage({ settings, version: store.version }) }
 }
 
 let said = ''                                      // what the page was last told of the ride; forgotten when a notice comes in between
@@ -129,7 +128,10 @@ function ride() {
     let ran = 0
     while (ridden < due && ran < 3) {                // if the computer is too slow, the ride runs slow
       step(); ran++; postMessage({ state: state() })
-      if (watched && ++since >= SAMPLE) { since = 0; postMessage({ activity: counters.sample(ridden) }) }
+      if (++since < SAMPLE) continue
+      since = 0
+      if (shown !== null) tell()
+      if (watched) postMessage({ activity: counters.sample(ridden) })
     }
     const say = board.machine.stopped ? `The chip stopped: ${board.machine.stopped}`
       : wheel.fallen ? 'The wheel is down. "Stand it up" starts again.'
@@ -153,7 +155,7 @@ self.onmessage = ({ data }) => {
     if (data.daylight !== undefined) daylight = data.daylight
     postMessage({ say: 'A new chip: the program calibrates its motion sensor and switches itself off. About ten seconds…', busy: true })
     const made = factory(data.firmware, { serial: SERIAL })
-    link.about.controller = data.name ?? null
+    link.about.controller = data.name ?? null; store = new Store(data.firmware)
     postMessage({ say: 'Switching on…', busy: true })
     const rider = carrying(data.rider ?? RIDERS[0])
     wheel = new Wheel(rider.wheel); motor = new Motor(S16.motor); battery = new Battery(S16.battery)
@@ -165,6 +167,7 @@ self.onmessage = ({ data }) => {
     ride()
   }
   if (data.watch !== undefined) watched = data.watch
+  if (data.settings !== undefined) shown = data.settings ? '' : null       // the App settings panel was opened or closed
   if (data.radio) { if (data.radio.key !== undefined) link.connect(address(data.radio.key)); else link.disconnect() }
   if (!wheel) return
   if (data.lean !== undefined || data.tip !== undefined) counters.note('leanChanges')
@@ -181,7 +184,7 @@ self.onmessage = ({ data }) => {
   }
   if (data.level !== undefined && !data.firmware) battery.charge = data.level     // the battery's level set by hand: nothing a wheel can do
   if (data.stand) stand()
-  if (data.phone) postMessage({ line: phone.send(data.phone) ? 'ours' : 'taken' })
+  for (const bytes of data.commands ?? []) { inbox.put(bytes); counters.note('settingsSent', bytes.length) }
   if (data.suspension) Object.assign(suspension, data.suspension)
   if (data.spring) Object.assign(suspension.spring, data.spring)
   if (data.daylight !== undefined) { daylight = data.daylight; board?.daylight(daylight) }

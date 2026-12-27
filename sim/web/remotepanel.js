@@ -3,7 +3,8 @@
 // its elements are held here and never looked up.
 import { GROUPS, SETTINGS, ACTIONS, same } from './settings.js'
 
-const REFUSED = 'The wheel did not take this.', STANDING = ' It must stand still for it.'
+const ABSENT = 'This controller version does not have it.'
+const REFUSED = 'The wheel did not take this.', STANDING = ' It takes it only at a standstill.', NEW = ' A new wheel also refuses high speeds.'
 
 // An element with its properties and what is in it
 const make = (tag, props = {}, ...inside) => { const e = Object.assign(document.createElement(tag), props); e.append(...inside); return e }
@@ -22,17 +23,17 @@ function control(one, change) {
     select.addEventListener('change', () => change(Number(select.value)))
     return { element: make('label', { className: 'row' }, label, select), inputs: [select], show: v => { select.value = v ?? '' } }
   }
-  const digits = one.step < 1 ? 1 : 0, text = v => `${Number(v).toFixed(digits)}${one.unit}`
+  const digits = one.step < 1 ? 1 : 0, text = v => `${Number(v).toFixed(Number.isInteger(Number(v)) ? digits : 1)}${one.unit}`
   const range = make('input', { type: 'range', min: one.min, max: one.max, step: one.step }), output = make('output', { textContent: '…' })
-  range.value = (one.min + one.max) / 2                // in the middle until the wheel has said
-  let moving = false                                 // while the slider is being moved, the wheel's answers do not pull it back
+  range.value = (one.min + one.max) / 2                // in the middle until it is known
+  let moving = false                                 // while the slider is being moved, what the wheel has does not pull it back
   range.addEventListener('input', () => { moving = true; output.textContent = text(range.value) })
   range.addEventListener('change', () => { moving = false; change(Number(range.value)) })
   return { element: make('label', { className: 'row' }, label, output, range), inputs: [range], show: v => { if (moving) return; output.textContent = v === null ? '…' : text(v); if (v !== null) range.value = v } }
 }
 
 // Fill `place` with the controls. remote: a Remote; time(): the wheel's time now. Returns update(on), to be called with every
-// picture while the panel is open: on is whether the wheel can answer now
+// picture while the panel is open: on is whether the wheel can take a command now
 export function controls(place, remote, time) {
   const rows = [], buttons = []
   GROUPS.forEach((group, k) => {
@@ -46,7 +47,7 @@ export function controls(place, remote, time) {
     const line = make('p'), says = make('p', { className: 'quiet word' })
     for (const act of own) {
       const button = make('button', { className: 'pill small', textContent: act.name })
-      button.addEventListener('click', () => { remote.press(act.id, time()); says.textContent = act.says ?? '' })
+      button.addEventListener('click', () => { remote.press(act.id); says.textContent = act.says ?? '' })
       buttons.push(button); line.append(button, ' ')
     }
     if (own.length) box.append(line, says)
@@ -56,10 +57,10 @@ export function controls(place, remote, time) {
   return on => {
     if (on !== was) { was = on; for (const button of buttons) button.disabled = !on }
     for (const row of rows) {
-      const value = remote.value(row.one.id) ?? null, word = remote.word(row.one.id), usable = on && value !== null
+      const value = remote.value(row.one.id) ?? null, word = remote.word(row.one.id) || (on && value === null && remote.known.pitch !== undefined ? 'absent' : ''), usable = on && value !== null
       // after a refusal the control is put back to what the wheel has, though that did not change
       if (row.shown === undefined || !same(value, row.shown) || word !== row.said) { row.shown = value; row.made.show(value) }
-      if (word !== row.said) { row.said = word; row.word.textContent = word === 'refused' ? REFUSED + (row.one.standing ? STANDING : '') : row.one.note ?? ''; row.word.classList.toggle('refused', word === 'refused') }
+      if (word !== row.said) { row.said = word; row.word.textContent = word === 'refused' ? REFUSED + (row.one.standing ? STANDING : '') + (row.one.capped ? NEW : '') : word === 'absent' ? ABSENT : row.one.note ?? ''; row.word.classList.toggle('refused', word === 'refused') }
       if (usable !== row.on) { row.on = usable; for (const input of row.made.inputs) input.disabled = !usable }
     }
   }

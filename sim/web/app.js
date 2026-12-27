@@ -25,7 +25,7 @@ import { popouts } from './windows.js'
 import { MicrophoneControl } from './microphone.js'
 import { Radio } from './radio.js'
 import { plain } from './image.js'
-import { Remote } from './remote.js'
+import { Remote, sentence } from './remote.js'
 import { controls } from './remotepanel.js'
 
 // An element of the page by its id. A panel can be in a window of its own (windows.js): its elements are found there
@@ -266,7 +266,7 @@ function drawChart() {
 const drawing = new Drawing($('arch'), $('arch-words'), $('arch-legend'), $('arch-choices')), activity = new Activity({ thresholds: thresholds() })
 let watching = false                               // whether the worker of this ride has been asked for its counts
 // The phone link: off until its switch is on. While the helper is there, the drawing shows the phone as a live link
-const radio = new Radio($('radio'), { send: message => live?.worker.postMessage(message), changed: on => drawing.link(on) })
+const radio = new Radio($('radio'), { send: message => { live?.worker.postMessage(message); return Boolean(live) }, changed: on => drawing.link(on) })
 function showBuilt(now) {
   const open = !$('built').hidden
   if (open !== watching) { watching = open; live?.worker.postMessage({ watch: open }) }
@@ -275,17 +275,18 @@ function showBuilt(now) {
 
 // ---- the settings of KingSong's app --------------------------------------------------------------------------------------
 
-// The App settings panel: remote.js knows what to send and what the wheel said, remotepanel.js draws it
-let line = 'ours'                                  // whether this page has the wheel's Bluetooth line, or a real phone has
-const remote = new Remote(commands => live?.worker.postMessage({ phone: commands }))
+// The App settings panel: remote.js keeps what the wheel holds and what was sent, remotepanel.js draws it. The worker reads the
+// wheel's memory only while the panel is open
+let reading = false, layout                        // whether the worker reads the wheel's settings for the panel; the version it knows the program as
+const remote = new Remote(commands => live?.worker.postMessage({ commands }))
 const showControls = controls($('remote-list'), remote, () => state.time ?? 0)
 function showRemote() {
   const open = !$('remote').hidden, powered = Boolean(live) && state.time !== undefined && state.powered
-  remote.tick(state.time ?? 0, { open: open && line === 'ours', powered })
+  if (open !== reading) { reading = open; live?.worker.postMessage({ settings: open }) }
+  remote.tick(state.time ?? 0, powered)
   if (!open) return
-  showControls(powered && line === 'ours')
-  const words = !live ? 'No ride is running.' : line !== 'ours' ? 'A real phone is connected to this wheel, so the settings are changed there.'
-    : state.time === undefined ? 'The ride is starting…' : !powered ? 'The wheel is switched off. Hold the power button for two seconds to switch it on.' : 'Connected to the wheel in this ride.'
+  showControls(powered)
+  const words = sentence({ riding: Boolean(live), state, version: layout, known: remote.known })
   if ($('remote-say').textContent !== words) $('remote-say').textContent = words
 }
 
@@ -355,7 +356,7 @@ function startLive(name, firmware) {
   stopLive(); last = { name, firmware }; mount(chosen()); sayRider()
   state = { ...STANDING, rise: sprung.travel - sprung.sag }      // not the last picture of the ride before
   const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
-  live = { worker, lean: 0, tip: 0 }; pace.clear(); history.clear(); activity.clear(); watching = false; remote.forget(); line = 'ours'
+  live = { worker, lean: 0, tip: 0 }; pace.clear(); history.clear(); activity.clear(); watching = false; remote.forget(); reading = false; layout = undefined
   radio.reset()                                    // a new ride has a new worker, whose link is off
   // the Architecture panel draws the display as this ride has it: our model, or KingSong's program on its own chip,
   // and its boxes show what this ride was started with
@@ -367,8 +368,7 @@ function startLive(name, firmware) {
   $('subtitle').textContent = `Live · ${name}`
   worker.onmessage = ({ data }) => {
     if (data.say) { $('live-state').textContent = data.say; banner(data.busy ? data.say : null) }
-    if (data.heard) remote.heard(data.heard)
-    if (data.line) line = data.line
+    if (data.settings !== undefined) { remote.has(data.settings); layout = data.version }
     if (data.activity) activity.take(data.activity, performance.now() / 1000)
     if (data.radio) radio.take(data.radio)
     if (data.made) {                                 // what the models in this ride call themselves

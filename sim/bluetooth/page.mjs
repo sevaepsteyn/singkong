@@ -1,8 +1,8 @@
-// The radio for the simulator's page: starts the Swift helper (helper/main.swift, with --pipe) and passes its lines to
+// The radio for the simulator's 3D page (for a wheel in the terminal, see live.mjs): starts the Swift helper (helper/main.swift, with --pipe) and passes its lines to
 // and from the page's worker over a WebSocket on this computer only. The wheel is the one in the page (sim/web/): this
 // program runs no simulator. docs/bluetooth-feasibility.md, section 12.
 //   sim/bluetooth/run.sh page [--port 8377] [--page http://localhost:8000/sim/web/] [--name KSN-S16P-SIM] [--seconds N]
-// It prints the address to open: the page's, with this run's key after "#radio=". The key is the port and a token.
+// It prints this run's key, which is the port and a token, and the address to open: the page's, with the key after "#radio=".
 // Who may connect: only a page served from this computer (the Origin header), asked for under this computer's own name,
 // with this run's token, and only one page at a time (websocket.mjs). From the page come "send HEX", which goes to the
 // phone, and "log JSON", a record of the audit log, which is added to the file. Nothing else is taken.

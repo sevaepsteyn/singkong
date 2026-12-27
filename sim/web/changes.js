@@ -2,7 +2,7 @@
 // this project found. Both are read from this copy of the project as the page reads the firmware lists: KingSong's
 // notes from firmware/ (release-notes.json, and the intro column of the display's and battery's lists), ours from
 // docs/<part>/changelog.md. The two are never mixed: each has its own heading and its own half of the panel.
-import { fromServer, fromList } from './notes.js'
+import { fromServer, fromList, translated } from './notes.js'
 import { render } from './markdown.js'
 
 const TOP = new URL('../../', import.meta.url)                                         // the top folder of the project, seen from sim/web/
@@ -35,8 +35,9 @@ export function changelog($) {
     $('changes').hidden = false
     if (!kept[part]) {
       say($('changes-theirs'), 'Reading…'); say($('changes-ours'), 'Reading…')
-      const [theirs, ours] = await Promise.all([text(THEIRS[part]), text(`docs/${part}/changelog.md`)])
-      kept[part] = { notes: theirs === null ? null : part === 'controller' ? fromServer(theirs) : fromList(theirs), html: ours === null ? null : render(ours, new URL(`docs/${part}/changelog.md`, TOP).href) }
+      // KingSong's controller notes are mostly in Chinese: this project's own English goes beside them
+      const [theirs, ours, english] = await Promise.all([text(THEIRS[part]), text(`docs/${part}/changelog.md`), part === 'controller' ? text('docs/controller/release-notes-en.json') : null])
+      kept[part] = { notes: theirs === null ? null : part === 'controller' ? translated(fromServer(theirs), english ?? '') : fromList(theirs), html: ours === null ? null : render(ours, new URL(`docs/${part}/changelog.md`, TOP).href) }
     }
     if (turn !== asked) return
     const { notes, html } = kept[part]
@@ -45,7 +46,12 @@ export function changelog($) {
       const item = document.createElement('div'), head = document.createElement('b')
       item.className = 'note-of'; item.dataset.version = note.version
       head.textContent = `${note.version} (${note.list})${note.date ? `, KingSong's note of ${note.date}` : ''}`
-      item.append(head, note.text || '(no words)')
+      if (note.english) {
+        const ours = document.createElement('span'), theirs = document.createElement('span')
+        ours.className = 'in-english'; ours.textContent = `${note.english}\n(our translation)`
+        theirs.className = 'quiet as-written'; theirs.lang = 'zh'; theirs.textContent = note.text
+        item.append(head, ours, theirs)
+      } else item.append(head, note.text || '(no words)')
       return item
     }))
     if (html === null) say($('changes-ours'), `${ABSENT} (docs/${part}/changelog.md)`)

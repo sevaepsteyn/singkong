@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { table, fromServer, fromList } from '../notes.js'
+import { table, fromServer, fromList, translated } from '../notes.js'
 
 test('a list with commas and line ends inside quotes is read as rows', () => {
   assert.deepEqual(table('a,b,c\n1,"x, y",3\n4,"two\nlines ""q""",6\n'), [
@@ -39,4 +39,26 @@ test("this project's own files give a note for every version", () => {
   assert.ok(controller.every(note => note.text && /^\d{4}-\d\d-\d\d$/.test(note.date)))
   assert.equal(fromList(read('display/manifest.csv')).length, 11)
   assert.equal(fromList(read('bms/manifest.csv')).length, 21)
+})
+
+test('a note gets English beside it where this project has a translation for its list and version', () => {
+  const notes = [{ version: '2.54', list: 'KS-S16P', date: '', text: '翘板' }, { version: '2.52', list: 'KS-S16P', date: '', text: 'speed' }, { version: '2.48', list: 'KS-S16PB', date: '', text: '测试' }]
+  const out = translated(notes, JSON.stringify({ about: 'words', 'KS-S16P': { 254: 'Tilt-back', 248: 'not this list' }, 'KS-S16PB': { 248: 'Test' } }))
+  assert.deepEqual(out.map(n => n.english), ['Tilt-back', undefined, 'Test'])
+  assert.deepEqual(out.map(n => n.text), ['翘板', 'speed', '测试'])                    // KingSong's words are kept
+  assert.deepEqual(translated(notes, 'not json'), notes)
+})
+
+test("every note of KingSong's in Chinese has this project's English, and no translation is left over", () => {
+  const read = name => readFileSync(new URL(`../../../${name}`, import.meta.url), 'utf8')
+  const english = read('docs/controller/release-notes-en.json'), notes = translated(fromServer(read('firmware/controller/release-notes.json')), english)
+  const chinese = notes.filter(note => /[\u4e00-\u9fff]/.test(note.text))
+  assert.equal(chinese.length, 18)
+  for (const note of notes) assert.equal(Boolean(note.english), chinese.includes(note), `${note.list} ${note.version}`)
+  for (const note of chinese) assert.doesNotMatch(note.english, /[\u4e00-\u9fff]/)
+  const { about, ...lists } = JSON.parse(english)
+  assert.equal(typeof about, 'string')
+  assert.equal(Object.values(lists).reduce((n, list) => n + Object.keys(list).length, 0), chinese.length)
+  // a numbered note keeps its number of items
+  for (const note of chinese) assert.equal(note.english.split('\n').length, note.text.trim().split('\n').length, `${note.list} ${note.version}`)
 })
