@@ -38,7 +38,7 @@ test('in any window the heading of a panel of any size is inside it, with some o
 test('every panel of the page has a heading with a ×, and it is the heading that stays while the body scrolls', () => {
   const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), style = readFileSync(new URL('../style.css', import.meta.url), 'utf8')
   const panels = page.split('<section class="panel"').slice(1)
-  assert.equal(panels.length, 14)
+  assert.equal(panels.length, 15)                  // fifteen with the Music panel
   for (const panel of panels) assert.match(panel, /^[^>]*>\s*<h2>.*<button class="close" aria-label="Close">×<\/button><\/h2>/)
   assert.match(style, /\.panel \{[^}]*display: flex; flex-direction: column;[^}]*max-width: calc\(100vw - 16px\)[^}]*overflow: hidden/)
   assert.match(style, /\.panel > \.body \{[^}]*overflow: auto/)

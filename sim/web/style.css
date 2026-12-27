@@ -225,14 +225,31 @@ select[data-list] { display: none; }
 #radio p { margin: 6px 0 0; color: var(--quiet); }
 #radio p.live { color: var(--ink); }
 /* Sound: a speaker in the bottom left corner, crossed out while off */
-#sound { position: fixed; left: 18px; bottom: 18px; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: #15132fd0;
+#sound, #music-near { position: fixed; left: 18px; bottom: 18px; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: #15132fd0;
   color: #ffffffb0; display: grid; place-items: center; cursor: pointer; }
-#sound:hover { color: #fff; }
+#sound:hover, #music-near:hover { color: #fff; }
+/* The play button beside it opens the Music panel */
+#music-near { left: 70px; }
+#music-near.on { border-color: #ffffff80; }
 /* The wheel's own buttons beside it, for a page with every panel closed */
-#near { position: fixed; left: 74px; bottom: 24px; display: flex; gap: 8px; }
+#near { position: fixed; left: 126px; bottom: 24px; display: flex; gap: 8px; }
 #sound .waves { display: none; }
 #sound.on { color: #ff7a3d; }
 #sound.on .waves { display: inline; }
 #sound.on .mute { display: none; }
 #radio ol { margin: 6px 0 0; padding-left: 20px; color: var(--quiet); }
 #radio code { display: block; margin: 4px 0; padding: 3px 8px; border-radius: 8px; background: #15132f8c; color: var(--ink); font: 12px ui-monospace, monospace; user-select: all; }
+/* The Music panel: the track, SoundCloud's player, and what the bars still need */
+#music { max-height: calc(100vh - 226px); }
+#music a { color: inherit; }
+#music summary { cursor: pointer; }
+#music-track { margin-bottom: 10px; }
+#music-track small { display: block; color: var(--quiet); }
+#music-player iframe { display: block; width: 100%; border: 0; border-radius: 10px; }
+#music-needs { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+#music-needs li { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+#music-needs li::before { content: "○"; color: var(--accent); }
+#music-needs li.ok::before { content: "✓"; color: #8ff0a4; }
+#music-needs li.ok { color: var(--quiet); }
+#music-needs span { flex: 1; }
+#music-needs button { white-space: nowrap; }

@@ -267,8 +267,26 @@
   <p class="quiet">Drag to look around, scroll to move closer. Details: <code>docs/simulator.md</code>.</p>
 </section>
 
+<section class="panel" id="music" style="left:18px; bottom:76px; width:400px" hidden>
+  <h2>Music <button class="close" aria-label="Close">×</button></h2>
+  <div id="music-track"><span><a href="https://soundcloud.com/tycho/transformation-burning-man" target="_blank" rel="noopener">Transformation - Tycho Burning Man Sunrise 2026</a><small>Tycho, on SoundCloud</small></span></div>
+  <div id="music-player"></div>
+  <p id="music-needs-say"></p>
+  <ul id="music-needs"></ul>
+  <p><button class="pill small" id="music-mic">Use the microphone instead</button> <button class="pill small" id="music-stop" hidden>Stop listening</button></p>
+  <details class="quiet"><summary>What you allow, and where the sound goes</summary>
+  <p>"Share this tab's sound" makes the browser ask what to share: choose this tab and leave "Also share tab audio" on
+  (Chrome or Edge). A page cannot read the sound of SoundCloud's player otherwise. The sound goes only to the simulated display's
+  microphone input: nothing is recorded, stored or sent. The beeps of this page are heard too.</p>
+  <p>The music comes from SoundCloud's own player, a frame that this browser loads from soundcloud.com once this panel is open.
+  Nothing of SoundCloud's runs in this page itself.
+  Its <a href="https://soundcloud.com/terms-of-use" target="_blank" rel="noopener">terms</a> forbid "capture" of its content. Whether that
+  covers sound that is only listened to and not kept is not clear.</p></details>
+</section>
+
 <!-- Notices, in a strip at the bottom that no panel opens over -->
 <div id="notes"><div id="slow" hidden></div><div id="banner" hidden></div></div>
+<button id="music-near" data-panel="music" aria-label="Music" title="Music"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
 <div id="near"><button class="pill small" id="power-near" title="The power button: works while held (P)">Power</button> <button class="pill small" id="lift-near" title="The switch under the handle: works while held (L)">Lift switch</button> <button class="pill small" id="stand-near" title="Stand the wheel up (Space)">Stand it up</button></div>
 <button id="sound" aria-label="Sound" aria-pressed="false" title="Sound: off"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
   <path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/>
