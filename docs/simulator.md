@@ -574,7 +574,7 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   KingSong's programs, so the voice says the message's number and what it is for.
 - **Suspension:** `engine/suspension.js` is one spring and one damper between the wheel and everything on it, with hard
   stops: stiffness, preload, and separate damping going in and coming out, each with a slider, and a smooth, bumpy or rough
-  road. `test/suspension.test.js` checks it against hand-worked results (the sag, the period of the bounce, the stops).
+  road, chosen in the Scene panel. `test/suspension.test.js` checks it against hand-worked results (the sag, the period of the bounce, the stops).
   **All its values are made up.** KingSong's page gives 88 mm of travel and a 750 lb spring [54]; ours has 80 mm and
   25 N/mm, as before, and what "750 lb" measures is not said there. It carries the chosen rider and the shell. It moves the
   picture only: the controller's program, the motion sensor and the ride do not feel it, and the road's bumps do not slow
