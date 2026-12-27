@@ -4,6 +4,7 @@
 // display file, KingSong's display program runs too, on a second simulated chip joined to the controller's by their wire
 // (engine/rig.js, engine/displaychip.js), in place of our small model of the display. The rider's weight and
 // height come with the controller file: the wheel and the suspension's load are made for that rider when a ride starts.
+// Commands of KingSong's app (settings.js) go to the program on its Bluetooth line, and its answers come back as `heard`.
 // While the page's Architecture panel is open it also sends, ten times a second of the wheel's time, what passed between the parts.
 import { Board, factory } from '../engine/board.js'
 import { Motor, Battery, S16 } from '../engine/motor.js'
@@ -17,6 +18,7 @@ import { Rig } from '../engine/rig.js'
 import { attach } from '../engine/displaychip.js'
 import { soon } from './pace.js'
 import { Counters } from './counters.js'
+import { Phone } from './phone.js'
 
 let board, wheel, drive, timer, display, motor, battery
 let rig = null, real = null                        // with a display file: the rig that runs both chips, and the real display on it
@@ -28,6 +30,7 @@ let daylight = 0.5                                 // the light sensor's level, 
 let beeps = 0                                      // how many times the beeper's pin went high
 const counters = new Counters()                    // what passes between the parts, for the Architecture panel
 let watched = false, since = 0                     // whether that panel is open, and steps since the last sample was sent
+const phone = new Phone()                          // the App settings panel's end of the Bluetooth line; silent until that panel is used
 const SAMPLE = 5                                   // a sample every so many steps: ten a second
 const suspension = new Suspension(SPRUNG); suspension.settle()
 
@@ -52,6 +55,7 @@ function power(flash) {
   board.daylight(daylight)
   board.machine.parts.pinsB.watch(8, level => { if (level === 1) { beeps++; counters.note('beeps') } })       // the beeper, on pin B8
   counters.attach(board, { display, real, packs, drive, wheel, suspension })
+  phone.attach(board)                                // after the counters, so that they count its bytes too
   postMessage({ made: { pack: packs[3].name, display: real ? null : display.version } })       // what the models call themselves; no display model answers when KingSong's program runs
 }
 
@@ -62,6 +66,8 @@ const run = seconds => { if (rig) rig.run(seconds); else board.run(seconds) }
 function step() {
   const began = performance.now(), from = wheel.place[0]
   run(0.02); ridden += 0.02
+  const heard = phone.step(); if (heard.length) postMessage({ heard })
+  if (board.machine.system.resetAsked) power(board.flash())       // the program asked for a restart of its chip, as it does for the level calibration
   for (let k = 1; k <= 20; k++) suspension.step(0.001, road(from + (wheel.place[0] - from) * k / 20))
   cost += (performance.now() - began - cost) * 0.1
   // switched off and at a standstill a hand takes the wheel, and lets go when the program balances again
@@ -118,6 +124,7 @@ self.onmessage = ({ data }) => {
     board.button(data.button)
   }
   if (data.stand) Object.assign(wheel, { fallen: false, held: true, pitch: 0, rate: 0, roll: 0, rollRate: 0, velocity: 0, lean: 0, tip: 0 })
+  if (data.phone) postMessage({ line: phone.send(data.phone) ? 'ours' : 'taken' })
   if (data.suspension) Object.assign(suspension, data.suspension)
   if (data.daylight !== undefined) { daylight = data.daylight; board?.daylight(daylight) }
   if (data.road) road = ROADS[data.road] ?? ROADS.smooth

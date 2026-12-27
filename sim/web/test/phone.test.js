@@ -28,6 +28,15 @@ test('nothing is on the line until the page sends something, and other listeners
   board.machine.parts.serial1.sent(0x55); assert.equal(bytes, 1)
 })
 
+test('while another phone has the line this one is silent, on a new board too, and then takes it again', { skip }, () => {
+  const phone = new Phone(), make = () => { const board = new Board(prepared(file).flash); phone.attach(board); return board }
+  make(); phone.send([[1]]); phone.leave()
+  assert.equal(phone.connected, false); assert.equal(phone.send([[2]]), false); assert.deepEqual(phone.step(), [])
+  const board = make(); assert.equal(board.machine.parts.serial1.sent ?? null, null)      // the line is left as it is
+  phone.back(); assert.equal(phone.connected, true); assert.equal(phone.send([[3]]), true)
+  assert.equal(typeof board.machine.parts.serial1.sent, 'function')
+})
+
 test('every setting: the wheel says what it is, takes a change, holds it, and keeps it over a power cycle', { skip, timeout: 180_000 }, () => {
   assert.deepEqual(Object.keys(CHANGES).sort(), SETTINGS.map(s => s.id).sort())
   const w = wheel()

@@ -1,0 +1,34 @@
+// The worker with the App settings panel in use: commands go in, answers come back, and the level calibration goes the whole
+// way: the program restarts, switches off, calibrates at the next press, switches off, and rides at the press after that.
+// Needs the controller files; the ride runs by the clock, so it takes about 35 s. Run: node --test sim/web/test/worker-phone.test.js
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Worker } from 'node:worker_threads'
+import { files, image } from '../../engine/test/versions.js'
+import { action, opening, setting, take } from '../settings.js'
+
+const file = files.find(f => f.includes('_v255'))
+
+test('settings and the level calibration through the worker', { skip: !file && 'needs the controller files', timeout: 150_000 }, async () => {
+  const worker = new Worker(new URL('./host.js', import.meta.url)), known = {}; let state = null, check = null, line = null
+  const until = met => new Promise(done => { check = () => { if (met()) { check = null; done() } }; check() })
+  worker.on('message', data => { if (data.state) state = data.state; if (data.line) line = data.line; for (const m of data.heard ?? []) Object.assign(known, take(m)); check?.() })
+  const failed = new Promise((_, fail) => worker.on('error', fail)), wait = met => Promise.race([failed, until(met)])
+  const press = async () => { const from = state.time; worker.postMessage({ button: true }); await wait(() => state.time > from + 1.6); worker.postMessage({ button: false }) }
+  try {
+    worker.postMessage({ firmware: new Uint8Array(image(file)), rider: { mass: 80, height: 1.75 } })
+    worker.postMessage({ phone: opening() })
+    await wait(() => known.pitch === 0 && known.headlight !== undefined && known.idle === 10); assert.equal(line, 'ours')
+    worker.postMessage({ phone: setting('pitch').write(3, known) }); await wait(() => known.pitch === 3)
+    assert.equal(state.powered, true)
+
+    worker.postMessage({ phone: [action('calibrate').bytes] })
+    await wait(() => !state.powered); let from = state.time
+    await wait(() => state.time > from + 3); assert.equal(state.powered, false); assert.equal(state.held, true); assert.equal(state.fallen, false)
+    await press(); from = state.time
+    await wait(() => !state.powered); assert.ok(state.time - from > 5 && state.time - from < 10, `calibrated for ${state.time - from} s after the press`)
+    await press(); from = state.time
+    await wait(() => state.time > from + 3); assert.equal(state.powered, true); assert.equal(state.driven, true)
+    delete known.pitch; worker.postMessage({ phone: [setting('pitch').read] }); await wait(() => known.pitch !== undefined); assert.equal(known.pitch, 3)
+  } finally { await worker.terminate() }
+})
