@@ -445,7 +445,7 @@ def main():
     if heavy and (not (args.names or args.changed) or any(c.starts > 1 for c in heavy)):
         shared().mkdir(parents=True, exist_ok=True); lock = L.Lock(shared() / 'verify.lock', R, first=(R / '.git').is_dir())
         if not lock.take(wait=False):
-            if args.no_wait: print(f'{lock.describe()}. Not waiting, as --no-wait was given: nothing was checked.'); return 2
+            if args.no_wait: lock.release(); print(f'{lock.describe()}. Not waiting, as --no-wait was given: nothing was checked.'); return 2
             waited = time.time()
             lock.take(say=lambda line: print(f'{line}. Waiting for it to end; --no-wait stops here instead.', flush=True))
             print(f'Waited {took(time.time() - waited)}.', flush=True)

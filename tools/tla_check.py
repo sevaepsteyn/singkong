@@ -3,14 +3,15 @@
 
     tools/tla_check.py                     every model and property
     tools/tla_check.py Ride Swap           only these models
-    tools/tla_check.py --trace Ride LoopWhileChipRuns
-                                           print TLC's shortest example for one property that fails (as the code is)
-    tools/tla_check.py --trace Ride LoopWhileChipRuns --fixed
-                                           the same with the model's repair switched on
+    tools/tla_check.py --trace Ride LoopWhileChipRuns --old
+                                           print TLC's shortest example for one property that fails (here: in the code before its repair)
+    tools/tla_check.py --trace Hold NoRideWithoutItsRider
+                                           the same in the code as it is
 
-Each model has the code's behaviour as it is (Fix = FALSE) and, where a repair is modelled, with it (Fix = TRUE).
-A property marked 'fails' is a fault that TLC finds: the check passes while TLC still finds it, and tells you when it
-no longer does, so that the table and docs/state-machines.md are brought up to date with a repair.
+Each model has the code's behaviour as it is (Old = FALSE) and, where a fault was repaired, as it was before (Old = TRUE).
+A property marked 'fails' is one that TLC breaks: the check passes while TLC still does so. For the code before a repair
+that shows that the model can find the fault; for the code as it is, it tells you when the table and
+docs/state-machines.md have to be brought up to date.
 
 Needs Java and tla2tools.jar in .tools/tla/ (docs/tools.md, "TLA+ models"). Exit code 0: all as expected; 1: not; 3: no TLC.
 """
@@ -20,33 +21,33 @@ R = pathlib.Path(__file__).resolve().parent.parent
 JAR = R / '.tools/tla/tla2tools.jar'
 
 # Each model: its constants as the code is, and its properties: (name, 'invariant' or 'property', verdict as the code
-# is, verdict with the repair or None if the model has no repair for it). A 'property' is a temporal one (liveness)
+# is, verdict before the repairs or None if the model has no older code). A 'property' is a temporal one (liveness)
 MODELS = {
     'Ride': ({'MaxMessages': '4'}, [
         ('TypeOK', 'invariant', 'holds', 'holds'),
         ('OneLoop', 'invariant', 'holds', 'holds'),
         ('WaitsOnlyPaused', 'invariant', 'holds', 'holds'),
         ('FollowsThePage', 'invariant', 'holds', 'holds'),
-        ('LoopWhileChipRuns', 'invariant', 'fails', 'holds'),
-        ('BusyEnds', 'property', 'fails', 'holds')]),
+        ('LoopWhileChipRuns', 'invariant', 'holds', 'fails'),
+        ('BusyEnds', 'property', 'holds', 'fails')]),
     'Swap': ({'Riders': '{"a", "b", "c"}', 'MaxChanges': '3'}, [
         ('PageKnowsTheRider', 'invariant', 'holds', 'holds'),
-        ('ListShowsTheRider', 'invariant', 'fails', 'holds')]),
+        ('ListShowsTheRider', 'invariant', 'holds', 'fails')]),
     'Keys': ({'Keys': '{"p", "up"}', 'Power': '"p"'}, [
         ('MarkIsLevel', 'invariant', 'holds', 'holds'),
-        ('NothingStuck', 'invariant', 'fails', 'holds')]),
+        ('NothingStuck', 'invariant', 'holds', 'fails')]),
     'Remote': ({'Values': '{"a", "b"}', 'MaxSets': '3'}, [
         ('PageKnows', 'invariant', 'holds', 'holds'),
-        ('RefusedMeansNotTaken', 'invariant', 'fails', 'holds')]),
+        ('RefusedMeansNotTaken', 'invariant', 'holds', 'fails')]),
     'Choices': ({'Files': '{"a", "b"}', 'MaxChoices': '3'}, [
-        ('RunsThePickedProgram', 'invariant', 'fails', 'holds'),
-        ('SaysWhatRuns', 'invariant', 'fails', 'holds')]),
+        ('RunsThePickedProgram', 'invariant', 'holds', 'fails'),
+        ('SaysWhatRuns', 'invariant', 'holds', 'fails')]),
     'VerifyLock': ({'Firsts': '{"main"}', 'Others': '{"b1", "b2"}', 'MaxEdits': '1'}, [
         ('OneAtATime', 'invariant', 'holds', 'holds'),
         ('HeldByTheLiving', 'invariant', 'holds', 'holds'),
         ('AllEnd', 'property', 'holds', 'holds'),
-        ('RememberedWasRun', 'invariant', 'fails', 'holds'),
-        ('MainGoesFirst', 'invariant', 'fails', None)]),
+        ('RememberedWasRun', 'invariant', 'holds', 'fails'),
+        ('MainGoesFirst', 'invariant', 'holds', 'fails')]),
     'Hold': ({'RiderChanges': 'TRUE'}, [
         ('CableOnlyOnTheStand', 'invariant', 'holds', None),
         ('OnePlace', 'invariant', 'holds', None),
@@ -55,7 +56,7 @@ MODELS = {
         ('RaisingHandHolds', 'invariant', 'fails', None),
         ('NoRideWithoutItsRider', 'invariant', 'fails', None)]),
 }
-NO_FIX = {'Hold'}                                     # models without a Fix constant
+NO_OLD = {'Hold'}                                     # models without an Old constant
 
 
 # The Java to run TLC with: the one in .tools, else the one on the path
@@ -65,9 +66,9 @@ def java():
 
 
 # Run TLC on one property of one model. Returns ('holds' or 'fails' or 'error', TLC's output)
-def tlc(model, prop, kind, fixed):
+def tlc(model, prop, kind, old):
     constants = dict(MODELS[model][0])
-    if model not in NO_FIX: constants['Fix'] = 'TRUE' if fixed else 'FALSE'
+    if model not in NO_OLD: constants['Old'] = 'TRUE' if old else 'FALSE'
     with tempfile.TemporaryDirectory() as t:
         shutil.copy(R / 'tla' / f'{model}.tla', t)       # TLC looks for the configuration beside the model
         # each TLC gets its own temporary folder: it unpacks its standard modules there, and two at once got in each other's way
@@ -98,7 +99,7 @@ def trace(out):
 
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    a.add_argument('names', nargs='*'); a.add_argument('--trace', action='store_true'); a.add_argument('--fixed', action='store_true')
+    a.add_argument('names', nargs='*'); a.add_argument('--trace', action='store_true'); a.add_argument('--old', action='store_true')
     args = a.parse_args()
     if not JAR.exists() or not java():
         print('TLC is not here: put tla2tools.jar in .tools/tla/ (docs/tools.md, "TLA+ models"). Nothing was checked.'); return 3
@@ -106,22 +107,22 @@ def main():
         if len(args.names) != 2: a.error('--trace takes a model and one of its properties')
         model, prop = args.names
         kind = next(k for n, k, *_ in MODELS[model][1] if n == prop)
-        verdict, out = tlc(model, prop, kind, args.fixed)
-        print(f'{model}.{prop}{" with the repair" if args.fixed else ""}: {verdict}')
+        verdict, out = tlc(model, prop, kind, args.old)
+        print(f'{model}.{prop}{" before the repair" if args.old else ""}: {verdict}')
         print('\n'.join(trace(out)) if verdict == 'fails' else out if verdict == 'error' else '')
         return 0
     unknown = [n for n in args.names if n not in MODELS]
     if unknown: a.error(f'no such model: {unknown[0]}. There are: {", ".join(MODELS)}')
-    jobs = [(m, p, k, fixed, want) for m, (_, props) in MODELS.items() if not args.names or m in args.names
-            for p, k, now, mended in props for fixed, want in ((False, now), (True, mended)) if want]
+    jobs = [(m, p, k, old, want) for m, (_, props) in MODELS.items() if not args.names or m in args.names
+            for p, k, now, before in props for old, want in ((False, now), (True, before)) if want]
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         got = list(pool.map(lambda j: tlc(*j[:4]), jobs))
     bad = 0
-    for (m, p, k, fixed, want), (verdict, out) in zip(jobs, got):
+    for (m, p, k, old, want), (verdict, out) in zip(jobs, got):
         ok = verdict == want; bad += not ok
-        print(f'{"ok" if ok else "DIFFERS":8}{m}.{p}{" (with the repair)" if fixed else ""}: {verdict}' + ('' if ok else f', expected: {want}'))
+        print(f'{"ok" if ok else "DIFFERS":8}{m}.{p}{" (before the repair)" if old else ""}: {verdict}' + ('' if ok else f', expected: {want}'))
         if verdict == 'error': print('        ' + '\n        '.join(out.strip().split('\n')[-12:]))
-    print(f'\n{len(jobs) - bad} of {len(jobs)} as expected.' + (' A fault that TLC no longer finds was repaired: bring MODELS here and docs/state-machines.md up to date.' if bad else ''))
+    print(f'\n{len(jobs) - bad} of {len(jobs)} as expected.' + (' If the code or a model was changed, bring MODELS here and docs/state-machines.md up to date.' if bad else ''))
     return 1 if bad else 0
 
 

@@ -3,12 +3,12 @@
    page's messages that reach them (sim/web/app.js: startLive, visibilitychange, the Stand button).
 
    The loop is a chain: each turn() ends by asking for the next one (a timer, or soon()), or leaves itself in `resume`
-   while the page is out of sight, or ends for good when the chip has stopped.
+   while the page is out of sight, or ends when the chip has stopped. Once there is a new chip, take() starts it again.
 
-   Fix = TRUE models the repair: stand() starts the loop again if it has ended. *)
+   Old = TRUE models the code before its repair: nothing started a loop that had ended. *)
 EXTENDS Naturals, Sequences
 
-CONSTANTS Fix,          \* whether stand() restarts a loop that has ended
+CONSTANTS Old,          \* the code before the repair: a loop that has ended stays so
           MaxMessages   \* how many messages the page sends after the first, to keep the model finite
 
 VARIABLES phase,    \* "making": begin() is waiting for the chip; "riding": ride() was called
@@ -83,7 +83,7 @@ Take == /\ phase = "riding" /\ channel # <<>>
                    /\ IF fallen \/ chip = "stopped"
                         \* stand(): a new board, the wheel upright, and "Standing it up…" with busy
                         THEN /\ chip' = "ok" /\ fallen' = FALSE /\ busy' = TRUE
-                             /\ timers' = IF Fix /\ timers = 0 /\ ~resume THEN 1 ELSE timers
+                             /\ timers' = IF ~Old /\ timers = 0 /\ ~resume THEN 1 ELSE timers
                         ELSE UNCHANGED <<chip, fallen, busy, timers>>
                    /\ UNCHANGED <<paused, resume>>
         /\ UNCHANGED <<phase, hidden, sent>>
@@ -108,7 +108,8 @@ WaitsOnlyPaused == resume => paused
 \* When every message has been taken, the worker is paused exactly when the page is out of sight
 FollowsThePage == (phase = "riding" /\ channel = <<>>) => (paused = hidden)
 
-\* A ride whose chip runs has a loop. The fault: after "The chip stopped", stand() makes a new chip and no loop
+\* A ride whose chip runs has a loop. The fault that was repaired: after "The chip
+\* stopped", stand() made a new chip and no loop
 LoopWhileChipRuns == (phase = "riding" /\ chip = "ok") => Chains = 1
 
 \* "busy" always ends, if the page is in sight

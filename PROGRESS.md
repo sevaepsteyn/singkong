@@ -3,14 +3,14 @@
 **Goal:** repair the faults that the TLA+ models found in our own code (branch `state-machines`, [docs/state-machines.md](docs/state-machines.md)).
 Test first for each. Worktree `worktrees/found-fixes`, made from main at `43da415` on 2026-12-27.
 
-## Being done now (2026-12-27 01:08)
-Merging `state-machines`, then checking each fault against the code as it is now.
-
-## Plan
-1. Merge `state-machines`.
-2. Faults 1 to 5 (worker.js, app.js, held.js, remote.js), 6 and 7 (verify.py, verify_lib.py), and the Music light box.
-3. Models' verdicts in `tools/tla_check.py`, the page `docs/state-machines.md`.
-4. Merge main, `verify.py --changed` once.
+## Being done now (2026-12-27 01:21)
+Trying faults 2 and 5 in the page in Chrome (own server on port 8123).
 
 ## Done
-Nothing yet.
+- `state-machines` merged.
+- Repaired, each with a test that failed first: 1 (worker.js, corner.js), 2 and 5 (newest.js, app.js, worker.js), 4 (remote.js),
+  7 (verify_lib.py), the music light box (microphone.js, app.js). 3 and 6 were repaired on main already.
+- The models describe the code as it is; `Old = TRUE` is the code before the repairs. `tla_check.py`: 44 of 44.
+
+## Next
+Merge main, `verify.py --changed` once, report.

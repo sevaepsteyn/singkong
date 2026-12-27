@@ -329,14 +329,14 @@ they found: [state-machines.md](state-machines.md).
 |---|---|
 | Check every model with TLC | `python3 tools/tla_check.py` |
 | Only some | `python3 tools/tla_check.py Ride Swap` |
-| TLC's shortest example of a property that fails | `python3 tools/tla_check.py --trace Ride LoopWhileChipRuns` |
-| The same with the model's repair switched on | add `--fixed` |
+| TLC's shortest example of a property that fails | `python3 tools/tla_check.py --trace Hold NoRideWithoutItsRider` |
+| The same in the code before its repairs | add `--old` |
 
 It needs `tla2tools.jar` 1.7.4 in `.tools/tla/` (2.3 MB, from the [TLA+ releases](https://github.com/tlaplus/tlaplus/releases/tag/v1.7.4),
 SHA-256 `936a2620...1e050e88`) and the Java in `.tools/`, or any Java on the path. Without the file `verify.py` skips the
 "TLA+ models" check and says so. The models, their constants and what each property should give are listed in
-`tools/tla_check.py`; a property marked `fails` is a fault that is still in the code, and the check passes while TLC
-still finds it. About 20 seconds for all of them.
+`tools/tla_check.py`; a property marked `fails` is one that TLC breaks, and the check passes while it still
+does: a fault in the code before its repair, or something that is not true of the code as it is. About 20 seconds for all of them.
 
 ## Where the files came from
 KingSong's own server, `https://www.kingsong.site/index.php/api/`. Its address was found by reading KingSong's SoftTuner Android app: see

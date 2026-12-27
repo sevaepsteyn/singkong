@@ -3,10 +3,12 @@
    and the wheel's memory. The page sends a command and waits 1.5 s of the wheel's time for the value to show in what
    the worker reports; the worker reports only when what it read differs from what it last reported.
 
-   Fix = TRUE models the repair: before it calls a change refused, the page compares it with what it knows the wheel holds. *)
+   Before it calls a change refused, the page compares it with what it knows the wheel holds.
+
+   Old = TRUE models the code before its repair: it did not. *)
 EXTENDS Naturals, Sequences
 
-CONSTANTS Values, Fix, MaxSets
+CONSTANTS Values, Old, MaxSets
 None == "none"
 
 VARIABLES wheel,     \* what the wheel's memory holds
@@ -48,7 +50,7 @@ Has == /\ reports # <<>> /\ reports' = Tail(reports)
 \* 1.5 s have gone by: long enough for every command and report to have arrived
 Quiet == commands = <<>> /\ reports = <<>> /\ told = wheel
 TimeOut == /\ Quiet /\ change # None /\ ~change[2]
-           /\ change' = IF Fix /\ change[1] = known THEN None ELSE <<change[1], TRUE>>
+           /\ change' = IF ~Old /\ change[1] = known THEN None ELSE <<change[1], TRUE>>
            /\ UNCHANGED <<wheel, told, known, commands, reports, sets>>
 
 Next == (\E v \in Values : Set(v)) \/ Program \/ Tell \/ Has \/ TimeOut
@@ -58,7 +60,7 @@ Spec == Init /\ [][Next]_vars
 \* Once all is quiet, the page knows what the wheel holds
 PageKnows == Quiet => known = wheel
 
-\* The page says "The wheel did not take this" only of a value the wheel does not hold. The fault: a value put back
-\* to what the wheel had all along is never reported again, so it is called refused
+\* The page says "The wheel did not take this" only of a value the wheel does not hold. The fault that was repaired: a value
+\* put back to what the wheel had all along is never reported again, so it was called refused
 RefusedMeansNotTaken == (change # None /\ change[2]) => wheel # change[1]
 ===============================================================================

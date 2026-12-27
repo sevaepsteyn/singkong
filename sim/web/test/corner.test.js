@@ -26,3 +26,8 @@ test('after a fall, or off with nothing holding it, it resets', () => {
   assert.deepEqual(words({ fallen: true, powered: false, driven: false }), ['Reset', 'stand', false])
   assert.deepEqual(words({ powered: false, driven: false }), ['Reset', 'stand', false])
 })
+
+test('a chip that has stopped can only be reset, however the wheel stood when it did', () => {
+  for (const state of [{}, { kmh: 25 }, { held: true }, { parked: true, driven: false }]) assert.deepEqual(words({ ...state, halted: true }), ['Reset', 'stand', false])
+  assert.equal(offered({ ...RIDING, parked: true, halted: true, plugged: true }).off, true)      // with the charger's cable in, the wheel is not stood up
+})

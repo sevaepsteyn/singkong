@@ -321,29 +321,27 @@ class Lock:
         self.path, self.where, self.file, self.first, self.mark = pathlib.Path(path), str(where), None, first, None
         self.ahead = self.path.with_name(self.path.name + '.first')
 
-    # Whether a run that goes first is waiting. It holds a lock on a second file while it waits, which the system drops
-    # if that run ends, so a run that is killed holds nobody back
-    def passed_over(self):
-        if self.first: return False
-        try: f = open(self.ahead, 'a+')
-        except OSError: return False
-        try: fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB); return False
-        except OSError: return True
-        finally: f.close()
-
-    # Say that this run goes first, for as long as it waits. If another such run already says so, the two take their chance
+    # Say that this run goes first, until it has the lock or gives up: with a shared lock on a second file, which two such runs
+    # can both have. The system drops it if the run ends, so a run that is killed holds nobody back. Another run has that
+    # file only for the moment of its own try, so this waits no longer than that
     def announce(self):
-        if not self.first or self.mark: return
-        f = open(self.ahead, 'a+')
-        try: fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB); self.mark = f
-        except OSError: f.close()
+        if self.mark: return
+        f = open(self.ahead, 'a+'); fcntl.flock(f, fcntl.LOCK_SH); self.mark = f
 
-    # Try once: true if the lock is now ours
+    # Try once: true if the lock is now ours. A run that goes first says so before it tries. Any other tries only while it has
+    # the second file for itself: so not while a first one waits, and none can come in between its look and its try
     def attempt(self):
-        if self.passed_over(): return False
+        if self.first: self.announce(); return self.grab()
+        with open(self.ahead, 'a+') as f:
+            try: fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError: return False
+            return self.grab()
+
+    # Take the lock itself, if it is free, and write down who has it
+    def grab(self):
         f = open(self.path, 'a+')
         try: fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError: f.close(); self.announce(); return False
+        except OSError: f.close(); return False
         f.seek(0); f.truncate(); f.write(json.dumps({'pid': os.getpid(), 'where': self.where, 'started': time.time()})); f.flush()
         self.file = f
         if self.mark: self.mark.close(); self.mark = None
@@ -360,9 +358,7 @@ class Lock:
     def take(self, wait=True, say=print, every=1.0):
         told = None
         while not self.attempt():
-            if not wait:
-                if self.mark: self.mark.close(); self.mark = None
-                return False
+            if not wait: return False                # a run that goes first keeps its place, until release()
             who = self.holder()
             if who and who['pid'] != told: told = who['pid']; say(self.describe(who))
             time.sleep(every)
@@ -374,6 +370,7 @@ class Lock:
         if not who: return 'Another verify run holds the lock'
         return f'Another verify run holds the lock: process {who["pid"]} in {who["where"]}, started at {time.strftime("%H:%M:%S", time.localtime(who["started"]))}'
 
-    # Give the lock back
+    # Give the lock back, or the place ahead of the others
     def release(self):
+        if self.mark: self.mark.close(); self.mark = None
         if self.file: self.file.close(); self.file = None

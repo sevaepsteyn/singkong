@@ -3,10 +3,12 @@
    (sim/web/worker.js). The page asks, the worker changes the rider only below 4 km/h and answers; a refusal puts the
    page's list back to the rider who is on the wheel.
 
-   Fix = TRUE models the repair: the page numbers its requests and acts on a refusal only if it answers the last one. *)
+   The page numbers its requests and acts on a refusal only if it answers the last one (sim/web/newest.js).
+
+   Old = TRUE models the code before its repair: it acted on every refusal. *)
 EXTENDS Naturals, Sequences
 
-CONSTANTS Riders, Fix, MaxChanges
+CONSTANTS Riders, Old, MaxChanges
 
 VARIABLES chosen,    \* the rider the page's list shows
           rider,     \* the rider the page takes to be on the wheel
@@ -41,7 +43,7 @@ WorkerSwaps == /\ asks # <<>>
 PageHears == /\ answers # <<>>
              /\ LET r == Head(answers)[1] done == Head(answers)[2] n == Head(answers)[3] IN
                   IF done THEN rider' = r /\ UNCHANGED chosen
-                  ELSE /\ chosen' = IF Fix /\ n # number THEN chosen ELSE rider
+                  ELSE /\ chosen' = IF ~Old /\ n # number THEN chosen ELSE rider
                        /\ UNCHANGED rider
              /\ answers' = Tail(answers)
              /\ UNCHANGED <<who, slow, asks, number>>
@@ -55,7 +57,7 @@ Quiet == asks = <<>> /\ answers = <<>>
 \* With nothing on its way, the page knows who is on the wheel
 PageKnowsTheRider == Quiet => rider = who
 
-\* With nothing on its way, the list shows the rider who is on the wheel. The fault: a refusal that arrives while a
-\* later request is on its way puts the list back, and the later request is then taken
+\* With nothing on its way, the list shows the rider who is on the wheel. The fault that was repaired: a refusal
+\* that arrived while a later request was on its way put the list back, and the later request was then taken
 ListShowsTheRider == Quiet => chosen = rider
 ===============================================================================

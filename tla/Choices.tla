@@ -1,17 +1,17 @@
 ------------------------------- MODULE Choices -------------------------------
 (* Choosing the programs of a ride in the page (sim/web/app.js: the `ride` button, again(), chooseDisplay(),
-   startLive()). Each choice fetches a file and goes on when the file has come; nothing says which fetch was asked for
-   last, so they may come back in any order.
+   startLive()). Each choice fetches a file and goes on when the file has come. The files may come back in any order; an
+   answer is used only if it is the answer to the last choice, of the controller and of the display apart (newest.js).
 
    Two choices are modelled apart:
    - the controller program: `version` -> fetch -> startLive(name, bytes);
    - the display: `screen-kind` (our model, or KingSong's program) and `screen-file` -> fetch -> realDisplay -> a new ride,
      whose label is read from the lists at that moment.
 
-   Fix = TRUE models the repair: an answer is used only if it is the answer to the last choice. *)
+   Old = TRUE models the code before its repair: every answer was used. *)
 EXTENDS Naturals
 
-CONSTANTS Files, Fix, MaxChoices
+CONSTANTS Files, Old, MaxChoices
 None == "none"
 
 VARIABLES version,    \* the controller program the list shows
@@ -43,7 +43,7 @@ PickVersion(f) == /\ nv + nd < MaxChoices /\ f # version
                   /\ UNCHANGED <<running, kind, file, realDisplay, display, label, loads, nd>>
 
 VersionCame(x) == /\ x \in fetches /\ fetches' = fetches \ {x}
-                  /\ IF Fix /\ x[2] # nv THEN UNCHANGED <<running, display, label>>
+                  /\ IF ~Old /\ x[2] # nv THEN UNCHANGED <<running, display, label>>
                      ELSE running' = x[1] /\ Start(kind, file, realDisplay)
                   /\ UNCHANGED <<version, kind, file, realDisplay, loads, nv, nd>>
 
@@ -59,7 +59,7 @@ PickReal(f) == /\ nv + nd < MaxChoices /\ (kind = "model" \/ f # file)
                /\ UNCHANGED <<version, running, fetches, realDisplay, display, label, nv>>
 
 DisplayCame(x) == /\ x \in loads /\ loads' = loads \ {x}
-                  /\ IF Fix /\ x[2] # nd THEN UNCHANGED <<realDisplay, display, label>>
+                  /\ IF ~Old /\ x[2] # nd THEN UNCHANGED <<realDisplay, display, label>>
                      ELSE realDisplay' = x[1] /\ Start(kind, file, x[1])
                   /\ UNCHANGED <<version, running, fetches, kind, file, nv, nd>>
 
@@ -73,12 +73,12 @@ Spec == Init /\ [][Next]_vars
 Quiet == fetches = {} /\ loads = {}
 
 \* Once every file has come, the ride runs the controller program that the list shows.
-\* The fault: the file of an earlier choice may come last
+\* The fault that was repaired: the file of an earlier choice could come last and be used
 RunsThePickedProgram == Quiet => running = version
 
 \* Once every file has come, the page says of the ride's display what is so. (While a display file is on its way, a
 \* ride started for another reason is labelled with the new choice and runs the old: that passes when the file comes.)
-\* The fault: a display file that comes after "our model" was chosen again starts a ride with KingSong's program,
-\* labelled as our model
+\* The fault that was repaired: a display file that came after "our model" was chosen again started a ride with
+\* KingSong's program, labelled as our model
 SaysWhatRuns == Quiet => label = display
 ===============================================================================
