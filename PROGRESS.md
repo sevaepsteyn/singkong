@@ -32,7 +32,7 @@ All six steps are done and committed. Nothing is pushed or merged.
 | F | Documents | Done: `docs/simulator.md` ("Wheel and rider", "Recordings and the 3D view", "Future", "Not known"), `docs/sources.md` [54] to [56], README, `docs/tools.md` |
 
 ## Being done now
-**2026-12-26 21:12** All built and written up. Main (`62d2d43`) is in. Running `verify.py --changed --jobs 8`: the owner has loosened the rule for now, so no full run.
+**2026-12-26 21:20** Main (`439aa95`) merged in again. The first `verify.py --changed` had 2 failures, linkage and "3D view, worker": both still expected the 30 kg wheel, and main has corrected them. Running `verify.py --changed --jobs 8` again.
 
 ## In hand: the fall picture and two more riders (2026-12-26)
 The owner's words: **"on a fall show the wheel on the side and no rider, also enable no rider and average male rider"**.

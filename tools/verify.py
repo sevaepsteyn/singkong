@@ -387,7 +387,7 @@ def main():
     names = {c.name for c in all_}
     if failed: print(f'\n{len(failed)} of {len(chosen)} checks failed, in {took(time.time() - started)}. If firmware is missing, see "Setup" in docs/tools.md.')
     else: print(f'\n{f"All {len(chosen)} checks" if len(chosen) > 1 else "The check"} passed, in {took(time.time() - started)}' + (f': {len(todo)} run now, {len(kept)} passed before with the same files (--no-cache runs those again)' if kept else ''))
-    if len(chosen) < len(all_): print(f'{len(all_) - len(chosen)} checks were not chosen. Run everything, with no names and without --changed, before merging into main.')
+    if len(chosen) < len(all_): print(f'{len(all_) - len(chosen)} checks were not chosen. Everything, with no names and without --changed, is run on main after a batch of merges.')
     if not any(n.startswith('Simulator engine') for n in names): print('The simulator engine was skipped: Node.js is not installed')
     if 'Rebuilding' not in names: print('Rebuilding was skipped: the Arm toolchain is not in .tools/arm-gnu')
     return 1 if failed else 0

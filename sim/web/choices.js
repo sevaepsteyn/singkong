@@ -27,7 +27,7 @@ const version = ([whole, hundredths]) => `${whole}.${String(hundredths).padStart
 export function label(choice, pick) {
   if (choice === 'controller') return pick.name ? { short: pick.name, long: pick.name } : null
   if (pick.kind === 'real') return pick.file ? { short: pick.file, long: `KingSong's program ${pick.file}` } : null
-  return pick.version ? { short: `our model, as ${version(pick.version)}`, long: `our model, reporting as ${version(pick.version)}` } : { short: 'our model', long: 'our model' }
+  return pick.version ? { short: `emulated, as ${version(pick.version)}`, long: `emulated, reporting as ${version(pick.version)}` } : { short: 'emulated', long: 'emulated' }
 }
 
 // The charger's plug in words, for its box
@@ -39,7 +39,7 @@ export function told(choice, { running, picked }) {
   if (running && picked && picked.long !== running.long) return { text: running.short, note: `Chosen: ${picked.long}. It applies from the next new ride.` }
   if (running) return { text: running.short, note: '' }
   if (picked) return { text: picked.short, note: 'It applies when a ride starts.' }
-  if (choice === 'controller') return { text: 'no file yet: click here', note: 'No controller program was found here. Choose a decrypted controller file from your own copy.' }
+  if (choice === 'controller') return { text: 'no file yet: click here', note: 'No controller program was found here. Choose a controller file from your own copy.' }
   return { text: null, note: '' }
 }
 
