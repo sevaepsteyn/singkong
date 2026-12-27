@@ -3,30 +3,7 @@
 // rolling wheel the switch does nothing. Needs a controller file. Run: node --test sim/web/test/park.test.js
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Worker } from 'node:worker_threads'
-import { files, image } from '../../engine/test/versions.js'
-
-const file = files.findLast(f => f.includes('_v255')) ?? files.at(-1), more = { skip: !file && 'needs a controller file', timeout: 240_000 }
-const RIDER = { mass: 80, height: 1.75 }, NOBODY = { mass: 0, height: 0 }, DEGREES = 180 / Math.PI
-
-// A ride in the worker, for `body` to steer: send(message), until(what holds for the latest state), pass(seconds). Its
-// clock runs fast, so a ride is as quick as the computer; every state and every word to the page are kept
-async function ride(rider, body, on = true) {
-  const worker = new Worker(new URL('./host.js', import.meta.url), { workerData: { hurry: 50 } }), states = [], says = []
-  let check = null, fail
-  const failed = new Promise((_, no) => { fail = no; worker.on('error', no) }); failed.catch(() => {})
-  worker.on('message', data => { if (data.say) says.push(data.say); if (data.state) states.push(data.state); check?.() })
-  const last = () => states.at(-1), send = message => worker.postMessage(message)
-  // wait for it, for at most this many seconds of the wheel's time
-  const until = (met, within = 20) => { const end = (last()?.time ?? 0) + within
-    return Promise.race([failed, new Promise(done => { check = () => { if (last() && met(last())) { check = null; done(last()) } else if (last()?.time > end) fail(new Error(`did not happen within ${within} s: ${met}`)) }; check() })]) }
-  const pass = seconds => { const to = last().time + seconds; return until(s => s.time >= to, seconds + 1) }
-  try {
-    send({ on, firmware: new Uint8Array(image(file)), rider })
-    if (on) { await until(s => s.driven); await pass(1) } else await until(() => true)
-    await body({ send, until, pass, last, states, says })
-  } finally { await worker.terminate() }
-}
+import { ride, more, RIDER, NOBODY, DEGREES } from './riding.js'
 
 test('the lift switch at a standstill: the motor stops, the rider is off, it rests 45 degrees back; upright again it balances', more, () => ride(RIDER, async ({ send, until, pass, last, states, says }) => {
   assert.equal(last().aboard, true)
