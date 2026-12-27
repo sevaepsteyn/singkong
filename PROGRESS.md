@@ -1,11 +1,11 @@
 # Progress: architecture
 
-The Architecture panel, after the owner's review of it at a window of 1363 x 732 (2026-12-26). Main is merged in at `20dbd2e`.
+The Architecture panel, after the owner's review of it at a window of 1363 x 732 (2026-12-26). Main is merged in at `0d8a4d4`.
 
 ## State (2026-12-27)
 **Done, ready to merge (2026-12-27): the voice chip as a live part,** the owner's words: "could we wire it in, add info pop up, S16P doesn't have "FindMy"". A stand-in on pins A0
 and A1 of the display's chip reads the number off the pulses (`sim/engine/voicechip.js`); its box is live with either display, with a card (`sim/web/voiceview.js`); the page's voice says what
-was counted there; Find My is out of the box. How it works: [docs/simulator.md](docs/simulator.md#the-voice-chip). Main is merged in at `20dbd2e`.
+was counted there; Find My is out of the box. How it works: [docs/simulator.md](docs/simulator.md#the-voice-chip). Main is merged in at `0d8a4d4`.
 
 **Next, not started: two batteries,** one behind each pack, each with its own current line, and a choice to take one out (the owner's wish, 2026-12-27). It waits for the engine side
 (`sim/engine/supply.js`, from the battery-firmware agent) and the names of its levels. Room planned, not drawn or tested:

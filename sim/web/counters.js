@@ -17,7 +17,8 @@ export const COUNTS = [
   'imuBytes',                                        // bytes exchanged on SPI bus 1, the motion sensor's
   'displayBytes', 'displayMessages',                 // bytes on SPI bus 3 while the display is selected, and sound messages it took
   'voiceMessages',                                   // voice messages: read off the display's pins by the voice chip (engine/voicechip.js), or, with the emulated display, the controller's messages with a number
-  'otherBytes',                                      // bytes on SPI bus 3 while the display is not selected: nothing answers them
+  'otherBytes',                                      // bytes on SPI bus 3 while the display is not selected: for the external flash, but for one at the start
+  'externalReads', 'externalPrograms', 'externalErases',   // commands the external flash did: counted by the chip's model (engine/extflash.js)
   'phaseSamples', 'batterySamples', 'lightSamples', 'fixedSamples',     // measurements by the two converters, by what is behind the input
   'chargeSamples',                                   // converter 1's measurements of input 10, the charger's current
   'spareSamples',                                    // converter 2's measurements of input 0: a list the program starts in every PWM period and does not read (2.55)
@@ -111,9 +112,9 @@ export class Counters {
       for (const pin of ['data', 'enable']) { const pass = voice[pin].bind(voice); voice[pin] = level => { totals.voicePulses++; pass(level) } }
       const flash = real.machine.parts.flash, write = flash.program.bind(flash)
       flash.program = (address, size, value) => { totals.displayFlashWrites++; write(address, size, value) }
-      const { screen } = real.machine, pin = screen.pin.bind(screen), converter = real.machine.parts.converter, input = converter.input, microphone = real.machine.microphone
+      const { screen } = real.machine, pin = screen.pin.bind(screen), microphone = real.machine.microphone
       screen.pin = (port, number, level) => { totals.screenEdges++; pin(port, number, level) }
-      converter.input = n => { if (n === microphone) totals.micSamples++; return input(n) }
+      real.machine.parts.converter.counted = (n, times = 1) => { if (n === microphone) totals.micSamples += times }
     }
     const hall = board.hall.bind(board)
     board.hall = (a, b, c) => { totals.hallEdges++; hall(a, b, c) }
@@ -138,6 +139,8 @@ export class Counters {
     const { machine } = this.#now.board
     this.#grown('steps', machine.core.steps)
     this.#grown('watchdogServed', machine.parts.watchdog.served)
+    const { external } = this.#now.board
+    if (external) for (const [name, value] of [['otherBytes', external.bytes], ['externalReads', external.reads], ['externalPrograms', external.programs], ['externalErases', external.erases]]) this.#grown(name, value)
     for (const name of SAMPLES) this.totals[name] = 0
     for (const k of [0, 1]) for (let n = 0; n < 18; n++) this.totals[INPUTS[k][n]] += this.#measured[k][n]
     for (const [name, numbers] of Object.entries(HANDLERS)) this.#grown(name, numbers.reduce((sum, n) => sum + machine.taken[FIRST + n], 0))

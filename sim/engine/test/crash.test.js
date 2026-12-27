@@ -35,11 +35,11 @@ test('a wheel that tips over sideways from rest takes as long as a stiff pendulu
   near(time, hand, 0.03, 'seconds')
 })
 
-test('a wheel lying on its side slides speed^2 / (2 x friction x g)', () => {
+test('a wheel lying on its side slides speed^2 / (2 x friction x g), with the friction of the shell and what it digs in besides', () => {
   const { wheel, crash } = over({ roll: 1.4, who: { mass: 0, height: 0 } }); fall({ wheel, crash })
   assert.ok(crash.settled && Math.abs(wheel.roll) > 1.2)
   crash.settled = false; crash.spin = 0; crash.velocity = [4, 0, 0]; const from = crash.place[0]
-  fall({ wheel, crash }); near(crash.place[0] - from, 16 / (2 * 0.45 * G), 0.08, 'metres')
+  fall({ wheel, crash }); near(crash.place[0] - from, (16 - 1) / (2 * 1.75 * G) + (1 / 1.3 - 0.45 / 1.3 ** 2 * Math.log(1 + 1.3 / 0.45)) / G, 0.08, 'metres')      // below 1 m/s it digs in less: the integral of v dv / g (0.45 + 1.3 v)
 })
 
 // but for the push that tips a wheel standing on an edge over to its side, which is counted (`helped`)
@@ -51,9 +51,36 @@ test('without the motor energy only goes down, in the air and on the ground', ()
   }
 })
 
-test('at walking pace it does not go over its top; at 30 km/h it goes at least half a turn', () => {
+test('at walking pace it does not go over its top; at 50 km/h it goes at least half a turn', () => {
   const slow = over({ kmh: 5, pitch: 0.785, rate: 2 }); fall(slow); assert.ok(slow.crash.halves === 0, `${slow.crash.furthest} rad`)
-  const fast = over({ kmh: 30, pitch: 0.785, rate: 3 }); fall(fast); assert.ok(fast.crash.halves >= 1, `${fast.crash.furthest} rad`)
+  const fast = over({ kmh: 50, pitch: 0.785, rate: 3 }); fall(fast); assert.ok(fast.crash.halves >= 1, `${fast.crash.furthest} rad`)
+})
+
+// The owner's word (2026-12-27): a wheel that shoots out from under its rider trips over very fast, often spiralling to one side,
+// and does not go far
+test('a wheel that shoots out from under its rider curves off to one side and is down soon', t => {
+  for (const kmh of [20, 30, 45, 60]) {
+    const it = over({ kmh, pitch: -0.785, rate: -2.5 }), { crash, wheel } = it; let time = 0, down = null, way = null
+    fall(it, () => { time += 0.001; if (down === null && (Math.abs(wheel.roll) > 0.9 || crash.shown().axes[1][1] < 0.3)) { down = time; way = Math.atan2(crash.velocity[2], crash.velocity[0]) } })
+    t.diagnostic(`${kmh} km/h: on its side or on end after ${down?.toFixed(2)} s, turned ${(way * 57.3).toFixed(0)} degrees by then, at rest after ${crash.slid.toFixed(1)} m`)
+    assert.ok(down < 1.2, `${kmh} km/h: down after ${down} s`)
+    assert.ok(crash.slid < kmh * 0.2, `${kmh} km/h: ${crash.slid} m`)
+    assert.ok(Math.abs(way) > 0.1, `it went straight on: ${way} rad`)
+  }
+})
+
+// The owner's word (2026-12-27): on its own the wheel goes a bit, not far. Our limit for that: 6 m at 30 km/h, 12 m at 60, and in step between
+test('after a fall forwards or to the side the wheel does not go far, and turns over a few times at most', t => {
+  for (const kmh of [10, 20, 30, 40, 50, 60]) for (const how of [{ pitch: 0.785, rate: 2.2 }, { pitch: 0.785, rate: 3 }, { roll: 0.75, rollRate: 1 }]) {
+    const it = over({ kmh, ...how }), { crash } = it; fall(it)
+    assert.ok(crash.slid < kmh * 0.2 && crash.halves <= 6, `${kmh} km/h ${JSON.stringify(how)}: ${crash.slid} m, ${crash.halves / 2} turns`)
+  }
+})
+
+test('which side it goes to differs from fall to fall, and the same fall goes the same way again', () => {
+  const side = kmh => { const it = over({ kmh, pitch: -0.785, rate: -2.5 }); fall(it); return [Math.sign(it.crash.place[2]), it.crash.place[2]] }
+  const all = [28, 29, 30, 31, 32, 33, 34, 35].map(side), ways = all.map(([s]) => s)
+  assert.ok(ways.includes(1) && ways.includes(-1), `${ways}`); assert.deepEqual(side(30), all[2])
 })
 
 test('it always comes to rest, on a side, whichever way it went over', t => {

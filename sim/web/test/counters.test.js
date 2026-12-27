@@ -138,11 +138,10 @@ test('with the display\'s own chip: its instructions, handlers, strip rounds, pi
   chip.taken[16 + 12] += 3; chip.taken[16 + 16] += 4; chip.taken[16 + 28] += 5; chip.taken[16 + 54] += 6; chip.taken[15] += 100
   chip.screen.pin('A', 15, 0); chip.screen.pin('A', 15, 1)                // the call is passed on to the LED drivers unchanged
   assert.deepEqual(chip.screen.rows(), before)
-  chip.analog[chip.microphone] = 0.75
-  assert.equal(chip.parts.converter.input(chip.microphone), 0.75); chip.parts.converter.input(chip.microphone); chip.parts.converter.input(5)
+  chip.parts.converter.counted(chip.microphone); chip.parts.converter.counted(5); chip.parts.converter.counted(chip.microphone, 4)      // four put off and told at once
   chip.parts.flash.program(0x0803D000, 2, 0xAA55)
   const s = c.sample(0.1)
-  assert.equal(s.counts.displaySteps, 640); assert.equal(s.counts.displayFlashWrites, 1); assert.equal(s.counts.stripRounds, 3); assert.equal(s.counts.screenEdges, 2); assert.equal(s.counts.micSamples, 2)
+  assert.equal(s.counts.displaySteps, 640); assert.equal(s.counts.displayFlashWrites, 1); assert.equal(s.counts.stripRounds, 3); assert.equal(s.counts.screenEdges, 2); assert.equal(s.counts.micSamples, 5)
   assert.equal(s.counts.displayTransferInterrupts, 7); assert.equal(s.counts.displaySoundInterrupts, 5); assert.equal(s.counts.displayBeatInterrupts, 6)
   assert.equal(s.counts.steps, 0); assert.equal(s.counts.transferInterrupts, 0)       // the controller's own counts are not touched
   assert.equal(s.levels.supply, 0)

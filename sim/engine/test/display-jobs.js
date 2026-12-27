@@ -101,8 +101,7 @@ export function sound(file) {
   pinsB.drive(1, null)
   machine.analog.fill(0); machine.analog[machine.microphone] = 1
   let results = 0
-  const pass = converter.transfer
-  converter.transfer = () => { results++; pass() }
+  converter.counted = (n, times = 1) => { results += times }         // measurements that are worked out late come many at a time
   machine.run(HZ / 8)
   const before = results
   machine.run(HZ / 8)
@@ -272,6 +271,37 @@ export function aheadOrNot(shows, options) {
     return { moments, late: [timer1.coasted, timer3.coasted], hits: machine.feeds?.hits ?? 0, frames: machine.strips.map(s => s.frames), stopped: [board.machine.stopped, machine.stopped] }
   }
   return { version: version(shows), with: ride(true), without: ride(false) }
+}
+
+// What can be seen of this display file, both ways (as aheadOrNot), over what a ride there leaves out: a tone on the
+// microphone, and switching off with the button until the power goes, and a moment after that. Every 50 ms: the dots, the
+// strips, the supply pin, and the chip's own state; and every message on the wire, both directions, with its time
+export function seenBothWays(shows) {
+  const run = quick => {
+    const board = new Board(prepared(controllers.at(-1)).flash), rig = new Rig(), microphone = new Microphone()
+    rig.add(board.machine)
+    const real = attach(rig, board, image(shows), { quick }), machine = real.machine, wire = [], seen = []
+    machine.sound = seconds => microphone.level(seconds)
+    let out = [], back = []
+    const heard = real.wire.watch, select = real.wire.select
+    real.wire.watch = (o, b) => { heard(o, b); out.push(o); back.push(b) }
+    real.wire.select = level => { select(level); if (out.length) wire.push([board.machine.clock.now, hex(out), hex(back)]); out = []; back = [] }
+    const go = (seconds, until = () => false) => {
+      for (let i = Math.round(seconds * 20); i > 0 && !until(); i--) {
+        rig.run(0.05)
+        const { supply, rows, strips } = real.picture(), { ram, r, steps } = machine.core.state()
+        seen.push([supply, rows.join(), machine.strips.map(s => s.frames).join(), createHash('sha256').update(strips.map(hex).join()).digest('hex'),
+          createHash('sha256').update(ram).update(String([...r, steps, machine.clock.now, machine.offAt])).digest('hex')].join(' '))
+      }
+    }
+    board.hall(1, 0, 1); board.button(true); go(1.5); board.button(false); go(1.5)
+    const silent = machine.screen.rows().join()
+    microphone.set('tone', { hz: 1000, amplitude: 0.2 }); go(1.5)
+    const sounding = machine.screen.rows().join()
+    board.button(true); go(3); board.button(false); go(8, () => board.off); go(0.2)
+    return { seen, wire, silent, sounding, off: [board.off, machine.off], late: machine.parts.timer1.coasted, stopped: machine.stopped }
+  }
+  return { version: version(shows), quick: run(true), slow: run(false) }
 }
 
 // Music mode: controller 2.55 and this display file from power-on, with sound on the display chip's microphone input

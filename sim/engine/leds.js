@@ -86,10 +86,10 @@ export const QUARTERS = [
 
 export class Screen {
   drivers = QUARTERS.map(() => new LedDriver())
-  #wires = new Map()             // 'A15' -> [driver, which wire]
+  #wires = { A: new Array(16).fill(null), B: new Array(16).fill(null) }          // for each pin of a port: { driver, wire }, or null
 
   constructor() {
-    QUARTERS.forEach((q, i) => { for (const wire of ['select', 'clock', 'data']) this.#wires.set(q[wire].join(''), [this.drivers[i], wire]) })
+    QUARTERS.forEach((q, i) => { for (const wire of ['select', 'clock', 'data']) this.#wires[q[wire][0]][q[wire][1]] = { driver: this.drivers[i], wire } })
   }
 
   // The pins this screen is wired to, as [port, pin]: for joining it to the chip's ports
@@ -97,8 +97,10 @@ export class Screen {
 
   // A pin of the display chip changes: port 'A' or 'B', pin 0 to 15, level 0 or 1. Other pins are not ours
   pin(port, pin, level) {
-    const wire = this.#wires.get(port + pin)
-    if (wire) wire[0][wire[1]](level)
+    const found = this.#wires[port]?.[pin]
+    if (!found) return
+    const { driver, wire } = found
+    if (wire === 'clock') driver.clock(level); else if (wire === 'data') driver.data(level); else driver.select(level)
   }
 
   // The 16 rows of 16 dots that are lit; bit 0 is the left dot. The board uses four dots of each byte, so two bytes of a
@@ -148,6 +150,38 @@ export class StripDecoder {
 
   // One period of a timer's output: high for `compare` counts out of `counts`, each count `ns` nanoseconds long
   period(compare, counts, ns) { const high = Math.min(compare, counts); this.pulse(high * ns, (counts - high) * ns) }
+
+  // The same for `n` periods in a row, whose compare values are bytes[at], bytes[at + step] and so on. Where eight periods
+  // make a whole byte of colours, they are read together
+  periods(bytes, at, step, n, counts, ns) {
+    const one = counts * ns >= ONE_FROM ? Math.ceil(ONE_FROM / ns) : 0x10000, last = this.#leds * 24, taking = this.#taking
+    const quick = counts * ns < this.#pause, less = one - 1, s2 = 2 * step, s3 = 3 * step, s4 = 4 * step, s5 = 5 * step, s6 = 6 * step, s7 = 7 * step, s8 = 8 * step
+    while (n > 0) {
+      let bit = this.#bit
+      if (quick && (bit & 7) === 0 && n >= 8 && bit < last && bytes[at] !== 0) {
+        let h = 0
+        while (n >= 8 && bit < last) {
+          const a = bytes[at], b = bytes[at + step], c = bytes[at + s2], d = bytes[at + s3], e = bytes[at + s4], f = bytes[at + s5], g = bytes[at + s6], i = bytes[at + s7]
+          if (((a - 1) | (b - 1) | (c - 1) | (d - 1) | (e - 1) | (f - 1) | (g - 1) | (i - 1)) < 0) break       // one of them is 0: no pulse
+          // less - x is negative when x is a long pulse: its highest bit is then the bit of colour
+          taking[bit >> 3] = (less - a >>> 31) << 7 | (less - b >>> 31) << 6 | (less - c >>> 31) << 5 | (less - d >>> 31) << 4 |
+            (less - e >>> 31) << 3 | (less - f >>> 31) << 2 | (less - g >>> 31) << 1 | less - i >>> 31
+          bit += 8; at += s8; n -= 8; h = i
+        }
+        if (bit !== this.#bit) { this.#bit = bit; this.#low = (counts - Math.min(h, counts)) * ns; continue }
+      }
+      // Periods without a pulse: together, up to the one that makes the pause long enough
+      if (bytes[at] === 0) {
+        const most = bit === 0 ? n : Math.min(n, Math.max(1, Math.ceil((this.#pause - this.#low) / (counts * ns))))
+        let still = 0
+        while (still < most && bytes[at] === 0) { still++; at += step }
+        n -= still; this.#low += still * counts * ns
+        if (bit > 0 && this.#low >= this.#pause) this.#latch()
+        continue
+      }
+      this.period(bytes[at], counts, ns); at += step; n--
+    }
+  }
 
   // The pause has come: every LED shows what it took, and the next bits start again at the first LED
   #latch() {

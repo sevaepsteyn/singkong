@@ -22,7 +22,7 @@ const LONGEST = 32                                   // the most instructions in
 const PIECE = 4                                      // the most instructions before it looks at the limit again
 
 // Each condition as the core's holds() works it out, from the flags
-const CONDITIONS = ['c.z !== 0', 'c.z === 0', 'c.c !== 0', 'c.c === 0', 'c.n !== 0', 'c.n === 0', 'c.v !== 0', 'c.v === 0',
+export const CONDITIONS = ['c.z !== 0', 'c.z === 0', 'c.c !== 0', 'c.c === 0', 'c.n !== 0', 'c.n === 0', 'c.v !== 0', 'c.v === 0',
   '(c.c !== 0 && c.z === 0)', '(c.c === 0 || c.z !== 0)', 'c.n === c.v', 'c.n !== c.v', '(c.n === c.v && c.z === 0)', '(c.n !== c.v || c.z !== 0)']
 
 const u32 = x => x >>> 0
@@ -30,11 +30,12 @@ const u32 = x => x >>> 0
 // For the small processor (core.js): stop with an error if the address in a is not a multiple of the size
 const aligned = (at, size) => at.small && size > 1 ? `if (a & ${size - 1}) { ${careful(at)} c.unaligned(a, ${size}); } ` : ''
 
-// End the function here: this instruction was number at.k in it. The next address must be in r[15] already
-const leave = at => `c.steps = s + ${at.k};${at.it ? ` c.it = ${at.it};` : ''} return ${at.k};`
+// End the function here: this instruction was number at.k in it. The next address must be in r[15] already.
+// A region (region.js, at.region) has its own words for these two: it goes on after a register was used, unless it must not
+const leave = at => at.region ? at.region.leave(at) : `c.steps = s + ${at.k};${at.it ? ` c.it = ${at.it};` : ''} return ${at.k};`
 
 // Before anything that may reach the bus: the core's count and next address as step() has them at that moment
-const careful = at => `c.steps = s + ${at.k}; r[15] = ${at.next};`
+const careful = at => at.region ? at.region.careful(at) : `c.steps = s + ${at.k}; r[15] = ${at.next};`
 
 // After a change to an interrupt mask, as the core's masks(): leave with a call for attention unless there is no need
 const masks = at => `if (c.masked === null || c.masked()) { c.attention = true; r[15] = ${at.next}; ${leave(at)} }`
@@ -83,7 +84,7 @@ const asked = (size, signed) => size === 4 ? 'c.read32(a)' : size === 2 ? (signe
 // Load from an address: RAM straight from its memory, anything else through the core; if that was not flash, leave.
 // give(value) is the statement that uses what was read; `then` follows it on every path
 function load(at, size, signed, address, give, then = '') {
-  return `a = (${address}) >>> 0; ${aligned(at, size)}o = (a - ${RAM}) >>> 0; if (o < ${RAM_SIZE - size + 1}) { ${give('ram.' + got(size, signed))} ${then} } ` +
+  return `a = (${address}) >>> 0; ${aligned(at, size)}o = (a - ${RAM}) >>> 0; if (o < ${RAM_SIZE - size + 1}${at.glass ? ` && g[o >>> ${FENCE}] === 0` : ''}) { ${give('ram.' + got(size, signed))} ${then} } ` +
     `else { ${careful(at)} ${give(asked(size, signed))} ${then} if ((a - ${FLASH}) >>> 0 >= ${FLASH_SIZE - size + 1}) { ${leave(at)} } }`
 }
 
@@ -102,7 +103,8 @@ function loadWords(at, registers, jump, then = '') {
   const total = registers.length + (jump ? 1 : 0), plus = j => j ? ` + ${4 * j}` : ''
   const fast = registers.map((n, j) => `r[${n}] = ram.getUint32(o${plus(j)}, true);`).join(' ') + (jump ? ` x = ram.getUint32(o${plus(registers.length)}, true);` : '')
   const slow = registers.map((n, j) => `r[${n}] = c.read32(a${plus(j)});`).join(' ') + (jump ? ` x = c.read32(a${plus(registers.length)});` : '')
-  return `${aligned(at, 4)}o = (a - ${RAM}) >>> 0; if (o < ${RAM_SIZE - 4 * total + 1}) { ${fast} ${then} ${jump ? jumped(at) : ''} } ` +
+  const open = at.glass ? ` && g[o >>> ${FENCE}] === 0 && g[(o + ${4 * total - 1}) >>> ${FENCE}] === 0` : ''
+  return `${aligned(at, 4)}o = (a - ${RAM}) >>> 0; if (o < ${RAM_SIZE - 4 * total + 1}${open}) { ${fast} ${then} ${jump ? jumped(at) : ''} } ` +
     `else { ${careful(at)} ${slow} ${then} ` + (jump ? `${JUMP} ${leave(at)} }` : `if ((a - ${FLASH}) >>> 0 >= ${FLASH_SIZE - 4 * total + 1}) { ${leave(at)} } }`)
 }
 
@@ -142,7 +144,7 @@ function process(op, set, a, b, carry, to) {
 // One 16-bit instruction. at: pc, next (the address after it), k (its number in the function), it (the state of the
 // conditional group after it), set (it sets the flags: it is outside a group), flash, used. Returns { text } with the
 // statements, and ends: true if nothing follows it; or null for an instruction that is left to step()
-function short(at, hw) {
+export function short(at, hw) {
   const { pc, set } = at, low = hw & 7, mid = hw >> 3 & 7, high = hw >> 8 & 7, byte = hw & 0xFF, five = hw >> 6 & 31
   switch (hw >> 11) {
     case 0: case 1: case 2:
@@ -301,7 +303,7 @@ function expand(imm12) {
 }
 
 // One 32-bit instruction: as short()
-function wide(at, hw1, hw2) {
+export function wide(at, hw1, hw2) {
   const { pc } = at, n = hw1 & 15, d = hw2 >> 8 & 15, m = hw2 & 15, rn = n === 15 ? u32(pc + 4) : `r[${n}]`
 
   if ((hw1 & 0xFE40) === 0xE800) {                    // load or store several registers
@@ -495,10 +497,11 @@ export function idle(flash, start) {
 
 // The text that takes as many rounds of the idle loop in one go as the limit allows, at the start of the loop's function.
 // The core's masked() says whether anything waits or the clock's next event has changed: then the loop runs as it is
-function rounds(found, start) {
+function rounds(found, start, fenced, glass) {
   const { count, base, offset, link } = found
+  const clear = (fenced ? ` && f[o >>> ${FENCE}] === 0` : '') + (glass ? ` && g[o >>> ${FENCE}] === 0` : '')
   return `if (limit >= ${2 * ROUND} && c.masked !== null && !c.masked()) {
-o = r[${base}] + ${offset - RAM}; if (o >= 0 && o < ${RAM_SIZE - 3} && (o & 3) === 0) {
+o = r[${base}] + ${offset - RAM}; if (o >= 0 && o < ${RAM_SIZE - 3} && (o & 3) === 0${clear}) {
 k = limit / ${ROUND} | 0; x = (ram.getUint32(o, true) + k - 1) >>> 0; ${add('x', 1, 0, true, `r[${count}]`)}
 ram.setUint32(o, w, true); r[0] = c.primask; r[14] = ${link}; r[15] = ${start}; k *= ${ROUND}; c.steps = s + k; return k; } }
 `
@@ -507,11 +510,12 @@ ram.setUint32(o, w, true); r[0] = c.primask; r[14] = ${link}; r[15] = ${start}; 
 // Translate the instructions from `start` on. flash: the core's flash, a DataView. Returns null if the first one is not
 // known, or { source, fits, used }: the text of the function's body, the limit it needs at least, and the addresses in
 // flash that it was made from (each stands for itself and the three bytes after it). longest: the most instructions to
-// take, for tests that want a function of one instruction
-export function translate(flash, start, longest = LONGEST, small = false, fenced = false) {
+// take, for tests that want a function of one instruction. fenced, glass: the core has a fence for writes, for reads. skips: take
+// the idle loop in one go: the controller, and the display unless it is kept to the old way to compare (displaychip.js)
+export function translate(flash, start, longest = LONGEST, small = false, fenced = false, skips = !fenced, glass = false) {
   const used = [], pieces = [], returns = []
   let pc = start, it = 0, count = 0, body = '', ended = false, since = 0
-  const waits = small || fenced || longest < LONGEST ? null : idle(flash, start)
+  const waits = small || !skips || longest < LONGEST ? null : idle(flash, start)
   // Close the piece of the function that ends here, at the instruction about to be translated
   const cut = () => { pieces.push({ body, pc, k: count }); body = ''; since = 0 }
   while (count < longest && !ended) {
@@ -528,7 +532,7 @@ export function translate(flash, start, longest = LONGEST, small = false, fenced
     let cond = 15, then = 0
     if (grouped) { cond = it >> 4; then = it & 7 ? it & 0xE0 | it << 1 & 0x1F : 0 }
     const direct = cond >= 14                         // not conditional: the function can go on wherever this instruction goes
-    const at = { pc, next, k: count + 1, it: then, set: !grouped, flash, used, direct, small, fenced, back: direct && returns.length ? returns.at(-1) : 0 }
+    const at = { pc, next, k: count + 1, it: then, set: !grouped, flash, used, direct, small, fenced, glass, back: direct && returns.length ? returns.at(-1) : 0 }
     const one = long ? wide(at, hw, flash.getUint16(o + 2, true)) : short(at, hw)
     if (one === null) break
     used.push(pc); it = then; count++; since++; pc = next
@@ -538,7 +542,7 @@ export function translate(flash, start, longest = LONGEST, small = false, fenced
     if (one.returned) returns.pop()
     if (one.goes !== undefined) {
       pc = one.goes
-      if (longest === LONGEST && !small && !fenced && !grouped && idle(flash, pc)) break       // the loop has a function of its own, which is quicker
+      if (longest === LONGEST && !small && skips && !grouped && idle(flash, pc)) break       // the loop has a function of its own, which is quicker
     }
   }
   if (count === 0) return null
@@ -551,5 +555,5 @@ export function translate(flash, start, longest = LONGEST, small = false, fenced
     fits = piece.k
   }
   if (waits) used.push(...waits.used)
-  return { source: `'use strict'; const s = c.steps${fenced ? ', f = c.fence' : ''}; let a = 0, o = 0, x = 0, y = 0, u = 0, w = 0, k = 0;\n${waits ? rounds(waits, start) : ''}${source}${body}`, fits, used }
+  return { source: `'use strict'; const s = c.steps${fenced ? ', f = c.fence' : ''}${glass ? ', g = c.glass' : ''}; let a = 0, o = 0, x = 0, y = 0, u = 0, w = 0, k = 0;\n${waits ? rounds(waits, start, fenced, glass) : ''}${source}${body}`, fits, used }
 }
