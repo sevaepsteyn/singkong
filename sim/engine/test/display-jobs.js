@@ -84,6 +84,25 @@ export function started(file) {
   }
 }
 
+// A display alone with a loud microphone and every other converter input at 0, for half a second: what the converter
+// measured, how often in the last quarter second, and the reading the transfer controller put into the program's memory
+export function sound(file) {
+  const machine = display(image(file)), { converter, transfers, pinsB } = machine.parts
+  pinsB.drive(1, 1)                                          // the supply pin held high from outside, while it is still an input
+  const early = machine.supply()
+  pinsB.drive(1, null)
+  machine.analog.fill(0); machine.analog[machine.microphone] = 1
+  let results = 0
+  const pass = converter.transfer
+  converter.transfer = () => { results++; pass() }
+  machine.run(HZ / 8)
+  const before = results
+  machine.run(HZ / 8)
+  const address = transfers.get(8 + 12)
+  return { version: version(file), early, microphone: machine.microphone, data: converter.get(0x4C), results: results - before, address,
+    reading: machine.core.read16(address), stopped: machine.stopped }
+}
+
 const SCREEN = 0x20001A54                                   // the program's own copy of the screen, 16 rows of 16 bits (1.13)
 const hex = bytes => Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')
 
@@ -193,6 +212,8 @@ export function attached(file, { shows = files.at(-1), seconds = 4, slice = 0.02
   rig.add(board.machine)
   const real = attach(rig, board, image(shows)), unit = rig.unit
   board.hall(1, 0, 1); board.button(true)
+  const follows = new Set(), heard = real.wire.select        // the select line's level with the level on the display's pin PB12 just after
+  real.wire.select = level => { follows.add(`${level}${real.machine.parts.pinsB.level(12)}`); heard(level) }
   for (const [until, pressed] of [[1.5, true], [seconds, false]]) {
     board.button(pressed)
     while (rig.now < Math.round(until * unit)) rig.to(Math.min(Math.round(until * unit), rig.now + Math.round(slice * unit)))
@@ -202,8 +223,12 @@ export function attached(file, { shows = files.at(-1), seconds = 4, slice = 0.02
     const state = machine.core.state()
     mark.update(state.ram).update(new Uint8Array(state.r.buffer)).update(String([state.flags, state.ipsr, state.masks, state.steps, machine.clock.now, [...machine.taken]]))
   }
-  const picture = real.picture()
-  return { rows: picture.rows, strips: picture.strips.map(s => hex(s)), supply: picture.supply, status: real.status, mark: mark.digest('hex'),
+  const picture = real.picture(), pins = real.machine.parts.pinsB
+  const select = pins.level(12)                              // the display's select pin, between two transfers
+  pins.set(0x14, 2, 2)                                       // the supply pin PB1 pulled low by hand, after the mark was made
+  const off = real.picture()
+  const dark = { supply: off.supply, rows: off.rows, strips: off.strips.map(s => hex(s)) }
+  return { select, follows: [...follows].sort(), dark, rows: picture.rows, strips: picture.strips.map(s => hex(s)), supply: picture.supply, status: real.status, mark: mark.digest('hex'),
     bytes: real.wire.bytes, time: rig.seconds, steps: [board.machine.core.steps, real.machine.core.steps] }
 }
 

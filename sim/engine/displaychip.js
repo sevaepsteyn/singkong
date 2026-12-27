@@ -43,7 +43,6 @@ export function display(image) {
   const registers = machine.registers = new Registers()
   registers.machine = machine
   for (const [first, size] of PLAIN) bus.add(first, size, registers)
-  bus.add(0x1FFFF000, 0x1000, new Registers())                   // the chip's identity and flash size: all 0 here
   machine.analog = new Float64Array(18).fill(0.5)
 
   const clocks = new Clocks({ crystal: 0, slowCrystal: false })  // the program switches no crystal on; whether the board has one is not known
@@ -82,7 +81,7 @@ export function display(image) {
     }
   }
   feed(timer3, [[3, strips[0]]]); feed(timer1, [[2, strips[1]], [3, strips[2]], [4, strips[3]]])
-  machine.supply = () => pinsB.mode(SUPPLY) < 4 && (pinsB.mode(SUPPLY) & 3) !== 0 && pinsB.level(SUPPLY) === 1
+  machine.supply = () => (pinsB.mode(SUPPLY) & 3) !== 0 && pinsB.level(SUPPLY) === 1      // an output, and high
   machine.microphone = MICROPHONE
   machine.parts = { clocks, flash, pinsA, pinsB, transfers, converter, timer1, timer2, timer3, timer6, spi2 }
   machine.load(BASE, image); machine.reset(BASE)

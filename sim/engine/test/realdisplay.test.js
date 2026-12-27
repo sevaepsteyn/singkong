@@ -134,6 +134,10 @@ test('a display attached to a board gives the page its picture, and the same run
   // At 3.43 s the letters have moved in and the screen shows "KS 16" as recorded, every strip has lit LEDs, and the status is what the controller said
   assert.deepEqual(usual.rows, recording.moments[1].rows)
   assert.ok(usual.supply && usual.strips.every(strip => strip.length === 480 && /^(33cc00)+(000000)*$/.test(strip)))
+  assert.deepEqual(usual.follows, ['00', '11'])              // the display's select pin PB12 goes low and high with the controller's line
+  assert.equal(usual.select, 1)                              // between transfers the controller holds the display's select pin PB12 high
+  // With the supply pin low the page is given a dark screen and dark strips of the same length
+  assert.deepEqual(usual.dark, { supply: false, rows: new Array(16).fill(0), strips: new Array(4).fill('00'.repeat(240)) })
   assert.deepEqual([usual.status.screen, usual.status.kmh], [3, 0])
   assert.ok(usual.status.volts >= 77 && usual.status.volts <= 79, `${usual.status.volts} V`)       // the board was given 79 V
 })

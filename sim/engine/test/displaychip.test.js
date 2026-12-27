@@ -51,6 +51,18 @@ test('every version switches the supply on within 0.15 s and keeps its beats: ti
   }
 })
 
+test('the microphone is converter input 3: its level is what the converter measures, 42,328 times a second, and what lands in the program\'s memory', { skip }, async () => {
+  for (const b of await each(JOBS, 'sound', null, [files[0], files.at(-1)])) {
+    assert.equal(b.stopped, null)
+    assert.deepEqual([b.microphone, b.data], [3, 4095 << 4])     // the program asks for results aligned left: the full level is FFF0
+    // The converter's clock is a sixth of 64 MHz; a reading takes 239.5 + 12.5 of its periods: 1,512 cycles. In a quarter second:
+    assert.ok(Math.abs(b.results - HZ / 4 / 1512) <= 1, `${b.version}: ${b.results} readings`)
+    assert.ok(b.address >= 0x20000000 && b.address < 0x20010000, `${b.version}: readings go to ${b.address.toString(16)}`)
+    assert.equal(b.reading, 4095 << 4, `${b.version}`)           // one word, written over by each reading
+    assert.equal(b.early, false, `${b.version}: the supply counts as on only when the program drives the pin`)
+  }
+})
+
 test('with nothing on its wire the screen stays dark from 1.06 on; 1.04 and 1.05 light it', { skip }, async () => {
   assert.deepEqual((await all()).filter(b => b.lit).map(b => b.version), [104, 105])
 })
