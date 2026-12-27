@@ -23,6 +23,7 @@
     <button class="pill" data-panel="speed">Performance</button>
     <button class="pill" data-panel="charts">Charts</button>
     <button class="pill" data-panel="alone">Wheel</button>
+    <button class="pill" data-panel="built">Architecture</button>
     <button class="pill" data-panel="about">About</button>
   </nav>
 </header>
@@ -118,6 +119,13 @@
   <h2>Charts <button class="close" aria-label="Close">×</button></h2>
   <p class="quiet">The last minute of the ride.</p>
   <canvas id="chart" width="700" height="420"></canvas>
+</section>
+
+<section class="panel" id="built" style="left:50%; top:84px; width:min(1000px, calc(100vw - 48px)); transform:translateX(-50%)" hidden>
+  <h2>Architecture <button class="close" aria-label="Close">×</button></h2>
+  <svg id="arch" role="img" aria-label="The parts of the simulator and the links between them"></svg>
+  <div id="arch-legend" class="quiet"></div>
+  <div id="arch-words"></div>
 </section>
 
 <section class="panel" id="about" style="left:50%; top:120px; width:440px; transform:translateX(-50%)" hidden>

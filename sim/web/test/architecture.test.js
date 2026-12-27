@@ -61,7 +61,7 @@ test('the drawing: boxes are inside the view and do not overlap, except the part
   const frame = part('chip')
   for (const p of PARTS) {
     const [x, y, wide, high] = p.box
-    assert.ok(x >= 0 && y >= 0 && x + wide <= VIEW[0] && y + high <= VIEW[1], p.id)
+    assert.ok(x >= VIEW[0] && y >= VIEW[1] && x + wide <= VIEW[0] + VIEW[2] && y + high <= VIEW[1] + VIEW[3], p.id)
     if (p.chip && p !== frame || ['program', 'core', 'plain'].includes(p.id)) assert.ok(inside([x, y], frame.box) && inside([x + wide, y + high], frame.box), `${p.id} is not inside the chip`)
   }
   const apart = (a, b) => a[0] + a[2] <= b[0] || b[0] + b[2] <= a[0] || a[1] + a[3] <= b[1] || b[1] + b[3] <= a[1]
