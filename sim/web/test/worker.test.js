@@ -67,8 +67,9 @@ test('a ride in the worker: samples come only when asked for, and show what the 
     worker.postMessage({ lifted: false, lean: 0, stand: true })
     await Promise.race([failed, until(() => got.samples.at(-1).levels.driven === 1 && got.samples.at(-1).levels.lifted === 0)])
     const sofar = got.samples.length
+    // (the level the display is told followed the packs 9 to 25 s later in two runs of 2.55, so the wait is long)
     worker.postMessage({ level: 0.5 }); worker.postMessage({ charger: true })
-    await Promise.race([failed, until(() => got.samples.length >= sofar + 15 && got.last.shown.battery[0] < 100 || got.samples.length >= sofar + 100)])
+    await Promise.race([failed, until(() => got.samples.length >= sofar + 15 && Math.max(...got.last.shown.battery) < 100 || got.samples.length >= sofar + 400)])
     const charging = got.samples.at(-1)
     assert.deepEqual([charging.levels.plugged, charging.levels.chargeStopped], [1, 0])
     assert.ok(Math.abs(charging.levels.chargeAmps - 5) < 1e-9, `${charging.levels.chargeAmps}`)
