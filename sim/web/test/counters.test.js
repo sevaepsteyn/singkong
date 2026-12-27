@@ -95,10 +95,10 @@ test('what the worker itself sees is noted by name; an unknown name is a mistake
 test('levels are read from the board and the models at the moment of the sample', () => {
   const m = made(), c = new Counters(); c.attach(m.board, m)
   m.board.button(true); m.board.lifted(true); m.board.daylight(0.05)
-  Object.assign(m.drive, { torque: 12, current: 3.5, volts: 80.5 }); m.wheel.velocity = 5; m.wheel.asked = 0.1
+  Object.assign(m.drive, { torque: 12, current: 3.5, volts: 80.5 }); m.wheel.velocity = 5; m.wheel.asked = 0.1; m.wheel.tip = -0.2
   const { levels } = c.sample(0)
   assert.equal(levels.button, 1); assert.equal(levels.lifted, 1); assert.equal(levels.light, 0.05)
-  assert.equal(levels.torque, 12); assert.equal(levels.amps, 3.5); assert.equal(levels.volts, 80.5); assert.equal(levels.kmh, 18); assert.equal(levels.lean, 0.1)
+  assert.equal(levels.torque, 12); assert.equal(levels.amps, 3.5); assert.equal(levels.volts, 80.5); assert.equal(levels.kmh, 18); assert.equal(levels.lean, 0.1); assert.equal(levels.tip, -0.2)
   assert.equal(levels.driven, 0); assert.equal(levels.powered, 0); assert.equal(levels.headlight, 0)
 })
 

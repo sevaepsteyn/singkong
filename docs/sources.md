@@ -119,6 +119,15 @@ For the [suspension plan](suspension-plan.md) and the simulator's [suspension](s
 Seen only as search summaries: that a dealer's page gives "51mm" for the spring's travel (found afterwards on [90]); that a
 buyer fitted a DNM shock to a KingSong S18.
 
+## The crash
+For the simulator's [crash](simulator.md#a-crash). Opened on 2026-12-27; only figures and ideas were used, nothing was copied. The numbers start at 150 because other branches were adding sources at the same time.
+
+| | Source | What we used |
+|---|---|---|
+| [150] | [The Calculation of Motorcycle Speeds from Sliding Distances](https://saemobilus.sae.org/content/910125), R. F. Lambourn, SAE paper 910125, 1991; no licence stated. Only the public summary, read through a tool that answers questions about a page, so not word for word | That a machine digs in as it falls to the road, and that friction changes with the parts that stick out and how they wear |
+| [151] | [Motorcycle Sliding Friction for Accident Investigation](https://static1.squarespace.com/static/52181f6ce4b00b7f8bab1355/t/55e0c60ae4b08ff871f20da9/1440794122806/Sliding+Motorcycle+Friction+for+Accident+Investigation.pdf), L. R. Peck, B. Focha, T. L. Gloekler; no date seen in it; no licence stated. Its summary and results were read | Slowing on asphalt: 0.45 g in 15 crashes on tracks, 0.48 g in 14 tests |
+| [152] | [Simulations of Pedestrian Impact Collisions with Virtual CRASH 3](https://arxiv.org/pdf/1512.00790), T. Becker, M. Reade, B. Scurlock; licence not looked up. Parts read | A friction of 0.6 between a body and the ground, as they set it in their simulations |
+
 ## Error lists
 | | Page | What we used |
 |---|---|---|

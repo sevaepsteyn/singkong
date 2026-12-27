@@ -871,6 +871,12 @@ motor values are made up, so the numbers are examples and the pattern is the fin
   setting is then 50°. In 2.55 the cut was also at 50° at 10, 30 and 45 km/h.
 - **A wheel that falls over sideways at speed has its motor cut** near 50° of lean. In a steady turn with 15° of lean
   every version kept riding and knew its lean within 2°, although the sensor feels no pull to the side in such a turn.
+- **In a crash it can go on driving after the rider is off.** Run in the simulator with 2.55 only, on [a made-up model of a crash](../simulator.md#a-crash); a real one was not looked at. When a
+  wheel goes over forwards or backwards at speed and the rider leaves at 45°, its own angle is then 36 to 42°, short of the 48° cut, and the program still balances. In some runs with an earlier form of the model it brought the shell upright and rode on without a rider. In four such
+  crashes at 37 to 51 km/h it cut the motor 0.6 to 2.0 s after the rider left, when the wheel was already tumbling. In a sideways fall at 15 km/h it cut after 0.06 s, at 54° true (48° by its own angle).
+- **While the wheel tumbles, the program's angles are wrong.** It adds up the turning about each axis by itself and corrects it slowly while riding, and the sensor's range ends at 500°/s. At the cut in the
+  crash at 51 km/h it had 47° forward for a true 152°. So the motor can drive a wheel that is upside down. In one run with an earlier form of the model it kept driving for more than 5 s with the wheel lying on its side.
+  With the motor cut it had its angle to the side right again to 4° within about a second of lying still. In these runs it did not start the motor again. The display's messages went on, with alarms.
 - **Above 95 V the program goes to the forced tilt-back state** (`motionstep` 7); at 94 V it does not.
 - **The speed warnings came as the alarm function (`08019d3c`, 2.55) reads.** As a wheel is after a reset, with the voice on, no
   version beeped on a ride past 22 km/h. The one warning was voice message 11 to the display, at 20.2 to 20.6 km/h, the third alarm. With

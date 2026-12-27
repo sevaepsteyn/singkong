@@ -107,7 +107,7 @@ export class RamView extends View {
     const { data, element: root } = this, add = (...a) => this.add(...a)
     const title = add(root, 'h3', ''), power = add(root, 'p', 'now'), cells = add(root, 'div', 'map cells'), grid = [...data.ram.cells].map(() => add(cells, 'i', ''))
     cells.setAttribute('role', 'img'); cells.setAttribute('aria-label', `A map of RAM: one square for every ${CELL} bytes`)
-    add(cells, 'span', 'legend', `One square for every ${CELL} bytes. Dark: still 0. Blue: in use. Bright: changed in the last half second.`)
+    add(cells, 'span', 'legend', `One square for every ${CELL} bytes. Dark: still 0. Blue: in use. Yellow: changed in the last half second.`)
     this.#parts = { title, power, grid, named: add(root, 'ul', 'named'), facts: add(root, 'p', '') }
   }
 

@@ -27,7 +27,7 @@ export class Heard {
 // The speakers the beeps can go to, from the browser's list of devices: [{ id, name }], with the computer's usual one
 // first under the id ''. A browser gives the speakers' names only after it has been allowed to use a microphone
 export function outputs(devices) {
-  const found = [{ id: '', name: "This computer's usual speaker" }]
+  const found = [{ id: '', name: "Default speaker" }]
   for (const device of devices) {
     if (device.kind !== 'audiooutput' || !device.deviceId || device.deviceId === 'default') continue
     found.push({ id: device.deviceId, name: device.label || `Speaker ${found.length}` })
