@@ -49,11 +49,14 @@ export class Pins extends Part {
   // Call run(level) whenever the program changes what it puts on this pin as an output
   watch(letter, pin, run) { const port = LETTERS.indexOf(letter); this.#watchers.push({ port, pin, run, level: this.#driven(port, pin) }) }
 
+  // Call run(level) whenever the program pulls this pin down (0) or lets it go (1), as an input too: for a wire with a pull-up, such as a two-wire bus
+  follow(letter, pin, run) { const port = LETTERS.indexOf(letter); this.#watchers.push({ port, pin, run, level: this.#driven(port, pin) ?? 1, wire: true }) }
+
   // Tell the watchers whose pin has changed
   #tell(port) {
     for (const watcher of this.#watchers) {
       if (watcher.port !== port) continue
-      const level = this.#driven(port, watcher.pin)
+      const level = this.#driven(port, watcher.pin) ?? (watcher.wire ? 1 : null)
       if (level !== watcher.level) { watcher.level = level; if (level !== null) watcher.run(level) }
     }
   }
