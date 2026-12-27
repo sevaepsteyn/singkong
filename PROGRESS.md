@@ -1,30 +1,14 @@
-# Progress: main
+# Progress: verify-speed
 
-Larger work is done on branches, each in its own worktree with its own `PROGRESS.md`: see [AGENTS.md](AGENTS.md#worktrees-and-progress).
+**Goal:** fix five faults a code review found in `tools/verify.py` and `tools/verify_lib.py`. Started 2026-12-26 23:10.
+Only the tests of the touched files are run (`tools/verify_tests.py`, cheap checks by name): no `--changed`, no full run.
 
-## Branches in progress
-| Branch | Worktree | What it is for | State on 2026-12-26 |
-|---|---|---|---|
-| `web-performance` | `worktrees/web-performance` | Speed of the 3D view | Done; waits for its full verify, then merge. First in the merge order |
-| `rename-app` | `worktrees/rename-app` | Move `app/` to `software/android/softtuner/` | Done; waits for its full verify, then merge. After it, move the ignored files in the main folder by hand (see its `PROGRESS.md`) and set `APP` in `tools/verify.py` |
-| `bluetooth` | `worktrees/bluetooth` | Whether a real phone app could connect to the simulator over Bluetooth | Study written (`docs/bluetooth-feasibility.md` there). An agent is building a Swift helper for a first trial with the owner's iPhone |
-| `sim-performance` | `worktrees/sim-performance` | Speed of the simulator's engine | Done; waits for its full verify, then merge. Last in the merge order |
-| `3d-models` | `worktrees/3d-models` | Better 3D models, the wheel apart from the rider, a choice of riders with height and weight | An agent is building it |
-| `real-parts` | `worktrees/real-parts` | Running KingSong's battery and display programs in the simulator | Plan in `docs/real-parts-plan.md` there. An agent is building the display stages; the stages that change the engine's core wait for `sim-performance` |
-| `firmware-bugs` | `worktrees/firmware-bugs` | Faults in the controller's program, checked in the emulator and the simulator | Findings committed. **Left out of every merge for now, by the owner's word** |
+| # | Fault | State |
+|---|---|---|
+| 1 | `--changed` on main sees nothing after a commit | failing test being written |
+| 2 | A pass is stored under hashes taken before the wait and the run | failing test being written |
+| 3 | Three tests read `docs/` pages that are on no check's list | failing test being written |
+| 4 | A run that waited repeats what the run before it just passed | failing test being written |
+| 5 | Ignored files that no check reads are in every key | failing test being written |
 
-Merge order agreed with the owner: `web-performance`, `rename-app`, `bluetooth`, then `sim-performance`. Each needs a full
-`verify.py` pass first, one at a time. After each merge the other branches are brought up to date by merging main into them.
-Branches stay on this computer; only main is pushed.
-
-## Merged
-- `second-opinion` on 2026-12-26: the rp2040js second opinion on the interrupt rules and the notes on Unicorn. Checked before the merge: its engine test (12 pass), its new probe test, the doc links.
-- `verify-speed` on 2026-12-26: `verify.py` runs only what a change calls for, remembers passes, limits its processes, and lets one heavy run go at a time. See [Checking](docs/tools.md#checking).
-
-## On main itself
-Main is the copy the owner tests in the browser: keep it committed and passing. Only small fixes are made here directly.
-
-- **Last full verify:** all 65 checks passed on 2026-12-26 (13.6 minutes, `--jobs 8`), with `second-opinion` and `verify-speed` merged in.
-- **Pushed:** `17f826d` is on GitHub.
-- **The 3D view** (`sim/web/`) starts a live ride by default. The last round (headlight from the controller, live chart, sound) was
-  checked by tests and in Node, not yet looked at in a browser.
+**Where:** `tools/verify.py`, `tools/verify_lib.py`, `tools/verify_tests.py`, "Checking" in `docs/tools.md`.
