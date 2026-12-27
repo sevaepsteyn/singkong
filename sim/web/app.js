@@ -128,7 +128,8 @@ $('forget').addEventListener('click', async () => {
   $('forget-say').textContent = gone ? 'Forgotten. The next ride makes a new one.' : 'This browser did not allow it.'
 })
 // A browser gives a page that is out of sight little of the computer's time: what was measured then says nothing about now
-document.addEventListener('visibilitychange', () => { pace.clear(); frames.clear() })
+// out of sight the ride waits (the owner's choice): the browser would run it slowly there, with a processor busy for nothing
+document.addEventListener('visibilitychange', () => { pace.clear(); frames.clear(); live?.worker.postMessage({ pause: document.hidden }) })
 // Whether a live ride runs slower than the clock on the wall
 const slow = () => Boolean(live) && pace.rate !== null && pace.rate < 0.9
 
@@ -457,7 +458,7 @@ function startLive(name, firmware) {
     }
   }
   worker.onerror = error => { $('live-state').textContent = `It stopped: ${error.message}`; banner(null) }
-  worker.postMessage({ firmware, name, level: $('level').value / 100, rider: { mass: rider.mass, height: rider.height }, parts, ...settings(), road: $('road').value, daylight: daylight() })
+  worker.postMessage({ firmware, name, level: $('level').value / 100, rider: { mass: rider.mass, height: rider.height }, parts, ...settings(), road: $('road').value, daylight: daylight(), pause: document.hidden })
   microphone.ride(Boolean(parts.displayFile))         // the new worker is told the sound that is chosen
 }
 microphone.changed = () => showChoices()

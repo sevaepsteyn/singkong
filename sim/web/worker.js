@@ -176,10 +176,15 @@ function tell() {
 
 let said = ''                                      // what the page was last told of the ride; forgotten when a notice comes in between
 // Keep the wheel's time in step with the clock on the wall, a fiftieth of a second at a time
+// The page is out of sight: the ride waits, and goes on from where it was when the page is seen again
+let paused = false, resume = null
+function pause(on) { paused = on; if (!on && resume) { const go = resume; resume = null; go() } }
+
 function ride() {
   const now = () => performance.now() / 1000, beat = new Beat(now(), ridden)
   said = ''
   const turn = () => {
+    if (paused) { resume = turn; return }
     let ran = 0
     while (beat.wait(now(), ridden) < 0 && ran < 3) {        // if the computer is too slow, the ride runs slow
       step(); ran++; postMessage({ state: state() })
@@ -245,6 +250,7 @@ function take(data) {
   if (data.sound) { microphone.push(data.sound); return }
   if (data.microphone) microphone.set(data.microphone.mode, data.microphone.sound)
   if (data.watch !== undefined) watched = data.watch
+  if (data.pause !== undefined) pause(data.pause)
   if (data.settings !== undefined) shown = data.settings ? '' : null       // the App settings panel was opened or closed
   if (data.radio) { if (data.radio.key !== undefined) link.connect(address(data.radio.key)); else link.disconnect() }
   if (!wheel) return
