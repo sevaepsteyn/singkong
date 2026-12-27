@@ -5,6 +5,8 @@
 // (engine/rig.js, engine/displaychip.js), in place of our small model of the display. The rider's weight and
 // height come with the controller file, and the battery's level; a charger can be plugged in and out (engine/charger.js),
 // and the two packs report the battery model's state. The rider's weight and height: the wheel and the suspension's load are made for that rider when a ride starts.
+// A ride starts with the wheel on its stand and switched off: the chip is made ready, but runs nothing until the power button is
+// pressed. With { on: true } it starts switched on, upright and balancing with its rider: the tests that are about riding start so.
 // The rider steps off when the program has stopped the motor for the lift switch: with nobody on it the wheel tips back onto its stand
 // (engine/wheel.js). Brought upright again ({ upright } or { stand }), it is held by a hand until the program balances, and the rider is back.
 // The suspension's settings come as { suspension: its damping } and { spring: the rate and preload of the spring behind the linkage }.
@@ -37,6 +39,7 @@ const charger = new Charger()                      // the page's charger: made u
 let rig = null, real = null                        // with a display file: the rig that runs both chips, and the real display on it
 let who = RIDERS[0], aboard = true                 // the ride's rider (a mass of 0: nobody), and whether they are on the wheel now
 let lift = false, picked = false                   // the lift switch is held; the wheel was brought upright by hand since it was last pressed
+let asleep = false                                 // the chip is ready and has not been started yet: the wheel is switched off since the ride began
 let calm = 0                                       // seconds that the motor has hardly pushed against that hand
 let ridden = 0                                     // seconds the wheel has lived through, over every power-on
 let cost = 0                                       // milliseconds of this computer's time for 20 ms of the wheel's, smoothed
@@ -49,6 +52,7 @@ let watched = false, since = 0                     // whether that panel is open
 const inbox = new Inbox()                          // the one way into serial line 1, for the App settings panel and the phone link
 let store = null, shown = null                     // reads the settings of this ride's program; what the page was last told, null while its panel is closed
 const CALM = 2                                     // newton metres: a motor that pushes less than this against the hand is taken to balance; made up
+const STEEP = 20 / 180 * Math.PI                   // a wheel that leans less than this to the side can still go back onto its stand; made up
 const SAMPLE = 5                                   // a sample every so many steps: ten a second
 const suspension = suspended(0)                    // KingSong's travel and spring behind an even linkage; the load comes with the rider
 const SERIAL = 'KSSE61SIMULATED00'                 // the wheel's serial number: plainly made up, in case a phone app passes it on
@@ -66,7 +70,7 @@ const state = () => ({ x: wheel.place[0], z: wheel.place[1], heading: wheel.head
 // Power-on: a board with this flash, the display and a pack on each battery line, the motor between it and the wheel,
 // the light sensor at the page's daylight, and a count of the beeper's beeps
 function power(flash) {
-  board = new Board(flash); timer = board.machine.parts.timer1
+  asleep = false; board = new Board(flash); timer = board.machine.parts.timer1
   // The display: KingSong's program on its own chip if the page gave a file, started together with the controller; else our
   // model. With the program, `display` is our model all the same, only listening: it reads the controller's messages for the page's words
   if (parts.displayFile) { rig = new Rig(); rig.add(board.machine); real = attach(rig, board, parts.displayFile); display = real.heard }
@@ -104,7 +108,10 @@ function handle() {
     if (aboard) mount(false)
     wheel.held = false
   } else if (!board.powered && still && aboard) wheel.held = true      // switched off with a rider: a hand holds it
-  wheel.loose = !aboard && !driven && !wheel.held && !wheel.parked
+  // leaning well to the side it falls over that way: the program cuts the motor at 40 degrees of it, and no stand catches that
+  const loose = !aboard && !driven && !wheel.held && !wheel.parked && Math.abs(wheel.roll) < STEEP
+  if (loose && !wheel.loose) wheel.lean = wheel.tip = 0
+  wheel.loose = loose
 }
 
 // Stand a fallen wheel up, with everything as at the start of a ride: the wheel upright and still with the rider straight,
@@ -120,8 +127,11 @@ function stand() {
   board.button(true); run(1.5); board.button(false); run(2.5); wheel.held = false
 }
 
+// The same with a chip that has not been started: only what a hand does to the wheel, a millisecond at a time, without a motor
+function still(seconds) { for (let k = Math.round(seconds * 1000); k > 0; k--) wheel.step(0.001, 0) }
+
 // Let this many seconds of the wheel's time pass: on the controller's chip alone, or on both chips in step
-const run = seconds => { if (rig) rig.run(seconds); else board.run(seconds) }
+const run = seconds => { if (asleep) still(seconds); else if (rig) rig.run(seconds); else board.run(seconds) }
 
 // 20 ms of the wheel's time: the chip and the wheel, then the suspension over the road covered in that time
 function step() {
@@ -131,7 +141,7 @@ function step() {
   for (const line of [3, 4]) packs[line].reads(drive.volts, (drive.current - drive.charging) / 2, battery.charge)
   if (board.machine.system.resetAsked) power(board.flash())       // the program asked for a restart of its chip, as it does for the level calibration
   for (let k = 1; k <= 20; k++) suspension.step(0.001, road(from + (wheel.place[0] - from) * k / 20))
-  link.step(ridden); inbox.step()                    // the link first: its answer to the program's question for the module's name goes ahead
+  link.step(ridden); if (!asleep) inbox.step()                    // the link first: its answer to the program's question for the module's name goes ahead
   cost += (performance.now() - began - cost) * 0.1
   handle()
 }
@@ -155,11 +165,11 @@ function ride() {
       step(); ran++; postMessage({ state: state() })
       if (++since < SAMPLE) continue
       since = 0
-      if (shown !== null) tell()
+      if (shown !== null && !asleep) tell()
       if (watched) postMessage({ activity: counters.sample(ridden) })
     }
     const say = board.machine.stopped ? `The chip stopped: ${board.machine.stopped}`
-      : wheel.parked ? `Parked on its stand${board.powered ? '' : ', switched off'}. ${lift ? 'Let the lift switch go and press' : 'Press'} Space or "Stand it up" to bring it upright.`
+      : wheel.parked ? `Parked on its stand${board.powered ? '. ' : ', switched off. Hold the power button (P) for two seconds, then let it go. '}${lift ? 'Let the lift switch go and press' : 'Press'} Space to bring it upright.`
       : wheel.held && picked && lift ? 'A hand holds it upright. The lift switch is held, so the program does not balance.'
       : lift && timer.drives(1) && Math.abs(wheel.velocity) > 0.3 ? 'The lift switch is held, but the program keeps driving: it stops the motor only if the switch is pressed at a standstill.'
       : wheel.fallen ? 'The wheel is down. "Stand it up" starts again.'
@@ -179,10 +189,9 @@ self.onmessage = ({ data }) => {
   if (data.firmware) {
     parts = data.parts ?? {}
     if (data.daylight !== undefined) daylight = data.daylight
-    postMessage({ say: 'A new chip: the program calibrates its motion sensor and switches itself off. About ten seconds…', busy: true })
+    postMessage({ say: 'Loading the program: a new chip calibrates its motion sensor and switches itself off. That is done here first, with the wheel upright…', busy: true })
     const made = factory(data.firmware, { serial: SERIAL })
     link.about.controller = data.name ?? null; store = new Store(data.firmware)
-    postMessage({ say: 'Switching on…', busy: true })
     who = data.rider ?? RIDERS[0]; aboard = who.mass > 0; lift = picked = false
     const rider = carrying(who)
     wheel = new Wheel(rider.wheel); motor = new Motor(S16.motor); battery = new Battery(S16.battery)
@@ -190,7 +199,8 @@ self.onmessage = ({ data }) => {
     charger.plugged = false
     Object.assign(suspension, data.suspension, { mass: rider.carried, hits: 0 }); Object.assign(suspension.spring, data.spring); suspension.settle()
     power(made.flash)
-    wheel.held = true; board.button(true); run(1.5); board.button(false); run(2.5); wheel.held = false; ridden = 4
+    if (data.on) { wheel.held = true; board.button(true); run(1.5); board.button(false); run(2.5); wheel.held = false; ridden = 4 }
+    else { asleep = true; mount(false); suspension.settle(); wheel.parked = true; wheel.pitch = -wheel.stand; ridden = 0 }
     ride()
   }
   if (data.watch !== undefined) watched = data.watch
@@ -205,16 +215,16 @@ self.onmessage = ({ data }) => {
   if (data.lifted !== undefined) { if (data.lifted && !lift) picked = false; lift = data.lifted; board.lifted(lift) }
   if (data.upright) upright()
   if (data.button !== undefined) {
-    if (data.button && !board.powered) power(board.flash())                      // pressed while off: the chip starts from the beginning
+    if (data.button && !board.powered) { if (asleep) asleep = false; else power(board.flash()) }      // pressed while off: the chip starts from the beginning
     board.button(data.button)
   }
   if (data.charger !== undefined) {
     charger.plugged = data.charger
-    if (data.charger && !board.powered) power(board.flash())                     // a charger wakes a wheel that is off: likely the board gets its supply from it
+    if (data.charger && !board.powered) { if (asleep) asleep = false; else power(board.flash()) }                     // a charger wakes a wheel that is off: likely the board gets its supply from it
   }
   if (data.level !== undefined && !data.firmware) battery.charge = data.level     // the battery's level set by hand: nothing a wheel can do
   if (data.stand) { if (wheel.parked || wheel.loose || (picked && wheel.held)) upright(); else stand() }
-  for (const bytes of data.commands ?? []) { inbox.put(bytes); counters.note('settingsSent', bytes.length) }
+  if (!asleep) for (const bytes of data.commands ?? []) { inbox.put(bytes); counters.note('settingsSent', bytes.length) }
   if (data.suspension) Object.assign(suspension, data.suspension)
   if (data.spring) Object.assign(suspension.spring, data.spring)
   if (data.daylight !== undefined) { daylight = data.daylight; board?.daylight(daylight) }

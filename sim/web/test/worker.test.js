@@ -22,7 +22,7 @@ test('a ride in the worker: samples come only when asked for, and show what the 
   worker.on('message', data => { if (data.state) { got.states++; got.quiet++; got.last = got.state = data.state; got.ridden = data.state.time } if (data.activity) { got.samples.push(data.activity); got.quiet = 0 } if (data.made) got.made = data.made; check?.() })
   const failed = new Promise((_, fail) => worker.on('error', fail))
   try {
-    worker.postMessage({ firmware: new Uint8Array(image(file)), rider: { mass: 80, height: 1.75 } })
+    worker.postMessage({ on: true, firmware: new Uint8Array(image(file)), rider: { mass: 80, height: 1.75 } })
     await Promise.race([failed, until(() => got.states >= 20)])
     assert.equal(got.samples.length, 0)                               // the panel is closed: nothing is sent for it
     // the suspension rests on KingSong's spring behind the linkage: the 80 kg rider and the 25 kg shell, 105 kg x 9.81 / 44.115 N/mm = 23.349 mm of the 88 mm
@@ -107,7 +107,7 @@ test('a ride with KingSong\'s display program: its chip\'s counts come, the wire
   worker.on('message', data => { if (data.state) got.states.push(data.state); if (data.activity) got.samples.push(data.activity); if (data.made) got.made = data.made; check?.() })
   const failed = new Promise((_, fail) => worker.on('error', fail))
   try {
-    worker.postMessage({ firmware: new Uint8Array(image(file)), rider: { mass: 80, height: 1.75 }, parts: { displayFile: new Uint8Array(displayImage(displays.at(-1))) } })
+    worker.postMessage({ on: true, firmware: new Uint8Array(image(file)), rider: { mass: 80, height: 1.75 }, parts: { displayFile: new Uint8Array(displayImage(displays.at(-1))) } })
     worker.postMessage({ watch: true })
     await Promise.race([failed, until(() => got.samples.length >= 22)])
     assert.deepEqual(got.made, { pack: 'KSS16+A-3062-2.19', display: null })        // no display model answers in this ride

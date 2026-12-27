@@ -1,4 +1,4 @@
-// The wheel on its stand, with KingSong's program deciding: the lift switch at a standstill makes it stop the motor, the
+// The wheel on its stand, where a ride starts, with KingSong's program deciding: the lift switch at a standstill makes it stop the motor, the
 // rider is off, the wheel tips back and rests; let go and brought upright, it balances again with no restart; and on a
 // rolling wheel the switch does nothing. Needs a controller file. Run: node --test sim/web/test/park.test.js
 import test from 'node:test'
@@ -11,7 +11,7 @@ const RIDER = { mass: 80, height: 1.75 }, NOBODY = { mass: 0, height: 0 }, DEGRE
 
 // A ride in the worker, for `body` to steer: send(message), until(what holds for the latest state), pass(seconds). Its
 // clock runs fast, so a ride is as quick as the computer; every state and every word to the page are kept
-async function ride(rider, body) {
+async function ride(rider, body, on = true) {
   const worker = new Worker(new URL('./host.js', import.meta.url), { workerData: { hurry: 50 } }), states = [], says = []
   let check = null, fail
   const failed = new Promise((_, no) => { fail = no; worker.on('error', no) }); failed.catch(() => {})
@@ -22,8 +22,8 @@ async function ride(rider, body) {
     return Promise.race([failed, new Promise(done => { check = () => { if (last() && met(last())) { check = null; done(last()) } else if (last()?.time > end) fail(new Error(`did not happen within ${within} s: ${met}`)) }; check() })]) }
   const pass = seconds => { const to = last().time + seconds; return until(s => s.time >= to, seconds + 1) }
   try {
-    send({ firmware: new Uint8Array(image(file)), rider })
-    await until(s => s.driven); await pass(1)
+    send({ on, firmware: new Uint8Array(image(file)), rider })
+    if (on) { await until(s => s.driven); await pass(1) } else await until(() => true)
     await body({ send, until, pass, last, states, says })
   } finally { await worker.terminate() }
 }
@@ -69,3 +69,19 @@ test('nobody on it and switched off: it goes onto its stand; "Stand it up" bring
   send({ button: true }); await pass(1.6); send({ button: false }); await until(s => s.driven, 6); await pass(3)
   assert.deepEqual([last().held, last().driven, last().fallen, last().parked], [false, true, false, false])
 }))
+
+test('a ride starts on the stand, switched off, with nobody on it; the power button and Space start it, in either order', more, async () => {
+  for (const first of ['power', 'space']) await ride(RIDER, async ({ send, until, pass, last, states, says }) => {
+    await pass(3)
+    assert.ok(states.every(s => s.parked && !s.powered && !s.driven && !s.aboard && !s.fallen && s.shown === null && s.beeps === 0))
+    assert.ok(Math.abs(last().pitch * DEGREES + 45) < 1e-6); assert.match(says.at(-1), /switched off/)
+    assert.ok(Math.abs(last().used - 25 * 9.81 / 44.1 / 1000) < 0.001, `the shell alone on the spring: ${last().used}`)
+    const press = async () => { send({ button: true }); await pass(2); send({ button: false }); await until(s => s.powered, 2); await pass(2) }
+    const raise = async () => { send({ upright: true }); await until(s => s.pitch === 0 && !s.parked, 3) }
+    if (first === 'power') { await press(); assert.deepEqual([last().parked, last().driven], [true, false], 'switched on it waits on its stand'); await raise() }
+    else { await raise(); await pass(2); assert.deepEqual([last().held, last().powered], [true, false], 'a hand holds it, still off'); await press() }
+    await until(s => s.aboard, 8); await pass(3)
+    assert.deepEqual([last().driven, last().held, last().parked, last().fallen], [true, false, false, false])
+    assert.ok(Math.abs(last().pitch) < 0.02 && Math.abs(last().kmh) < 0.5, `pitch ${last().pitch}, ${last().kmh} km/h`)
+  }, false)
+})

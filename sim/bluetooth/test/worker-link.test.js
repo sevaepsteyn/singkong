@@ -38,7 +38,7 @@ test('the page\'s worker joins its wheel to the socket: a phone is answered, cou
     await wait(() => got.radio.length === 1)
     assert.deepEqual([got.radio[0].state, got.radio[0].why, got.sockets.length], ['off', 'start a ride first', 0])
 
-    worker.postMessage({ firmware: new Uint8Array(image(file)), name: file, rider: { mass: 80, height: 1.75 } })
+    worker.postMessage({ on: true, firmware: new Uint8Array(image(file)), name: file, rider: { mass: 80, height: 1.75 } })
     await wait(() => got.states >= 20)
     assert.deepEqual([got.sockets.length, got.sent.length], [0, 0], 'no socket is opened unless the page asks')
 
