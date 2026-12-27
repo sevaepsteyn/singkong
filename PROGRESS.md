@@ -10,6 +10,8 @@ Larger work is done on branches, each in its own worktree with its own `PROGRESS
 | `real-display` | `worktrees/real-display` | The real display: the strip timers' cost, the computer's microphone as its input | An agent is building it |
 | `bluetooth` | `worktrees/bluetooth` | A real phone app connected to the simulator over Bluetooth | Merged once (see below). An agent is adding an audit log of every phone command and the option to keep the wheel's flash between runs |
 | `architecture` | `worktrees/architecture` | The Architecture panel; panels that pop out into their own windows | Merged once (see below). An agent is making every panel able to pop out |
+| `suspension` | `worktrees/suspension` | A fuller suspension: the real hardware as far as public sources show, linkage, adjusters, coupling to the ride, a widget | An agent is writing the plan, then building the first stage |
+| `code-reading` | `worktrees/code-reading` | Two open questions read in KingSong's code: the converter input that is never read, the strips' LED counts | An agent is reading |
 | `firmware-bugs` | `worktrees/firmware-bugs` | Faults in the controller's program, checked in the emulator and the simulator | Findings committed. **Left out of every merge for now, by the owner's word** |
 
 A branch needs a full `verify.py` pass first, one heavy run at a time. After each merge the
@@ -30,5 +32,5 @@ work. Branches stay on this computer; only main is pushed.
 Main is the copy the owner tests in the browser: keep it committed and passing. Only small fixes are made here directly.
 
 - **Last full verify:** all 82 checks passed on 2026-12-26 with the display stages of `real-parts` merged in: 81 run afresh, 11.0 minutes.
-- **Pushed:** `17f826d` is on GitHub.
+- **Pushed:** `66102a1` is on GitHub (2026-12-26).
 - **The 3D view** (`sim/web/`) starts a live ride by default. Looked at in Chrome by the `3d-models` agent with 2.55 on its branch after merging main; not looked at on main itself since the last three merges.
