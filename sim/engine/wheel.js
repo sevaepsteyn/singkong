@@ -36,6 +36,7 @@
 // motion sensor shows.
 
 import { S16 } from './motor.js'
+import { SIDE } from './crash.js'
 
 const DEGREES = 180 / Math.PI
 
@@ -65,6 +66,7 @@ export class Wheel {
   terrain = null                 // ground that is not level, with a way of its own to move the wheel on (dirt.js); null: level everywhere
   spun = null                    // radians a second: what the wheel spins at there, on a slope or in the air; null: as it rolls on the level
   felt = null                    // metres a second squared: gravity and the shell's own way up and down together, there; null: gravity
+  crash = null                   // what it does once it has gone over (crash.js); null: it stops dead and lies as it fell
   slow = 1.5                     // metres a second: below about this speed leaning turns the wheel less and less
 
   // radius [m]; wheelMass [kg], wheelInertia [kg m^2] of what turns; bodyMass [kg], height [m] of its centre of mass
@@ -91,7 +93,7 @@ export class Wheel {
   raise(rate = Math.PI / 4) { this.held = true; this.parked = false; this.raising = rate }
 
   // What the motor turns at [rad/s]: the wheel's turning as seen from the shell
-  get speed() { return this.held || this.fallen || this.parked ? 0 : (this.spun ?? this.velocity / this.radius) - this.rate }
+  get speed() { return this.fallen && this.crash ? this.crash.speed : this.held || this.fallen || this.parked ? 0 : (this.spun ?? this.velocity / this.radius) - this.rate }
 
   // The force that holds it back at this speed [N], against the direction of travel
   resistance(velocity) { return this.drag * velocity * Math.abs(velocity) + this.rolling * this.weight * Math.tanh(velocity / 0.01) }
@@ -107,6 +109,7 @@ export class Wheel {
 
   // Move on by dt seconds with this motor torque [N m]. Fourth-order Runge-Kutta
   step(dt, torque) {
+    if (this.fallen && this.crash) { this.terrain?.leave(this); this.crash.step(this, dt, torque); return }
     if (this.held || this.fallen || this.parked) {
       this.velocity = 0; this.rate = 0; this.acceleration = 0; this.rollRate = 0; this.yawRate = 0
       if (this.held && this.raising) this.#raised(dt)
@@ -134,6 +137,10 @@ export class Wheel {
 
   // Whether it has come to rest on its stand or gone over, after a step
   #down() {
+    if (this.crash) {                                // sideways on the paved road the crash begins where a rider can no longer hold it; on the dirt road as ever
+      const { terrain } = this, thrown = this.fallen, side = terrain && (terrain.air || terrain.track.on(this.place[1])) ? this.side : SIDE, over = !this.loose || this.pitch > -this.stand
+      if (thrown || (over && Math.abs(this.pitch) >= this.ground) || Math.abs(this.roll) >= side) { this.fallen = true; this.crash.begin(this, thrown); return }
+    }
     if (this.loose && this.pitch <= -this.stand) { this.parked = true; this.pitch = -this.stand }
     else if (Math.abs(this.pitch) >= this.ground) { this.fallen = true; this.pitch = Math.sign(this.pitch) * this.ground }
     if (Math.abs(this.roll) >= this.side) { this.fallen = true; this.roll = Math.sign(this.roll) * this.side }
@@ -191,6 +198,7 @@ export class Wheel {
   // The sensor's axes are taken to be: x backwards, y to the right, z up, as the wheel stands. That is the one flat mounting
   // which gives the signs KingSong's program reads as "pitched forward": x up for a forward tilt, y turning negative
   sensor() {
+    if (this.fallen && this.crash) return this.crash.sensor()
     const g = this.gravity, sp = Math.sin(this.pitch), cp = Math.cos(this.pitch), sr = Math.sin(this.roll), cr = Math.cos(this.roll)
     const ahead = this.acceleration, across = this.velocity * this.yawRate           // speeding up, and the pull towards the middle of a turn
     const down = (this.felt ?? g) * cr + across * sr                                                // what presses the rider into the pedals
