@@ -102,19 +102,20 @@ The controller adds 0.5 V to the voltage in `A9` and caps the result at 84.5 V. 
 | `40` | Switch the wheel off | Yes, only when stopped |
 | `41`, `42`, `44`, `45` | Set the connection password, clear it, log in with it; ask whether one is set | Yes |
 | `47`; `5D`, `5E` | Unlock once; lock on or off, read the lock | Lock: yes. Unlock: needs a reply that 1.3.9 calculates wrongly |
-| `50`, `51`; `59`, `5B` | Side light pattern; its four colours | Yes |
-| `53`, `54`; `6C`, `6D` | Headlight mode; ring light | Yes |
+| `50`, `51`; `59`, `5B` | Side light pattern; its four colours | Colours: yes. The app's pattern is stored and has no effect ([controller](controller/reference.md#settings-from-the-app)) |
+| `53`, `54`; `6C`, `6D` | Headlight flashing; ring light | Yes, but `6D`, the app's question whether the ring light is on, [gets no answer](controller/reference.md#settings-from-the-app) |
 | `56`, `57` | Bluetooth music on or off, read | Yes |
 | `61`, `63` | Set and read the serial number | Yes |
 | `66` | Factory settings | Yes |
 | `69`, `6A`; `73` | Voice language; voice and light on or off | Yes |
 | `70` | Start a controller update | Yes, only when stopped |
-| `7D`, `80`; `96`, `97` | Music light on or off; its pattern | Yes |
+| `7D`, `80`; `96`, `97` | Music light on or off; its pattern | On or off: yes. The pattern is stored and has no effect |
 | `7E`, `81` | Lift switch on or off, read | Yes |
 | `82` to `84`; `92` to `94` | Set and read the ride mode settings | Set: only when slow. Read: yes |
 | `85`, `98`; `87` | Speed alarms and tilt-back; ride mode | Set: only below about 3 km/h. Read: yes |
 | `88` | Beep | Yes. With voice on, it plays voice message 3 |
 | `89`; `8A` | Level calibration; balance angles | Yes. Calibration only when nearly stopped; the controller then restarts |
+| `8A` with first data byte 9 (8 to read) | The charge limit, 50 to 100 %, in data bytes 2 and 3 | Yes, at a standstill: set to 80 % in the simulator, all 20 versions then stopped charging a battery at 90 % with error 24 ([controller](controller/reference.md#charging)) |
 | `95` | Volume up, volume down, next and previous track | Yes: voice messages 17, 18, 19 and 20 |
 | `99`, `9A` | Read and set the speed password | Handled, not studied. Command `85` must carry this password; on a new chip it is `123456` ([controller](controller/reference.md#what-simulated-rides-showed)) |
 | `9B` | Ask for the model. Starts the messages above | Yes |

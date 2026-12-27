@@ -41,6 +41,10 @@ export class Pack {
 
   get volts() { return this.cells.reduce((a, b) => a + b, 0) }
 
+  // Report the state of a battery model from now on: its volts at the terminals, spread evenly over the cells; this pack's
+  // share of the current out of it [A]; and its charge from 0 to 1. The pack still does none of a real pack's work
+  reads(volts, amps, charge) { this.cells.fill(volts / this.cells.length); this.amps = amps; this.left = this.ampHours * charge }
+
   #frame(command, data) { return frame(`25${hex(this.number, 2)}46`, command, data) }
 
   // Command 42: the measurements

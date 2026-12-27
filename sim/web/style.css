@@ -66,12 +66,32 @@ select.pill option { color: #15132f; }
 #speed-list, #spring-list { margin-top: 10px; }
 .row.sub { margin: -4px 0 8px; padding-left: 14px; font-size: 12px; }
 #rider-list { margin-top: 6px; }
+#remote-list details { border-top: 1px solid var(--line); padding: 6px 0; }
+#remote-list summary { cursor: pointer; padding: 2px 0; }
+#remote-list .word { margin: -4px 0 8px; font-size: 12px; }
+#remote-list .word:empty { display: none; }
+#remote-list .refused { color: var(--accent); }
+#remote-list :disabled { opacity: 0.45; cursor: default; }
+.colours { display: flex; gap: 6px; }
+.colours input { width: 34px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; cursor: pointer; }
 #wheel-view { width: 100%; height: 300px; display: block; border-radius: 14px; cursor: grab; touch-action: none; }
 .travel { position: relative; height: 12px; margin: 12px 0 2px; border-radius: 8px; background: #0b0b12; border: 1px solid #ffffff20; overflow: hidden; }
 .travel span { position: absolute; left: 0; top: 0; bottom: 0; background: #8ad7ff; }
 .travel.warn span { background: var(--accent); }
 .travel i { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ink); }
 .travel-ends { display: flex; justify-content: space-between; font-size: 12px; }
+
+/* A panel in a window of its own (windows.js): it fills the window, and what it draws takes the room */
+.pop { font: inherit; font-size: 15px; line-height: 1; color: var(--quiet); background: none; border: 0; cursor: pointer; padding: 0 6px 0 2px; margin-left: auto; }
+.pop:hover { color: var(--ink); }
+.restore { display: inline-flex; gap: 4px; }
+body.popped { overflow: auto; }
+body.popped .panel { position: static !important; transform: none !important; width: auto !important; max-width: none; max-height: none !important; min-height: 100vh;
+  border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; background: none; }
+body.popped .panel h2 { cursor: default; }
+body.popped #arch { max-height: calc(100vh - 235px); }
+body.popped #wheel-view { height: calc(100vh - 120px); min-height: 160px; }
+body.popped #dots { width: min(60vw, calc(100vh - 220px)); height: auto; aspect-ratio: 1; }
 
 /* The Architecture panel: boxes and lines. A part's kind is told by its colour and by its outline: KingSong's own is
    filled and thick, our models are thin, inputs are rounded like pills, and what is missing is dashed */
@@ -90,10 +110,13 @@ select.pill option { color: #15132f; }
 #arch .part.outside .box { stroke: var(--outside); stroke-width: 2; stroke-dasharray: 10 3; } #arch .part.outside .glow { fill: #8ff0a459; }
 #arch .part.frame { cursor: default; } #arch .part.frame .box { fill: #8ad7ff0f; stroke: #8ad7ff73; }
 #arch .wire { fill: none; stroke: #ffffff4d; stroke-width: 1.5; }
-#arch .link .glow { fill: none; stroke: var(--lit); stroke-width: 3.5; stroke-linecap: round; }
+#arch .tip { fill: #a5a2bd; }
+#arch .link .run { fill: none; stroke: var(--lit); stroke-width: 3.5; }
+#arch .link .tips { fill: var(--lit); }
 #arch .hit { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; }
 #arch .part:hover .box, #arch .part.chosen .box { stroke: var(--ink); }
 #arch .link:hover .wire, #arch .link.chosen .wire { stroke: var(--ink); }
+#arch .link:hover .tip, #arch .link.chosen .tip { fill: var(--ink); }
 #arch .link:hover .tag, #arch .link.chosen .tag { fill: var(--ink); }
 #arch-legend { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 6px 0 8px; }
 .key::before { content: ""; display: inline-block; width: 22px; height: 12px; margin-right: 6px; vertical-align: -1px; border-radius: 4px; border: 1.3px solid var(--model); }
@@ -101,7 +124,33 @@ select.pill option { color: #15132f; }
 .key.input::before { border-color: var(--input); border-radius: 8px; }
 .key.absent::before { border: 1.3px dashed var(--absent); }
 .key.outside::before { border: 2px dashed var(--outside); border-radius: 8px; }
+.key.arrow::before { width: 0; border: 5px solid transparent; border-left: 10px solid #a5a2bd; border-right: 0; border-radius: 0; height: 0; }
 .key.lit::before { height: 0; border: 0; border-top: 3.5px solid var(--lit); border-radius: 0; vertical-align: 3px; }
+#changes-body { max-height: calc(100vh - 230px); overflow: auto; font-size: 13px; line-height: 1.45; }
+body.popped #changes-body { max-height: calc(100vh - 110px); }
+#changes h3.theirs, #changes h3.ours { margin: 14px 0 4px; padding: 4px 8px; border-left: 4px solid var(--accent); font-size: 14px; }
+#changes h3.ours { border-left-color: #6aa9ff; }
+#changes-theirs .note-of { margin: 6px 0; padding: 6px 8px; border-left: 4px solid var(--accent); white-space: pre-wrap; }
+#changes-theirs .note-of.chosen { background: rgba(255, 255, 255, .08); }
+#changes-theirs .note-of b { display: block; white-space: normal; }
+#changes-ours { border-left: 4px solid #6aa9ff; padding-left: 8px; }
+#changes-ours h3, #changes-ours h4, #changes-ours h5 { margin: 12px 0 4px; }
+#changes-ours table { border-collapse: collapse; margin: 6px 0; }
+#changes-ours th, #changes-ours td { border: 1px solid rgba(255, 255, 255, .18); padding: 3px 6px; text-align: left; vertical-align: top; }
+#changes-ours a { color: inherit; }
+#changes-ours .chosen { outline: 2px solid var(--accent); }
+#arch .mark { font-size: 15px; fill: var(--ink); }
+#built:has(#arch-choices:not([hidden])) #arch { max-height: calc(100vh - 400px); }
+body.popped #built:has(#arch-choices:not([hidden])) #arch { max-height: calc(100vh - 335px); }
+#arch-choices { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 14px; font-size: 13px; }
+#arch-choices[hidden], .choice[hidden] { display: none; }
+.choice { display: contents; }
+.choice .row { display: inline-flex; gap: 8px; margin: 0; white-space: nowrap; }
+.choice .row[hidden], .choice .row:has(select:empty) { display: none; }
+.choice .note { color: var(--accent); }
+.choice .note:empty { display: none; }
+.choice > .more { flex-basis: 100%; }
+#arch-choices:has(#local[hidden]) #ride { display: none; }
 #arch-words { min-height: 104px; font-size: 13px; }
 #arch-words p { margin: 3px 0; color: var(--quiet); }
 #arch-words .facts { color: var(--ink); font-variant-numeric: tabular-nums; }

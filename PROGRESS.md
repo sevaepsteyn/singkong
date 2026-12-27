@@ -1,70 +1,48 @@
-# Progress: bluetooth
+# Progress: main
 
-This file is about the branch `bluetooth` only (worktree `worktrees/bluetooth`).
+Larger work is done on branches, each in its own worktree with its own `PROGRESS.md`: see [AGENTS.md](AGENTS.md#worktrees-and-progress).
 
-## Goal
-A simulated wheel that a real phone app connects to over Bluetooth as if it were an S16 Pro. It began as a feasibility study;
-the owner then approved the helper and the live link. Everything found is in
-[docs/bluetooth-feasibility.md](docs/bluetooth-feasibility.md).
+## Branches in progress
+| Branch | Worktree | What it is for | State on 2026-12-26 |
+|---|---|---|---|
+| `rename-app` | `worktrees/rename-app` | Move `app/` to `software/android/softtuner/` | Done and up to date with main at `dd8cec2`. **Parked by the owner**: not important now. Its full verify is owed (a complete run, as the move changes every check's record). After a merge, move the ignored files in the main folder by hand (see its `PROGRESS.md`) |
+| `real-parts` | `worktrees/real-parts` | Running KingSong's battery and display programs in the simulator | Display stages and charging merged. An agent (Opus 5.6, medium) is on the battery program: stage B0, the probe run of battery 2.19, is built and being written up; then B1 |
+| `real-display` | `worktrees/real-display` | The real display: the strip timers' cost, the computer's microphone as its input | The strip-timer speed-up and the microphone input are finished and passed their own full verify at `ba040ff`. Nine files conflict with main now: an agent is bringing the branch up to main, then it can be merged |
+| `bluetooth` | `worktrees/bluetooth` | A real phone app connected to the simulator over Bluetooth | Merged twice (see below). Nothing in hand. Not checked with a real phone: the page link, the audit log |
+| `architecture` | `worktrees/architecture` | The Architecture panel; panels that pop out into their own windows | Merged four times (see below). Nothing in hand |
+| `suspension` | `worktrees/suspension` | A fuller suspension: the real hardware as far as public sources show, linkage, adjusters, coupling to the ride, a widget | Stage 1 merged (see below). Stage 2 (the tyre as a spring, bumpers, friction) is drafted outside the branch; it waits for the owner's answers on the adjusters, the spring's marking and the measured sag |
+| `code-reading` | `worktrees/code-reading` | Two open questions read in KingSong's code: the converter input that is never read, the strips' LED counts | Merged (see below). Nothing in hand |
+| `3d-models` | `worktrees/3d-models` | The wheel at 33 kg, the tests' rider brought into line with the riders | The 33 kg wheel is merged. An agent is building the fall picture (the wheel on its side, no rider) and two more riders (no rider, the average US man of 20 to 29). Open: whether the test rides take the default rider; with its inertia 2.37 to 2.53 swing their pedals at speed |
+| `app-settings` | `worktrees/app-settings` | An App settings panel | Merged once (see below). An agent is reworking it: settings read from the chip's memory, writes as command frames through one small queue on serial line 1, no stand-in Bluetooth module of the panel's own |
+| `firmware-bugs` | `worktrees/firmware-bugs` | Faults in the controller's program, checked in the emulator and the simulator | Findings committed. **Left out of every merge for now, by the owner's word** |
 
-## Being done now (2026-12-26 19:57)
-The link from the 3D page to the Bluetooth helper is built and documented (section 12 of the page). Now: `verify.py --changed`
-is running, then the full `verify.py --jobs 8`. After that the branch is ready to merge; nothing else is in hand.
+The checking rules are loosened for now ([AGENTS.md](AGENTS.md#rules)): a branch is merged once `--changed` passes on it
+with main merged in, and the full run is made on main once after a batch of merges and before a push. Worktrees and
+branches stay after a merge, for more work. Branches stay on this computer; only main is pushed. New agents run on
+Opus 5.6 at medium effort, by the owner's word.
 
-## Done
-- The study (sections 1 to 5): feasible, with a helper program as the radio; a web page alone cannot be a Bluetooth device.
-- Found on the way, in `docs/controller/reference.md`: controller 2.55 asks a separate Bluetooth module for its name and sets
-  it to `KSN-S16P-`. `sim/bluetooth_line.mjs` repeats those runs.
-- The replay helper (section 6), in `sim/bluetooth/`: `record.mjs`, `recording.json`, `Replay.swift`, `helper/main.swift`, `run.sh`.
-- **The owner's test, 2026-12-26 (section 7):** KingSong's own iPhone app found `KSN-S16P-SIM`, connected and showed the
-  recorded ride. Its writes, from the helper's log, are listed there with what controller 2.55 answers to each.
-- The serial number in the recording and the live wheel is now `KSSE61SIMULATED00`: plainly made up, accepted by 2.55.
-- **The live simulator behind the helper (section 8):** `bridge.js` (framing, pacing, the module's part, command `70` held
-  back), `live.mjs` (2.55 in real time, keys or `--script`), the helper's `--pipe` mode and its log file
-  `sim/bluetooth/build/helper.log`. A design note for the page's worker is in the same section; not built.
-- **The audit log (section 9):** `audit.js` names each write and makes the records; `live.mjs` and the new `replay.mjs`
-  (which `run.sh start` now runs) add to `sim/bluetooth/log/audit.jsonl`; `run.sh log` prints a summary. The helper numbers
-  phones and writes their identifier nowhere. Update attempts are never folded.
-- **What survives (section 10):** the settings block at `0803C000` and `0803C800`, what `66`, `40`, `5D`, `41`, `85`, `3F`
-  do to flash, shown in `test/survives.test.js`. `run.sh live --keep` keeps the flash between runs (off by default; `--fresh`).
-- **Updates from the phone (section 11):** which commands start one for each part, what the bridge holds, what the simulated
-  wheel does. No bootloader was added.
-- **The wheel in the 3D page behind the radio (section 12):** `sim/bluetooth/run.sh page` starts `page.mjs`, a Node relay
-  with the Swift helper behind it and a WebSocket on 127.0.0.1 in front (`websocket.mjs`: Origin, Host, a token for each run,
-  one page). The page's worker runs `link.js` (the bridge and the audit records). In the page: `sim/web/radio.js`, the
-  switch "Phone link" in the Controls panel, and the phone drawn as "real, outside the simulator" in the Architecture
-  panel (`architecture.js` `linked`, `drawing.js` `link()`, counts `radioIn` and `radioOut`). The page's wheel now has the
-  serial number `KSSE61SIMULATED00`. `sim/web/pace.js`: in Node, `soon()` uses `setImmediate`, so that a worker behind the
-  clock hears a test's messages (it could be deaf for a thousand steps; that was the hanging test).
-  Tried in Chrome with the real helper and no phone: connected, drawn, logged. `Radio`'s `changed(on)` is where a
-  simulated phone in the page (`phone.js` on branch app-settings: `leave()`, `back()`) should be told.
-- Corrected `docs/app.md`: message `A9` caps the voltage at 84.5 V, not 84 V (run). Added a short section on the iPhone app.
-- Main merged in (`b93b3f0`, the new `verify.py`), keeping this file. `verify.py` now has three Bluetooth checks.
+## Merged
+- `second-opinion` on 2026-12-26: the rp2040js second opinion on the interrupt rules and the notes on Unicorn. Checked before the merge: its engine test (12 pass), its new probe test, the doc links.
+- `verify-speed` on 2026-12-26: `verify.py` runs only what a change calls for, remembers passes, limits its processes, and lets one heavy run go at a time. See [Checking](docs/tools.md#checking).
+- `web-performance` on 2026-12-26: the 3D view draws in fewer calls, the worker posts a state per step and gives way between steps. Its worktree stays for more work.
+- `sim-performance` on 2026-12-26: hot code is translated to JavaScript functions; a ride runs about 1.9 times faster in Node. Its worktree stays for more work.
+- `bluetooth` on 2026-12-26: the study, a Swift helper that makes this Mac the radio, and the live simulated wheel a phone app can connect to (`sim/bluetooth/run.sh live`). KingSong's iPhone app connected to the replay in the owner's test; the live version was not yet tried with a phone. Its worktree stays for more work.
+- `3d-models` on 2026-12-26: the wheel and the rider as two drawings, an S16 Pro-like wheel stored as a model file, two riders whose weight and height change the physics, a wheel-only view, a suspension travel bar; recorded rides are off in the page for now. Its worktree stays for more work.
+- `architecture` on 2026-12-26: an Architecture panel in the 3D view: the simulated parts by kind, the links between them, lit from counts taken in the running simulator. Its worktree stays for more work; the owner has four questions open on how it looks.
+- `real-parts`, the display stages, on 2026-12-26: KingSong's display program runs on its own simulated chip beside the controller and drives the screen and strips; the page's Display choice "KingSong's program"; the Architecture panel draws that chip when it is chosen. The default stays our model.
+- On 2026-12-26, evening, seven branches in one batch, at the owner's word without a full run for each: `code-reading` (the
+  converter input that is never read; what the strips' LED counts are), `real-parts` charging (a made-up charger, the battery
+  level, what the controller does with a charger), `suspension` stage 1 (the shock behind a linkage, KingSong's published
+  figures), `architecture` (the last stable version by default, the Changelog panel; then arrows on every link and parts named
+  as what they emulate), `bluetooth` (the phone link in the 3D page, the audit log, what survives in flash), `3d-models` (the
+  wheel weighs 33 kg under the page's riders), `app-settings` (the App settings panel). The conflicts were resolved by hand
+  on main; where two branches met, the join is the coordinator's: the 33 kg wheel on the new linkage (sag 25.2 mm), and the
+  real phone link making the App settings stand-in give up the Bluetooth line (no test of its own; being replaced).
 
-## Next
-1. The owner tries the page link with the iPhone, offline: `sim/bluetooth/run.sh page`, open the address it prints, switch
-   on "Phone link", connect the app. Then `sim/bluetooth/run.sh log --last`.
-2. When app-settings is merged: call its `phone.js` `leave()` and `back()` from `Radio`'s `changed(on)` in `sim/web/app.js`.
-3. What the headlight (`53`) and beep (`88`) commands show in the page; a scanner app; a third-party app.
+## On main itself
+Main is the copy the owner tests in the browser: keep it committed and passing. Only small fixes are made here directly.
 
-## Open or not checked
-- **No phone has connected to the page link or to the audit log's new code.** The page link was tried in Chrome with the
-  real helper only.
-- **No phone has connected to the live version.** The bridge and the live program are tested against controller 2.55 and a
-  stand-in for the radio; the real helper was run under it for 8 s with no phone.
-- Checks run here: `verify.py Bluetooth` (3 checks) and the four quick checks (links, Python scripts, JavaScript, choosing):
-  all pass, 2026-12-26 15:07. **The full `verify.py` was not run:** it was on hold, and this worktree holds only one controller file.
-  `verify.py --changed` would run all 67 checks here, because the branch changes `.gitignore`, which no check lists.
-- `sim/bluetooth_line.mjs` (four minutes) is not a check in `verify.py`.
-- `test/live.test.js` runs in real time; on a very busy computer it could see too few messages and fail.
-- Source numbers 52 and 53 clash with the `3d-models` branch; the coordinator renumbers at merge.
-- What KingSong's iPhone app sent to KingSong in the owner's test is not known; the phone was online.
-- The "Not known" list on the page.
-
-## Where things are
-- `sim/bluetooth/`: `run.sh` (`test`, `build`, `start`, `live`, `log`), `bridge.js`, `audit.js`, `live.mjs`, `replay.mjs`, `log.mjs`, `record.mjs`, `recording.json`,
-  `Replay.swift`, `helper/main.swift`, `Info.plist`, `test/`. The built program and the helper's log go to
-  `sim/bluetooth/build/`, the audit log to `sim/bluetooth/log/`, a kept flash to `sim/bluetooth/state/`: git ignores all three.
-- `docs/bluetooth-feasibility.md`, `docs/app.md`, `docs/controller/reference.md`, `docs/tools.md`, `docs/sources.md`.
-- One ignored file was copied in from the main folder: `firmware/controller/KS-S16Pt_v255-decrypted.bin`.
-- Not pushed, not merged into main.
+- **Last full verify:** 103 of 105 checks passed on 2026-12-26 after the batch of seven merges (24.8 minutes, the computer busy). The two that failed, "3D view, worker" and "linkage", still expected the 30 kg wheel; both were corrected and pass when run by name, with the Architecture checks. No full run has been made since those fixes, the second `architecture` merge, or the page fixes below.
+- **Pushed:** `66102a1` is on GitHub (2026-12-26). The commits after it are local only.
+- **Small fixes made on main on 2026-12-26:** standing a fallen wheel up restarts it still and upright; the Road choice is in the Scene panel; a run on main goes ahead of waiting worktree runs; a choice on the Architecture drawing starts a new ride at once; the scene's time follows the computer's clock until set by hand; a controller file is taken as KingSong publishes it or already readable (`sim/web/image.js`), and the page no longer speaks of the cipher. Seen in Chrome: the choice and the clock. Not seen: a file picked by hand.
+- **The 3D view** (`sim/web/`) starts a live ride by default. Looked at in Chrome by the `3d-models` agent with 2.55 on its branch after merging main; not looked at on main itself since the last three merges.

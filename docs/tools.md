@@ -25,7 +25,7 @@ Ghidra and Java are only needed to decompile. If `.tools/` is missing, it needs 
 | Task | Command |
 |---|---|
 | After a change: the checks that the changed files call for | `.venv/bin/python tools/verify.py --changed` |
-| Before a branch is merged into main: every check | `.venv/bin/python tools/verify.py` |
+| On main after a batch of merges, and before a push: every check (loosened on 2026-12-26; before that, also before each merge) | `.venv/bin/python tools/verify.py` |
 | Some checks by name: any whose name contains a word | `.venv/bin/python tools/verify.py limits "display model"` |
 | List the checks, and which would run now | `.venv/bin/python tools/verify.py --list` |
 | The tests of how `verify.py` chooses | `.venv/bin/python tools/verify_tests.py` |
@@ -49,7 +49,9 @@ after the merge if the files are the same. Give `--no-cache` to run everything a
 
 **One heavy run at a time.** A full run, and any run with a check that starts several processes, first takes a lock that all
 worktrees on the computer share (`verify.lock`, also in git's own folder). If another run holds it, the new one says whose it is
-and waits. The system frees the lock when the run ends, however it ends. A run with only quick or single-process checks does not wait.
+and waits. The system frees the lock when the run ends, however it ends. A run with only quick or single-process checks does not wait. Nor does a run
+whose heavy checks all passed before with the same files. A run in the main folder goes ahead of the worktrees' runs that wait,
+since merges wait for it. Before a full run, do not run `--changed` as well: the full run covers it, and each takes a turn.
 Start the long engine tests through `verify.py`, for example `verify.py limits`, so that they take their turn.
 
 **Processors.** A run keeps at most four fifths of the processors busy (8 of 10 here), unless `--jobs` or the `KS_VERIFY_JOBS` setting says otherwise.
@@ -135,9 +137,10 @@ no hashes, so for a new file the manifest records the hash of what was downloade
 | Run the tests of that probe | `.venv/bin/python -m unittest discover -s sim/tests -t .` |
 | Run the tests of the simulator's JavaScript engine and 3D view (needs Node.js 22 or newer). The rides on all 20 versions take a few minutes; the first run after a change to the engine takes longer, because it puts each version through its first power-on again and keeps the result in the computer's temporary folder | `node --test --test-concurrency=3 sim/engine/test/ sim/web/test/` |
 | Only the rides: balancing a rider, the findings, the limits and warnings, turning and falling | `node --test sim/engine/test/ride.test.js sim/engine/test/findings.test.js sim/engine/test/limits.test.js sim/engine/test/turning.test.js` |
+| Only charging: the charger model, then what all 20 versions do with a charger | `node --test sim/engine/test/charger.test.js`, `.venv/bin/python tools/verify.py charging` |
 | Only the battery packs and the display with all 20 versions | `node --test sim/engine/test/packs.test.js sim/engine/test/shown.test.js` |
 | Take the stand-in battery pack's and display's reference replies from KingSong's battery and display programs again (only if those tools change; `--check` compares without writing) | `.venv/bin/python -m sim.pack_frames`, `.venv/bin/python -m sim.display_frames` |
-| Record rides (three rides of 2.55 are kept in `sim/web/rides/`; the page does not play them for now) | `node sim/record.mjs 255` |
+| Set aside for now, to come back (see [simulator.md](simulator.md#future)): record rides. Three rides of 2.55 are kept in `sim/web/rides/`; the page does not play them | `node sim/record.mjs 255` |
 | Write the wheel's model file from its drawing, after changing `sim/web/wheel.js` | `node sim/web/models/build.mjs` |
 | Measure how fast the simulator runs a ride: the wheel's seconds for each second of the computer's, in Node. Add `cpu` to count processor time | `node sim/bench.mjs 255 20` |
 | The same with KingSong's display program 1.13 on a second chip (`wall` counts clock time, `cpu` processor time) | `node sim/bench.mjs 255 20 wall 113` |
@@ -152,6 +155,7 @@ no hashes, so for a new file the manifest records the hash of what was downloade
 | The live wheel that keeps its flash (settings, lock, passwords) between runs, in `sim/bluetooth/state/`; `--fresh` starts anew | `sim/bluetooth/run.sh live --keep` |
 | Record the messages the helper replays (kept in `sim/bluetooth/recording.json`) | `node sim/bluetooth/record.mjs` |
 | Open the 3D view | In the top folder: `python3 -m http.server 8000 --bind 127.0.0.1`, then open `http://localhost:8000/sim/web/`. Served from there, the page offers the decrypted controller files it finds in `firmware/controller/` for a live ride |
+| Only the measurements converter 2 makes and the program never reads (2.55 and 2.37, about 25 s) | `node --test sim/engine/test/unread.test.js` |
 | Only start all 20 versions on the JavaScript machine and compare with the probe | `node --test sim/engine/test/controller.test.js` |
 | Record a version's start for the JavaScript core to repeat, then repeat it | `.venv/bin/python -m sim.trace 2.55 20000000 /tmp/t.jsonl`, then `node sim/engine/lockstep.js firmware/controller/KS-S16Pt_v255-decrypted.bin /tmp/t.jsonl` |
 | Record a display version's start the same way, with the made-up messages put into its memory | `.venv/bin/python -m sim.trace display 1.13 50000000 /tmp/d.jsonl` |
