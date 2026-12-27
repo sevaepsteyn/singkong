@@ -1324,20 +1324,23 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
     KingSong's page and the figures given there: a 16 x 3.0 tyre, 88 mm of travel, a linkage and a spring [54]. On 2026-12-27 it was
     brought closer to six drawings in KingSong's manual, which the owner supplied [160]. **Nothing was
     traced or copied, and no model, drawing or picture of KingSong's is in the repository.** The sizes were judged by eye
-    against the tyre, so they are not the wheel's real sizes. KingSong's name and marks are left off. It is made of 66
+    against the tyre, so they are not the wheel's real sizes. KingSong's name and marks are left off. It is made of 67
     simple shapes, so it is a likeness, not a copy.
     - **From the manual's drawings, by eye:** the outline from the side (the boxes, caps that run on to a point at the back, a roof that slopes
       down to the rear; the top is now 38 cm above the axle at rest, 5 cm lower than we had it), a body about 22 cm wide, the slanted shock with its coil, preload ring
       and red rebound knob, a speaker behind each box, the lamps' rounded housings, the front handle, the trolley handle under the front of the roof,
       the power button between two charger sockets below it, the tyre's blocks, the stand, and pedals that fold up on the stand.
-    - **Which way round.** We read the drawing with the power button and the sockets as a view from the front: it shows the same lamps and handle as
-      the numbered view of the front, and no stand. So the button and the sockets are at the front of our model. Not checked on a wheel.
+    - **The owner's word** (2026-12-27): the chargers and the power button are at the front, the lift switch at the back. The pictures do not show the switch plainly:
+      its place at the rear edge of the roof, its size and its colour are guessed.
+    - **The display is drawn larger than the real one on purpose** (the owner's wish, 2026-12-27), to be read while riding: 12 cm square, over 79 % of the roof's flat part. It is
+      1.9 times as wide as we had it (6.4 cm, a size judged by eye from the product pictures; the real size was not measured), and its 16 × 16 dots stand 7 mm apart, not 3.5. From above it reads well. From the main view's
+      starting place, 4.6 m off and only 13° above the road, it is seen nearly edge-on and the digits cannot be read; the camera has to be higher and nearer.
     - **Guessed:** all colours; how wide the parts inside are; which end of the shock is up; the rear mudguard, which here stays with the axle so that the
       shock clears it; the pedals (53 cm from tip to tip, about 47 in the drawing), left as they were because the riders' feet are placed on them; the
       tail light, which the drawings do not show plainly, so it is still from the product pictures. The USB port is left out.
     - **Drawn simpler than it is:** the shock's lower end stays with the axle. It shortens by about 6 cm over the 88 mm of travel (KingSong gives 51 mm), and
       the links beside it stretch with it, which real ones do not.
-    - **The cost:** 66 drawing calls and 9,600 triangles for the wheel, 46 and 5,500 before. Small parts that belong together are one shape. In Chrome a ride with both
+    - **The cost:** 67 drawing calls and 9,600 triangles for the wheel, 46 and 5,500 before. Small parts that belong together are one shape. In Chrome a ride with both
       views open was drawn 106 times a second (2026-12-27, one 3 s count).
   - **It is kept as a model file,** `sim/web/models/s16-pro.gltf`, which the page loads with our own small reader in
     `gltf.js`. `node sim/web/models/build.mjs` writes the file from `wheel.js`; change the drawing there and run it again.
@@ -1681,18 +1684,18 @@ list, by a write that changes nothing, and the model follows the chip's manual. 
 The owner's wishes (2026-12-26): the wheel leans back onto its stand when the lift switch stops the program, with nobody on
 it; a ride starts there, switched off, with the program loaded; and no new buttons.
 The owner on the real wheel (2026-12-26): parked, no part of the wheel itself touches the ground; it rests on a stand at its
-back. In the simulated physics there is no stand: parked is taken as the wheel leaning back 45°. The drawing has one since 2026-12-27.
+back.
 
-**KingSong's manual draws it further over** [160]: the parked wheel leans back about 64° (measured on the picture: the box's front edge runs
-26° above level), resting on the foot of the stand, with the tyre on the ground line too. We kept 45° until the owner decides. So that our stand's foot reaches
-the road at 45°, it is drawn about 6 cm further out (3 cm back, 5 cm down) than in the manual.
+**The angle is 64°** (`STAND` in `sim/engine/wheel.js`, the only place that holds it). The owner confirmed it for a real S16 Pro on 2026-12-27. KingSong's
+manual draws the same [160]: the box's front edge runs 26° above level (measured on the picture). Until then the page used the owner's first "about 45 degrees".
+The simulated physics has no stand as a body: the shell stops at that angle. In the drawing the stand's foot is where the manual has it, and the tyre and the foot are on the road.
 
-- **At the start** (opening the page, "Start a new ride", or another program chosen) the wheel rests 45° back with
+- **At the start** (opening the page, "Start a new ride", or another program chosen) the wheel rests 64° back with
   nobody on it, switched off. While the page says "Getting the wheel ready" it fetches the program, takes a new chip through the first power-on with its
   calibration, and gives it a serial number; after the first time it takes a [kept copy](#the-kept-chip) of that chip instead. **Nothing of the program runs after that until the power button is pressed;** then it starts from
   power-on, as a chip does, with no loading left to wait for. Keys pressed before the wheel is ready are ignored.
-- **That first calibration is done upright,** before the wheel is put on its stand: done on the stand, the
-  program would take 45° for level ([reference](controller/reference.md#the-lift-switch-and-the-stand)).
+- **That first calibration is done upright,** before the wheel is put on its stand: at 64° the program waits and
+  does not calibrate, and at less than 60° it would take the lean for level ([reference](controller/reference.md#the-lift-switch-and-the-stand)).
 - **To ride:** hold P for two seconds, press Space. In the other order it works too: a hand holds the wheel upright until it is switched on.
 - **To park:** hold the lift switch (L) at a standstill. If the program stops the motor, the rider steps off and the wheel
   goes back onto its stand. If it does not, as when rolling, the wheel rides on and the page says so. Nothing is forced.
@@ -1705,17 +1708,18 @@ the road at 45°, it is drawn about 6 cm further out (3 cm back, 5 cm down) than
   balances (run, 2.55; 2.40 alike). In the first 5 s the hand therefore lets go only after 1.5 s of a quiet motor.
 - **To pick it up:** let the switch go and press Space, or "Stand it up". A hand brings it upright, KingSong's program starts by
   itself, **with no restart**, and when the motor has stopped pushing against the hand, the hand lets go and the rider is back.
-- **What is made up:** the angle is the owner's "about 45 degrees", taken as 45. The rest is ours: with nobody on it and no motor
-  the shell's weight is taken 2° behind upright, so it goes backwards; it takes about 0.7 s and stops dead, with no bounce or sliding; the hand
+- **What is made up:** all but the angle: with nobody on it and no motor
+  the shell's weight is taken 2° behind upright, so it goes backwards; it takes about 0.8 s and stops dead, with no bounce or sliding; the hand
   turns it up at 45° a second and lets go when the motor has pushed less than 2 N·m for 0.3 s; a wheel leaning more than
-  20° to the side falls instead. The suspension carries the 25 kg shell as if it stood upright. In our drawing the tyre
-  and the stand's foot are on the road; the pedals are folded up.
+  20° to the side falls instead. The suspension carries the 25 kg shell as if it stood upright. The pedals are drawn folded up.
+  On its way back the wheel passes 45°, where a wheel with a rider on counts as fallen, because a pedal touches the road; a loose one does not.
 - **Falls stay falls:** with a rider on, or sideways, or forwards. What follows in the page is [A crash](#a-crash).
-- **The level calibration** from the Wheel settings does not end on the stand, where it would take 45° for level: a hand holds the wheel upright from
+- **The level calibration** from the Wheel settings does not end on the stand, where the program would only wait: a hand holds the wheel upright from
   the program's restart until it balances again.
 - **How it is checked:** `engine/test/wheel.test.js` (tipping back against the pendulum formula, the sensor at rest),
   `web/test/park.test.js` (the start, parking, refusing while rolling, picking up, switching off at a standstill and while riding, with 2.55), `web/test/riding.test.js` (the keyboard rides: speeding up, stopping, tilt-back, parking and riding again, with 2.37, 2.50, 2.54 and 2.55), `web/test/model.test.js` (the
-  picture and the shadow). Seen in Chrome on 2026-12-26 with 2.55: the start, power and Space, L at a standstill, the wheel on
+  picture and the shadow). Seen in Chrome on 2026-12-27 at 64° with 2.55: switched on, stood up, ridden, parked with the lift switch and with Park, switched off at a
+  standstill. Seen on 2026-12-26, then at 45°, with 2.55: the start, power and Space, L at a standstill, the wheel on
   its stand in both views, picking it up, and L at 3 to 11 km/h, which the program refused; no errors. On a busy computer
   getting ready took over 30 s, not ten.
 
