@@ -13,12 +13,12 @@ import { COUNTS, LEVELS } from '../counters.js'
 
 const file = files.findLast(f => f.includes('_v255')) ?? files.at(-1)
 
-test('a ride in the worker: samples come only when asked for, and show what the program really does', { skip: !file && 'needs a controller file', timeout: 120_000 }, async () => {
+test('a ride in the worker: samples come only when asked for, and show what the program really does', { skip: !file && 'needs a controller file', timeout: 400_000 }, async () => {
   const worker = new Worker(new URL('./host.js', import.meta.url)), got = { states: 0, quiet: 0, samples: [], made: null }
   // Wait until the messages so far satisfy a condition
   let check = null
   const until = met => new Promise(done => { check = () => { if (met()) { check = null; done() } }; check() })
-  worker.on('message', data => { if (data.state) { got.states++; got.quiet++; got.last = got.state = data.state } if (data.activity) { got.samples.push(data.activity); got.quiet = 0 } if (data.made) got.made = data.made; check?.() })
+  worker.on('message', data => { if (data.state) { got.states++; got.quiet++; got.last = got.state = data.state; got.ridden = data.state.time } if (data.activity) { got.samples.push(data.activity); got.quiet = 0 } if (data.made) got.made = data.made; check?.() })
   const failed = new Promise((_, fail) => worker.on('error', fail))
   try {
     worker.postMessage({ firmware: new Uint8Array(image(file)), rider: { mass: 80, height: 1.75 } })

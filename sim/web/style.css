@@ -112,6 +112,19 @@ body.popped #dots { width: min(60vw, calc(100vh - 220px)); height: auto; aspect-
 .key.input::before { border-color: var(--input); border-radius: 8px; }
 .key.absent::before { border: 1.3px dashed var(--absent); }
 .key.lit::before { height: 0; border: 0; border-top: 3.5px solid var(--lit); border-radius: 0; vertical-align: 3px; }
+#changes-body { max-height: calc(100vh - 230px); overflow: auto; font-size: 13px; line-height: 1.45; }
+body.popped #changes-body { max-height: calc(100vh - 110px); }
+#changes h3.theirs, #changes h3.ours { margin: 14px 0 4px; padding: 4px 8px; border-left: 4px solid var(--accent); font-size: 14px; }
+#changes h3.ours { border-left-color: #6aa9ff; }
+#changes-theirs .note-of { margin: 6px 0; padding: 6px 8px; border-left: 4px solid var(--accent); white-space: pre-wrap; }
+#changes-theirs .note-of.chosen { background: rgba(255, 255, 255, .08); }
+#changes-theirs .note-of b { display: block; white-space: normal; }
+#changes-ours { border-left: 4px solid #6aa9ff; padding-left: 8px; }
+#changes-ours h3, #changes-ours h4, #changes-ours h5 { margin: 12px 0 4px; }
+#changes-ours table { border-collapse: collapse; margin: 6px 0; }
+#changes-ours th, #changes-ours td { border: 1px solid rgba(255, 255, 255, .18); padding: 3px 6px; text-align: left; vertical-align: top; }
+#changes-ours a { color: inherit; }
+#changes-ours .chosen { outline: 2px solid var(--accent); }
 #arch .mark { font-size: 15px; fill: var(--ink); }
 #built:has(#arch-choices:not([hidden])) #arch { max-height: calc(100vh - 400px); }
 body.popped #built:has(#arch-choices:not([hidden])) #arch { max-height: calc(100vh - 335px); }
