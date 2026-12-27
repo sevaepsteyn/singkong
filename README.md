@@ -54,11 +54,14 @@ This list covers problems found so far. Other builds have not been shown to be s
 
 ## Other findings
 **Controller**
-- Above 20 km/h, faults such as overheating or a serious battery fault do not force a tilt-back. The rider still gets the other warnings.
+- **Do not count on the pedals to warn you of a fault: it depends on the version.** Overheated electronics, a serious battery fault or a nearly
+  empty battery force a tilt-back at any speed in 2.37 to 2.50, only below 3 km/h in 2.51 to 2.54, and only below 20 km/h in 2.55. The
+  rider still gets the other warnings. See [controller/reference.md](docs/controller/reference.md#forced-tilt-back-by-version).
 - Below 70 V the speed limit falls with battery voltage, reaching 25 km/h at 60 V.
 - KingSong's release notes are mostly accurate but leave out changes that affect riding, such as later tilt-back in 2.46 and 2.54.
 
-- Low battery voltage, too much discharge current or a battery chip cut-off gives a tilt-back below 20 km/h. A hot battery only gives a warning.
+- Of the faults a battery reports, low voltage, too much discharge current and a battery chip cut-off force that tilt-back, at the speeds
+  above. A hot battery only gives a warning.
 - Charging, as the controller's program does it (read and run in the simulator, not tested on a wheel): it stops the charge current above
   12 A, above 86 V, at your charge limit and when a battery reports that it is too hot to charge. For a battery's "too cold", "too much
   charge current" and "pack voltage high" it only shows error 26 and the current flows on (run in four versions); there the battery's

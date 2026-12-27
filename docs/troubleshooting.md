@@ -1,6 +1,8 @@
 # Warnings and errors: what they mean and what to do
 
-For the S16 Pro with controller 2.55, battery 2.19 and display 1.13. Other versions can differ.
+For the S16 Pro with controller 2.55, battery 2.19 and display 1.13. Other versions can differ. One difference matters while riding: this page says that serious faults tilt
+the pedals back below 20 km/h and shake the motor. **Controllers 2.51 to 2.54 tilt them only below 3 km/h, and no version before 2.55 shakes the motor.** 2.37 to 2.50
+tilt them at any speed. See [the table by version](controller/reference.md#forced-tilt-back-by-version).
 
 **Stop riding if you see or hear a warning you do not know.** While you ride, the screen shows no error numbers: it keeps showing speed. The
 beep, the voice and red lights are the only signs.
@@ -290,7 +292,7 @@ Numbers 17 to 20 are likely not speech: the app uses them for volume up, volume 
 |---|---|
 | The motor shakes for about 1 second in every 2 | Serious fault: 22, 26 (the ones marked "Yes"), 29 or 31, or 21 below 6 km/h. New in 2.55. **Slow down and step off** |
 | The pedals rise at the front, slowly, at speed | Speed or motor load too high. It starts late: 4 km/h above the limit. See [controller/tilt-back.md](controller/tilt-back.md) |
-| The pedals rise clearly below 20 km/h | The same serious faults. **Above 20 km/h this does not happen**, so do not wait for it |
+| The pedals rise clearly below 20 km/h | The same serious faults. **Above 20 km/h this does not happen**, so do not wait for it. In 2.51 to 2.54 it does not happen above 3 km/h |
 
 ## Problems without a message
 | Problem | Could be | Try |

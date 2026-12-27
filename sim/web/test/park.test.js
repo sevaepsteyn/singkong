@@ -51,7 +51,7 @@ test('a ride starts on the stand, switched off, with nobody on it; the power but
   for (const first of ['power', 'space']) await ride(RIDER, async ({ send, until, pass, last, states, says }) => {
     await pass(3)
     assert.ok(states.every(s => s.parked && !s.powered && !s.driven && !s.aboard && !s.fallen && s.shown === null && s.beeps === 0))
-    assert.ok(Math.abs(last().pitch * DEGREES + 45) < 1e-6); assert.match(says.at(-1), /The wheel is off.*Hold P/)
+    assert.ok(Math.abs(last().pitch * DEGREES + 45) < 1e-6); assert.match(says.at(-1), /The wheel is off.*Hold the power button/)
     assert.ok(Math.abs(last().used - 25 * 9.81 / 44.1 / 1000) < 0.001, `the shell alone on the spring: ${last().used}`)
     const press = async () => { send({ button: true }); await pass(2); send({ button: false }); await until(s => s.powered, 2); await pass(2) }
     const raise = async () => { send({ upright: true }); await until(s => s.pitch === 0 && !s.parked, 3) }
@@ -74,7 +74,7 @@ for (const [name, start] of [['exactly upright', async () => {}],
     await until(s => !s.driven, 3); await until(s => s.parked, 3); await until(s => !s.powered, 5); await pass(1)
     assert.ok(states.every(s => !s.fallen), 'it never fell')
     assert.deepEqual([last().aboard, last().parked, last().held, last().kmh], [false, true, false, 0])
-    assert.ok(Math.abs(last().pitch * DEGREES + 45) < 1e-6); assert.match(says.at(-1), /The wheel is off, resting on its stand.*Hold P/)
+    assert.ok(Math.abs(last().pitch * DEGREES + 45) < 1e-6); assert.match(says.at(-1), /The wheel is off, resting on its stand.*Hold the power button/)
     send({ button: true }); await pass(2); send({ button: false }); await until(s => s.powered, 2); await pass(2); send({ upright: true })
     await until(s => s.aboard && s.driven, 8); await pass(2)
     assert.ok(Math.abs(last().kmh) < 0.5 && !last().fallen)

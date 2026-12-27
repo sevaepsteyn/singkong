@@ -277,7 +277,7 @@ def check_faults():                                  # 50 times a second
             or electronics >= 80 C or serious_battery_fault
             or (motor_hot and speed < 6)):
         shake_motor = True                           # new in 2.55
-        if speed has been below 20 for 0.6 s:
+        if speed has been below 20 for 0.6 s:        # 2.51 to 2.54: below 3. 2.37 to 2.50: at any speed
             forced_tiltback_requested = True
 
     if hall_fault: speed_limit falls; warn()

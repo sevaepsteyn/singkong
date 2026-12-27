@@ -871,13 +871,24 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   `engine/recording.js`, their tests and the three files in `sim/web/rides/` stay; they were made with the test rides'
   rider. See [Future](#future).
 - **Rider:** the **Rider** panel offers Average female, first, Average male, Custom and No rider, and shows what each makes of the
-  wheel's values ([above](#wheel-and-rider)). The choice changes the ride, not only the picture: the worker makes the wheel and the
-  suspension's load for that rider when a ride starts. With a ride running, a change waits for the next ride; the
-  panel's button starts one with the same controller program.
+  wheel's values ([above](#wheel-and-rider)). The choice changes the ride, not only the picture: the wheel's
+  values and the suspension's load are made for that rider.
+  - **The rider can be changed during a ride,** with no new ride and no restart of the program, while the wheel goes slower than
+    **4 km/h**, forwards or backwards (the owner's limit, 2026-12-26; `swap` in `web/worker.js`). The weights change from one moment to the next; the speed, the
+    tilt and the lean stay as they are. That is **made up**: a real change of rider pushes the wheel about. KingSong's program is
+    not told, and finds out as it would on a real wheel, from what the wheel does.
+  - **The suspension moves to the new load by itself,** over its spring and damping, as it does when a rider steps on or off. It is not put there at once.
+  - **At 4 km/h or faster nothing changes.** The panel says to slow down, and the list and the custom figures go back to the rider who is on the wheel.
+  - **No rider,** chosen while the program balances the wheel: the rider is gone, and the wheel stays up, or rolls on, by the motor
+    alone. No hand is needed. With the motor off it goes onto its stand. A rider chosen while the program balances an empty wheel is on it at once.
+  - **On its stand, held up by a hand, or fallen:** nobody is on the wheel, so nothing moves. The new rider is the one who steps on when it is stood up.
+  - **Checked** by `web/test/swap.test.js` with 2.55: from 80 kg to 180 kg and to 30 kg while rolling below 4 km/h, never tilted 6°, with no gap or restart;
+    refused above 5 km/h; no rider and back at a standstill; on the stand, off and on; after a fall. Seen in Chrome the same day, also with an
+    empty wheel rolling at 3 km/h that a rider steps onto. The other 19 versions were not tried.
   - **Custom** has a build, a height and a weight. Either centimetres or feet and inches may be typed, and either kilograms or
     pounds: the other follows. A value outside the limits is refused in words, and the last good one is kept. The browser
     remembers the custom rider's figures (not which rider was chosen: a visit starts with the average female).
-    It changes the ride only when a new one starts, like the other choices. `web/custom.js` has the limits, the units and the memory.
+    A change of the figures takes effect as any other choice of rider does. `web/custom.js` has the limits, the units and the memory.
   - **The figure** (`web/rider.js`) stands with its knees a little bent and its arms loose, in a helmet and dark glasses, feet flat on the
     pedals. There are two builds, female and male: hers has narrower shoulders, wider hips and a narrower waist. The build changes the
     picture only. Lengths go with the height; thicknesses with the square root of the weight for each metre of height; widths
@@ -907,6 +918,9 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   The figures are in `sim/web/keys.js`; the lean is counted from the vertical ([Wheel and rider](#wheel-and-rider)). (`sim/web/keys.js`, `test/keys.test.js`; made-up figures for the feel of the keys).
   Until 2026-12-26 the limit was 20°: two taps left about 12° to 15° behind, which the wheel could not hold with the
   default rider from a standstill. It dipped its pedals and fell (seen in Chrome, 2.55).
+  A press with Cmd, Ctrl or Alt is a browser shortcut and no key of the ride. Every held key and button is let go when the window
+  loses the keyboard, when the page goes out of sight, and at such a shortcut, because the browser does not tell of the release then
+  (`sim/web/held.js`, `test/held.test.js`).
   The keys do nothing while the wheel is being made ready or stood up. The power
   button and the switch under the handle work while they are held; what happens then is the program's own doing. Switched off at a
   standstill, the rider steps off and it goes onto its stand. "Stand it up" puts a fallen wheel upright and still, with the rider straight, the motor without current and the suspension at rest, and switches the controller off and on again with a hand on the wheel until it balances: after a fall the program keeps the motor off, so a wheel only set upright fell again at once (`test/stand.test.js`). The restart is ours; what a rider does on a wheel after a fall was not looked into.
@@ -994,6 +1008,11 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   glass buttons and floating panels. Only its style sheet was looked at; no code or pictures were copied.
 - **The camera** starts a quarter of the way round from straight behind the wheel (0.45 rad; it was 0.9 until 2026-12-26, the owner's choice).
   The Wheel panel has buttons for the front, top, rear and side views, and "3D" for the slanted view it opens with; a view turned by hand counts as 3D.
+- **The wheel's buttons are also in the bottom left corner,** beside the speaker: Power, Lift switch and Stand it up (the owner's wish,
+  2026-12-26). They are the same buttons as in the Controls panel. The page's messages name the button, not a key: "Hold the power button", not "Hold P".
+- **Out of sight, the ride waits** (the owner's choice, 2026-12-26): when the page's tab is hidden the worker stops stepping, and goes on from
+  where it was when the page is seen again (`test/pause.test.js`). A phone linked to the page hears nothing meanwhile, and panels
+  popped out into their own windows stand still too. Not tried in a browser yet, only in Node.
 - **The page opens with every panel closed** (the owner's choice, 2026-12-26): only the row of buttons, the sound button and the
   message at the top show. Controls, Readings and Display used to be open. The keys are listed in the Controls panel.
 - **How it is checked:** `sim/web/test/` checks the matrices, the shapes (every face looks outward; volumes against sums
@@ -1035,7 +1054,7 @@ marked ▾ carries a choice and shows what the ride has now; a click on it shows
 
 | Box | Shows | Choice |
 |---|---|---|
-| KingSong's own controller program | The version riding, such as "2.55 (KS-S16Pt)" | The version, from the files found; or a controller file chosen by hand, which starts a ride at once |
+| KingSong's own controller program | The version riding, such as "2.55 (KS-S16Pt)" | The version, from the files found; or a controller file chosen by hand, which starts a ride at once and then is an entry of the same list, "your file": every new ride has it until another is chosen (`sim/web/programs.js`) |
 | The emulated display, or KingSong's display program when that rides | "emulated, as 1.13", or the program's version | The emulated display or KingSong's program; what the emulated display reports as; for KingSong's program, which file |
 | Each battery pack | "emulated, as 2.19" | What both packs report as. KingSong's battery program is listed but cannot be chosen: it is not built |
 | The microphone, only with KingSong's display program | "a fixed level", "a test tone", "a test sweep" or "yours: listening" | [The sound the display hears](#the-microphone), and the wheel's music light. Works at once, in the ride that is running |
@@ -1043,7 +1062,9 @@ marked ▾ carries a choice and shows what the ride has now; a click on it shows
 A program or a model chosen here takes effect at once: a new ride starts with it, the box shows the new choice, and the
 drawing changes to the matching view. The **Start a new ride** button beside it starts the same choices again. If the page finds no controller
 file, the Architecture panel opens with the controller program's box chosen, the box says "no file yet: click here",
-and the file chooser is under the drawing.
+and the file chooser is under the drawing. "Start a new ride" with no program to start says the same again. A file that is not a
+controller program is refused at that box and, for ten seconds, in the bar at the top; the ride that runs goes on, and its own words
+come back in the bar afterwards (`sim/web/banner.js`).
 
 The selects are the Firmware panel's own, moved with their ids; the code that reads them is unchanged. Which box
 carries which choice, and what a box says, is in `sim/web/choices.js` (tests: `test/choices.test.js`). **To put
@@ -1057,7 +1078,9 @@ and controller 2.54 gave the two notes, and after "Start a new ride" the notes w
 with the display's chip, the choice stayed open at the display program's box, and the controller's box read 2.54. With
 the page served without the firmware folders, the panel opened at the controller's box with the file chooser. With
 the panel in a window of its own, the display's choice and "Start a new ride" worked the same. Not tried: choosing a
-file by hand in the browser (the chooser needs a person).
+file with the browser's own chooser, which needs a person. On 2026-12-26 a script put files into the page's file field instead: 2.54 by hand stayed
+through a change of the packs, of the display and "Start a new ride", with and without a list; a file of zeros was
+refused in both places.
 
 **Four kinds of box,** told apart by colour and by outline, with a key under the drawing:
 
@@ -1295,7 +1318,9 @@ The settings that KingSong's app offers, for the wheel in the ride: pedal angle,
 their colours, voice, units, idle time, the lift switch, the level calibration and the factory settings. No Bluetooth is involved:
 
 - **Read from memory.** What the panel shows is read straight from the simulated chip's memory, ten times a second while the panel is
-  open: the program's working copy while the wheel is on, the copy in flash while it is off. So a change by a real phone on the
+  open: the program's working copy while the wheel is on, the copy in flash while it is off. A ride starts switched off, and then the
+  panel shows what the [made chip](#the-kept-chip) has in flash, says so, and is greyed out: the program takes changes only while it runs. Until
+  2026-12-26 it stayed on "Reading the settings…" there. So a change by a real phone on the
   [phone link](bluetooth-feasibility.md#12-the-wheel-in-the-3d-page-behind-the-radio), or a factory reset, shows up here too.
 - **Written by KingSong's program.** Each control puts the app's own 20-byte command on the input of serial line 1, so the
   program's own checks and side effects apply. If the new value is not in memory within 1.5 s of the wheel's time, the panel says that the wheel
@@ -1329,7 +1354,7 @@ is known and whether a change was taken), `remotepanel.js` (the controls), `sim/
 with what the program answers when a phone asks for the same setting, before and after changing every one, and looks again when the wheel is
 off. `settings-program.test.js` gives all 26 settings to 2.55, looks at the addresses read in its code, and does it again after a power
 cycle. `settings.test.js` compares the bytes with ones taken by hand from the app's code. `settings-display.test.js` checks what the program
-then tells the display. `worker-settings.test.js` takes the level calibration the whole way in the page's worker. `remote.test.js` covers the
+then tells the display. `worker-settings.test.js` takes the level calibration the whole way in the page's worker, and reads the settings on a parked wheel that was never switched on. `remote.test.js` covers the
 panel's state. `sim/bluetooth/test/inbox.test.js` and `worker-link.test.js` have a phone and the panel write at the same time.
 
 **Found on the way:** in Node, a ride that was behind the clock kept messages to the worker waiting, once for 58 s of the wheel's time, so
