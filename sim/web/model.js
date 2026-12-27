@@ -14,14 +14,19 @@ export const RADIUS = 0.229                          // the tyre's outside radiu
 export const REST = 0.063
 export const PEDAL = BODY.pedal - REST               // the top of the pedals: at rest it is at the engine's height above the axle
 export const FOOT = 0.195                            // the pedals' middles, out from the middle of the wheel
-export const DISPLAY = [-0.02, 0.427 - REST, 0.0035] // the display on top of the shell: its middle (x, y) and the distance between dots
-// The shock at the back: its lower end is on the fork and its upper end on the shell, so it is `rise` longer than high - low
-export const SHOCK = { x: -0.25, low: 0.15, high: 0.37 - REST }
+export const DISPLAY = [0.015, 0.38 - REST, 0.0035] // the display on top of the shell: its middle (x, y) and the distance between dots
+// The slanted shock at the back: its lower end is on the fork at (x, low), and its upper end further forward on the shell at
+// (top, high). With the two ends so, it shortens by about 6 cm over the 88 mm of travel; KingSong gives 51 mm for the real one
+export const SHOCK = { x: -0.285, low: 0.139, top: -0.16, high: 0.285 - REST }
+// How long the shock is and how far its top is turned forward [rad] with the shell held up this far [m]
+export const shock = rise => { const along = SHOCK.top - SHOCK.x, up = SHOCK.high - SHOCK.low + rise; return { long: Math.hypot(along, up), slant: Math.atan2(along, up) } }
+// Where the spring's group is on the fork: from the shock's lower end to its upper one, which the parts in it see as 0 to 1 along y
+export const stretched = rise => { const { long, slant } = shock(rise); return chain(translate(SHOCK.x, SHOCK.low, 0), turnZ(-slant), scale(1, long, 1)) }
 
 const COLOURS = {
   tyre: [0.05, 0.05, 0.06], rim: [0.7, 0.71, 0.74], black: [0.06, 0.06, 0.075], panel: [0.11, 0.11, 0.13], cap: [0.58, 0.58, 0.56], frame: [0.95, 0.42, 0.08],
   pedal: [0.1, 0.1, 0.12], steel: [0.45, 0.46, 0.5], strip: [0.25, 0.35, 1], screen: [0.02, 0.02, 0.03],
-  light: [1, 0.95, 0.8], tail: [1, 0.15, 0.1], suit: [0.2, 0.42, 0.75], trousers: [0.16, 0.17, 0.25], skin: [0.87, 0.68, 0.55], helmet: [0.96, 0.96, 0.92], shoe: [0.1, 0.1, 0.12], sole: [0.82, 0.82, 0.8],
+  light: [1, 0.95, 0.8], tail: [1, 0.15, 0.1], knob: [0.8, 0.08, 0.06], suit: [0.2, 0.42, 0.75], trousers: [0.16, 0.17, 0.25], skin: [0.87, 0.68, 0.55], helmet: [0.96, 0.96, 0.92], shoe: [0.1, 0.1, 0.12], sole: [0.82, 0.82, 0.8],
 }
 
 // One part: a name, a shape, a colour, the group it moves with, and where it sits in that group. Groups: 'wheel' turns
@@ -46,7 +51,7 @@ export function pose({ x = 0, z = 0, heading = 0, roll = 0, pitch = 0, lean = 0,
   const fork = chain(axle, turnZ(-pitch)), shell = chain(fork, translate(0, rise, 0))
   const feet = chain(shell, translate(0, PEDAL, 0))
   return { wheel: chain(axle, turnZ(-spin)), fork, shell, feet, rider: chain(feet, turnZ(-lean)),
-    spring: chain(fork, translate(SHOCK.x, SHOCK.low, 0), scale(1, SHOCK.high - SHOCK.low + rise, 1)) }
+    spring: chain(fork, stretched(rise)) }
 }
 
 // Where the middle of the soft shadow is on the ground, [x, z]: a little off to one side of an upright wheel, under the
@@ -61,13 +66,24 @@ const HINGE = FOOT - 0.07                            // where a pedal folds, out
 const fell = state => state.roll < 0 ? -1 : 1        // the side a fallen wheel lies on: 1 its right, also if it went straight over forwards
 const lifts = new WeakMap()                          // for each list of parts: how far each way of lying has to be lifted
 
-// The parts of a fallen wheel: the pedal under it is folded up against the shell, as the road would push it. With the pedal
-// out, the wheel would lie on the pedal's tip with its tyre 20 cm in the air. A wheel that is up keeps its own list
+const folded = new WeakMap()                         // for each list of parts: the same list with pedals folded, once made
+
+// The parts as they are drawn in this state. On its stand the wheel has both pedals folded up against the shell. Fallen, it has the
+// one under it folded, as the road would push it: with that pedal out, the wheel would lie on the pedal's tip with its tyre 20 cm
+// in the air. Otherwise a wheel keeps its own list
 export function toppled(state, list) {
-  if (!state.fallen) return list
-  const side = fell(state), name = side < 0 ? 'left pedal' : 'right pedal', y = PEDAL - 0.011
-  const fold = chain(translate(0, y, side * HINGE), turnX(-side * Math.PI / 2), translate(0, -y, -side * HINGE))
-  return list.map(p => p.name === name ? { ...p, place: multiply(fold, p.place) } : p)
+  const sides = state.fallen ? [fell(state)] : state.parked ? [-1, 1] : null
+  if (!sides) return list
+  if (!folded.has(list)) folded.set(list, new Map())
+  const known = folded.get(list), key = sides.join()
+  if (!known.has(key)) {
+    const y = PEDAL - 0.011, names = sides.map(side => side < 0 ? 'left pedal' : 'right pedal')
+    known.set(key, list.map(p => {
+      const side = sides[names.indexOf(p.name)]
+      return side ? { ...p, place: chain(translate(0, y, side * HINGE), turnX(-side * Math.PI / 2), translate(0, -y, -side * HINGE), p.place) } : p
+    }))
+  }
+  return known.get(key)
 }
 
 // How a fallen wheel is drawn: lying on its side on the road, whichever way it fell. It lies to the side it leaned to
