@@ -949,7 +949,7 @@ and a damper with a limited travel. All of it scales with the rider, and **all t
 the average female, so her spring is 15.1 kN/m); they bend by 10 % of it at most (16.3 cm); the damping is half of what would just stop a bounce. In the air the legs straighten and the
 feet stay on the pedals. On the paved road the rider is one stiff weight, as before.
 
-**Thrown off.** A landing that bends the knees right through throws the rider off: nobody is on the wheel, it lies on its side, and "Stand it up" goes on from there. **This
+**Thrown off.** A landing that bends the knees right through throws the rider off: nobody is on the wheel, it lies on its side, and "Reset" goes on from there. **This
 rule is made up.** With the average female it comes at about 3.4 m/s, a fall of 0.6 m, when the suspension is nearly or quite on its stop too. A wheel whose pedals tilt 45° is down as well, as on the paved road.
 
 **How "too big" was found.** It is the first size that throws the rider off, for 2.55 with the page's average female, who
@@ -992,7 +992,7 @@ That was our made-up rider's fault, not KingSong's program's. With the feet weig
 
 | Bump, at 15 km/h, average female, 2.55 | Pedals tilt, rider stiff in the air | Pedals tilt now | Wheel's speed in the air, before and now |
 |---|---|---|---|
-| 12 cm, by itself | -5° to 2° | -1° to 2° | 30, 21 km/h |
+| 12 cm, by itself | -5° to 2° | -1° to 2° | 30, 18 km/h |
 | 34 cm, in the series | -8° to 17° | -6° to 6° | 51, 25 |
 | 46 cm, in the series | -12° to 37° | -5° to 10° | 70, 33 |
 

@@ -1,7 +1,7 @@
 # Progress: suspension
 
-**Now (2026-12-27, 01:35):** the dirt road ridden with the page's rider (`POISE`) and the knees. Our model's fault found and mended in `sim/engine/dirt.js`: in the air the
-motor turned the stiff rider with the shell, and raced the wheel. Sizes stay: 58 cm is still the first that is too big. Next: merge main, `verify.py --changed`.
+**Now (2026-12-27, 01:30):** the dirt road ridden with the page's rider (`POISE`) and the knees. Our model's fault found and mended in `sim/engine/dirt.js`: in the air the
+motor turned the stiff rider with the shell, and raced the wheel. Sizes stay: 58 cm is still the first that is too big. Ready to merge; main was merged in at `f4207db`.
 
 ## Done
 - `sim/engine/track.js` (the shape), `sim/engine/dirt.js` (slopes, flight, landing), `sim/web/dirtroad.js` (mounds and signs),
@@ -12,7 +12,8 @@ motor turned the stiff rider with the shell, and raced the wheel. Sizes stay: 58
 - `sim/engine/knees.js`, `sim/web/crouch.js`: the knees in the ride and in the picture.
 
 ## Checked
-- `dirt` and `dirtride` pass. The rest: see the last `verify.py --changed` line here.
+- `verify.py --changed` with main (`f4207db`) merged in: 22 of 23 passed. 3D view `riding` ran into its 45 s limit at a load of 64, and passed when run again by its name.
+- Not looked at in Chrome since the weightless feet.
 
 ## Open
 - Not tried: other versions than 2.55 and other riders on the dirt road.
