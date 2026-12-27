@@ -20,8 +20,8 @@ like "our model, from ST's manual" should be something like "emulated STXXX"".
 - Seen in Chrome on port 8153 with 2.54, the emulated display and display 1.13; popped out, read from the page only. Server stopped.
 - `worker.test.js` failed on main too since the 33 kg wheel was merged (expected 102 kg on the suspension; it is 80 + 25 = 105 kg): fixed here.
 
-## Being done now (2026-12-26, 21:15 PST)
-- `verify.py --changed --jobs 8`. The owner loosened the rule: no full run is asked for now.
+## Being done now (2026-12-26, 21:14)
+- Nothing: done, ready to merge.
 
 ## Next
 - Nothing planned. Merging into main is the coordinator's. Main has uncommitted work on the same page (the Scene's clock, choices that work
@@ -32,4 +32,4 @@ like "our model, from ST's manual" should be something like "emulated STXXX"".
 
 ## Where things are
 - `sim/web/architecture.js`, `drawing.js`, `choices.js`, `style.css`, `index.html`; tests `sim/web/test/architecture.test.js`, `choices.test.js`.
-- Last full `verify.py` on this branch: before this task.
+- Last `verify.py`: `--changed --jobs 8` passed on 2026-12-26 with main `62d2d43` in: all 29 checks chosen, 76 not chosen. No full run on this branch: the owner loosened the rule for now.
