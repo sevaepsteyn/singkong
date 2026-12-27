@@ -27,6 +27,7 @@ export class System {
   #waiting = 0                                       // how many are pending: most of the time none, and then there is nothing to work out
   #on = new Uint8Array(COUNT).fill(1, 0, IRQ)        // the processor's own interrupts cannot be switched off
   #active = new Uint8Array(COUNT)
+  #asked = []                                        // the interrupts whose #pending is 1
   #handling = []                                     // the interrupts whose #active is 1: seldom more than two
   #group = 0xFF                                      // the bits of a priority that count for interrupting a handler
   #grouping = 0
@@ -46,19 +47,24 @@ export class System {
   request(n) { this.#pend(IRQ + n, 1); this.core.attention = true }
 
   // Set or clear one request, and keep the count of requests right
-  #pend(n, value) { this.#waiting += value - this.#pending[n]; this.#pending[n] = value; this.#stale = true; if (n > this.#top) this.#top = n }
+  #pend(n, value) {
+    this.#stale = true
+    if (this.#pending[n] === value) return
+    this.#pending[n] = value; this.#waiting += value ? 1 : -1
+    if (value) this.#asked.push(n); else this.#asked.splice(this.#asked.indexOf(n), 1)
+  }
 
-  // The two searches below go through every interrupt, and the answer is asked for far more often than it changes. So the
-  // answers are kept, and worked out again only after a request, a switch, a priority or a running handler has changed
+  // The answers of the two searches below are asked for far more often than they change. So they are kept, and worked out again only after a request, a switch, a priority or a running handler has changed
   #stale = true
-  #top = 0                                           // the highest interrupt that was ever asked for or run: the searches end there
   #kept = 0                                          // the kept answer of #best()
   #running = 256                                     // the kept priority of the most urgent handler that is running, or 256
 
   // Work the two kept answers out again
   #refresh() {
     let best = 0, running = 256
-    if (this.#waiting) for (let n = 1, top = this.#top; n <= top; n++) if (this.#pending[n] && this.#on[n] && (best === 0 || this.#priority[n] < this.#priority[best])) best = n
+    for (const n of this.#asked) {                           // of two that are as urgent, the lower number comes first
+      if (this.#on[n] && (best === 0 || this.#priority[n] < this.#priority[best] || (this.#priority[n] === this.#priority[best] && n < best))) best = n
+    }
     for (const n of this.#handling) if ((this.#priority[n] & this.#group) < running) running = this.#priority[n] & this.#group
     this.#kept = best; this.#running = running; this.#stale = false
   }
@@ -88,7 +94,7 @@ export class System {
   }
 
   // The processor started the handler of interrupt n
-  entered(n) { this.#pend(n, 0); if (!this.#active[n]) { this.#active[n] = 1; this.#handling.push(n) } this.core.attention = true; if (n > this.#top) this.#top = n }
+  entered(n) { this.#pend(n, 0); if (!this.#active[n]) { this.#active[n] = 1; this.#handling.push(n) } this.core.attention = true }
 
   // The processor returned from the handler of interrupt n
   returned(n) { if (this.#active[n]) { this.#active[n] = 0; this.#handling.splice(this.#handling.indexOf(n), 1) } this.#stale = true; this.core.attention = true }

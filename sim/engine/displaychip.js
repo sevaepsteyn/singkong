@@ -88,8 +88,7 @@ export function display(image, { quick = true } = {}) {
   const feed = (timer, outputs) => {
     // Periods that the timer worked out many at a time (timer.js, batch) are noted here, the compare values in use in each,
     // and read by the strips in long pieces: when the note is full, or before anything else happens to the timer
-    const noted = new Uint16Array(6 * 1024)
-    let held = 0, start = 0, wide = 0                           // values noted; the first output they are for, from 0; values in a period
+    let noted = new Uint8Array(8 * 1024), held = 0, start = 0, wide = 0                           // values noted; the first output they are for, from 0; values in a period
     const read = () => {
       if (held === 0) return
       const counts = timer.top + 1, ns = timer.divider * 1e9 / HZ, periods = held / wide
@@ -103,8 +102,8 @@ export function display(image, { quick = true } = {}) {
     }
     timer.batch = (values, first, bytes, at, each, periods) => {
       if (first !== start || each !== wide) { read(); start = first; wide = each }
-      // An output that is not driven, or whose value the transfers do not bring, is not worth a quick way: one period at a time
-      if (!outputs.every(([output]) => timer.drives(output) && output - 1 >= first && output - 1 < first + each)) {
+      // An output that is not driven, or whose value the transfers do not bring or is no byte, is not worth a quick way: one period at a time
+      if (!outputs.every(([output]) => timer.drives(output) && output - 1 >= first && output - 1 < first + each && values[output - 1] < 256)) {
         read()
         const counts = timer.top + 1, ns = timer.divider * 1e9 / HZ
         for (const [output, strip] of outputs) for (let j = 0; j < periods; j++) {
@@ -113,9 +112,9 @@ export function display(image, { quick = true } = {}) {
         }
         return
       }
-      if (held + periods * each > noted.length) read()
+      if (held + periods * each > noted.length) { read(); if (periods * each > noted.length) noted = new Uint8Array(periods * each) }
       for (let i = 0; i < each; i++) noted[held++] = values[first + i]
-      for (let k = 0, more = (periods - 1) * each; k < more; k++) noted[held++] = bytes[at + k]
+      noted.set(bytes.subarray(at, at + (periods - 1) * each), held); held += (periods - 1) * each
     }
     timer.moved = read
     return read

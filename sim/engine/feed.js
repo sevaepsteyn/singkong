@@ -3,7 +3,8 @@
 // timers, each period one or three bytes from a buffer in RAM.
 //
 // The timer asks ahead() how many periods it may leave for later. The answer is as many as pass before the channel has
-// anything to say that cannot wait (the end of its round, or the half-way interrupt), and no more than `window`. For those
+// anything to say that cannot wait (the end of its round, or the half-way interrupt), and no more than `window`,
+// if one is set. For those
 // periods the bytes the channel will read are fenced in the processor's RAM (core.js): a write there, by the program or by
 // another transfer, first makes the timer work out every period up to that moment, so each period reads what it would
 // have read. A use of the channel's own registers does the same, and a write to them makes the timer ask again.
@@ -13,9 +14,8 @@
 // One case is decided here and not by the order of events: if another part's transfer writes into the buffer in the very
 // cycle of a period, the period reads first. No program of KingSong's does that.
 
-import { FENCE } from './translate.js'
 
-const RAM = 0x20000000
+const RAM = 0x20000000, FENCE = 6                   // a fence over RAM is in pieces of 64 bytes: see core.js
 const EN = 1, TCIE = 2, HTIE = 4, DIR = 0x10, CIRC = 0x20, PINC = 0x40, MINC = 0x80
 const IDLE = 4096                                    // periods to leave for later while the channel copies nothing
 
@@ -27,7 +27,7 @@ export class Feed {
 
   // timer: the timer. transfers, channel: the transfer controller and the number of the channel the timer's requests go to.
   // fence: the processor's fence over RAM, one count for each piece. bytes: that RAM. window: the most periods to leave for later
-  constructor({ timer, transfers, channel, fence, bytes, window = 64 }) {
+  constructor({ timer, transfers, channel, fence, bytes, window = Infinity }) {
     this.timer = timer; this.transfers = transfers; this.channel = channel; this.fence = fence; this.window = window
     this.bytes = bytes
     timer.coast = this
@@ -153,6 +153,13 @@ export function feeds(machine, transfers, wiring, window, drip = null) {
       if (owed > 0 && feed.reads(o, size, owed)) feed.timer.catchUp(time)
     }
     converter?.settle(time)
+  }
+  // May these bytes be written, all of them, up to the instruction with this number, with nobody told? strips.js asks
+  core.free = (o, size, steps) => {
+    const time = machine.start + steps * machine.cycles
+    for (const feed of all) { const owed = feed.timer.owed(time); if (owed > 0 && feed.reads(o, size, owed)) return false }
+    if (core.glass !== null) for (let i = o >>> FENCE; i <= o + size - 1 >>> FENCE; i++) if (core.glass[i] !== 0) return false
+    return true
   }
   transfers.before = () => { for (const feed of all) feed.timer.catchUp(clock.now); converter?.settle(clock.now) }
   transfers.changed = () => { for (const feed of all) feed.timer.recoast(); converter?.recoast() }

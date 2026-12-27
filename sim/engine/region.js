@@ -85,14 +85,17 @@ export function region(flash, start, { fenced = false, glass = false, most = MOS
     const text = (k, note) => { const one = { ...at(pc, next, k, 0, true, note), table: goes !== null }, said = long ? wide(one, hw, second) : short(one, hw); return said && said.text }
     return text(1, []) === null ? null : { next, count: 1, goes, text }
   }
-  // A conditional group, with the instruction that starts it: all of it or nothing, and no branch in it
+  // A conditional group, with the instruction that starts it: all of it or nothing. A branch can only be its last instruction,
+  // and is then what branch() says with `when`, the condition it is made on
   const group = (pc, first) => {
     const texts = []
     let it = first, next = pc + 2
     while (it) {
       const cond = it >> 4, then = it & 7 ? it & 0xE0 | it << 1 & 0x1F : 0, here = next, hw = half(here), long = hw >= 0xE800, second = long ? half(here + 2) : 0, n = texts.length + 1
-      if (branch(here, hw, second) || (hw & 0xFF00) === 0xBF00) return null
+      if ((hw & 0xFF00) === 0xBF00) return null
       next = here + (long ? 4 : 2)
+      const goes = branch(here, hw, second)
+      if (goes) return then === 0 && cond < 14 && (goes.kind === 'jump' || goes.kind === 'pop' || (goes.kind === 'go' && !goes.link)) ? { next, count: texts.length + 2, goes: { ...goes, when: cond }, text: said(texts) } : null
       const after = next
       const text = (k, note) => {
         const one = at(here, after, k + n, then, false, note), said = long ? wide(one, hw, second) : short(one, hw)
@@ -101,8 +104,10 @@ export function region(flash, start, { fenced = false, glass = false, most = MOS
       if (text(1, []) === null) return null
       texts.push(text); it = then
     }
-    return { next, count: texts.length + 1, goes: null, text: (k, note) => texts.map(t => t(k, note)).join('\n') }
+    return { next, count: texts.length + 1, goes: null, text: said(texts) }
   }
+  // The statements of a group: every one of its instructions' in turn
+  const said = texts => (k, note) => texts.map(t => t(k, note)).join('\n')
 
   // Find the region: nearest first. `heads` are the addresses that something jumps to
   const heads = new Set([start]), waiting = [start]
@@ -118,7 +123,7 @@ export function region(flash, start, { fenced = false, glass = false, most = MOS
       if (goes) {
         if (goes.link) head(goes.link)
         if (goes.to !== undefined) head(goes.to)
-        if (goes.kind !== 'if' && goes.kind !== 'zero') break
+        if (goes.kind !== 'if' && goes.kind !== 'zero' && goes.when === undefined) break
       }
       pc = found.next
     }
@@ -157,6 +162,7 @@ export function region(flash, start, { fenced = false, glass = false, most = MOS
       if (text) body += text(n > 1 ? k - n + 1 : k, used) + '\n'
       if (!goes) continue
       const link = goes.link ? `r[14] = ${u32(goes.link | 1)}; ` : ''
+      if (goes.when !== undefined) body += `if (${CONDITIONS[goes.when]}) {\n`
       switch (goes.kind) {
         case 'if': body += `if (${CONDITIONS[goes.cond]}) { done += ${k}; ${go(goes.to)} }\n`; break
         case 'zero': body += `if (r[${goes.reg}] ${goes.not ? '!==' : '==='} 0) { done += ${k}; ${go(goes.to)} }\n`; break
@@ -174,6 +180,7 @@ export function region(flash, start, { fenced = false, glass = false, most = MOS
           open = false
         }
       }
+      if (goes.when !== undefined) { body += '}\n'; open = true }
     }
     if (open) { body += `done += ${count};`; body += pieces[i + 1]?.pc === next ? '\n' : ` ${go(next)}\n` }
   })

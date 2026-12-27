@@ -27,6 +27,17 @@ export function sum(flash, start, size) {
   return h >>> 0
 }
 
+// Four pulses side by side as one word, for the four bits of a number from 0 to 15, highest bit first
+const FOUR = Uint32Array.from({ length: 16 }, (_, n) => [3, 2, 1, 0].reduce((word, bit, i) => word + (n >> bit & 1 ? ONE : ZERO) * 2 ** (8 * i), 0))
+// The same for strips 2 to 4, whose pulses take turns: what a number adds to each of three words, for the first strip in
+// each three bytes; the second strip's is one byte further on, the third's two. Pulses that are not its own are 0
+const TURNS = [0, 1, 2].map(turn => Uint32Array.from({ length: 48 }, (_, i) => {
+  let word = 0
+  for (let bit = 0; bit < 4; bit++) { const at = 3 * bit + turn; if (at >> 2 === i % 3) word += ((i / 3 | 0) >> 3 - bit & 1 ? ONE : ZERO) * 2 ** (8 * (at & 3)) }
+  return word
+}))
+const [FIRST, SECOND, THIRD] = TURNS
+
 // Does one of the two loops begin a bit at this address? Returns its entry of LOOPS, or null
 export function loop(flash, pc) {
   const o = pc - FLASH
@@ -80,8 +91,16 @@ export function quick(found, flash, pc, rest) {
       const more = byte < 2 ? found.byte : found.led
       if (n === 8 - bit && (at === LEDS * 3 - 1 || limit - done < n * round + more)) n--
       if (n === 0) break
-      const clear = f === null || (f[to >>> FENCE] | f[to + n * width - 1 >>> FENCE]) === 0        // at most 24 bytes: they lie in two pieces
-      for (const last = bit + n; bit < last; bit++) {
+      // At most 24 bytes, so they lie in two pieces of the fence. Behind the fence it is asked once for all of them
+      const clear = f === null || (f[to >>> FENCE] | f[to + n * width - 1 >>> FENCE]) === 0 || (c.free !== null && c.free(to, n * width, s + done + n * round))
+      if (n === 8 && clear) {                                  // a whole byte: its pulses as words
+        if (three) {
+          const a = 3 * (x >> 4), b = 3 * (y >> 4), d = 3 * (z >> 4), e = 3 * (x & 15), g = 3 * (y & 15), h = 3 * (z & 15)
+          ram.setUint32(to, FIRST[a] | SECOND[b] | THIRD[d], true); ram.setUint32(to + 4, FIRST[a + 1] | SECOND[b + 1] | THIRD[d + 1], true); ram.setUint32(to + 8, FIRST[a + 2] | SECOND[b + 2] | THIRD[d + 2], true)
+          ram.setUint32(to + 12, FIRST[e] | SECOND[g] | THIRD[h], true); ram.setUint32(to + 16, FIRST[e + 1] | SECOND[g + 1] | THIRD[h + 1], true); ram.setUint32(to + 20, FIRST[e + 2] | SECOND[g + 2] | THIRD[h + 2], true)
+        } else { ram.setUint32(to, FOUR[x >> 4], true); ram.setUint32(to + 4, FOUR[x & 15], true) }
+        bit = 8; to += 8 * width; done += 8 * round
+      } else for (const last = bit + n; bit < last; bit++) {
         const v = x >> 7 - bit & 1 ? ONE : ZERO
         if (clear) {
           ram.setUint8(to, v)

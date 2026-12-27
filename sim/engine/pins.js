@@ -16,6 +16,7 @@ export class Pins extends Part {
   #lock = 0
   #outside = new Array(16).fill(null)                    // what the board drives each pin to: 0, 1 or null for nothing
   #watchers = []                 // { pin, run, level }: each is told of every change
+  #single = new Array(16).fill(null)                     // the watcher of each pin that has just one
   #watched = 0                   // one bit for each pin that somebody watches
   #moved = false                 // the board drove a pin since the watchers were last told: look at all of them next time
   #listeners = new Map()         // pin -> run: told when the board changes the pin
@@ -48,12 +49,21 @@ export class Pins extends Part {
   sense(pin, run) { this.#listeners.set(pin, run) }
 
   // Call run(level) whenever the program changes the level of this pin as an output
-  watch(pin, run) { this.#watchers.push({ pin, run, level: this.#driven(pin) ? this.level(pin) : null }); this.#watched |= 1 << pin }
+  watch(pin, run) { this.#watchers.push({ pin, run, level: this.#driven(pin) ? this.level(pin) : null }); this.#single[pin] = this.#watched >> pin & 1 ? null : this.#watchers.at(-1); this.#watched |= 1 << pin }
 
   // Tell the watchers whose pin has changed. pins: one bit for each pin that can have
   #tell(pins = 0xFFFF) {
     if (this.#moved) { pins = 0xFFFF; this.#moved = false }
-    if ((pins & this.#watched) === 0) return
+    pins &= this.#watched
+    if (pins === 0) return
+    if ((pins & pins - 1) === 0) {                         // one pin, the usual case
+      const watcher = this.#single[31 - Math.clz32(pins)]
+      if (watcher !== null) {
+        const mode = this.mode(watcher.pin), level = (mode & 3) === 0 || mode > 7 ? null : mode & 4 ? this.level(watcher.pin) : this.#out >>> watcher.pin & 1
+        if (level !== watcher.level) { watcher.level = level; if (level !== null) watcher.run(level) }
+        return
+      }
+    }
     for (const watcher of this.#watchers) {
       const { pin } = watcher
       if (!(pins >> pin & 1)) continue

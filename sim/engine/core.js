@@ -17,12 +17,13 @@
 // (translate.js), and those are called instead. Both ways give the same result; `translating = false` leaves only step().
 // With `regions` a function takes in whole loops and the functions they call (region.js): the display's chip has that.
 
-import { translate, idle, FENCE } from './translate.js'
+import { translate, idle } from './translate.js'
 import { region } from './region.js'
 import { loop, quick } from './strips.js'
 import { small as known } from './small.js'
 
 const FLASH = 0x08000000, FLASH_SIZE = 0x80000, RAM = 0x20000000, RAM_SIZE = 0x20000
+const FENCE = 6                                      // a fence over RAM is in pieces of 64 bytes, as in translate.js: an imported number would be looked up at every use
 const HALVES = FLASH_SIZE >> 1                       // places in flash where an instruction can start
 const HOT = 3000                                        // an address is translated when run() comes to it this many times
 const NEVER = 65535                                    // the count of an address whose instruction is left to step()
@@ -58,6 +59,8 @@ export class Core {
   // ones too. It must be set before the program runs, and the array must stay the same one. null: no fence, as on the controller
   fence = null
   fenced = null
+  // free(offset, bytes, steps): may all these bytes be written, by instructions up to the one numbered `steps`, without telling fenced()?
+  free = null
   // The same for reads, for a part that puts off a write into RAM until somebody looks: a read of a marked piece first calls looked()
   glass = null
   looked = null
@@ -198,12 +201,18 @@ export class Core {
   // Start a handler now, between two instructions: save eight registers on the stack in use, switch to the main stack, and jump
   // to the handler's address from the table. The handler returns by jumping to the special value left in the link register
   enter(number) {
-    const r = this.r
+    const r = this.r, ram = this.ram
     let sp = r[13], flags = this.xpsr
     if (sp & 4) { sp -= 4; flags |= 1 << 9 }        // keep the stack on a multiple of 8, and say so in the saved flags
     sp -= 32
-    for (let i = 0; i < 4; i++) this.write32(sp + 4 * i, r[i])
-    this.write32(sp + 16, r[12]); this.write32(sp + 20, r[14]); this.write32(sp + 24, r[15]); this.write32(sp + 28, flags)
+    const o = sp - RAM
+    if (o >= 0 && o <= RAM_SIZE - 32 && (this.fence === null || (this.fence[o >>> FENCE] | this.fence[o + 31 >>> FENCE]) === 0)) {      // the usual case: plain RAM
+      ram.setUint32(o, r[0], true); ram.setUint32(o + 4, r[1], true); ram.setUint32(o + 8, r[2], true); ram.setUint32(o + 12, r[3], true)
+      ram.setUint32(o + 16, r[12], true); ram.setUint32(o + 20, r[14], true); ram.setUint32(o + 24, r[15], true); ram.setUint32(o + 28, flags, true)
+    } else {
+      for (let i = 0; i < 4; i++) this.write32(sp + 4 * i, r[i])
+      this.write32(sp + 16, r[12]); this.write32(sp + 20, r[14]); this.write32(sp + 24, r[15]); this.write32(sp + 28, flags)
+    }
     r[13] = sp
     r[14] = this.ipsr ? 0xFFFFFFF1 : this.control & 2 ? 0xFFFFFFFD : 0xFFFFFFF9
     this.#useProcessStack(0)
@@ -217,9 +226,17 @@ export class Core {
     const r = this.r, number = this.ipsr
     this.#useProcessStack(value & 4 ? 1 : 0)
     const sp = r[13]
-    for (let i = 0; i < 4; i++) r[i] = this.read32(sp + 4 * i)
-    r[12] = this.read32(sp + 16); r[14] = this.read32(sp + 20); r[15] = this.read32(sp + 24) & ~1
-    const flags = this.read32(sp + 28)
+    const o = sp - RAM, ram = this.ram
+    let flags
+    if (o >= 0 && o <= RAM_SIZE - 32 && (o & 3) === 0 && (this.glass === null || (this.glass[o >>> FENCE] | this.glass[o + 31 >>> FENCE]) === 0)) {
+      r[0] = ram.getUint32(o, true); r[1] = ram.getUint32(o + 4, true); r[2] = ram.getUint32(o + 8, true); r[3] = ram.getUint32(o + 12, true)
+      r[12] = ram.getUint32(o + 16, true); r[14] = ram.getUint32(o + 20, true); r[15] = ram.getUint32(o + 24, true) & ~1
+      flags = ram.getUint32(o + 28, true)
+    } else {
+      for (let i = 0; i < 4; i++) r[i] = this.read32(sp + 4 * i)
+      r[12] = this.read32(sp + 16); r[14] = this.read32(sp + 20); r[15] = this.read32(sp + 24) & ~1
+      flags = this.read32(sp + 28)
+    }
     r[13] = sp + 32 + (flags >>> 9 & 1) * 4
     this.xpsr = flags
     this.watch?.returned(number)
