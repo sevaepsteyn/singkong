@@ -38,12 +38,13 @@ export class Bridge {
 
   get waiting() { return this.#queue.length }
 
-  // A write from the phone, to go to the line when its turn comes
+  // A write from the phone, to go to the line when its turn comes. Says what became of it: 'passed' or 'held'
   write(bytes) {
     bytes = [...bytes]
-    if (bytes.length === 20 && bytes[0] === 0xAA && bytes[1] === 0x55 && this.held.includes(bytes[16])) { this.report?.('held back', bytes); return }
+    if (bytes.length === 20 && bytes[0] === 0xAA && bytes[1] === 0x55 && this.held.includes(bytes[16])) { this.report?.('held back', bytes); return 'held' }
     this.#queue.push(bytes)
     while (this.#queue.length > this.most) { const oldest = this.#queue.shift(); this.report?.('dropped, too many waiting', oldest) }
+    return 'passed'
   }
 
   // Call this every time the board has run a little (20 ms or less). Returns the messages for the phone that are complete

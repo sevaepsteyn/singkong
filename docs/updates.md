@@ -23,12 +23,15 @@ This is inferred; the S16 Pro's bootloader has not been seen. The S22's 2022 boo
 3. The bootloader decrypts it with a key stored in the chip and writes it to flash, probably after some kind of check.
 4. It starts the new firmware.
 
+The app starts it with Bluetooth command `70`. Controller 2.55 then writes the mark `55AAAA55` at `0803D000`, only when the wheel is stopped (read in `08010350`; run in the simulator), likely for the bootloader to find.
+What a simulated wheel does with each of the three kinds of update is in [bluetooth-feasibility.md](bluetooth-feasibility.md#11-a-firmware-update-from-the-phone).
+
 One S16 Pro stuck in its bootloader fits this. It identifies itself as `KS-S16P-0100`, asks for data using YMODEM (a common
 file transfer protocol) and accepts a complete file [1]. A separate Bluetooth chip doing the decryption is not ruled out, but
 no evidence for one was found.
 
 ## Battery update
-What controller 2.55 does (`08010350`):
+What controller 2.55 does (`08010350`) with Bluetooth command `7A`, whose byte 17 is the step (`10` starts a file) and whose last two bytes are a CRC-16:
 
 1. It accepts the update only if the wheel is ready or locked, not riding. The start step also needs speed under 1 km/h and
    low motor current. Each message must have a correct CRC-16.
@@ -43,7 +46,7 @@ would accept firmware for the wrong pack. An interrupted update leaves it in the
 [bms/bootloader.md](bms/bootloader.md).
 
 ## Display update
-1. The controller passes each message on to the display. The wheel must be ready or locked, under 1 km/h and with low motor current.
+1. The controller passes each Bluetooth command `1D` on to the display, as display message byte 17 + `A0` (so step `10` is `B0`; read, `08010350`). The wheel must be ready or locked, under 1 km/h and with low motor current.
 2. A `B0` message puts the display into update mode. It checks only the message's sum.
 3. The display restarts into its bootloader, which presumably receives the image. That code is not published.
 

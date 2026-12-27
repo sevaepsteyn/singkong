@@ -7,14 +7,11 @@ A simulated wheel that a real phone app connects to over Bluetooth as if it were
 the owner then approved the helper and the live link. Everything found is in
 [docs/bluetooth-feasibility.md](docs/bluetooth-feasibility.md).
 
-## Being done now (2026-12-26 18:03)
-The branch was merged into main, and main (`4268769`) merged back here (`96dde36`). New work asked by the owner:
-1. An audit log of every write from the phone, for the replay and the live wheel (`sim/bluetooth/audit.js`, tests first), with
-   a reader, `sim/bluetooth/run.sh log`.
-2. What survives: which phone commands write the controller's flash, what factory reset erases, where the lock and the
-   passwords are kept; shown by running lock, a settings change and a reset through the bridge against 2.55. Then an option
-   to keep the wheel's flash between runs of `run.sh live`.
-3. `verify.py --changed`, then the full `verify.py --jobs 8`.
+## Being done now (2026-12-26 18:21)
+The link from the 3D page (`sim/web/`) to the Bluetooth helper, asked by the owner: a WebSocket on 127.0.0.1 between the
+page's worker (running `bridge.js`) and the radio, started with `sim/bluetooth/run.sh page`; a control and state in the page;
+the same rules as the live wheel (`70` held, audit log, made-up serial number). Tests first for the pure parts.
+Before that: `verify.py --changed` on the audit-log work.
 
 ## Done
 - The study (sections 1 to 5): feasible, with a helper program as the radio; a web page alone cannot be a Bluetooth device.
@@ -27,6 +24,13 @@ The branch was merged into main, and main (`4268769`) merged back here (`96dde36
 - **The live simulator behind the helper (section 8):** `bridge.js` (framing, pacing, the module's part, command `70` held
   back), `live.mjs` (2.55 in real time, keys or `--script`), the helper's `--pipe` mode and its log file
   `sim/bluetooth/build/helper.log`. A design note for the page's worker is in the same section; not built.
+- **The audit log (section 9):** `audit.js` names each write and makes the records; `live.mjs` and the new `replay.mjs`
+  (which `run.sh start` now runs) add to `sim/bluetooth/log/audit.jsonl`; `run.sh log` prints a summary. The helper numbers
+  phones and writes their identifier nowhere. Update attempts are never folded.
+- **What survives (section 10):** the settings block at `0803C000` and `0803C800`, what `66`, `40`, `5D`, `41`, `85`, `3F`
+  do to flash, shown in `test/survives.test.js`. `run.sh live --keep` keeps the flash between runs (off by default; `--fresh`).
+- **Updates from the phone (section 11):** which commands start one for each part, what the bridge holds, what the simulated
+  wheel does. No bootloader was added.
 - Corrected `docs/app.md`: message `A9` caps the voltage at 84.5 V, not 84 V (run). Added a short section on the iPhone app.
 - Main merged in (`b93b3f0`, the new `verify.py`), keeping this file. `verify.py` now has three Bluetooth checks.
 
@@ -49,9 +53,9 @@ The branch was merged into main, and main (`4268769`) merged back here (`96dde36
 - The "Not known" list on the page.
 
 ## Where things are
-- `sim/bluetooth/`: `run.sh` (`test`, `build`, `start`, `live`), `bridge.js`, `live.mjs`, `record.mjs`, `recording.json`,
+- `sim/bluetooth/`: `run.sh` (`test`, `build`, `start`, `live`, `log`), `bridge.js`, `audit.js`, `live.mjs`, `replay.mjs`, `log.mjs`, `record.mjs`, `recording.json`,
   `Replay.swift`, `helper/main.swift`, `Info.plist`, `test/`. The built program and the helper's log go to
-  `sim/bluetooth/build/`, which git ignores.
+  `sim/bluetooth/build/`, the audit log to `sim/bluetooth/log/`, a kept flash to `sim/bluetooth/state/`: git ignores all three.
 - `docs/bluetooth-feasibility.md`, `docs/app.md`, `docs/controller/reference.md`, `docs/tools.md`, `docs/sources.md`.
 - One ignored file was copied in from the main folder: `firmware/controller/KS-S16Pt_v255-decrypted.bin`.
 - Not pushed, not merged into main.

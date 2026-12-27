@@ -20,7 +20,8 @@ export function crc(data) {
 const set = (kind, b) => b[2] === 1 || b[2] === 3 ? kind : b[2] === 0 || b[2] === 2 ? null : 'not known'
 const PLAIN = {
   0x00: ['Empty command: a keep-alive (the iPhone app writes it once a second)', null],
-  0x1B: ['Not known (in the newer app\'s list of commands)', 'not known'],
+  0x1B: ['Display: a question passed on by the controller (BB, 02 or 03 in the first byte)', null],
+  0x1D: ['Display update: a message passed on to the display', 'update'],
   0x3F: ['Idle time before power-off: read or set', b => b[2] === 1 ? 'settings' : null],
   0x40: ['Switch the wheel off', 'power-off'],
   0x41: ['Set the connection password', 'password'], 0x42: ['Clear the connection password', 'password'],
@@ -40,7 +41,7 @@ const PLAIN = {
   0x74: ['Battery 1: read information', null], 0x75: ['Battery 2: read information', null],
   0x76: ['Battery 1: clear faults', 'battery'], 0x77: ['Battery 2: clear faults', 'battery'],
   0x78: ['Battery 1: switch off', 'battery'], 0x79: ['Battery 2: switch off', 'battery'],
-  0x7A: ['Battery 1: clear the cycle count', 'battery'], 0x7B: ['Battery 2: clear the cycle count', 'battery'],
+  0x7A: ['Battery update (in 2.55; the older app used the number to clear battery 1\'s cycle count)', 'update'], 0x7B: ['Battery 2: clear the cycle count (older app; 2.55 ignores it)', 'battery'],
   0x7C: ['Ageing test mode', 'test mode'], 0x7D: ['Music light on or off: set', 'settings'],
   0x7E: ['Lift switch on or off: set', 'settings'], 0x7F: ['Lift switch calibration', 'calibration'],
   0x80: ['Music light on or off: read', null], 0x81: ['Lift switch on or off: read', null],
@@ -60,6 +61,7 @@ const PLAIN = {
 }
 // The commands that carry a sub-command in byte 17 and a checksum
 const SUMMED = {
+  0x1D: 'Display update: a message passed on to the display', 0x7A: 'Battery update',
   0x74: 'Battery 1: a battery command', 0x75: 'Battery 2: a battery command', 0x76: 'Battery 1: a battery command', 0x77: 'Battery 2: a battery command',
   0xE3: 'Battery 1: a battery command', 0xE4: 'Battery 2: a battery command', 0xF9: 'Controller clock and more',
 }
@@ -84,6 +86,13 @@ export function describe(bytes) {
   } else if ((n === 0xE3 || n === 0xE4) && sub === 0xB2) {
     name += ': date and time'; changes = 'clock'
     fields = `sets ${2000 + bytes[2]}-${two(bytes[3])}-${two(bytes[4])} ${two(bytes[5])}:${two(bytes[6])}:${two(bytes[7])}`
+  } else if (n === 0x1D) {
+    changes = 'update'; fields = `display message ${HEX(sub + 0xA0 & 255)}` + (sub === 0x10 ? ': puts the display into update mode' : '') + (fields ? ', ' + fields : '')
+  } else if (n === 0x7A) {
+    changes = 'update'; fields = `step ${HEX(sub)}` + (sub === 0x10 ? ': start' : '') + (fields ? ', ' + fields : '')
+  } else if ((n === 0xE3 || n === 0xE4) && sub === 0xFF) {
+    name += ': maintenance (FF)'; changes = bytes[2] === 0x50 ? 'update' : 'battery'
+    if (bytes[2] === 0x50) fields = 'argument 50: the battery restarts into update mode'
   } else if ((n === 0x74 || n === 0x75) && sub === 0x01) {
     name += ': the unlock code'; changes = 'battery'; fields = `code "${text(payload)}"`
   }
@@ -114,7 +123,7 @@ export function isStatus(message) {
 }
 
 // The answers that carry another number than their question (controller 2.55, run)
-const ANSWERED_BY = { 0x9B: [0xBB], 0x63: [0xB3], 0x45: [0x46], 0x44: [0x46], 0x41: [0x46], 0x42: [0x46], 0x5E: [0x5F], 0x5D: [0x5F], 0x47: [0x5F] }
+const ANSWERED_BY = { 0x9B: [0xBB], 0x63: [0xB3], 0x45: [0x46], 0x44: [0x46], 0x41: [0x43], 0x42: [0x43], 0x5E: [0x5F], 0x5D: [0x5F], 0x47: [0x5F], 0x85: [0xA4], 0x98: [0xB5], 0x99: [0xE7] }
 
 // Is this message the answer to this write? The same number (and sub-command, or settings number), or the one known for it
 export function answers(write, message) {
@@ -123,6 +132,7 @@ export function answers(write, message) {
   const n = write[16], m = message[16]
   if (ANSWERED_BY[n]?.includes(m)) return true
   if (m !== n) return false
+  if (n === 0x7A || n === 0x1D) return true                    // an update step is answered with another step number
   if (d.form === 'summed') return message[17] === write[17]
   if (n === 0x8A) return message[2] === write[2]
   return true
@@ -190,7 +200,7 @@ export class Audit {
   #done(waiting, none = `none in ${this.wait} s`) {
     const { record } = waiting
     if (record.answer === undefined) record.answer = waiting.answer.length ? waiting.answer : none
-    const foldable = typeof record.answer === 'string' && record.bridge !== 'held'
+    const foldable = typeof record.answer === 'string' && record.bridge !== 'held' && record.changes === null   // only questions that got no answer
     const held = this.#held
     if (foldable && held && held.record.bytes === record.bytes && held.record.phone === record.phone && held.record.bridge === record.bridge && held.record.answer === record.answer && held.record.count < 100) {
       held.record.count++; held.record.until = record[this.seconds]; held.record.untilTime = record.time; held.lastAt = waiting.at

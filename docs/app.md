@@ -120,6 +120,7 @@ The controller adds 0.5 V to the voltage in `A9` and caps the result at 84.5 V. 
 | `9B` | Ask for the model. Starts the messages above | Yes |
 | `74` to `79` | Read, clear and switch off the batteries | Handled differently: see [controller/reference.md](controller/reference.md#commands-passed-on-to-the-battery) |
 | `48`, `4A`, `60`, `65`, `7B`, `8B` | Older or scooter settings | No |
+| `7A` | 1.3.9: clear battery 1's cycle count | Not as the app means it: in 2.55 `7A` is the battery update, and needs a checksum ([updates.md](updates.md#battery-update)) |
 
 `95` can do more than the app uses: with byte 2 = 1 it plays the voice message given in byte 3, and it can make a different message play in place of one.
 

@@ -5,11 +5,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { describe, isStatus, answers, Audit, summary } from '../audit.js'
+import { describe, isStatus, answers, Audit, summary, crc } from '../audit.js'
 
 const bytes = text => text.trim().split(/\s+/).map(h => parseInt(h, 16))
 const opening = JSON.parse(readFileSync(new URL('./iphone-opening.json', import.meta.url))).writes.map(bytes)
 const plain = (n, payload = []) => [0xAA, 0x55, ...payload, ...Array(14 - payload.length).fill(0), n, 0x14, 0x5A, 0x5A]
+const hex = b => b.map(x => x.toString(16).padStart(2, '0')).join(' ')
 const by = number => opening.filter(w => w[16] === number)
 
 test('every write of the iPhone app\'s opening is a whole command, and those with a checksum have a right one', () => {
@@ -30,7 +31,7 @@ test('the commands have their names from the app and the controller pages; unkno
   assert.match(name(by(0xE5)[0]), /battery 1.*version/i)
   assert.match(name(by(0xE6)[0]), /battery 2.*version/i)
   assert.match(name(by(0x00)[0]), /keep-alive/i)
-  assert.match(name(by(0x1B)[0]), /not known/i)
+  assert.match(name(by(0x1B)[0]), /display/i)
   assert.match(name(plain(0x33)), /not known/i)
   assert.deepEqual([describe(by(0x9B)[0]).command, describe(by(0xF9)[0]).command, describe(by(0xF9)[0]).sub], ['9B', 'F9', '01'])
   assert.equal(describe(by(0x9B)[0]).sub, null)
@@ -199,4 +200,33 @@ test('the summary counts the commands by kind and lists in full what changes the
   assert.match(changes, /clock.*2026-12-26 14:42:46/)
   assert.match(changes, /battery.*654321/)
   assert.doesNotMatch(changes, /9b 14 5a 5a/, 'a plain question is not a change')
+})
+
+// A command with a sub-command and KingSong's checksum
+const summed = (n, sub, data = []) => { const m = [0xAA, 0x55, ...data, ...Array(14 - data.length).fill(0), n, sub, 0, 0]; const c = crc(m.slice(2, 18)); m[18] = c >> 8; m[19] = c & 255; return m }
+
+test('the commands that start an update of the controller, a battery or the display are all called an update', () => {
+  // 70: the controller's own. 7A: the battery file, kept by the controller. 1D: passed on to the display; step 10 becomes
+  // the display's B0. E3 and E4 with FF and argument 50: the battery restarts into update mode (docs/updates.md)
+  for (const write of [plain(0x70), summed(0x7A, 0x10), summed(0x7A, 0x31, [1, 2, 3]), summed(0x1D, 0x10), summed(0xE3, 0xFF, [0x50]), summed(0xE4, 0xFF, [0x50])])
+    assert.equal(describe(write).changes, 'update', hex(write))
+  assert.match(describe(summed(0x1D, 0x10)).fields, /B0.*update mode/)
+  assert.equal(describe(summed(0xE3, 0xFF, [0x01])).changes, 'battery')
+})
+
+test('an update attempt is never folded: each write of it, and each odd write after it, has its own line', () => {
+  const { a, lines } = audit()
+  a.session({})
+  for (let i = 0; i < 3; i++) a.write(1, plain(0x70), 'held', i)
+  for (let i = 0; i < 3; i++) { a.write(1, summed(0x7A, 0x10), 'passed', 4 + i); a.tick(4.6 + i) }
+  for (let i = 0; i < 3; i++) { a.write(1, [0x43], 'passed', 8 + i); a.tick(8.6 + i) }          // what a file transfer might send
+  a.close(12)
+  const writes = lines.filter(l => l.event === 'write')
+  assert.deepEqual(writes.map(l => [l.command, l.count]), [['70', 1], ['70', 1], ['70', 1], ['7A', 1], ['7A', 1], ['7A', 1], [null, 1], [null, 1], [null, 1]])
+  assert.match(summary(lines), /update.*70 14 5a 5a.*held/)
+})
+
+test('the answers that 2.55 gives under another number are matched: alarms, passwords, the lock', () => {
+  for (const [w, m] of [[0x85, 0xA4], [0x98, 0xB5], [0x99, 0xE7], [0x41, 0x43], [0x5D, 0x5F], [0x5E, 0x5F]]) assert.ok(answers(plain(w), plain(m)), `${w.toString(16)} by ${m.toString(16)}`)
+  assert.ok(answers(summed(0x7A, 0x10), summed(0x7A, 0x30)), 'an update step is answered with another step number')
 })
