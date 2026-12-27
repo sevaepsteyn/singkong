@@ -1,34 +1,30 @@
-# Progress: main
+# Progress: suspension
 
-Larger work is done on branches, each in its own worktree with its own `PROGRESS.md`: see [AGENTS.md](AGENTS.md#worktrees-and-progress).
+Branch `suspension`, worktree `worktrees/suspension`, made from main at `66102a1` on 2026-12-26.
 
-## Branches in progress
-| Branch | Worktree | What it is for | State on 2026-12-26 |
-|---|---|---|---|
-| `rename-app` | `worktrees/rename-app` | Move `app/` to `software/android/softtuner/` | Done and up to date with main at `dd8cec2`. **Parked by the owner**: not important now. Its full verify is owed (a complete run, as the move changes every check's record). After a merge, move the ignored files in the main folder by hand (see its `PROGRESS.md`) |
-| `real-parts` | `worktrees/real-parts` | Running KingSong's battery and display programs in the simulator | Display stages merged. An agent is building charging in our own models, then the battery stages (the owner's word, 2026-12-26) |
-| `real-display` | `worktrees/real-display` | The real display: the strip timers' cost, the computer's microphone as its input | An agent is building it |
-| `bluetooth` | `worktrees/bluetooth` | A real phone app connected to the simulator over Bluetooth | Merged once (see below). An agent is adding an audit log of every phone command and the option to keep the wheel's flash between runs |
-| `architecture` | `worktrees/architecture` | The Architecture panel; panels that pop out into their own windows | Merged once (see below). An agent is making every panel able to pop out |
-| `firmware-bugs` | `worktrees/firmware-bugs` | Faults in the controller's program, checked in the emulator and the simulator | Findings committed. **Left out of every merge for now, by the owner's word** |
+## Goal
+Fuller suspension in the simulator (the owner: "full suspension support", "suspension with its adjustments", "suspension
+should move, maybe we'll have a suspension display widget as well"): a model nearer the S16 Pro's real suspension, its
+adjusters in the page, a display of what it does, and bumps that reach the ride.
 
-A branch needs a full `verify.py` pass first, one heavy run at a time. After each merge the
-other branches are brought up to date by merging main into them. Worktrees and branches stay after a merge, for more
-work. Branches stay on this computer; only main is pushed.
+## Plan
+Not written yet. It will be `docs/suspension-plan.md`.
 
-## Merged
-- `second-opinion` on 2026-12-26: the rp2040js second opinion on the interrupt rules and the notes on Unicorn. Checked before the merge: its engine test (12 pass), its new probe test, the doc links.
-- `verify-speed` on 2026-12-26: `verify.py` runs only what a change calls for, remembers passes, limits its processes, and lets one heavy run go at a time. See [Checking](docs/tools.md#checking).
-- `web-performance` on 2026-12-26: the 3D view draws in fewer calls, the worker posts a state per step and gives way between steps. Its worktree stays for more work.
-- `sim-performance` on 2026-12-26: hot code is translated to JavaScript functions; a ride runs about 1.9 times faster in Node. Its worktree stays for more work.
-- `bluetooth` on 2026-12-26: the study, a Swift helper that makes this Mac the radio, and the live simulated wheel a phone app can connect to (`sim/bluetooth/run.sh live`). KingSong's iPhone app connected to the replay in the owner's test; the live version was not yet tried with a phone. Its worktree stays for more work.
-- `3d-models` on 2026-12-26: the wheel and the rider as two drawings, an S16 Pro-like wheel stored as a model file, two riders whose weight and height change the physics, a wheel-only view, a suspension travel bar; recorded rides are off in the page for now. Its worktree stays for more work.
-- `architecture` on 2026-12-26: an Architecture panel in the 3D view: the simulated parts by kind, the links between them, lit from counts taken in the running simulator. Its worktree stays for more work; the owner has four questions open on how it looks.
-- `real-parts`, the display stages, on 2026-12-26: KingSong's display program runs on its own simulated chip beside the controller and drives the screen and strips; the page's Display choice "KingSong's program"; the Architecture panel draws that chip when it is chosen. The default stays our model.
+## Done
+Nothing yet.
 
-## On main itself
-Main is the copy the owner tests in the browser: keep it committed and passing. Only small fixes are made here directly.
+## Being done now (2026-12-26 18:20 PST)
+Reading the existing suspension code and the page, and looking up what public sources say about the S16 Pro's suspension,
+to write the plan.
 
-- **Last full verify:** all 82 checks passed on 2026-12-26 with the display stages of `real-parts` merged in: 81 run afresh, 11.0 minutes.
-- **Pushed:** `17f826d` is on GitHub.
-- **The 3D view** (`sim/web/`) starts a live ride by default. Looked at in Chrome by the `3d-models` agent with 2.55 on its branch after merging main; not looked at on main itself since the last three merges.
+## Next
+Commit the plan, then build the stages that do not wait for the owner's answers.
+
+## Open or not checked
+Everything. Nothing was tested on a wheel.
+
+## Where things are
+- `sim/engine/suspension.js`, `sim/engine/test/suspension.test.js`: the simple model this branch starts from.
+- `sim/engine/rider.js`, `sim/engine/wheel.js`: the rider and the balancing physics.
+- `sim/web/`: the page; `gauge.js` is the travel bar, `worker.js` steps the suspension.
+- Last `verify.py`: not run on this branch yet. Main's last full run: 82 checks passed on 2026-12-26.
