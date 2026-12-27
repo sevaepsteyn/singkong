@@ -12,7 +12,7 @@ Larger work is done on branches, each in its own worktree with its own `PROGRESS
 | `architecture` | `worktrees/architecture` | The Architecture panel; panels that pop out into their own windows | Merged four times (see below). Nothing in hand |
 | `suspension` | `worktrees/suspension` | A fuller suspension: the real hardware as far as public sources show, linkage, adjusters, coupling to the ride, a widget | Stage 1 merged (see below). Stage 2 (the tyre as a spring, bumpers, friction) is drafted outside the branch; it waits for the owner's answers on the adjusters, the spring's marking and the measured sag |
 | `code-reading` | `worktrees/code-reading` | Two open questions read in KingSong's code: the converter input that is never read, the strips' LED counts | Merged (see below). Nothing in hand |
-| `3d-models` | `worktrees/3d-models` | The wheel at 33 kg, the tests' rider brought into line with the riders | The 33 kg wheel is merged. An agent is building the fall picture (the wheel on its side, no rider) and two more riders (no rider, the average US man of 20 to 29). Open: whether the test rides take the default rider; with its inertia 2.37 to 2.53 swing their pedals at speed |
+| `3d-models` | `worktrees/3d-models` | The wheel at 33 kg, the tests' rider brought into line with the riders | Merged three times (see below): the 33 kg wheel, then the fall picture and four riders. Nothing in hand. Open: whether the test rides take the default rider; with its inertia 2.37 to 2.53 swing their pedals at speed, and the page's riders do so today |
 | `app-settings` | `worktrees/app-settings` | An App settings panel | Merged once (see below). An agent is reworking it: settings read from the chip's memory, writes as command frames through one small queue on serial line 1, no stand-in Bluetooth module of the panel's own |
 | `firmware-bugs` | `worktrees/firmware-bugs` | Faults in the controller's program, checked in the emulator and the simulator | Findings committed. **Left out of every merge for now, by the owner's word** |
 
@@ -39,6 +39,7 @@ Opus 5.6 at medium effort, by the owner's word.
   wheel weighs 33 kg under the page's riders), `app-settings` (the App settings panel). The conflicts were resolved by hand
   on main; where two branches met, the join is the coordinator's: the 33 kg wheel on the new linkage (sag 25.2 mm), and the
   real phone link making the App settings stand-in give up the Bluetooth line (no test of its own; being replaced).
+- `3d-models` on 2026-12-26, late: after a fall the wheel lies on its side with no rider; four riders to choose from, with the average US man of 20 to 29 and "No rider". Its `--changed` passed (33 checks) with main merged in.
 
 ## On main itself
 Main is the copy the owner tests in the browser: keep it committed and passing. Only small fixes are made here directly.
