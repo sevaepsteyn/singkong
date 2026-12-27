@@ -2,6 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Wheel } from '../wheel.js'
+import { POISE } from '../rider.js'
 
 const SHAPE = { radius: 0.23, wheelMass: 8, wheelInertia: 0.2, bodyMass: 100, height: 0.8, bodyInertia: 12 }
 const G = 9.81, DT = 1 / 16000
@@ -125,4 +126,29 @@ test('a rider who steps off and on changes the weight that tilts, and nothing of
   wheel.carry(SHELL); assert.deepEqual([wheel.position, wheel.velocity, wheel.pitch], [3, 1, 0.1])
   // the balance of a push about the axle: weight x height, 2.5 kg m now
   near(wheel.arm, 2.5, 1e-12, 'arm'); near(wheel.along, 36.7807, 1e-5, 'what resists a push')
+})
+
+// ---- a rider who keeps their own balance (POISE): made-up behaviour, so these fix what it is meant to do ----
+
+test('with their own balance, the rider\'s weight goes where it was asked for, whatever the pedals do', () => {
+  const wheel = new Wheel(SHAPE); wheel.poise = POISE
+  // the pedals held 5 degrees forward, then 10 back, by a torque that leaves the shell no push: only the lean is looked at
+  for (const [pedals, asked] of [[5, 0], [-10, 0], [-5, 4]]) {
+    wheel.asked = asked / 180 * Math.PI
+    for (let i = 0; i < 2 / DT; i++) { Object.assign(wheel, { pitch: pedals / 180 * Math.PI, rate: 0, velocity: 5 }); wheel.step(DT, 0) }
+    assert.ok(Math.abs(pedals / 180 * Math.PI + wheel.lean - wheel.asked) < 1e-3, `pedals ${pedals}: ${wheel.lean}`)
+  }
+})
+
+test('pedals that tilt back further than the ankles bend take the weight back with them', () => {
+  const wheel = new Wheel(SHAPE); wheel.poise = { ...POISE, reach: 12 / 180 * Math.PI }; wheel.asked = 5 / 180 * Math.PI
+  for (let i = 0; i < 2 / DT; i++) { Object.assign(wheel, { pitch: -15 / 180 * Math.PI, rate: 0, velocity: 5 }); wheel.step(DT, 0) }
+  assert.ok(Math.abs(wheel.lean - 12 / 180 * Math.PI) < 1e-3, `${wheel.lean}`)      // 15 back and 12 of ankle: the weight 3 degrees behind
+})
+
+test('upright at walking pace the rider leans against the roll, and not at speed or when a lean is asked for', () => {
+  const settled = (velocity, asked) => { const wheel = new Wheel(SHAPE); wheel.poise = POISE; wheel.asked = asked
+    for (let i = 0; i < 2 / DT; i++) { Object.assign(wheel, { pitch: 0, rate: 0, velocity }); wheel.step(DT, 0) } return wheel.lean - asked }
+  assert.ok(settled(0.7, 0) < -0.01 && settled(-0.7, 0) > 0.01)
+  for (const [velocity, asked] of [[3, 0], [0.7, 0.05], [0, 0]]) assert.ok(Math.abs(settled(velocity, asked)) < 1e-4, `${velocity}, ${asked}`)
 })

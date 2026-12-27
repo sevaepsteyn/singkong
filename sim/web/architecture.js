@@ -186,7 +186,7 @@ export const PARTS = [
   { id: 'suspension', kind: 'model', box: [878, 281, 110, 44], name: ['Suspension:', 'our physics'], title: 'The suspension', signals: ['suspensionMoves'],
     source: [M + 'suspension.js', M + 'linkage.js'], about: "Our model of the suspension: one spring and one damper behind a linkage, over the road chosen in the page. The travel, the shock's travel and the spring are KingSong's published figures; the linkage's shape and the damping are made up, and none of it was measured on a wheel. Nothing leads back from it: the controller's program does not feel it, and neither does the wheel model." },
   { id: 'lean', kind: 'input', box: [878, 40, 110, 44], name: ["Rider's lean:", 'your keys'], title: "The rider's lean", signals: ['leanChanges'], also: ['lean'],
-    source: [W + 'app.js', W + 'worker.js'], about: 'Your input. The arrow keys lean the rider, up to 20° forward or back and 40° to the side; the limits are made up. The rider model then brings its weight there.' },
+    source: [W + 'app.js', W + 'worker.js'], about: 'Your input. The arrow keys lean the rider, up to 10° forward or back and 40° to the side; the limits are made up. The rider model then brings its weight there, counted from the vertical, and keeps it there when the pedals tilt.' },
 
   // ---- on the pins and the converter inputs ----
   { id: 'button', kind: 'input', box: [14, 500, 116, 44], name: ['Power button:', 'yours to press'], title: 'The power button', signals: ['button'],
@@ -271,7 +271,7 @@ export const LINKS = [
   { id: 'motion', flow: 'one', from: ['wheel', 'top', 0.1], to: ['imu', 'bottom', 0.8], via: [[889, 100], [656, 100]], label: [772, 95, 'tilt and turning', 'middle'], title: 'What the motion sensor feels', signals: ['motionChanges'],
     about: 'The wheel model gives the motion sensor its readings once in every PWM period: the pull along three axes and the turning rates about them. Lit when the readings have changed since the last look, ten times a second.' },
   { id: 'leaning', flow: 'one', from: ['lean', 'bottom', 0.65], to: ['wheel', 'top', 0.65], label: [955, 135, 'lean', 'start'], title: "The rider's lean", signals: ['leanChanges'], also: ['lean'],
-    about: 'How far the rider leans ahead of the wheel, and to the side. Lit when the keys change it.' },
+    about: 'How far the rider leans ahead of the vertical, and to the side. Lit when the keys change it.' },
   { id: 'road', flow: 'one', from: ['wheel', 'bottom'], to: ['suspension', 'top'], label: [939, 252, 'place', 'start'], title: 'From the wheel to the suspension', signals: ['suspensionMoves'],
     about: "The wheel's place along the road gives the height of the road under the suspension. Lit when the suspension has moved by more than 0.02 mm since the last look." },
   { id: 'pressed', flow: 'one', from: ['button', 'top'], to: ['pins', 'bottom', 0.1], via: [[72, 470], [262, 470]], label: [267, 462, 'C13', 'start'], title: 'The power button, pin C13', signals: ['button'],

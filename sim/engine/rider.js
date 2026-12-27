@@ -49,6 +49,12 @@ export const RIDERS = [
   { name: 'No rider', mass: 0, height: 0 },
 ]
 
+// How a rider on the page keeps their own balance forwards and backwards (`poise` in wheel.js). All of it is made up:
+// quickness [1/s]: how fast the ankles answer pedals that tilt; reach [rad]: how far they bend, 12 degrees, so pedals that
+// tilt back further take the rider's weight back with them; still [rad for each m/s]: upright at walking pace, how much they
+// lean against the way the wheel rolls; creep [m/s]: at and above this speed they do not; straight [rad]: a lean asked for of half a degree or more is no longer upright
+export const POISE = { quickness: 4, reach: Math.PI / 15, still: 0.08, creep: 1.4, straight: Math.PI / 360 }
+
 // What a rider makes of the ride. Returns { wheel: the values Wheel takes, carried: the mass on the suspension [kg] }.
 // With no rider (mass 0) it is the shell alone, with the shell's own drag
 export function ridden(rider, body = BODY) {

@@ -84,7 +84,7 @@ look($('view'), scene, 1.6, 30); look($('wheel-view'), alone, 0.8, 6)
 const READINGS = [
   ['Speed', s => `${s.kmh.toFixed(1)} km/h`],
   ['Pedals tilted', s => `${(s.pitch * DEGREES).toFixed(1)}°`],
-  ['Rider leaning', s => `${(s.lean * DEGREES).toFixed(1)}°`],
+  ['Rider leaning', s => s.aboard === false && rider.mass ? 'off the wheel' : `${((s.ahead ?? s.pitch + s.lean) * DEGREES).toFixed(1)}°`],
   ['Lean to the side', s => `${(s.roll * DEGREES).toFixed(1)}°`],
   ['Motor torque', s => `${s.torque.toFixed(0)} N·m`],
   ['Battery current', s => `${(s.amps - (s.charging ?? 0)).toFixed(1)} A`],

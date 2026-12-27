@@ -260,7 +260,7 @@ test('arrows, honest: the worker gives the packs the battery\'s state and the su
   assert.match(worker, /packs\[line\]\.reads\(drive\.volts, [^\n]*battery\.charge\)/); assert.equal(link('reported').from[0], 'battery')
   assert.equal(link('reported3').to[0], 'pack3')                       // the battery's line ends at pack 4; this one carries on from there
   assert.match(worker, /suspension\.step\([^\n]*wheel\.place/); assert.doesNotMatch(worker, /(wheel|drive|board)\.\w+ = [^;\n]*suspension/)
-  assert.match(worker, /wheel\.lean = data\.lean/)
+  assert.match(worker, /wheel\.asked = data\.lean/)
 })
 
 test('arrows: a head lies on each receiving end, its point on the box, and the line stops inside it', () => {

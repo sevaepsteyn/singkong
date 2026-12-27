@@ -12,6 +12,8 @@
 // pressed. With { on: true } it starts switched on, upright and balancing with its rider: the tests that are about riding start so.
 // The rider steps off when the program has stopped the motor for the lift switch: with nobody on it the wheel tips back onto its stand
 // (engine/wheel.js). Brought upright again ({ upright } or { stand }), it is held by a hand until the program balances, and the rider is back.
+// The page's lean is how far the rider's weight is ahead of the vertical: the rider keeps their own balance when the pedals tilt (POISE in
+// engine/rider.js). With no rider it is how far the wheel's own weight is ahead of its upright line.
 // The suspension's settings come as { suspension: its damping } and { spring: the rate and preload of the spring behind the linkage }.
 // Commands of KingSong's app (settings.js) go to the program on its serial line 1, whole and one after another, through the one
 // queue that the phone link uses too (bluetooth/inbox.js). While the page's App settings panel is open, what the wheel holds
@@ -23,7 +25,7 @@ import { Board, factory } from '../engine/board.js'
 import { Motor, Battery, S16 } from '../engine/motor.js'
 import { Drive } from '../engine/drive.js'
 import { Wheel } from '../engine/wheel.js'
-import { ridden as carrying, RIDERS } from '../engine/rider.js'
+import { ridden as carrying, RIDERS, POISE } from '../engine/rider.js'
 import { Display, connect as show } from '../engine/display.js'
 import { Pack, connect as plug } from '../engine/pack.js'
 import { ROADS } from '../engine/suspension.js'
@@ -65,7 +67,7 @@ const SERIAL = 'KSSE61SIMULATED00'                 // the wheel's serial number:
 const link = new Link({ open: url => new WebSocket(url), tell: status => postMessage({ radio: status }), inbox, note: (name, by) => counters.note(name, by), about: { serial: SERIAL } })
 
 // The state the 3D view draws
-const state = () => ({ x: wheel.place[0], z: wheel.place[1], heading: wheel.heading, roll: wheel.roll, pitch: wheel.pitch, lean: wheel.lean,
+const state = () => ({ x: wheel.place[0], z: wheel.place[1], heading: wheel.heading, roll: wheel.roll, pitch: wheel.pitch, lean: wheel.lean, ahead: wheel.pitch + wheel.lean,
   spin: wheel.position / wheel.radius, kmh: wheel.velocity * 3.6, torque: drive.torque, amps: drive.current, volts: drive.volts,
   driven: timer.drives(1) && timer.drives(2) && timer.drives(3), fallen: wheel.fallen, parked: wheel.parked, aboard, held: wheel.held, time: ridden, cost,
   powered: board.powered, shown: board.powered ? display.status : null, real: real && board.powered ? real.picture() : null, headlight: board.powered ? board.headlight : 0, beeps,
@@ -94,7 +96,7 @@ function power(flash) {
 // Put the ride's rider on the wheel or take them off: the weight that tilts and the load on the suspension change with it
 function mount(on) {
   const load = carrying(on ? who : { mass: 0, height: 0 })
-  aboard = on && who.mass > 0; wheel.carry(load.wheel); suspension.mass = load.carried; wheel.lean = 0; wheel.tip = 0
+  aboard = on && who.mass > 0; wheel.carry(load.wheel); suspension.mass = load.carried; wheel.poise = aboard ? POISE : null; wheel.lean = wheel.asked = wheel.tip = 0
 }
 
 // Bring a wheel that rests on its stand, or is on its way there, upright by hand. The program is left as it is: it starts to balance by itself if it will
@@ -115,7 +117,7 @@ function handle() {
   } else if (!board.powered && still && aboard) wheel.held = true      // switched off with a rider: a hand holds it
   // leaning well to the side it falls over that way: the program cuts the motor at 40 degrees of it, and no stand catches that
   const loose = !aboard && !driven && !wheel.held && !wheel.parked && Math.abs(wheel.roll) < STEEP
-  if (loose && !wheel.loose) wheel.lean = wheel.tip = 0
+  if (loose && !wheel.loose) wheel.lean = wheel.asked = wheel.tip = 0
   wheel.loose = loose
 }
 
@@ -125,7 +127,7 @@ function handle() {
 // saved in flash stays. Where the wheel is on the road, the battery's charge and the count of hard hits are kept
 function stand() {
   mount(true); picked = false
-  Object.assign(wheel, { fallen: false, parked: false, loose: false, raising: 0, held: true, pitch: 0, rate: 0, roll: 0, rollRate: 0, yawRate: 0, velocity: 0, acceleration: 0, lean: 0, tip: 0, balancing: true })
+  Object.assign(wheel, { fallen: false, parked: false, loose: false, raising: 0, held: true, pitch: 0, rate: 0, roll: 0, rollRate: 0, yawRate: 0, velocity: 0, acceleration: 0, lean: 0, asked: 0, tip: 0, balancing: true })
   motor = new Motor(S16.motor); suspension.settle()
   postMessage({ say: 'Standing it up and switching on…', busy: true }); said = ''
   power(board.flash())
@@ -158,6 +160,7 @@ function tell() {
   if (text !== shown) { shown = text; postMessage({ settings, version: store.version }) }
 }
 
+let back = false                                   // the pedals are tilted back at speed, as when the program slows the rider down
 let said = ''                                      // what the page was last told of the ride; forgotten when a notice comes in between
 // Keep the wheel's time in step with the clock on the wall, a fiftieth of a second at a time
 function ride() {
@@ -174,6 +177,8 @@ function ride() {
       if (watched) postMessage({ activity: counters.sample(ridden) })
     }
     const refused = lift && timer.drives(1) && Math.abs(wheel.velocity) > 0.3        // the switch is held and the program rides on
+    // from 4 degrees back above 15 km/h, until they are within 2 degrees again: made up, only for the page's words
+    back = aboard && timer.drives(1) && !wheel.fallen && wheel.velocity * 3.6 > (back ? 10 : 15) && wheel.pitch < (back ? -2 : -4) / 180 * Math.PI
     const say = board.machine.stopped ? `The chip stopped: ${board.machine.stopped}`
       : wheel.parked && !board.powered ? 'The wheel is off, resting on its stand. Hold P for two seconds to switch it on.'
       : wheel.parked ? `The wheel is on its stand. ${lift ? 'Let go of the lift switch (L), then press' : 'Press'} Space to stand it up.`
@@ -184,8 +189,9 @@ function ride() {
       : wheel.fallen ? 'The wheel is down. "Stand it up" starts again.'
       : !board.powered ? 'The wheel is off. Hold P for two seconds to switch it on, or the lift switch (L) to put it on its stand.'
       : charger.plugged && !timer.drives(1) ? 'The charger is in. The motor is off.'
+      : back ? 'The program tilts the pedals back to slow you down. A new wheel does this from 24 km/h; App settings can raise its speed limit. Space stands the rider upright, ↓ brakes.'
       : timer.drives(1) ? 'Riding. Lean with the arrow keys.' : 'Switched on, the motor is off.'
-    if (say !== said) { said = say; postMessage({ say, hint: !wheel.fallen && (wheel.parked || !board.powered || refused || (wheel.held && picked)) }) }       // hint: what to do next, shown even with every panel closed
+    if (say !== said) { said = say; postMessage({ say, hint: !wheel.fallen && (wheel.parked || !board.powered || refused || back || (wheel.held && picked)) }) }       // hint: what to do next, shown even with every panel closed
     if (board.machine.stopped) return
     // behind the clock: go on at once, after the page's messages; in step with it: sleep until the next 20 ms are due
     if (ran === 3) soon(turn)
@@ -205,7 +211,7 @@ self.onmessage = ({ data }) => {
     link.about.controller = data.name ?? null; store = new Store(data.firmware)
     who = data.rider ?? RIDERS[0]; aboard = who.mass > 0; lift = picked = false
     const rider = carrying(who)
-    wheel = new Wheel(rider.wheel); motor = new Motor(S16.motor); battery = new Battery(S16.battery)
+    wheel = new Wheel(rider.wheel); wheel.poise = aboard ? POISE : null; motor = new Motor(S16.motor); battery = new Battery(S16.battery)
     if (data.level !== undefined) battery.charge = data.level
     charger.plugged = false
     Object.assign(suspension, data.suspension, { mass: rider.carried, hits: 0 }); Object.assign(suspension.spring, data.spring); suspension.settle()
@@ -220,7 +226,7 @@ self.onmessage = ({ data }) => {
   if (!wheel) return
   if (data.lean !== undefined || data.tip !== undefined) counters.note('leanChanges')
   if (aboard || !who.mass) {                         // a rider who has stepped off does not lean; with no rider at all the keys push the wheel
-    if (data.lean !== undefined) wheel.lean = data.lean
+    if (data.lean !== undefined) { wheel.asked = data.lean; if (!wheel.poise) wheel.lean = data.lean }
     if (data.tip !== undefined) wheel.tip = data.tip
   }
   if (data.lifted !== undefined) { if (data.lifted && !lift) picked = false; lift = data.lifted; board.lifted(lift) }
