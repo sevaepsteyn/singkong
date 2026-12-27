@@ -137,3 +137,10 @@ test('a part sees its registers as words from its own start, whatever size the p
   bus.write(0x40013808, 4, 0x11223344); bus.write(0x4001380A, 2, 0x5566); bus.write(0x4001380D, 1, 0x77)
   assert.deepEqual(seen, [[8, 0x11223344, 0xFFFFFFFF], [8, 0x55660000, 0xFFFF0000], [12, 0x7700, 0xFF00]])
 })
+
+test('a processor without bit-band finds nothing at those addresses', () => {
+  const bus = new Bus(); bus.add(0x40000000, 0x100, new Registers()); bus.write(0x42000000, 4, 1)
+  assert.equal(bus.read(0x40000000, 4), 1)
+  bus.bands = false
+  assert.throws(() => bus.read(0x42000000, 4), /nothing at 42000000/)
+})

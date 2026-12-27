@@ -5,14 +5,20 @@
 //   - a handler that is running is interrupted only by something more urgent than every handler now running;
 //   - the processor's three mask registers hold interrupts back;
 //   - with "priority grouping", only the upper part of the priority counts for interrupting; the rest only orders requests.
+// The Cortex-M0+ of the battery's chip, with { small: true }, is simpler (ARM's user guide for it, docs/sources.md [63], sections
+// 2.3.5, 4.2 and 4.3): four levels of urgency, from the top two bits; no priority grouping; 32 interrupts; and of the masks only PRIMASK.
 // Not here: faults and the non-maskable interrupt. An interrupt is asked for once and forgotten when taken; a part of the chip
 // that still wants it must ask again.
 //
 // Interrupts are numbered as ARM does: 11 supervisor call, 14 task switch (PendSV), 15 tick, and 16 + n for the chip's interrupt n.
 
 export const SVCALL = 11, PENDSV = 14, TICK = 15, IRQ = 16
-const COUNT = IRQ + 240, KEPT = 0xF0                 // number of interrupts; the priority bits this chip has
+const COUNT = IRQ + 240                              // number of interrupts
+const KEPT = 0xF0, KEPT_SMALL = 0xC0                 // the priority bits an STM32F103 has, and a Cortex-M0+
 const BASE = 0xE000E000
+// Registers of this block that a Cortex-M0+ does not have: interrupts from 32 on, the list of running handlers, and the first
+// system priority register
+const MISSING = o => (o >= 0x104 && o < 0x180) || (o >= 0x184 && o < 0x200) || (o >= 0x204 && o < 0x280) || (o >= 0x284 && o < 0x400) || (o >= 0x420 && o < 0x500) || o === 0xD18
 
 export class System {
   resetAsked = false                                 // the program asked for a restart of the chip
@@ -26,7 +32,12 @@ export class System {
   #other = new Map()                                 // registers with no effect here: they keep what was written
   #tick = { control: 0, reload: 0, flag: 0, start: 0, frozen: 0, event: null }
 
-  constructor(clock, core) { this.clock = clock; this.core = core }
+  // small: the block of a Cortex-M0+ and not of a Cortex-M3
+  constructor(clock, core, { small = false } = {}) {
+    this.clock = clock; this.core = core; this.small = small; this.kept = small ? KEPT_SMALL : KEPT
+    // the two registers that say what the processor is and how it behaves; the guide's values (table 4-9). Not given for the Cortex-M3: no program here reads them
+    if (small) { this.#other.set(BASE + 0xD00, 0x410CC601); this.#other.set(BASE + 0xD14, 0x204) }
+  }
 
   // ---- which interrupt is next --------------------------------------------------------------------------------------
 
@@ -105,6 +116,7 @@ export class System {
   // The value of the register at this word address
   #word(a) {
     const o = a - BASE
+    if (this.small && MISSING(o)) return 0
     if (o >= 0x100 && o < 0x120) return this.#flags(this.#on, IRQ + (o - 0x100) * 8)
     if (o >= 0x180 && o < 0x1A0) return this.#flags(this.#on, IRQ + (o - 0x180) * 8)
     if (o >= 0x200 && o < 0x220) return this.#flags(this.#pending, IRQ + (o - 0x200) * 8)
@@ -132,6 +144,7 @@ export class System {
   // Write the bits under `mask` of the register at this word address. `value` has the written bits in place and 0 elsewhere
   #store(a, value, mask) {
     const o = a - BASE
+    if (this.small && (MISSING(o) || o === 0xD00 || o === 0xD14)) return
     const each = (from, act) => { for (let b = 0; b < 32; b++) if (value >>> b & 1) act(from + b) }
     if (o >= 0x100 && o < 0x120) return each(IRQ + (o - 0x100) * 8, n => { this.#on[n] = 1 })
     if (o >= 0x180 && o < 0x1A0) return each(IRQ + (o - 0x180) * 8, n => { this.#on[n] = 0 })
@@ -139,7 +152,7 @@ export class System {
     if (o >= 0x280 && o < 0x2A0) return each(IRQ + (o - 0x280) * 8, n => this.#pend(n, 0))
     if ((o >= 0x400 && o < 0x4F0) || (o >= 0xD18 && o < 0xD24)) {
       const from = o >= 0xD18 ? 4 + o - 0xD18 : IRQ + o - 0x400
-      for (let b = 0; b < 4; b++) if (mask >>> b * 8 & 0xFF) this.#priority[from + b] = value >>> b * 8 & KEPT
+      for (let b = 0; b < 4; b++) if (mask >>> b * 8 & 0xFF) this.#priority[from + b] = value >>> b * 8 & this.kept
       return
     }
     const tick = this.#tick
@@ -162,7 +175,7 @@ export class System {
       case 0xD08: this.core.vtor = value; return
       case 0xD0C:
         if (value >>> 16 !== 0x05FA) return           // needs its key
-        this.#grouping = value >>> 8 & 7; this.#group = 0xFF << (this.#grouping + 1) & 0xFF
+        if (!this.small) this.#grouping = value >>> 8 & 7, this.#group = 0xFF << (this.#grouping + 1) & 0xFF
         if (value & 4) this.resetAsked = true
         return
     }

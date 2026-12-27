@@ -148,7 +148,7 @@ class BatteryProbe(Probe):
         unit = target - 0x110
         if unit not in UNITS or entry not in MOVED or not left: self.unserved.add(entry); return
         number = UNITS[unit][0]; self.sent[number].append(self.u.mem_read(source, 1)[0])
-        self.u.mem_write(block + 4, struct.pack('<H', left - 1)); self.u.mem_write(block + 8, struct.pack('<I', source + (settings >> 2 & 1)))
+        self.fill(block + 4, struct.pack('<H', left - 1)); self.fill(block + 8, struct.pack('<I', source + (settings >> 2 & 1)))
         if left > 1: self.after(int(10 * HZ / self.speed(number)), lambda: self.move(entry))
         else: self.put(MOVER + entry // 32 * 4, self.word(MOVER + entry // 32 * 4) & ~(1 << entry % 32)); self.ask(MOVED[entry])
 

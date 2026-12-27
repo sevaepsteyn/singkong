@@ -23,8 +23,10 @@ function show(e) {
   }
 }
 
-// Repeat the recorded run. Returns counts of what was checked, or throws at the first difference
-export function replay(image, base, events) {
+// Repeat the recorded run. Returns counts of what was checked, or throws at the first difference.
+// For the battery's chip: small: the core is a Cortex-M0+. below: bytes at the start of flash, under the program. plain: a
+// second piece of flash as [address, size], which the recording does not list the uses of, as for the rest of memory
+export function replay(image, base, events, { small = false, below = null, plain = null } = {}) {
   let i = 0, agreed = 0
   const counts = { steps: 0, states: 0, uses: 0, interrupts: 0 }
   const fail = text => { throw new Error(`${text}\nat instruction ${core.steps}, pc ${h(core.r[15])}; last state that agreed: instruction ${agreed}`) }
@@ -33,8 +35,11 @@ export function replay(image, base, events) {
   // One that carries an instruction count is not tied to a register use: the main loop below applies it at that count
   const outside = () => { for (; i < events.length && events[i][0] === 'm' && events[i].length === 3; i++) core.load(events[i][1], Uint8Array.from(events[i][2].match(/../g) ?? [], b => parseInt(b, 16))) }
 
+  const second = plain && new DataView(new Uint8Array(plain[1]).fill(0xFF).buffer), inside = address => second !== null && address >= plain[0] && address < plain[0] + plain[1]
+
   const bus = {
     read(address, size) {
+      if (inside(address)) { const o = address - plain[0]; return size === 4 ? second.getUint32(o, true) : size === 2 ? second.getUint16(o, true) : second.getUint8(o) }
       outside()
       const e = events[i]
       if (!e || e[0] !== 'r' || e[1] !== address || e[2] !== size) fail(`core read ${h(address)} (${size} bytes); reference has: ${show(e)}`)
@@ -42,19 +47,21 @@ export function replay(image, base, events) {
       return e[3]
     },
     write(address, size, value) {
+      if (inside(address)) { const o = address - plain[0]; if (size === 4) second.setUint32(o, value, true); else if (size === 2) second.setUint16(o, value, true); else second.setUint8(o, value); return }
       outside()
       const e = events[i]
       if (!e || e[0] !== 'w' || e[1] !== address || e[2] !== size) fail(`core wrote ${h(value)} to ${h(address)} (${size} bytes); reference has: ${show(e)}`)
       if (e[3] !== value) fail(`core wrote ${h(value)} to ${h(address)}; reference wrote ${h(e[3])}`)
       i++; counts.uses++
       if (address === VTOR) core.vtor = value
-      if (address >= RAM_BITS && address < RAM_BITS_END) {      // a bit-band address: one bit of a word in RAM
+      if (!small && address >= RAM_BITS && address < RAM_BITS_END) {      // a bit-band address: one bit of a word in RAM
         const word = RAM + ((address - RAM_BITS) >>> 5 & ~3), bit = (address - RAM_BITS) >>> 2 & 31
         core.write32(word, core.read32(word) & ~(1 << bit) | (value & 1) << bit)
       }
     },
   }
-  const core = new Core(bus)
+  const core = new Core(bus, { small })
+  if (below) core.load(0x08000000, below)
   core.load(base, image); core.reset(base)
   if (events[0]?.[0] === 'c' && events[0][1] === 0) core.xpsr = events[0][2][16]      // a real chip does not define the flags at reset
 

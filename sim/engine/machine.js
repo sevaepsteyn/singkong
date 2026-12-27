@@ -6,6 +6,7 @@
 // Each machine has its own speed, in cycles a second (hz): the controller's chip runs at 72 MHz, the display's at 64 MHz.
 // An interrupt starts between two instructions: after the one that asked for it or allowed it, or after the one during which a
 // clock event asked for it. The chip is about as quick.
+// Its processor is a Cortex-M3, or with `small` the Cortex-M0+ of the battery's chip (core.js, system.js).
 // Sleeping: the "wait for interrupt" instruction does nothing, unless the machine was made with `sleeps`. Then the processor
 // stops there until an interrupt is asked for that is switched on, masked or not, and the time up to the next clock event is
 // skipped in one go. The skipped time is counted in core.steps as if instructions had run, so the clock keeps to the same
@@ -28,11 +29,12 @@ export class Machine {
   slept = 0                                          // instruction times skipped while asleep: they are part of core.steps too
 
   // cycles: processor cycles counted for each instruction. hz: processor cycles a second, for those who turn cycles into
-  // seconds. sleeps: "wait for interrupt" stops the processor until an interrupt is asked for
-  constructor({ cycles = CYCLES_PER_STEP, hz = 72_000_000, sleeps = false } = {}) {
+  // seconds. sleeps: "wait for interrupt" stops the processor until an interrupt is asked for. small: a Cortex-M0+
+  constructor({ cycles = CYCLES_PER_STEP, hz = 72_000_000, sleeps = false, small = false } = {}) {
     this.cycles = cycles; this.hz = hz
-    const clock = this.clock = new Clock(), bus = this.bus = new Bus(), core = this.core = new Core(bus)
-    const system = this.system = new System(clock, core)
+    const clock = this.clock = new Clock(), bus = this.bus = new Bus(), core = this.core = new Core(bus, { small })
+    const system = this.system = new System(clock, core, { small })
+    bus.bands = !small
     bus.memory = core
     bus.add(0xE000E000, 0x1000, system)
     // A register is used in the middle of an instruction: the clock must stand at the end of the instruction before
