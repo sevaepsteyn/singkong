@@ -448,7 +448,7 @@ manual was opened later, for the parts the simulator models; read every "use" be
 | Output | PB8 | | The beeper (`0801a0f0`, 2.55, read; beeps counted on it in all 20 versions) |
 | Output | PB9 | Timer 4, output 4: 500 times a second, in 2,000 steps | The headlight's brightness (`08017818`, 2.55, read; run in all 20 versions): see [the headlight](#the-headlight) |
 | Input | PC13 | Pulled down | The power button, high when pressed |
-| Input (full start) | PA11 | | The lift switch in the handle, high when lifted |
+| Input (full start) | PA11 | | The lift switch, at the back of the wheel (the owner's word, 2026-12-27), high when lifted |
 | Watchdog | | Restarts the chip if not served for about 4.4 s. Its clock is a rough one: the chip's manual allows 3 to 6 s for this setting | |
 | Flash | | Seven 2 KB pages are erased when the chip is new: `0803B000`, `0803B800`, the four from `0803E000` to `0803FFFF` and, later in the start, `0803A000`. An eighth, `0803A800`, is erased when the calibration ends, 6.6 to 8.3 s after the press (run: 2.37, 2.49, 2.55). The program then writes a few half-words (27 in 2.55), follows the chip's rules for flash, and locks flash again | Saved values; the settings themselves are at `0803C000` and `0803C800`: see [Where the settings are kept](#where-the-settings-are-kept). So the chip has at least 256 KB of flash |
 
@@ -614,9 +614,10 @@ program uses them. Nothing was tested on a wheel.
   accepted, not locked, and more that was not followed) and `200003b4` at 0 (not lifted). Read in `0800c580`, 2.55.
 
 ## The lift switch and the stand
-The owner, who rides an S16 Pro, says that the wheel leans back about 45° to rest on its shell, as on a stand; that the
+The owner, who rides an S16 Pro, says that the parked wheel leans back 64° on its stand (2026-12-27; "about 45°" was said before), which is also what
+KingSong's manual draws ([160] in [sources.md](../sources.md#the-wheels-look-and-the-riders), measured on the picture); that the switch is at the back of the wheel; that the
 lift switch stops the balancing so that it can be put there; and that this works only standing still and upright. **That is
-the owner's description, not something we measured.** Below is what the program does. **How it is known:** read in 2.55
+the owner's description, not something we measured on a wheel.** Below is what the program does. **How it is known:** read in 2.55
 (`0800b57c`, `0800c580`), and run on the simulator with the wheel moved by hand, all 20 versions, once
 (2026-12-26). `sim/engine/test/lift.test.js` repeats the main cases with 2.54 and 2.55.
 
@@ -631,6 +632,7 @@ the owner's description, not something we measured.** Below is what the program 
 | At rest 45° back, 10 s with the switch held, 10 s without | Motor off, power on, no error, no voice message. The beeps are the 2 for letting the switch go |
 | Raised from there at 5° a second, switch let go | Drives from 9.9° on, by its own reading |
 | Switched on while resting 45° back (2.55) | Stays in state 2 and waits |
+| **At rest 64° back, as on the stand** (2.37 to 2.50, 2.54 and 2.55; 2026-12-27) | As at 45°: motor off, power on, 10 s with the switch held and 10 s without; 2 beeps for letting it go; switched on there it waits; raised, it drives |
 
 - **"No speed" is in the code.** When the count passes 40 the speed must be below 0.3 km/h by the program's own reading
   (`VehicleSpeed` under 300). If it is not, a flag (`20000383`) refuses the switch until it has been let go below that speed.
@@ -639,21 +641,23 @@ the owner's description, not something we measured.** Below is what the program 
 - **"Upright" is not in the code for the switch,** in any version: no tilt is looked at before the motor is cut. What makes
   it look so is likely the wheel itself: a tilted wheel that balances rolls, and then the speed refuses the switch. Upright
   is needed for **starting**: pitch and roll within 10° and the sensor feeling its weight the right way up (`acce_z` above 1024).
-- **Put on its stand without the lift switch, the program keeps driving the motor,** because 45° is short of its own 48°. By
-  the simulator only. On a wheel the last degrees may well differ.
+- **Tilted back onto its stand without the lift switch, the motor stops on the way,** at the program's own 48°, and stays off at 64° until the
+  wheel is raised to within 10° of level. Up to 48° it keeps driving. By the simulator only, with the wheel moved by hand.
 - **After starting tilted, it aims for that tilt first** and moves to level at 5° a second (`p_angleoffset_int`, 200 of 4096
   every 10 ms). Brought upright faster than that by a hand, the simulated motor pushed against the hand for about 2 s, with up to 38 N·m.
 - **The display is told of stop mode** while the switch is held, from 2.42 on (byte 8, bit 6; `200031a6`). 2.37 to 2.41 do not
   send it. Rolling faster than 0.2 km/h in stop mode gives 2 beeps again and again (`0801a178`).
 - **The setting of the switch** (`7E`): 0 off, 1 the switch, which is the factory value. With a higher value, from 2.42 on, the program
   uses a tap instead: it starts or ends stop mode below 0.1 km/h, and a wheel that lies more than 45° over with its motor off leaves
-  stop mode. This mode was read, not run.
-- **A first power-on on the stand calibrates wrongly.** With the wheel 45° back, 2.54 and 2.55 calibrated all the same, took
-  that lean for level, then balanced there and refused to start upright (they read 45°). Run with a new chip. The same
-  can be expected of the level calibration from the app. **Calibrate only with the wheel upright.**
+  stop mode. A wheel on its stand, at 64°, does lie that far over. This mode was read, not run.
+- **A first power-on on the stand, 64° back, does not calibrate: it waits** (not calibrated there: 2.37 to 2.50, 2.54, 2.55). The calibration step (`motionstep` 8) waits for readings of
+  the sensor's own up-and-down direction above 2048 of 4096, which is less than 60° of tilt. At 60° and 64° the program stayed in that step with the
+  power on; raised upright, it calibrated after some 7 s, and rode at the next start (run with a new chip: 2.37, 2.40, 2.50, 2.54, 2.55).
+- **Tilted less than 60° it calibrates wrongly.** At 45° and 58° the same five versions took that lean for level, and then balanced there; brought
+  upright, they read the lean as a tilt forward and did not start (2.55). The same can be expected of the level calibration from the app. **Calibrate only with the wheel upright.**
 
 Not known: what the wheel does in the moment between the cut and the stand; whether the real switch sits so that lifting
-or tilting by the handle presses it; whether a real wheel on its stand reads 45°.
+or tilting by the handle presses it; what a real wheel on its stand reads (the owner says 64°).
 
 ## Motor
 What the program expects of the motor and of the board's sensors. **How it is known:** read in the code of 2.55, and run on

@@ -117,13 +117,12 @@ body.popped #dots { width: min(60vw, calc(100vh - 220px)); height: auto; aspect-
    filled and thick, our models are thin, inputs are rounded like pills, and what is missing is dashed */
 #built, .card { --kingsong: #ff7a3d; --model: #8ad7ff; --input: #c9a8ff; --absent: #fff9f08c; --outside: #8ff0a4; }
 #built { padding: 10px 14px 8px;
-  width: min(calc(100vw - 32px), 1800px, max(560px, calc((100vh - 246px) * var(--aspect) + 28px))); }
-/* as wide as the picture needs at the height there is: the same proportions as VIEWS in architecture.js */
-#built { --aspect: calc(1230 / 516); } #built[data-variant=real] { --aspect: calc(1608 / 600); }
+  width: min(calc(100vw - 32px), 1800px, max(560px, calc((100vh - 246px) * var(--aspect, 2.7) + 28px))); }
+/* as wide as the picture needs at the height there is: drawing.js sets the proportions of the layout (layouts.js) */
 #built h2 { gap: 12px; margin-bottom: 6px; }
 #built > .body { display: flex; flex-direction: column; }
 #arch-say { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; font-variant-numeric: tabular-nums; }
-#arch-stage { position: relative; flex: 0 1 auto; width: 100%; aspect-ratio: var(--aspect); min-height: 300px; overflow: hidden; }
+#arch-stage { position: relative; flex: 0 1 auto; width: 100%; aspect-ratio: var(--aspect, 2.7); min-height: 300px; overflow: hidden; }
 body.popped #arch-stage { flex: 1 0 200px; aspect-ratio: auto; min-height: 200px; }
 #arch-stage.near { cursor: grab; touch-action: none; }
 #arch, #arch-flow { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; -webkit-user-select: none; }

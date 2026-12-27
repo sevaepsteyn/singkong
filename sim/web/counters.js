@@ -9,7 +9,8 @@
 export const COUNTS = [
   'steps',                                           // instructions of KingSong's program that the core ran
   'serial1Out', 'serial1In',                         // bytes on the Bluetooth line: sent by the program, put on the line by the far end
-  'settingsSent', 'settingsRead',                    // bytes of the Wheel settings panel's commands, and looks at the settings in memory: counted by the worker
+  'settingsSent',                                    // bytes of the Wheel settings panel's commands: counted by the worker
+  'settingsRead', 'settingsFlashRead', 'odometerSet',      // that panel's looks at the settings in RAM and in flash, and odometers it set in flash: counted by the worker
   'radioIn', 'radioOut',                             // bytes a phone wrote through the radio link, and bytes sent to it: counted by the worker
   'serial3Out', 'serial3In', 'serial4Out', 'serial4In',    // the same on the two battery lines
   'pack3Requests', 'pack4Requests',                  // whole, sound requests that the pack on that line answered
@@ -104,9 +105,9 @@ export class Counters {
     if (real) {
       const flash = real.machine.parts.flash, write = flash.program.bind(flash)
       flash.program = (address, size, value) => { totals.displayFlashWrites++; write(address, size, value) }
-      const { screen } = real.machine, pin = screen.pin.bind(screen), converter = real.machine.parts.converter, input = converter.input, microphone = real.machine.microphone
+      const { screen } = real.machine, pin = screen.pin.bind(screen), microphone = real.machine.microphone
       screen.pin = (port, number, level) => { totals.screenEdges++; pin(port, number, level) }
-      converter.input = n => { if (n === microphone) totals.micSamples++; return input(n) }
+      real.machine.parts.converter.counted = (n, times = 1) => { if (n === microphone) totals.micSamples += times }
     }
     const hall = board.hall.bind(board)
     board.hall = (a, b, c) => { totals.hallEdges++; hall(a, b, c) }

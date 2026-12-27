@@ -27,8 +27,8 @@
 // Turning does not change the forwards-and-backwards equations here.
 //
 // With nobody on it and no motor (`loose`), the shell tips back until its rear rests on the road: its stand. `parked` is
-// that rest, not a fall; `raise()` brings the wheel upright again by hand. That the wheel leans back about 45 degrees on
-// its shell is the owner's description of a real S16 Pro, not measured. How it gets there is made up: the shell's weight
+// that rest, not a fall; `raise()` brings the wheel upright again by hand. How far it leans back there is `STAND`,
+// the owner's word for a real S16 Pro. How it gets there is made up: the shell's weight
 // is taken to sit `rear` behind the upright line while it is loose, so that it goes back and not forward, and it stops
 // dead where it lands, without a bounce.
 //
@@ -39,6 +39,10 @@ import { S16 } from './motor.js'
 import { SIDE } from './crash.js'
 
 const DEGREES = 180 / Math.PI
+
+// How far back the wheel leans on its stand [rad]: 64 degrees. The owner's word for a real S16 Pro (2026-12-27), and what the drawing of the
+// parked wheel in KingSong's manual shows, measured on the picture (docs/simulator.md). The only place that holds this angle
+export const STAND = 64 / DEGREES
 
 export class Wheel {
   position = 0                   // metres along the road
@@ -78,7 +82,7 @@ export class Wheel {
   constructor(shape) { this.carry(shape) }
 
   // Take on the weights of this shape, as when a rider steps on or off. Where the wheel is and how it moves stay
-  carry({ radius, wheelMass, wheelInertia, bodyMass, height, bodyInertia, drag = 0, rolling = 0, ground = Math.PI / 2, side = 1.4, gravity = 9.81, stand = Math.PI / 4, rear = Math.PI / 90 }) {
+  carry({ radius, wheelMass, wheelInertia, bodyMass, height, bodyInertia, drag = 0, rolling = 0, ground = Math.PI / 2, side = 1.4, gravity = 9.81, stand = STAND, rear = Math.PI / 90 }) {
     Object.assign(this, { radius, drag, rolling, ground, side, gravity, stand, rear })
     Object.assign(this, { wheelMass, wheelInertia })
     this.along = bodyMass + wheelMass + wheelInertia / radius ** 2
@@ -136,14 +140,16 @@ export class Wheel {
     this.#down()
   }
 
-  // Whether it has come to rest on its stand or gone over, after a step
+  // Whether it has come to rest on its stand or gone over, after a step. On its way back to the stand a loose wheel passes `ground`,
+  // where the pedal of a ridden one would touch: that is no fall
   #down() {
+    const over = !(this.loose && this.pitch < 0)
     if (this.crash) {                                // sideways on the paved road the crash begins where a rider can no longer hold it; on the dirt road as ever
-      const { terrain } = this, thrown = this.fallen, side = terrain && (terrain.air || terrain.track.on(this.place[1])) ? this.side : SIDE, over = !this.loose || this.pitch > -this.stand
+      const { terrain } = this, thrown = this.fallen, side = terrain && (terrain.air || terrain.track.on(this.place[1])) ? this.side : SIDE
       if (thrown || (over && Math.abs(this.pitch) >= this.ground) || Math.abs(this.roll) >= side) { this.fallen = true; this.crash.begin(this, thrown); return }
     }
     if (this.loose && this.pitch <= -this.stand) { this.parked = true; this.pitch = -this.stand }
-    else if (Math.abs(this.pitch) >= this.ground) { this.fallen = true; this.pitch = Math.sign(this.pitch) * this.ground }
+    else if (Math.abs(this.pitch) >= this.ground && over) { this.fallen = true; this.pitch = Math.sign(this.pitch) * this.ground }
     if (Math.abs(this.roll) >= this.side) { this.fallen = true; this.roll = Math.sign(this.roll) * this.side }
     if (this.fallen || this.parked) { this.velocity = 0; this.rate = 0; this.acceleration = 0; this.rollRate = 0; this.yawRate = 0 }
   }

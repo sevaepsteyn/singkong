@@ -7,9 +7,10 @@
 
 // The display is drawn in one of two ways, as the ride has it: 'model' for our small model of it, 'real' for KingSong's
 // display program on a second simulated chip. A part or link with `when` belongs to that way only; the rest are in both.
-// The part of the plane the drawing takes, in its own units: left, top, width, height, as an SVG view box. The second
-// chip is drawn beside the first, so that way's picture is wider
-export const VIEWS = { model: [-2, -8, 1230, 516], real: [-380, -8, 1608, 600] }
+// The part of the plane the drawing takes, in its own units: left, top, width, height, as an SVG view box. It is the same for both
+// ways, so that nothing moves when the display is changed: the second chip has its room beside the first, and the emulated display
+// stands there while that chip is not in the picture. The places here are those of the `old` layout; layouts.js has another
+export const VIEW = [-380, -8, 1608, 600]
 
 // Whether a part or a link is in the picture when the display is drawn this way
 export const shows = (item, variant) => !item.when || item.when === variant
@@ -35,7 +36,8 @@ const DEGREES = 180 / Math.PI
 export const SIGNALS = {
   steps: rate('instructions a second'),
   serial1Out: rate('bytes a second from the program'), serial1In: rate('bytes a second to the program'),
-  settingsSent: rate('bytes a second from the Wheel settings panel'), settingsRead: rate("looks a second at the settings in the chip's memory"),
+  settingsSent: rate('bytes a second from the Wheel settings panel'), settingsRead: rate("looks a second by the Wheel settings panel"),
+  settingsFlashRead: rate("looks a second by the Wheel settings panel"), odometerSet: hidden,
   radioIn: rate('bytes a second written by the phone'), radioOut: rate('bytes a second sent to the phone'),
   serial3Out: rate('bytes a second from the program'), serial3In: rate('bytes a second from the pack'),
   serial4Out: rate('bytes a second from the program'), serial4In: rate('bytes a second from the pack'),
@@ -92,8 +94,8 @@ export const PARTS = [
     source: [M + 'spi.js'], about: 'SPI bus 3 of the chip: a byte out and a byte back at the clock the program set. The display and the external flash share it, each with its own select pin.' },
   { id: 'spi1', kind: 'model', chip: ['spi1'], box: [640, 90, 90, 28], name: ['SPI bus 1'], title: 'Emulated STM32F103 SPI bus 1', signals: ['imuBytes'],
     source: [M + 'spi.js'], about: 'SPI bus 1 of the chip: a byte out and a byte back at the clock the program set. The motion sensor is on it.' },
-  { id: 'serial1', kind: 'model', chip: ['serial1'], box: [284, 136, 86, 38], name: ['Serial line 1'], title: 'Emulated STM32F103 serial line 1', signals: ['serial1Out', 'serial1In'],
-    source: [M + 'serial.js'], about: 'Serial line 1 of the chip, set by the program to 115,200 baud: the Bluetooth line. No parity, noise or framing errors.' },
+  { id: 'serial1', kind: 'model', chip: ['serial1'], box: [284, 136, 86, 38], name: ['Serial line 1'], title: 'Emulated STM32F103 serial line 1', signals: ['serial1Out', 'serial1In'], also: ['settingsSent'],
+    source: [M + 'serial.js', W + 'settings.js', 'bluetooth/inbox.js'], about: "Serial line 1 of the chip, set by the program to 115,200 baud: the Bluetooth line. No parity, noise or framing errors. What you change in the Wheel settings panel arrives here, on pin B7, as the commands of KingSong's app, with no Bluetooth module between. One queue keeps them apart from a linked phone's. The program checks each and may refuse it." },
   { id: 'serial3', kind: 'model', chip: ['serial3'], box: [284, 221, 86, 30], name: ['Serial line 3'], title: 'Emulated STM32F103 serial line 3', signals: ['serial3Out', 'serial3In'],
     source: [M + 'serial.js'], about: 'Serial line 3 of the chip, set by the program to 9,600 baud: one battery pack. Which of the two packs is on which line is not known.' },
   { id: 'serial4', kind: 'model', chip: ['serial4'], box: [284, 297, 86, 30], name: ['Serial line 4'], title: 'Emulated STM32F103 serial line 4', signals: ['serial4Out', 'serial4In'],
@@ -102,10 +104,10 @@ export const PARTS = [
     source: [M + 'transfer.js'], about: "The chip's two transfer controllers (DMA): they copy between a part and memory without the program's help. KingSong sends and receives its serial messages this way and collects one converter's results. A transfer takes no time here." },
   { id: 'timer5', kind: 'model', chip: ['timer5'], box: [524, 248, 96, 32], name: ['Timer 5:', 'the beat'], title: 'Emulated STM32F103 timer 5', signals: ['beatInterrupts'],
     source: [M + 'timer.js'], about: "Timer 5: the beat for the program's tasks, 2,000 interrupts a second." },
-  { id: 'flash', kind: 'model', chip: ['flash'], box: [420, 286, 44, 26], name: ['Flash'], title: 'Emulated STM32F103 flash', signals: ['flashWrites'], memory: 'controller', store: 'flash',
-    source: [M + 'flash.js', M + 'board.js', W + 'memory.js', W + 'chips.js'], about: "What the chip keeps with the power off: the program and what it saves, read from the emulated chip itself. What each part is for is from our reading of the program. How much flash the wheel's chip has is not known: the program uses addresses in 256 KB. The times of a write and an erase are picked, not measured. Lit when the program writes." },
-  { id: 'ram', kind: 'model', box: [468, 286, 36, 26], name: ['RAM'], title: 'Emulated STM32F103 RAM', memory: 'controller', store: 'ram',
-    source: [M + 'core.js', W + 'memory.js'], about: "What the program works with while the power is on, read from the emulated chip itself. How much RAM the wheel's chip has is not known. The program writes to it all the time and nothing counts that, so this box never lights; the map shows what changes." },
+  { id: 'flash', kind: 'model', chip: ['flash'], box: [460, 286, 44, 26], name: ['Flash'], title: 'Emulated STM32F103 flash', signals: ['flashWrites', 'odometerSet'], also: ['settingsFlashRead'], memory: 'controller', store: 'flash',
+    source: [M + 'flash.js', M + 'board.js', W + 'memory.js', W + 'chips.js', W + 'store.js', W + 'odometer.js'], about: "What the chip keeps with the power off: the program and what it saves, read from the emulated chip itself. What each part is for is from our reading of the program. How much flash the wheel's chip has is not known: the program uses addresses in 256 KB. The times of a write and an erase are picked, not measured. Lit when the program writes, and when the Wheel settings panel sets the odometer." },
+  { id: 'ram', kind: 'model', box: [420, 286, 36, 26], name: ['RAM'], title: 'Emulated STM32F103 RAM', also: ['settingsRead'], memory: 'controller', store: 'ram',
+    source: [M + 'core.js', W + 'memory.js', W + 'store.js'], about: "What the program works with while the power is on, read from the emulated chip itself. How much RAM the wheel's chip has is not known. The program writes to it all the time and nothing counts that, so this box never lights; the map shows what changes." },
   { id: 'watchdog', kind: 'model', chip: ['watchdog'], box: [508, 286, 62, 26], name: ['Watchdog'], title: 'Emulated STM32F103 watchdog', signals: ['watchdogServed'],
     source: [M + 'watchdog.js'], about: 'The watchdog: on the chip it restarts the program if it is not served for about 4.4 s. Restarting is not modelled: here the chip would stop for good, and the page would say so.' },
   { id: 'clocks', kind: 'model', chip: ['clocks', 'calendar'], box: [574, 286, 46, 26], name: ['Clocks'], title: 'Emulated STM32F103 clock control and real-time clock',
@@ -122,9 +124,9 @@ export const PARTS = [
     source: [M + 'bus.js', M + 'controller.js'], about: 'Timers 4 and 8, pin remapping, power control and the backup registers are not modelled: plain registers that keep what the program writes and do nothing. Timer 8 likely sends the light strips their data, which is not followed. The headlight is read from what the program wrote for timer 4.' },
 
   // ---- on the buses ----
-  { id: 'picture', when: 'model', kind: 'model', box: [10, 0, 150, 42], name: ['Screen and lights', 'as the page draws them'], title: 'The screen and the light strips in the page', signals: ['displayMessages'],
+  { id: 'picture', when: 'model', kind: 'model', box: [-290, 540, 136, 44], name: ['Screen and lights', 'as the page draws them'], title: 'The screen and the light strips in the page', signals: ['displayMessages'],
     source: [W + 'screen.js'], about: "The dots and the light strips as this page draws them, from the controller's last live-status message. The rules were read in KingSong's display program; the digits, the padlock and the colours are our own, and music mode and the moving effects are left out." },
-  { id: 'display', choice: 'display', line: 1, when: 'model', kind: 'model', box: [262, 0, 150, 42], name: ['Display:', 'emulated'], title: 'Emulated display', signals: ['displayMessages'], last: ['display', 'Last message taken', MESSAGES],
+  { id: 'display', choice: 'display', line: 1, when: 'model', kind: 'model', box: [-313, 134, 200, 66], name: ['Display:', 'emulated'], title: 'Emulated display', signals: ['displayMessages'], last: ['display', 'Last message taken', MESSAGES],
     source: [M + 'display.js'], about: "A small emulated display, not its chip: it takes the controller's 21-byte message while pin D2 is low and answers in the next transfer, with the bytes KingSong's display program 1.13 gives in the emulator. It draws nothing and drives no lights. KingSong's display program itself does not run here." },
   { id: 'memory', kind: 'absent', box: [420, 0, 110, 42], name: ['External flash:', 'not modelled'], title: 'External flash', also: ['otherBytes'],
     source: [M + 'spi.js'], about: "A separate chip on the display's bus, selected by pin A15, for the ride log: 64 bytes for each time the wheel was on, with times, voltages, highest speed, currents, temperatures and distance, which a phone can ask for. Not modelled: every byte reads 0 and nothing is kept, so there is no log here. Which chip it is, its size, and whether it holds more is not known." },
@@ -171,8 +173,6 @@ export const PARTS = [
     source: [M + 'displaychip.js'], about: "The voice chip behind pins A0 and A1 of the display's chip and the Find My module on pins A7 and A8 are not modelled: the program's pulses go nowhere and are not counted. What the voice chip says is not known." },
 
   // ---- on the serial lines ----
-  { id: 'settings', kind: 'input', box: [10, 60, 150, 44], name: ['Wheel settings:', 'your changes'], title: 'The Wheel settings panel', signals: ['settingsSent'], also: ['settingsRead'],
-    source: [W + 'settings.js', W + 'store.js', W + 'odometer.js', W + 'remote.js', W + 'worker.js', 'bluetooth/inbox.js'], about: "Your input. What you change in the Wheel settings panel goes to KingSong's program as the 20-byte commands of KingSong's app, put on serial line 1 with no Bluetooth module between. What it shows is read from the chip's memory, for the 20 controller files whose layout was checked. Only the odometer is set without a command, as there is none: it is written into the chip's flash, and a running program starts again." },
   { id: 'phone', kind: 'absent', box: [10, 142, 150, 44], name: ['Bluetooth module:', 'not connected'], title: 'The Bluetooth module and the phone', also: ['serial1Out'],
     source: ['bluetooth/bridge.js', 'bluetooth/link.js'], about: "Nothing is here unless the phone link in the Controls panel is on: what the program sends goes nowhere, and nothing answers its question for the module's name. It takes commands all the same. The serial number was given on this line before the ride began. From the terminal, sim/bluetooth/ lets a phone app talk to a simulated wheel.",
     linked: { kind: 'outside', name: ['Phone app, by this', "computer's own radio"], title: 'The phone app', signals: ['radioIn', 'radioOut'], also: ['serial1Out', 'serial1In'],
@@ -197,7 +197,7 @@ export const PARTS = [
   // ---- on the pins and the converter inputs ----
   { id: 'button', kind: 'input', box: [10, 456, 116, 44], name: ['Power button:', 'yours to press'], title: 'The power button', signals: ['button'],
     source: [M + 'board.js', W + 'worker.js'], about: 'Your input: the power button in the Controls panel, or the P key. It drives pin C13 high for as long as it is held. What the press does is the program\'s own doing.' },
-  { id: 'lift', kind: 'input', box: [136, 456, 116, 44], name: ['Lift switch:', 'yours to hold'], title: 'The switch under the handle', signals: ['lifted'],
+  { id: 'lift', kind: 'input', box: [136, 456, 116, 44], name: ['Lift switch:', 'yours to hold'], title: 'The switch at the back of the wheel', signals: ['lifted'],
     source: [M + 'board.js', W + 'worker.js'], about: 'Your input: the lift switch in the Controls panel, or the L key. It drives pin A11 high for as long as it is held, as when the wheel is lifted by its handle. If the program then stops the motor, which it does only at a standstill, the rider steps off and the wheel leans back onto its stand.' },
   { id: 'hold', kind: 'model', box: [262, 456, 116, 44], name: ['Power hold:', 'pin A12, watched'], title: 'The pin that holds the power on', signals: ['powered'],
     source: [M + 'board.js', W + 'worker.js'], about: 'The program keeps pin A12 high while it wants to stay on; likely this holds the board\'s power. The power circuit is not modelled. When the pin goes low the page calls the wheel switched off, and the next press of the button starts the chip from the beginning with the same flash.' },
@@ -219,24 +219,20 @@ export const PARTS = [
 // a level lit only while it is above zero, `amps-` below. `readings`: live numbers written beside it (reading). `flow` says which way things pass, and an arrowhead is drawn at each end that receives: 'one' from the
 // first box to the second, 'both' for something each way (a bus with replies counts as both). `label` is the short text drawn beside it: [x, y, text, 'start', 'middle' or 'end']
 export const LINKS = [
-  { id: 'line1', flow: 'one', from: ['serial1', 'left', 28 / 38], to: ['phone', 'right'], pins: { chip: ['PB6'] }, readings: [{ at: [166, 159, 'start'], of: ['serial1Out'], before: '← ' }], title: 'Serial line 1, to the Bluetooth module', signals: ['serial1Out'],
+  { id: 'line1', flow: 'one', from: ['serial1', 'left', 28 / 38], to: ['phone', 'right'], pins: { chip: ['PB6', 'PB7'] }, readings: [{ at: [166, 159, 'start'], of: ['serial1Out'], before: '← ' }], title: 'Serial line 1, to the Bluetooth module', signals: ['serial1Out'],
     about: 'Serial line 1 at 115,200 baud: pin B6 out, B7 in. In 2.55 the program asks the Bluetooth module for its name every 0.8 s, ten times, then tries a text command. With the phone link off nothing is connected and nothing comes back.',
     linked: { flow: 'both', out: ['serial1Out'], back: ['radioIn'], title: 'Serial line 1, to the phone link', signals: ['serial1Out', 'radioIn'], also: ['serial1In'], about: "Serial line 1 at 115,200 baud: pin B6 out, B7 in. With the phone link on, our bridge stands where the wheel's Bluetooth module would: it answers the program's question for the module's name, passes the phone's writes on through the queue it shares with the Wheel settings panel, and sends the program's messages to the phone." } },
-  { id: 'commands', flow: 'one', from: ['settings', 'right', 0.8], to: ['serial1', 'left', 8 / 38], via: [[190, 95.2], [190, 144]], pins: { chip: ['PB7'] }, label: [186, 124, 'commands', 'end'], title: "The panel's commands, into serial line 1", signals: ['settingsSent'],
-    about: "The app's own commands, 20 bytes each, on the input of serial line 1 (pin B7). One queue puts whole messages there one after another, with a pause between; the phone link's writes go through the same queue, so the two never mix. The program checks each command and may refuse it. The music switch at the microphone goes this way too. Lit when a command is sent." },
-  { id: 'remembered', flow: 'one', from: ['core', 'left'], to: ['settings', 'right', 0.25], via: [[404, 224], [404, 126], [214, 126], [214, 71]], label: [172, 67, 'read', 'start'], title: "The settings, read from the chip's memory", signals: ['settingsRead'],
-    about: "Not a wire of the wheel: the simulator looks into the chip's memory, where the program keeps its settings in a block of 272 bytes, and the program does not notice. While the wheel is on, the working copy in RAM is read; while it is off, the copy in flash. Ten looks a second while the Wheel settings panel is open; it is lit then." },
   { id: 'line3', flow: 'both', from: ['serial3', 'left'], to: ['pack3', 'right'], pins: { chip: ['PB10', 'PB11'] }, out: ['serial3Out'], back: ['serial3In'], readings: [{ at: [166, 229, 'start'], of: ['serial3Out'], before: '← ' }, { at: [166, 251, 'start'], of: ['serial3In'], before: '→ ' }], title: 'Serial line 3, to a battery pack', signals: ['serial3Out', 'serial3In'], also: ['pack3Requests'], last: ['pack3', 'Last request answered', REQUESTS],
     about: 'Serial line 3 at 9,600 baud: pin B10 out, B11 in. The program asks the pack for its measurements, its status, its name and one more message, in turn, and the emulated pack answers each.' },
   { id: 'line4', flow: 'both', from: ['serial4', 'left'], to: ['pack4', 'right'], pins: { chip: ['PC10', 'PC11'] }, out: ['serial4Out'], back: ['serial4In'], readings: [{ at: [166, 305, 'start'], of: ['serial4Out'], before: '← ' }, { at: [166, 327, 'start'], of: ['serial4In'], before: '→ ' }], title: 'Serial line 4, to the other battery pack', signals: ['serial4Out', 'serial4In'], also: ['pack4Requests'], last: ['pack4', 'Last request answered', REQUESTS],
     about: 'Serial line 4 at 9,600 baud: pin C10 out, C11 in. The same four requests as on line 3, to the second emulated pack.' },
   { id: 'sensorBus', flow: 'both', from: ['spi1', 'top'], to: ['imu', 'bottom', 0.5], pins: { chip: ['PA4', 'PA5', 'PA6', 'PA7'] }, out: ['imuBytes'], back: ['imuBytes'], readings: [{ at: [693, 54, 'start'], of: ['imuBytes'] }], title: 'SPI bus 1, to the motion sensor', signals: ['imuBytes'],
     about: 'SPI bus 1: pins A5, A6 and A7, with pin A4 as the select line. The program reads the sensor\'s readings over and over while it runs.' },
-  { id: 'displayBus', flow: 'both', when: 'model', from: ['spi3', 'top'], to: ['display', 'bottom', 83 / 150], pins: { chip: ['PB3', 'PB4', 'PB5', 'PD2'] }, out: ['displayBytes'], back: ['displayBytes'], readings: [{ at: [353, 54, 'start'], of: ['displayBytes'] }], title: 'SPI bus 3, to the display', signals: ['displayBytes'], also: ['displayMessages'], last: ['display', 'Last message taken', MESSAGES],
+  { id: 'displayBus', flow: 'both', when: 'model', from: ['spi3', 'top'], to: ['display', 'right'], via: [[345, 52], [-12, 52], [-12, 167]], pins: { chip: ['PB3', 'PB4', 'PB5', 'PD2'] }, out: ['displayBytes'], back: ['displayBytes'], readings: [{ at: [60, 46, 'start'], of: ['displayBytes'] }], title: 'SPI bus 3, to the display', signals: ['displayBytes'], also: ['displayMessages'], last: ['display', 'Last message taken', MESSAGES],
     about: 'SPI bus 3: pins B3, B4 and B5, with pin D2 as the select line. The program makes a transfer of 21 bytes every 20 ms; one in ten carries a message and the others are zeros.' },
   { id: 'memoryBus', flow: 'one', from: ['spi3', 'right'], to: ['memory', 'bottom', 3 / 11], via: [[450, 104]], pins: { chip: ['PA15'] }, title: 'SPI bus 3, to the external flash', signals: ['otherBytes'],
     about: "The display's bus with pin A15 as the select line. The program sends its read commands; nothing is there to answer, so the arrow goes one way, and every byte reads 0. Counted as the bytes on the bus while the display is not selected." },
-  { id: 'told', flow: 'one', when: 'model', from: ['display', 'left'], to: ['picture', 'right'], label: [211, 16, 'what it is told', 'middle'], title: 'From the display model to the page', signals: ['displayMessages'],
+  { id: 'told', flow: 'one', when: 'model', from: ['display', 'bottom'], to: ['picture', 'top', 77 / 136], label: [-207, 380, 'what it is told', 'start'], title: 'From the display model to the page', signals: ['displayMessages'],
     about: 'The display model keeps the last live-status message. The worker sends its contents to the page with each state of the ride, and the page draws the screen and the strips from it.' },
   { id: 'displayWire', flow: 'both', when: 'real', from: ['spi3', 'top'], to: ['displaySpi', 'right'], via: [[345, 52], [-12, 52], [-12, 104]], pins: { chip: ['PB3', 'PB4', 'PB5', 'PD2'], displayChip: ['PB12', 'PB13', 'PB14', 'PB15'] }, out: ['displayBytes'], back: ['displayBytes'], readings: [{ at: [60, 46, 'start'], of: ['displayBytes'] }], title: "SPI bus 3, to the display's chip", signals: ['displayBytes'], also: ['displayMessages'], last: ['display', 'Last message heard', MESSAGES],
     about: "The controller's SPI bus 3 as master, select on its pin D2, to SPI bus 2 of the display's chip with select on pin B12. 21 bytes every 20 ms; one transfer in ten carries a message. Before each byte the display's chip is brought up to the controller's time, so each chip gets the byte the other had ready. The display's program answers in the second transfer after a message." },
@@ -312,9 +308,10 @@ export function anchor(part, side, along = 0.5) {
 
 const part = id => PARTS.find(p => p.id === id)
 
-// The points a link's line goes through, from its first box to its second
+// The points a link's line goes through, from its first box to its second. A link of another layout brings its two boxes along (joins)
 export function route(link) {
-  return [anchor(part(link.from[0]), link.from[1], link.from[2]), ...link.via ?? [], anchor(part(link.to[0]), link.to[1], link.to[2])]
+  const [from, to] = link.joins ?? [part(link.from[0]), part(link.to[0])]
+  return [anchor(from, link.from[1], link.from[2]), ...link.via ?? [], anchor(to, link.to[1], link.to[2])]
 }
 
 // An arrowhead: its length along the line, and half its width, in the drawing's units
@@ -388,11 +385,11 @@ export function crossing(link, chip) {
   return null
 }
 
-// The named pins on a chip's edges in this picture: { name, link, side, x, y, turned }. The pins of one link lie side by
+// The named pins on a chip's edges in this picture, with the links of its layout: { name, link, side, x, y, turned }. The pins of one link lie side by
 // side around its line; a long row along the top or the bottom has its names turned
 export const PITCH = 11, WIDE = 26
-export function pinsOf(chip, variant) {
-  return LINKS.filter(link => shows(link, variant) && link.pins?.[chip.id]).flatMap(link => {
+export function pinsOf(chip, variant, links = LINKS) {
+  return links.filter(link => shows(link, variant) && link.pins?.[chip.id]).flatMap(link => {
     const names = link.pins[chip.id], { side, x, y } = crossing(link, chip), flat = side === 'top' || side === 'bottom', turned = flat && names.length > 4
     return names.map((name, k) => { const off = (k - (names.length - 1) / 2) * (flat && !turned ? WIDE : PITCH); return { name, link: link.id, side, x: flat ? x + off : x, y: flat ? y : y + off, turned } })
   })
@@ -400,8 +397,8 @@ export function pinsOf(chip, variant) {
 
 // The pins without a name that fill the edges between them. They only make the drawing look like a chip: the package of
 // the wheel's chips, and so the number and the order of their pins, is not known
-export function plainPins(chip, variant) {
-  const [left, top, wide, high] = chip.box, named = pinsOf(chip, variant), found = []
+export function plainPins(chip, variant, links = LINKS) {
+  const [left, top, wide, high] = chip.box, named = pinsOf(chip, variant, links), found = []
   for (const side of ['left', 'right', 'top', 'bottom']) {
     const flat = side === 'top' || side === 'bottom', from = flat ? left : top, long = flat ? wide : high
     for (let at = from + 14; at <= from + long - 14; at += PITCH) {

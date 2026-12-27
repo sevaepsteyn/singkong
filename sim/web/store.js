@@ -65,6 +65,9 @@ const PLACES = {
 // These came with 2.54. The versions before it hold 0 there and take no command for them
 const NEWER = { strength: b => b.word(0x46), assist: b => b.word(0x48), load: b => b.word(0x4A) }
 
+// The names of the settings that a version holds in RAM: those of the block, and the headlight's mode and flashing
+export const held = version => [...Object.keys(PLACES), ...version >= '2.54' ? Object.keys(NEWER) : [], 'headlight', 'flash']
+
 // The checksum of a file, as in zip files (CRC-32)
 export function crc32(bytes) {
   let c = ~0

@@ -2,6 +2,8 @@
 // in it, and RAM as a map of small squares. The figures come from the worker (memory.js), twice a second while such a card is open.
 // Every page of flash is a square of its own at any size, so there is nothing to zoom into: a card in a larger window has larger squares.
 import { START, PAGE, RAM, CELL, hex } from './memory.js'
+import { GROUPS, SETTINGS } from './settings.js'
+import { held } from './store.js'
 
 const FRESH = 1.5                                    // seconds that a page stays marked after it was written
 const kb = bytes => `${(bytes / 1024).toLocaleString('en-US', { maximumFractionDigits: 1 })} KB`
@@ -12,6 +14,12 @@ const OUTSIDE = [
   ["Display's chip", 'Holds its own firmware. Version 1.13 saves nothing else. Its own Flash card opens on its chip while the display firmware runs.'],
   ['Battery packs', "A real pack keeps its settings in its own chip. The emulated packs keep nothing."],
 ]
+
+// The settings of the Wheel settings panel that this version holds in RAM, by the panel's own groups and names: [group, names]
+export function inRam(version) {
+  const ids = version ? held(version) : []
+  return GROUPS.map(group => [group, SETTINGS.filter(s => s.group === group && ids.includes(s.id)).map(s => s.name)]).filter(([, names]) => names.length)
+}
 
 // How long ago, in words
 export const ago = seconds => seconds < 1 ? 'just now' : seconds < 90 ? `${Math.round(seconds)} s ago` : `${Math.round(seconds / 60)} min ago`
@@ -41,7 +49,7 @@ class View {
 
   // Show these figures: one chip of Memories.look(). kept: a sentence on the chip that this browser keeps
   show(data, kept = '') {
-    const key = `${data.kind} ${data.length} ${data.ram.cells.length}`
+    const key = `${data.kind} ${data.length} ${data.ram.cells.length} ${data.ram.version}`
     this.data = data; this.kept = kept
     if (this.#built !== key) { this.#built = key; this.element.replaceChildren(); this.build() }
     this.fill()
@@ -108,7 +116,16 @@ export class RamView extends View {
     const title = add(root, 'h3', ''), power = add(root, 'p', 'now'), cells = add(root, 'div', 'map cells'), grid = [...data.ram.cells].map(() => add(cells, 'i', ''))
     cells.setAttribute('role', 'img'); cells.setAttribute('aria-label', `A map of RAM: one square for every ${CELL} bytes`)
     add(cells, 'span', 'legend', `One square for every ${CELL} bytes. Dark: still 0. Blue: in use. Yellow: changed in the last half second.`)
-    this.#parts = { title, power, grid, named: add(root, 'ul', 'named'), facts: add(root, 'p', '') }
+    const { ram: r } = data; let named = null
+    if (data.kind === 'controller') {
+      add(root, 'h3', '', 'Wheel settings')
+      add(root, 'p', '', r.block ? `While the wheel is on, all that the Wheel settings panel shows is read from here. The program works with this copy: a block at ${hex(r.block)}, and the headlight's mode at ${hex(r.light)}. A change goes in as a command on serial line 1: the program puts it here, then saves it in flash.`
+        : 'Where this program keeps the settings is not known, so the Wheel settings panel reads nothing.')
+      named = add(root, 'ul', 'named')
+      const list = add(root, 'ul', 'groups')
+      for (const [group, names] of inRam(r.version)) { const row = add(list, 'li', ''); add(row, 'b', '', group); add(row, 'p', '', names.join(' · ')) }
+    }
+    this.#parts = { title, power, grid, named: named ?? add(root, 'ul', 'named'), facts: add(root, 'p', '') }
   }
 
   fill() {
@@ -121,6 +138,6 @@ export class RamView extends View {
     }
     r.named.forEach(([, , value], k) => this.put(named.children[k].lastChild, value))
     this.put(facts, [r.values === null ? '' : `${r.values.toLocaleString('en-US')} bytes get starting values and ${r.cleared.toLocaleString('en-US')} are set to 0 when the program starts`,
-      `The main stack starts at ${hex(r.top)} and goes down${r.stack ? `; it has been at least ${r.stack} bytes deep` : ''}`, r.block ? `The working copy of the settings is at ${hex(r.block)}` : ''].filter(Boolean).join('. ') + '.')
+      `The main stack starts at ${hex(r.top)} and goes down${r.stack ? `; it has been at least ${r.stack} bytes deep` : ''}`].filter(Boolean).join('. ') + '.')
   }
 }

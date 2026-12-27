@@ -10,6 +10,7 @@ import { gltf, read } from './gltf.js'
 import { riderParts, aboard } from './rider.js'
 import { groups, arrange, restored, watched, shadows } from './fallen.js'
 import { lying, toppled } from './model.js'
+import { STAND } from '../engine/wheel.js'
 import { available, bytes, parts, displayFiles, displayBytes } from './firmware.js'
 import { sides, drawStrips } from './real.js'
 import { dots, lights } from './screen.js'
@@ -58,7 +59,7 @@ const DEGREES = 180 / Math.PI
 
 let live = null                  // the worker that runs a controller program, and its latest state
 // A wheel on its stand and switched off: how a ride starts, and what is shown before one does
-const RESTING = { x: 0, z: 0, heading: 0, roll: 0, pitch: -Math.PI / 4, parked: true, aboard: false, lean: 0, spin: 0, kmh: 0, torque: 0, amps: 0, volts: 84, driven: false, fallen: false, ground: 0, rise: 0.0824 }      // rise: on its stand, with nobody on it
+const RESTING = { x: 0, z: 0, heading: 0, roll: 0, pitch: -STAND, parked: true, aboard: false, lean: 0, spin: 0, kmh: 0, torque: 0, amps: 0, volts: 84, driven: false, fallen: false, ground: 0, rise: 0.0824 }      // rise: on its stand, with nobody on it
 let state = { ...RESTING }
 
 // The panels: open and close from the buttons, drag by the heading, and stay in the window (panels.js)
@@ -369,6 +370,13 @@ function showCharger() {
 // The Architecture panel: the drawing, and what the worker counted between the parts. The worker sends its counts only
 // while the panel is open, and the drawing is lit only then
 const drawing = new Drawing($), activity = new Activity({ thresholds: thresholds() })
+// The button for the drawing's other layout. The one that was looked at last is remembered by this browser
+function lay(name) { if (name) drawing.layout(name); $('arch-layout').textContent = `Layout: ${drawing.drawn}` }
+try { lay(localStorage.getItem('layout')) } catch { lay() }
+$('arch-layout').addEventListener('click', () => {
+  const all = drawing.layouts; lay(all[(all.indexOf(drawing.drawn) + 1) % all.length])
+  try { localStorage.setItem('layout', drawing.drawn) } catch { /* not remembered */ }
+})
 let remembering = false                            // whether it has been asked for what lies in the chips' memory: only while a Flash or RAM card is open
 let watching = false                               // whether the worker of this ride has been asked for its counts
 // The phone link: off until its switch is on. While the helper is there, the drawing shows the phone as a live link
