@@ -38,6 +38,11 @@ const FIRST = 0x5465, LAST = 0x20220430              // what the program writes 
 
 // The counters: metres and seconds, and the top speed in thousandths of a km/h; each 4 bytes, this far before the block in all 20 versions
 const COUNTERS = 0x98, TOTAL = 4, TRIP = 8, ON = 0xC, ALL = 0x14, TOP = 0x18
+// What the program works with now, as KingSong's own table of named values gives the addresses in each version (analysis/controller/*/params.json):
+// the speed limit (g_winespeed_lv, 0.001 km/h) with a byte before it that says a low battery lowers it; the motor drive (VectorVol,
+// 30,000 = full), before the block, with the last four warning bits 8 bytes on; and the first 32 warning bits (allwarnbit), before the block.
+// Read from memory because the program sends them on the Bluetooth line (F5, F6) only once a phone has connected, and the bits one at a time
+const LOWERED = -0x18, LAST_BITS = 8, WARNINGS = 0x3C
 const HOURS = 0x0803A000                             // how long each earlier power-on lasted, 2 bytes each, in tens of seconds
 
 const signed = v => v << 16 >> 16
@@ -94,6 +99,20 @@ export class Store {
     // these two do not outlast a power-off, so they are known only while the wheel is on
     if (on) { all.headlight = core.read8(this.#light); all.flash = b.byte(0x7A) & 0xF }
     return all
+  }
+
+  // What the program works with now (dials.js puts it into words): the speed limit in force in km/h, null if tilt-back is turned off; the one
+  // that is set; whether a low battery lowers it (low); the highest this version uses (top); the motor drive and the drive from which the pedals
+  // tilt back, in % of full; and the numbers of the warnings that are on. null while the wheel is off, or if the settings are not known
+  dials(board) {
+    if (!this.known || !board.powered) return null
+    const { core } = board.machine, block = this.#block, { version } = this, own = version >= '2.54'
+    if (core.read16(block) !== FIRST || core.read32(block + SIZE - 4) >>> 0 !== LAST) return null
+    const at = own ? 0x200001F4 : 0x200001EC, drive = block - (version < '2.39' ? 0xCC : 0xD0), now = core.read32(at) / 1000, top = own ? 75 : version >= '2.46' ? 55 : 50
+    const bits = [core.read32(block - WARNINGS), core.read8(drive + LAST_BITS) & 0xF], warnings = []
+    for (let n = 0; n < 36; n++) if (bits[n >> 5] >>> (n & 31) & 1) warnings.push(n + 1)
+    return { version, limit: own && now > top ? null : Math.min(now, top), set: core.read16(block + 0x54), low: core.read8(at + LOWERED) === 1, top,
+      drive: Math.min(100, core.read32(drive) / 300), tilts: own ? core.read16(block + 0x4A) : 86, warnings }
   }
 
   // The wheel's counters: odometer and trip in metres, seconds switched on this time (on) and ever (all), top speed this time in km/h,

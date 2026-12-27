@@ -45,6 +45,10 @@ export function beside([x, y, wide, high], card, stage, others = []) {
     for (const v of [other.top + other.height + GAP, other.top - GAP - card.height]) if (v === within(v, card.height, stage.height)) places.push(...columns.map(c => ({ left: c, top: v })))
     for (const v of [other.left + other.width + GAP, other.left - GAP - card.width]) if (v === within(v, card.width, stage.width)) places.push(...rows.map(r => ({ left: v, top: r })))
   }
+  // and at the box's height, just past another card, if that does not cover the box: for wide cards side by side
+  for (const other of others) for (const v of [other.left + other.width + GAP, other.left - GAP - card.width]) {
+    if (v === within(v, card.width, stage.width) && (v >= x + wide || v + card.width <= x)) places.push({ left: v, top })
+  }
   const covers = at => others.reduce((sum, o) => sum + Math.max(0, Math.min(at.left + card.width, o.left + o.width) - Math.max(at.left, o.left)) * Math.max(0, Math.min(at.top + card.height, o.top + o.height) - Math.max(at.top, o.top)), 0)
   return places.reduce((best, at) => covers(at) < covers(best) ? at : best)
 }
