@@ -9,6 +9,7 @@ import { prepared } from './made.js'
 import { Board, SERIAL } from '../board.js'
 import { Motor, Battery, S16 } from '../motor.js'
 import { Drive } from '../drive.js'
+import { STAND } from '../wheel.js'
 
 const NEWEST = files.filter(file => version(file) >= 254)
 const near = (a, b, by, what) => assert.ok(a !== null && Math.abs(a - b) <= by, `${what}: ${a}, expected ${b}`)
@@ -21,14 +22,15 @@ class Hand {
   sensor() { const p = this.pitch * Math.PI / 180, r = this.roll * Math.PI / 180; return { accel: [Math.sin(p) * Math.cos(r), -Math.sin(r), Math.cos(p) * Math.cos(r)], gyro: [0, -this.rate, 0] } }
 }
 
-// The program switched on, upright, still and balancing. wait(seconds, met) gives the seconds until it holds, or null
-function life(file) {
+// The program switched on, upright, still and balancing, or tilted this far [degrees]. wait(seconds, met) gives the seconds until it holds, or null
+function life(file, tilt = 0) {
   const board = new Board(prepared(file).flash), hand = new Hand(), { timer1, pinsB } = board.machine.parts, wheel = { board, hand, beeps: 0 }
+  hand.pitch = tilt
   new Drive(board, { motor: new Motor(S16.motor), battery: new Battery(S16.battery), load: hand })
   pinsB.watch(8, level => { if (level === 1) wheel.beeps++ })
   wheel.on = () => timer1.drives(1) && timer1.drives(2) && timer1.drives(3); wheel.off = () => !wheel.on()
   wheel.wait = (seconds, met) => { for (let i = 1; i <= Math.round(seconds * 100); i++) { board.run(0.01); if (met?.()) return i / 100 } return null }
-  board.button(true); wheel.wait(1.5); board.button(false); wheel.wait(3); assert.equal(wheel.on(), true); wheel.beeps = 0
+  board.button(true); wheel.wait(1.5); board.button(false); wheel.wait(3); if (!tilt) assert.equal(wheel.on(), true); wheel.beeps = 0
   return wheel
 }
 
@@ -52,17 +54,35 @@ for (const file of NEWEST) {
     wheel.board.lifted(true); near(wheel.wait(2, wheel.off), 0.41, 0.03, 'tilted 30 degrees back')
   })
 
-  test(`${name}: by itself it keeps driving at 45 degrees back and stops at 48; it starts again within 10 degrees of level`, { skip }, () => {
+  test(`${name}: by itself it keeps driving at 45 degrees back and stops at 48; it starts again within 10 degrees of level, also from the stand's 64`, { skip }, () => {
     const { hand, wait, on, off } = life(file)
     hand.rate = -45; wait(1); hand.rate = 0; assert.equal(wait(2, off), null, 'at 45 degrees')
     hand.rate = -10; wait(1, off); near(hand.pitch, -48, 0.6, 'stopped at'); hand.rate = 0; hand.pitch = -45; wait(3); assert.equal(on(), false)
-    hand.rate = 20; wait(3, on); near(hand.pitch, -10, 0.6, 'started at')
+    // on to the stand, as a wheel that nobody holds: it stays off there
+    hand.rate = -20; wait(0.95); hand.rate = 0; near(hand.pitch, -64, 1e-6, 'on the stand'); assert.equal(wait(10, on), null, 'at 64 degrees')
+    hand.rate = 20; wait(4, on); near(hand.pitch, -10, 0.6, 'started at')
   })
 
-  test(`${name}: a first power-on while it leans 45 degrees back takes that lean for level`, { skip }, () => {
-    const lean = -Math.PI / 4, tilted = board => { board.sensor.accel = [Math.sin(lean), 0, Math.cos(lean)]; board.hall(1, 0, 1); return board }
-    const first = tilted(new Board(image(file))); first.button(true); first.run(1.5); first.button(false); while (first.powered && first.time < 15) first.run(0.05)
-    const second = tilted(new Board(first.flash())); second.button(true); second.run(1.5); second.button(false); second.run(0.5); second.serial(SERIAL); second.run(2.5)
-    near(value(second.machine, names(file), 'pintch') / 4096, 0, 0.5, 'its pitch'); assert.equal(second.machine.parts.timer1.drives(1), true, 'and balances there')
+  test(`${name}: put on the stand with the switch held it stays off, with no beep but the 2 for letting go, and starts when raised; switched on there it waits`, { skip }, () => {
+    const wheel = life(file), { board, hand, wait, on, off } = wheel
+    board.lifted(true); wait(2, off); hand.rate = -64; wait(1); hand.rate = 0; near(hand.pitch, -64, 1e-6, 'on the stand'); wheel.beeps = 0
+    assert.equal(wait(10, on), null, 'held'); board.lifted(false); assert.equal(wait(10, on), null, 'let go'); assert.ok(board.powered); assert.equal(wheel.beeps, 2)
+    hand.rate = 45; wait(64 / 45); hand.rate = 0; assert.ok(on() || wait(1, on) !== null, 'raised as the page does it')
+    const asleep = life(file, -64); assert.deepEqual([asleep.on(), asleep.board.powered], [false, true]); assert.equal(asleep.wait(5, asleep.on), null, 'switched on at 64 degrees')
+    asleep.hand.rate = 45; asleep.wait(64 / 45); asleep.hand.rate = 0; assert.ok(asleep.on() || asleep.wait(3, asleep.on) !== null, 'raised after that')
+  })
+
+  // the calibration waits for readings of the sensor's own up and down above 2048 of 4096: half its weight, 60 degrees of tilt
+  test(`${name}: a first power-on 45 degrees back takes that lean for level; on the stand, 64 degrees back, it waits, and calibrates once raised`, { skip }, () => {
+    const at = (board, lean) => { board.sensor.accel = [Math.sin(lean), 0, Math.cos(lean)]; board.hall(1, 0, 1); return board }
+    const press = board => { board.button(true); board.run(1.5); board.button(false); return board }, off = (board, most) => { while (board.powered && board.time < most) board.run(0.05); return board }
+    const next = (board, lean) => { const later = press(at(new Board(board.flash()), lean)); later.run(0.5); later.serial(SERIAL); later.run(2.5); return later }
+    const reads = board => value(board.machine, names(file), 'pintch') / 4096
+    const tilted = next(off(press(at(new Board(image(file)), -Math.PI / 4)), 15), -Math.PI / 4)
+    near(reads(tilted), 0, 0.5, 'its pitch'); assert.equal(tilted.machine.parts.timer1.drives(1), true, 'and balances there')
+    const stand = press(at(new Board(image(file)), -STAND)); stand.run(12)
+    assert.equal(value(stand.machine, names(file), 'motionstep'), 8, 'waits'); assert.equal(stand.powered, true)
+    off(at(stand, 0), 25); assert.equal(stand.powered, false, 'calibrated once upright, and off')
+    const level = next(stand, 0); near(reads(level), 0, 0.5, 'upright is level'); assert.equal(level.machine.parts.timer1.drives(1), true)
   })
 }

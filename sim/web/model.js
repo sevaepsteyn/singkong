@@ -14,7 +14,7 @@ export const RADIUS = 0.229                          // the tyre's outside radiu
 export const REST = 0.063
 export const PEDAL = BODY.pedal - REST               // the top of the pedals: at rest it is at the engine's height above the axle
 export const FOOT = 0.195                            // the pedals' middles, out from the middle of the wheel
-export const DISPLAY = [0.015, 0.38 - REST, 0.0035] // the display on top of the shell: its middle (x, y) and the distance between dots
+export const DISPLAY = [0.011, 0.38 - REST, 0.007] // the display on top of the shell: its middle (x, y) and the distance between dots
 // The slanted shock at the back: its lower end is on the fork at (x, low), and its upper end further forward on the shell at
 // (top, high). With the two ends so, it shortens by about 6 cm over the 88 mm of travel; KingSong gives 51 mm for the real one
 export const SHOCK = { x: -0.285, low: 0.139, top: -0.16, high: 0.285 - REST }

@@ -126,7 +126,7 @@ test('the display gets 21 bytes every 20 ms on the second SPI bus, with pin D2 l
   }
 })
 
-test('a memory chip on the same bus, with pin A15 low, is asked what it is and then read four bytes at a time', { skip }, () => {
+test('the external flash on the same bus, with pin A15 low, is asked what it is and then read four bytes at a time', { skip }, () => {
   for (const b of all()) {
     const asked = b.memory.filter(bytes => bytes.length)
     assert.deepEqual([b.version, asked[0]], [b.version, [0x90, 0, 0, 0, 0xFF, 0xFF]])

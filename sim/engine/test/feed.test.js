@@ -133,7 +133,7 @@ test('a byte the program writes is read by the periods after the write and not b
 })
 
 test('a write far from what the timer is about to read does not meet the fence', () => {
-  const quick = rig(true)
+  const quick = rig(true, 64)                                // the next 64 periods; without this number, the whole round
   quick.to(0); strip(quick, 2121); quick.to(89 * 10)
   quick.core.write8(BUFFER + 400, 9); quick.core.write32(RAM + 0x100, 5)
   assert.equal(quick.feeds.hits, 0)

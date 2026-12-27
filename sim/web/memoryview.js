@@ -10,7 +10,7 @@ const kb = bytes => `${(bytes / 1024).toLocaleString('en-US', { maximumFractionD
 
 // What is stored outside the controller's chip: nothing of it is read from the simulator, so it is said once and stays
 const OUTSIDE = [
-  ['External flash', 'A separate chip that holds the ride log on a wheel. Not modelled here: no log is kept.'],
+  ['External flash', 'A separate chip that holds the ride log and the event log. Its own card opens at its box, beside the display.'],
   ["Display's chip", 'Holds its own firmware. Version 1.13 saves nothing else. Its own Flash card opens on its chip while the display firmware runs.'],
   ['Battery packs', "A real pack keeps its settings in its own chip. The emulated packs keep nothing."],
 ]
@@ -119,7 +119,7 @@ export class RamView extends View {
     const { ram: r } = data; let named = null
     if (data.kind === 'controller') {
       add(root, 'h3', '', 'Wheel settings')
-      add(root, 'p', '', r.block ? `While the wheel is on, all that the Wheel settings panel shows is read from here. The program works with this copy: a block at ${hex(r.block)}, and the headlight's mode at ${hex(r.light)}. The saved copies are in flash.`
+      add(root, 'p', '', r.block ? `While the wheel is on, all that the Wheel settings panel shows is read from here. The program works with this copy: a block at ${hex(r.block)}, and the headlight's mode at ${hex(r.light)}. A change goes in as a command on serial line 1: the program puts it here, then saves it in flash.`
         : 'Where this program keeps the settings is not known, so the Wheel settings panel reads nothing.')
       named = add(root, 'ul', 'named')
       const list = add(root, 'ul', 'groups')

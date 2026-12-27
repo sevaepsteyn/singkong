@@ -268,7 +268,7 @@ written through the bridge of section 8 (run; `sim/bluetooth/test/bridge.test.js
 | `45` | Is a connection password set? | `46`, all zero |
 | `F9` sub `01` with `01 00`, year (two bytes), month, day, hour, minute, second | Sets the controller's clock. Not in our pages before | None. A read a moment later gives the new time |
 | `F9` sub `01`, empty | Reads the clock | `F9 01` with the date and time, counting on |
-| `F9` sub `23`, empty | Not known | `F9 23` with `F7 3F F7 3F` |
+| `F9` sub `23`, empty | How many events are in the wheel's [event log](controller/reference.md#read-and-cleared-by-a-phone) | `F9 23` with the oldest one's number. In the first run, `F7 3F F7 3F`, the most there can be: the simulator had no external flash then |
 | `E5`, `E6` | Version of battery 1 and 2 | The pack's text, `KSS16+A-3062-2.19` |
 | `E1`, `E2` | Serial number of battery 1 and 2 | An empty answer: the simulator's pack has none |
 | `E3`, `E4` sub `B2` with year (one byte), month, day, hour, minute, second | Date and time to the batteries | None |
@@ -400,8 +400,8 @@ All of this was run on controller 2.55 in the simulator, through the bridge, wit
 
 - **There is no EEPROM chip in our model, and none is needed.** KingSong's program keeps everything in the controller chip's
   own flash, above the program. The simulator models that flash and the chip's rules for writing it
-  ([simulator.md](simulator.md)); `board.flash()` gives a copy of all of it. Whether a real board has another memory chip is
-  not known; the program does not use one for these things.
+  ([simulator.md](simulator.md)); `board.flash()` gives a copy of all of it. The external flash holds
+  [only the two logs](controller/reference.md#the-external-flash).
 - **The settings are one block of 272 bytes, kept twice:** at `0803C000` and `0803C800` (read: `0801881c` writes a copy and
   adds a sum of the block; `080187ac` writes both and reads them back; `080186e8` loads one; `08018e88` chooses at power-on).
   In it, counted from the start of the block: the three alarm speeds and the tilt-back speed at `4E`, the serial number at
@@ -564,7 +564,7 @@ Run in the page's own worker with a stand-in for the socket (`test/worker-link.t
 - What a Mac presents to a phone: its address, extra services, and the name after connecting. KingSong's iPhone app took it
   for a wheel (section 7), but nobody has looked with a scanner app. The address needs an Android phone.
 - What KingSong's iPhone app sends to KingSong, and whether it did in the owner's test. Only the Android versions were read.
-- What `F9` sub `23` is and what the display answers to `1B` on a wheel (the controller passes `1B` on to the display: read, `08010350`), what the app's highlighted lock button means, and what a real wheel answers where the
+- What the display answers to `1B` on a wheel (the controller passes `1B` on to the display: read, `08010350`), what the app's highlighted lock button means, and what a real wheel answers where the
   simulator gave nothing (section 7).
 - Whether a phone works with the live simulator (section 8) or with the page (section 12), and whether a third-party app accepts the helper.
 - What the headlight and beep commands show in the page, and how much a browser slows a worker in a background tab.

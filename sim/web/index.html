@@ -169,7 +169,7 @@
 </section>
 
 <section class="panel" id="built" style="left:50%; top:84px; transform:translateX(-50%)" hidden>
-  <h2>Architecture <span id="arch-say" class="quiet"></span><span id="arch-zoom"><button aria-label="Nearer" title="Nearer">+</button><button aria-label="Further away" title="Further away">−</button><button title="Show the whole drawing">Whole</button></span><button class="close" aria-label="Close">×</button></h2>
+  <h2>Architecture <span id="arch-say" class="quiet"></span><span id="arch-zoom"><button id="arch-layout" title="Two layouts of the same drawing: press to see the other one">Layout</button><button aria-label="Nearer" title="Nearer">+</button><button aria-label="Further away" title="Further away">−</button><button title="Show the whole drawing">Whole</button></span><button class="close" aria-label="Close">×</button></h2>
   <!-- The drawing (drawing.js): it keeps its size whatever is clicked. Over it lie the buttons on the boxes that carry a choice,
        and the moving light. The cards with the words and the choices are made by cards.js -->
   <div id="arch-stage">
@@ -295,7 +295,7 @@
 <!-- Notices, in a strip at the bottom that no panel opens over -->
 <div id="notes"><div id="slow" hidden></div><div id="banner" hidden></div></div>
 <button id="music-near" data-panel="music" aria-label="Music" title="Music"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
-<div id="near"><button class="pill small" id="power-near" title="The power button: works while held (P)">Power</button> <button class="pill small" id="lift-near" title="The switch under the handle: works while held (L)">Lift switch</button> <button class="pill small" id="stand-near" title="Stand the wheel up (Space)">Stand it up</button></div>
+<div id="near"><button class="pill small" id="power-near" title="The power button: works while held (P)">Power</button> <button class="pill small" id="lift-near" title="The switch at the back of the wheel: works while held (L)">Lift switch</button> <button class="pill small" id="stand-near" title="Stand the wheel up (Space)">Stand it up</button></div>
 <button id="sound" aria-label="Sound" aria-pressed="false" title="Sound: off"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
   <path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/>
   <path class="waves" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>

@@ -29,6 +29,7 @@ export class Machine {
   taken = new Uint32Array(256)                       // how many times each interrupt's handler was started
   stopped = null                                     // why the machine has stopped for good, or null while it can run
 
+  rested = null                                      // called at the end of every run(), and with true just before the power goes: for a part that puts work off (feed.js)
   offAt = null                                       // the clock's time when the chip lost its power, or null while it has it
   slept = 0                                          // instruction times skipped while asleep, stalled, in an idle loop (spin()) or without power: they are part of core.steps too
 
@@ -68,7 +69,7 @@ export class Machine {
   #asleep = false                                    // stopped at a "wait for interrupt"
   #stalled = 0                                       // instruction times the processor still has to stand still
   #round = 0                                         // the length of a loop that changes nothing, when the program has just been found in one
-  #due = -1                                          // the time of the next event when the processor was last set running
+  #due = -0.5                                        // the time of the next event when the processor was last set running
 
   // Stop for good after the present instruction, for a reason: the chip would restart here, which is not modelled
   stop(why) { this.stopped ??= why; this.core.attention = true }
@@ -82,7 +83,7 @@ export class Machine {
   spin(steps) { this.#round = steps; this.core.attention = true }
 
   // Take the chip's power away, in the middle of an instruction or between two
-  cut() { if (this.offAt === null) { this.offAt = this.clock.now; this.clock.cut(); this.core.attention = true } }
+  cut() { if (this.offAt === null) { this.rested?.(true); this.offAt = this.clock.now; this.clock.cut(); this.core.attention = true } }
 
   // Has the chip lost its power?
   get off() { return this.offAt !== null }
@@ -125,6 +126,7 @@ export class Machine {
     }
     this.#due = -1
     if (!this.stopped) clock.advance(this.#start + core.steps * cycles)
+    if (this.rested !== null && this.offAt === null) this.rested(false)
     return core.steps - from
   }
 }

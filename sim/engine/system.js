@@ -20,6 +20,9 @@ const BASE = 0xE000E000
 // system priority register
 const MISSING = o => (o >= 0x104 && o < 0x180) || (o >= 0x184 && o < 0x200) || (o >= 0x204 && o < 0x280) || (o >= 0x284 && o < 0x400) || (o >= 0x420 && o < 0x500) || o === 0xD18
 
+// Take a number out of a short list; it is most often the last
+function drop(list, n) { const last = list.pop(); if (last !== n) list[list.indexOf(n)] = last }
+
 export class System {
   resetAsked = false                                 // the program asked for a restart of the chip
   // For a chip whose parts hold an interrupt's line up until the program has dealt with it: line(n) tells whether the line of the chip's
@@ -31,6 +34,8 @@ export class System {
   #waiting = 0                                       // how many are pending: most of the time none, and then there is nothing to work out
   #on = new Uint8Array(COUNT).fill(1, 0, IRQ)        // the processor's own interrupts cannot be switched off
   #active = new Uint8Array(COUNT)
+  #asked = []                                        // the interrupts whose #pending is 1
+  #handling = []                                     // the interrupts whose #active is 1: seldom more than two
   #group = 0xFF                                      // the bits of a priority that count for interrupting a handler
   #grouping = 0
   #other = new Map()                                 // registers with no effect here: they keep what was written
@@ -49,22 +54,25 @@ export class System {
   request(n) { this.#pend(IRQ + n, 1); this.core.attention = true }
 
   // Set or clear one request, and keep the count of requests right
-  #pend(n, value) { this.#waiting += value - this.#pending[n]; this.#pending[n] = value; this.#stale = true; if (n > this.#top) this.#top = n }
+  #pend(n, value) {
+    this.#stale = true
+    if (this.#pending[n] === value) return
+    this.#pending[n] = value; this.#waiting += value ? 1 : -1
+    if (value) this.#asked.push(n); else drop(this.#asked, n)
+  }
 
-  // The two searches below go through every interrupt, and the answer is asked for far more often than it changes. So the
-  // answers are kept, and worked out again only after a request, a switch, a priority or a running handler has changed
+  // The answers of the two searches below are asked for far more often than they change. So they are kept, and worked out again only after a request, a switch, a priority or a running handler has changed
   #stale = true
-  #top = 0                                           // the highest interrupt that was ever asked for or run: the searches end there
   #kept = 0                                          // the kept answer of #best()
   #running = 256                                     // the kept priority of the most urgent handler that is running, or 256
 
   // Work the two kept answers out again
   #refresh() {
     let best = 0, running = 256
-    for (let n = 1, top = this.#top; n <= top; n++) {
-      if (this.#waiting && this.#pending[n] && this.#on[n] && (best === 0 || this.#priority[n] < this.#priority[best])) best = n
-      if (this.#active[n] && (this.#priority[n] & this.#group) < running) running = this.#priority[n] & this.#group
+    for (const n of this.#asked) {                           // of two that are as urgent, the lower number comes first
+      if (this.#on[n] && (best === 0 || this.#priority[n] < this.#priority[best] || (this.#priority[n] === this.#priority[best] && n < best))) best = n
     }
+    for (const n of this.#handling) if ((this.#priority[n] & this.#group) < running) running = this.#priority[n] & this.#group
     this.#kept = best; this.#running = running; this.#stale = false
   }
 
@@ -93,10 +101,15 @@ export class System {
   }
 
   // The processor started the handler of interrupt n
-  entered(n) { this.#pend(n, 0); this.#active[n] = 1; this.core.attention = true; if (n > this.#top) this.#top = n }
+  entered(n) { this.#pend(n, 0); if (!this.#active[n]) { this.#active[n] = 1; this.#handling.push(n) } this.core.attention = true }
 
   // The processor returned from the handler of interrupt n
-  returned(n) { this.#active[n] = 0; this.#stale = true; if (this.line !== null && n >= IRQ && this.line(n - IRQ)) this.#pend(n, 1); this.core.attention = true }
+  returned(n) {
+    if (this.#active[n]) { this.#active[n] = 0; drop(this.#handling, n) }
+    this.#stale = true
+    if (this.line !== null && n >= IRQ && this.line(n - IRQ)) this.#pend(n, 1)
+    this.core.attention = true
+  }
 
   // ---- registers ----------------------------------------------------------------------------------------------------
 

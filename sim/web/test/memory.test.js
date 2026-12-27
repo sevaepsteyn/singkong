@@ -92,7 +92,7 @@ test('the worker sends it only while a card is open, and marks an odometer that 
   worker.postMessage({ firmware: new Uint8Array(image(newest)), rider: { mass: 80, height: 1.75 } })
   await wait(() => state?.time > 2); assert.equal(told.length, 0)
   worker.postMessage({ memory: true }); await wait(() => told.length > 2)
-  assert.deepEqual(told[0].map(chip => chip.kind), ['controller']); assert.equal(at(told[0][0].map, 'odometer').now, '1 record in the first page, the last 0.00 km')
+  assert.deepEqual(told[0].map(chip => chip.kind), ['controller', 'external']); assert.equal(at(told[0][0].map, 'odometer').now, '1 record in the first page, the last 0.00 km')
   worker.postMessage({ odometer: 5_000 }); await wait(() => at(told.at(-1)[0].map, 'odometer').now.endsWith('5.00 km'))
   assert.match(history(told.at(-1)[0], 0x0803E000, 0x1000), /^Changed, last .*, by this page$/)
   worker.postMessage({ memory: false }); let from = state.time; await wait(() => state.time > from + 0.5); const count = told.length
@@ -128,7 +128,7 @@ test('two cards: flash has the pages, the writes and what is kept elsewhere; RAM
   assert.doesNotMatch(ram.element.textContent, /Bootloader|made chip|not been switched on|is off/); assert.match(data.ram.cells, /[12]/)
   // which settings of the Wheel settings panel lie where: each by its name in RAM, and in flash that it is the saved copy
   for (const { name } of SETTINGS) assert.ok(ram.element.textContent.includes(name), name)
-  for (const words of [/200031BC/, /200003AC/]) assert.match(ram.element.textContent, words)
+  for (const words of [/200031BC/, /200003AC/, /command on serial line 1/]) assert.match(ram.element.textContent, words)
   assert.match(flash.element.textContent, /Wheel settings panel reads this copy while the wheel is off/); assert.match(flash.element.textContent, /headlight's mode and flashing are not kept/)
   board.machine.cut(); show(); assert.match(ram.element.textContent, /The chip is off/)
 })

@@ -1,8 +1,9 @@
 // The controller's board: KingSong's program on the chip, with what is around the chip on the board. So far: the motion
 // sensor, the power button, the pin that holds the power on, the lift switch under the handle, the three Hall sensors of the
-// motor, the charging port's two pins, and the phone on the Bluetooth line. How each was found is in docs/controller/reference.md, "Board wiring".
+// motor, the charging port's two pins, the external flash, and the phone on the Bluetooth line. How each was found is in docs/controller/reference.md, "Board wiring".
 
 import { controller, BASE } from './controller.js'
+import { ExternalFlash, connect } from './extflash.js'
 
 const HZ = 72_000_000
 const RESERVE = 0.02 * HZ                             // how long the chip runs on after its supply is gone [cycles]: made up
@@ -12,9 +13,12 @@ const FLASH_END = 0x08040000                         // the program and its save
 export const SERIAL = 'KSSE6100000000001'
 
 export class Board {
-  // image: a controller file, or the flash of an earlier life from flash(). more: as for controller(); the sensor's kind
-  constructor(image, more = {}) {
+  // image: a controller file, or the flash of an earlier life from flash(). more: as for controller(); the sensor's kind.
+  // more.external: the external flash's contents from an earlier life (board.external.contents()). Without it that chip is new,
+  // all FF; null leaves it off the board
+  constructor(image, { external, ...more } = {}) {
     this.machine = controller(image, { sensor: 'icm42688', ...more })
+    this.external = external === null || !this.machine.parts.spi3 ? null : connect(this, new ExternalFlash({ clock: this.machine.clock, hz: HZ, contents: external }))
     this.sensor = this.machine.sensor
     this.analog = this.machine.analog
     this.analog[9] = 0.7                               // battery voltage: 79 V

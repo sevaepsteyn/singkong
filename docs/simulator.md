@@ -264,7 +264,7 @@ stand in for the rest. Done so far:
 | `flash.js` | The flash controller | Unlocking with the two keys, writing half-words to blank places, erasing a page, each with its time and flags. The time counts from the instruction that writes. A write that breaks the rules is refused and counted |
 | `timer.js` again | Timer 3, the Hall timer | A change on a Hall pin keeps the count so far and starts the count again |
 | `timer.js` again | Timer 5 | The program's beat: 2,000 interrupts a second |
-| `spi.js` again | SPI bus 3 | The bus of the display and a memory chip. The display can be [connected](#battery-packs-and-display); the memory chip is not modelled: its bytes read 0 |
+| `spi.js` again | SPI bus 3 | The bus of the display and the external flash. The display can be [connected](#battery-packs-and-display); the [external flash](#the-external-flash) is on every board |
 | `clocks.js` | Clock control | Each clock source is ready when switched on, if the board has its crystal. Works out the speeds the program's settings give |
 | `clocks.js` | The real-time clock | Divider and counter on the slow clock; second, alarm and overflow flags with their interrupt; values change only in set-up mode |
 
@@ -358,8 +358,7 @@ Step 4 of the plan: what sits outside the chip. Done so far:
 - That all readings of one message are from one moment is stated for the MPU-6000 [68]. The ICM-42688-P's datasheet [39] was
   searched and does not say; it is taken to be the same there.
 - Which way the sensor is mounted in the wheel is not known. "Forward" here means along the sensor's x axis.
-- The memory chip on the display's bus is not there: nothing is known of what it holds, so a model would be made up from end
-  to end. The battery packs and the display are [separate devices](#battery-packs-and-display) that a test connects when it
+- The battery packs and the display are [separate devices](#battery-packs-and-display) that a test connects when it
   wants them. The program rides without all three: two seconds after a press its warning word is 0 in every version. What it
   does after a longer silence from the packs was not run.
 - The serial number is made up: `KSSE6100000000001` in the engine's tests, and `KSSE63SIMULATED00` in the page and wherever a real phone can connect, so that it cannot be a real wheel's. The phone is only a way to put bytes on the Bluetooth line.
@@ -369,6 +368,28 @@ switches itself off. With a serial number and that calibration in flash, a press
 balancing, with no warnings and the motor outputs on. Without the factory step it does not balance; lifted, it does not
 balance until put down; with no press it holds its power for a moment and lets go. What this showed about the program is
 under [Switching on](controller/reference.md#switching-on).
+
+### The external flash
+`sim/engine/extflash.js` is the separate flash chip where KingSong's program [keeps its logs](controller/reference.md#the-external-flash). It is on every `Board`, on SPI bus 3
+with pin A15 as its select line; `spi3.second` is where a bus has it beside the display. `sim/engine/ridelog.js` reads the two logs back.
+
+- **What it does:** the commands the program has, `90`, `05`, `06`, `03`, `02`, `D8` and `C7`, and `04`, as the datasheet of Winbond's W25Q64JV ([170] in [sources.md](sources.md#chip-documents)) has them.
+  A write turns 1 bits into 0 inside one page of 256 bytes; an erase sets 64 KB to `FF`; each needs write enable first and makes the chip busy, and a busy chip
+  hears only the status command.
+- **Picked, not known:** that part and its 8 MB; its identity, `EF 16`; and the datasheet's typical times: 0.8 ms for a write, 150 ms for 64 KB (at most 3 ms and 2 s).
+- **Left out:** the family's other commands, write protection, wear, and work half done when the power goes: a write or an erase that has started is taken as done.
+- **It starts erased.** `board.external.contents()` gives a copy for the next life: `new Board(flash, { external })`. `external: null` leaves the chip off the board, as it was before
+  2026-12-27. In the page the logs last from switch-off to switch-on and go with the next new ride; [the kept chip](#the-kept-chip) does not include them. The live wheel behind the Bluetooth helper keeps them until its
+  program ends, also with `--keep`.
+- **What changed for the program:** it finds both logs empty and is done after 32 reads, 0.6 s. Before, with every byte 0, it sent 64 erase commands over 4 s.
+  Riding is untouched: the [benchmark](#speed-of-a-ride) ends as before to the last digit. The bytes were always sent, so the chip adds only their handling.
+- **Tests** (`sim/engine/test/extflash.test.js`): eleven of the chip by itself, with values from the datasheet; then with 2.55: a ride's record against the wheel model's own speed
+  and distance, the events, the 27 seconds before a fall, a second life that goes on in both logs, a phone that reads and clears them, and a board without the chip.
+- **The clock** starts at 2015-01-14 17:42:55 with every new `Board`, as the backup registers start empty, so the times in the page's log are only right after an app has set it.
+
+In the page, a click on the Architecture panel's **External flash** box opens a card (`sim/web/external.js`, `sim/web/externalview.js`): a map of the 128 blocks, the regions,
+the reads, writes and erases of this ride, and both logs as tables, newest first: up to 50 rides and 60 events. Like the Flash and RAM cards it is brought up to date only while it is open.
+An event appears about 27 seconds after it happened, or when the wheel is switched off, because that is when the program writes it.
 
 ### The power
 **How it is known:** what the programs do with the pin is run, in all 20 versions (`test/power.test.js`). That the board's
@@ -413,7 +434,7 @@ difference, 4 cm in 36 m, is what a few changed readings do to a ride in which e
 Figures below that name the old end were measured before.
 
 **Found on the way:** the program [starts without a sensor, but not without the slow crystal](controller/reference.md#board-wiring);
-[how the controller reaches the display](controller/reference.md#board-wiring); a memory chip on the same bus; and a fault in our own transfer
+[how the controller reaches the display](controller/reference.md#board-wiring); the external flash on the same bus; and a fault in our own transfer
 controller. A serial line with nothing on the wire asks for its next byte while the first is still being stored, and got the
 first byte twice. The first 60 bytes to the batteries hid it, being runs of equal bytes. The battery request showed it: its
 second character was wrong and its checksum, which the program had worked out for the right text, did not fit.
@@ -461,9 +482,10 @@ KingSong's display program can run too, on a second simulated chip next to the c
 | File | What it is |
 |---|---|
 | `displaychip.js` | `display(image)`: the display program on a machine of 64 MHz, with the chip's parts at an STM32F103's addresses: clock control, flash, two ports, timers 1, 2, 3 and 6, a converter, a transfer controller, SPI 2 as a slave. On its pins: the screen's four LED driver chips and the four strips (`leds.js`), the supply pin, the microphone as a level. `connect()` joins it to a board's SPI bus 3; `attach()` does that and gives a page the picture |
-| `feed.js` | Lets the two strip timers work ahead of the clock, which makes a ride with this chip about twice as fast and changes no result: see [below](#the-strip-timers-work-ahead) |
+| `feed.js` | Lets the two strip timers work ahead of the clock, and puts the converter's measurements off until something looks at them: see [below](#the-strip-timers-work-ahead) and [Several times cheaper](#several-times-cheaper-2026-12-27) |
+| `region.js`, `strips.js` | Speed, for this chip only: a whole region of the program as one JavaScript function, and the program's two strip loops in one go: see [Several times cheaper](#several-times-cheaper-2026-12-27) |
 | `microphone.js` | Sound for the microphone input: a test tone, a test sweep, or samples handed in from outside, such as the page's microphone: see [below](#the-microphone) |
-| `rig.js` | `Rig`: runs its machines in turn, in beats of 0.1 ms that always fall at the same moments, so a run does not depend on how it is cut into slices. Time is counted in a unit that every machine's cycle divides: 1/576,000,000 s for 72 and 64 MHz. `SpiWire`: when the master's byte ends, or its select pin changes, the slave is first brought up to that very time, then the byte passes: exact to the instruction. `SerialWire`: a byte one end has sent is handed to the other at the next beat, so up to 0.1 ms late; bytes sent at another speed than the receiver's are dropped and counted |
+| `rig.js` | `Rig`: runs its machines in turn. If a serial line joins two of them, in beats of 0.1 ms that always fall at the same moments; without one, each in one go to the time asked for. Either way a run does not depend on how it is cut into slices. Time is counted in a unit that every machine's cycle divides: 1/576,000,000 s for 72 and 64 MHz. `SpiWire`: when the master's byte ends, or its select pin changes, the slave is first brought up to that very time, then the byte passes: exact to the instruction. `SerialWire`: a byte one end has sent is handed to the other at the next beat, so up to 0.1 ms late; bytes sent at another speed than the receiver's are dropped and counted |
 
 **What is made up or left out**
 - Both chips start at the same moment. Whether the wheel does that is not known.
@@ -496,7 +518,7 @@ Each of the two strip timers turns round 719,000 times a second, and at each tur
 RAM as its next pulse lengths. With a clock event for every turn, that was 2.9 million events a second on the display's
 clock, and the processor ran in pieces of about 22 instructions between them. Now (`feed.js`, and "Speed" at the top of `timer.js`):
 
-- A timer in that one steady state sets a single event up to 64 periods ahead, and works the periods in between out
+- A timer in that one steady state sets a single event as far ahead as the end of the channel's round (at first 64 periods at most), and works the periods in between out
   late, one after the other, each exactly as its events would have: when that event comes, or sooner when anything
   reads or writes the timer or the transfer channel, or asks for the strips.
 - The event is never later than the period in which the channel has something to say: the end of its round, where the
@@ -511,11 +533,12 @@ clock, and the processor ran in pieces of about 22 instructions between them. No
   ways, a repeat count, a transfer that goes anywhere but compare values 2 to 4, a buffer outside RAM.
 - One case is decided by the code and not by the order of events: another part's transfer writing into the strip's
   buffer in the very cycle of a period. The period reads first. No program of KingSong's does that.
-- `display(image, { quick: false })` and `node sim/bench.mjs 255 20 wall 113 slow` keep the old way, to compare.
+- `display(image, { quick: false })` and `node sim/bench.mjs 255 20 wall 113 slow` keep the old way, to compare: an event for every period and
+  every conversion, no regions, no strip loops in one go, no quick way to the pins.
 
 Seen with 2.55 and 1.13 (run): clock events on the display's chip fell from 2.9 million a second to 0.1 million, the
-processor's runs from 1.5 million a second to 0.1 million; about 33,000 writes a second meet the fence, and all but a few
-of the 1.44 million periods a second are worked out late.
+processor's runs from 1.5 million a second to 0.1 million; and all but a few
+of the 1.44 million periods a second are worked out late. (The later steps below brought both to about 0.03 million.)
 
 **Speed, measured** (run) on a laptop that other work kept busy, so compare the lines of one round with each other and
 not with the older table further down. Each round ran the three rides one after the other, 20 s of riding each:
@@ -532,9 +555,7 @@ most that was seen. Each pair of rides ends at the same numbers, digit for digit
 3.889499 km/h, 35.960330 m in Chrome (Chrome and Node differ from each other as they did before, see "Not known").
 Chrome without a window was not measured this time, and no measurement was made on a quiet computer.
 
-What is left on the display's chip (run, 1.13): about half of its instructions build the strips' buffers and about 45 %
-are a loop that waits for the next job without putting the processor to sleep. Skipping that loop would be the next
-gain; it was not tried.
+What was left on the display's chip then, and what was done about it, is under [What the display's chip costs](#what-the-displays-chip-costs).
 
 **That nothing changes is checked** as the translation was:
 - `test/feed.test.js`, no firmware: two machines with two timers and a transfer controller, one with feeds and one
@@ -557,13 +578,105 @@ gain; it was not tried.
 - What two timers do in the same cycle, and which of two interrupts asked for in the same cycle comes first, was never
   fixed by anything but the order of events, and cannot be seen by the program; the tests compare those in one order.
 
+### What the display's chip costs
+**Measured before the speed-up of 2026-12-27** (run; controller 2.55, display 1.13, Node 26.15, M4 laptop, load average 60 to 190: other
+programs kept it very busy). Time says little on such a computer: the same 20 s ride took 17 to 27 s of processor time. So the
+number to go by is the machine instructions that Node itself ran, which macOS counts for a program (`/usr/bin/time -l`,
+"instructions retired"): it comes out the same to 2 % however busy the computer is. A ride of 5 s taken away from a ride of 20 s
+leaves the riding alone, without the start.
+
+| For each second of riding | Controller alone | With display 1.13 | What the display adds |
+|---|---|---|---|
+| Node's own instructions, two rounds | 3.23, 3.18 thousand million | 6.48, 6.50 | **3.25, 3.32** |
+| Processor cycles | 1.30, 1.22 thousand million | 2.48, 2.33 | 1.18, 1.11 |
+| Processor time | 0.41, 0.38 s | 0.79, 0.74 s | 0.38, 0.36 s |
+
+The display's chip on its own, with the made-up story of `told()` on its wire, costs 3.15 thousand million a second: the same thing,
+so the rig and the wire cost next to nothing. **Where its own instructions go** (1.13, half a second at a standstill, each instruction
+counted; 1.04, 1.08 and 1.12 have the same loops at other addresses and the same shares within 1 %):
+
+| Part of the program | Share of its 32 million a second |
+|---|---|
+| The idle loop `08006258`, the same 13 instructions as the controller's, but not taken in one go because of the fence over RAM | 48.5 % |
+| Building the strips' buffers from the colours: `080095b4` (strips 2 to 4; 42 instructions a bit) and `08009688` (strip 1; 17 a bit) | 38.5 % |
+| The screen's four drivers, bit by bit on the pins (`080069e8` to `08006adc`, `080056c4`, `080056c8`) | about 5 % |
+| Everything else | about 8 % |
+
+**Where the time goes** (profile of the display alone, 40 s, every 0.5 ms):
+
+| | Share |
+|---|---|
+| The program's instructions: the idle loop 9 %, the strips' buffers 12 %, the rest 23 %, one at a time in `step()` 4 %, choosing the next function 11 %, making functions 3 % | 62 % |
+| The strips' 719,000 periods a second worked out and read bit by bit | 19 % |
+| The screen's pins and drivers | 6 % |
+| Clock, machine and interrupts (105,000 events a second: 42,000 of the converter, 22,000 of the strip timers; 14,000 interrupts) | 5 % |
+| The other timers' registers, the converter and its transfers | 5 % |
+
+### Several times cheaper, 2026-12-27
+The goal was a tenth of that cost. **It was not reached: the display now adds about a quarter to a fifth of what it did.**
+Measured as above, the engine as it was and as it is, in turn, on the same busy laptop (load 32 to 62):
+
+| | Before | After | Times less |
+|---|---|---|---|
+| What the display adds to each second of riding, 5 to 20 s into the ride; three rounds, thousand million of Node's instructions | 3.27, 3.18, 3.12 | 0.62, 0.84, 0.90 | about 4 (3.5 to 5.3) |
+| The same, 40 to 80 s into the ride, when the browser's compiler has settled; one run before, two after | 3.47 | 0.60, 0.71 | about 5 |
+| The display's chip alone, 75 to 135 s | 3.05 | 0.53 | 5.8 |
+| Processor time of the 20 s ride with the display, three rounds | 18.0, 17.0, 22.6 s | 10.1, 10.1, 10.4 s | |
+| Processor time of the 20 s ride without it, same rounds | 8.7, 9.2, 10.2 s | 12.7, 8.6, 10.3 s | |
+
+What the display adds is a small difference of two large numbers now, so the figures after are good to about 0.15 only; in processor time it is lost in the noise. Not measured in a browser.
+
+
+**What was done,** the biggest first. All of it is for the display's chip, unless it says otherwise:
+
+- **Whole regions of the program as one function** (`region.js`). The translator makes a function of at most 32 instructions in a row. Here one function
+  takes in up to 240, with their loops and the small functions they call, and keeps the registers and flags in local variables. It can be
+  entered at every eighth instruction or so, and stops at the very instruction where the next event is due. What an instruction does still comes from `translate.js`.
+- **The idle loop in one go,** as on the controller's chip. The fence over RAM had been in the way: now only the loop's one word is asked about.
+- **The two strip loops in one go** (`strips.js`). They are known by a check sum over their code, which is the same to the byte in all 11 files. Every
+  byte is written at the time of its own instruction if a strip timer might read it, and the registers, flags and count come out as the program leaves them.
+- **The converter's 42,328 measurements a second are put off.** They all go to one place in RAM (`2000010E`), over and over, with no interrupt. That place
+  is marked for reads too (`core.glass`): when the program reads it, or anybody stops the run, the last measurement is made
+  with the input as it was at its time. The ones before it left no trace. A sound source is asked for those levels only.
+- **No beats without a serial line** (`rig.js`). The rig stopped both chips 10,000 times a second so that a serial line could hand over its bytes. Between the
+  controller and the display there is none. The SPI wire brings the display up to the time of each byte by itself.
+- **The strips' bits, the pauses between them and the screen's pins** are worked out many at a time: whole bytes of colour, a whole pause, and only
+  the pins that changed. Setting and clearing pins no longer brings the clock up to date: nothing on those pins has an event of its own.
+- **Numbers that outgrow 32 bits** (`clock.js`, `made()`). V8, the engine of Chrome and Node, keeps small whole numbers in a form of their own. The clock and the
+  count of instructions outgrew that after 33 and 67 s, and all code compiled so far was made again. They now start as the wide form. This helps the controller too.
+- Smaller, on both chips: a timer that only counts and interrupts (timers 2 and 6, 12,000 times a second) turns round without planning everything anew; the search for the next
+  interrupt looks only at those asked for.
+
+**One moment differs from before,** and it is a small fault put right: the display loses its power at the same moment as the controller. Before, it was
+cut wherever the last beat had left it, up to 0.1 ms too early. Compared with the engine as it was before all this (run once, 1.13, 10 s with a tone and
+switching off, a look every 50 ms): dots, strips, supply, registers, RAM and every message are the same up to that moment, and after it the display had finished one more
+round of the strips. The benchmark's two rides end at the same digits as before.
+
+**How it is checked**
+- `test/region.test.js`: 400 runs from any instruction that 1.13 was seen to run, with made-up registers and marks on RAM, cut up at any place, with regions and with
+  `step()` alone: state, RAM and every use of the bus the same. Both strip loops stopped after 150 different numbers of instructions. Two faults put
+  in on purpose, one in each file, were caught.
+- `test/ahead.test.js`: every display file, the fast way and the slow way: a ride, as before; and a tone on the microphone, then switching off with the button until the power
+  goes. The dots, the strips, the supply pin and the chip's state every 50 ms, and each message with its time, are the same.
+- `test/feed.test.js`, `timer`, `converter`, `leds`, `pins`, `rig` as before, with few changes: two that counted transfers or fenced writes now count what they mean.
+
+**What stands in the way of a tenth** (profile of the display alone; run). No single thing is large any more:
+
+- 14,000 interrupts a second, 10,000 of them timer 2's, whose handler (25 instructions) takes a sample of the microphone. Each stops what is running. With timer 2 switched off the
+  display alone costs about a fifth less; the program would not hear music then.
+- The program's own work on the screen, over 60 regions of code, 3 million instructions a second. With timer 6's interrupt off, which starts that work, it costs about half.
+- The strips: 1.44 million periods a second still have to be read as bits.
+
+Tried, no gain, left out: short functions for the pieces that an event cuts in two, in place of `step()` (half as many steps, the same cost). Not tried: WebAssembly in place of
+JavaScript, which would spare the compiler's guesses about numbers; taking timer 2's handler in one go, as the strip loops are.
+
 ### The microphone
 The display chip's microphone input can be given a sound, so that the display program's music mode has something to
 hear. What the program does with it is in [display/reference.md](display/reference.md#microphone-and-music-mode).
 
 - `microphone.js`: `Microphone` is off (the fixed level), a test tone (1 kHz), a test sweep (200 to 4,000 Hz in 4 s) or
   "live", which plays samples that are pushed in. `machine.sound`, if set, is asked for the level at the chip's own time
-  each time the converter measures the input; unset, the level is the fixed one, and nothing differs from before.
+  of each measurement whose result something looks at (the program does 10,000 times a second, of 42,328 measurements); unset, the level is the fixed one, and nothing differs from before.
 - **Live sound** comes at the page's pace and is used at the chip's. `Heard` keeps at most a quarter of a second: the
   first sample is played when the chip next asks, the rest at 10,000 a second; if the chip runs out it gets silence,
   and if it falls behind, the oldest sound is dropped. So a ride with the computer's microphone is not repeatable, and a
@@ -1354,20 +1467,23 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
     KingSong's page and the figures given there: a 16 x 3.0 tyre, 88 mm of travel, a linkage and a spring [54]. On 2026-12-27 it was
     brought closer to six drawings in KingSong's manual, which the owner supplied [160]. **Nothing was
     traced or copied, and no model, drawing or picture of KingSong's is in the repository.** The sizes were judged by eye
-    against the tyre, so they are not the wheel's real sizes. KingSong's name and marks are left off. It is made of 66
+    against the tyre, so they are not the wheel's real sizes. KingSong's name and marks are left off. It is made of 67
     simple shapes, so it is a likeness, not a copy.
     - **From the manual's drawings, by eye:** the outline from the side (the boxes, caps that run on to a point at the back, a roof that slopes
       down to the rear; the top is now 38 cm above the axle at rest, 5 cm lower than we had it), a body about 22 cm wide, the slanted shock with its coil, preload ring
       and red rebound knob, a speaker behind each box, the lamps' rounded housings, the front handle, the trolley handle under the front of the roof,
       the power button between two charger sockets below it, the tyre's blocks, the stand, and pedals that fold up on the stand.
-    - **Which way round.** We read the drawing with the power button and the sockets as a view from the front: it shows the same lamps and handle as
-      the numbered view of the front, and no stand. So the button and the sockets are at the front of our model. Not checked on a wheel.
+    - **The owner's word** (2026-12-27): the chargers and the power button are at the front, the lift switch at the back. The pictures do not show the switch plainly:
+      its place at the rear edge of the roof, its size and its colour are guessed.
+    - **The display is drawn larger than the real one on purpose** (the owner's wish, 2026-12-27), to be read while riding: 12 cm square, over 79 % of the roof's flat part. It is
+      1.9 times as wide as we had it (6.4 cm, a size judged by eye from the product pictures; the real size was not measured), and its 16 × 16 dots stand 7 mm apart, not 3.5. From above it reads well. From the main view's
+      starting place, 4.6 m off and only 13° above the road, it is seen nearly edge-on and the digits cannot be read; the camera has to be higher and nearer.
     - **Guessed:** all colours; how wide the parts inside are; which end of the shock is up; the rear mudguard, which here stays with the axle so that the
       shock clears it; the pedals (53 cm from tip to tip, about 47 in the drawing), left as they were because the riders' feet are placed on them; the
       tail light, which the drawings do not show plainly, so it is still from the product pictures. The USB port is left out.
     - **Drawn simpler than it is:** the shock's lower end stays with the axle. It shortens by about 6 cm over the 88 mm of travel (KingSong gives 51 mm), and
       the links beside it stretch with it, which real ones do not.
-    - **The cost:** 66 drawing calls and 9,600 triangles for the wheel, 46 and 5,500 before. Small parts that belong together are one shape. In Chrome a ride with both
+    - **The cost:** 67 drawing calls and 9,600 triangles for the wheel, 46 and 5,500 before. Small parts that belong together are one shape. In Chrome a ride with both
       views open was drawn 106 times a second (2026-12-27, one 3 s count).
   - **It is kept as a model file,** `sim/web/models/s16-pro.gltf`, which the page loads with our own small reader in
     `gltf.js`. `node sim/web/models/build.mjs` writes the file from `wheel.js`; change the drawing there and run it again.
@@ -1426,13 +1542,28 @@ recording's exact row, where a part sits in the exported 3D file, and the batter
 now catches it. One miss made no difference to any result. One is a guard in the 3D file's padding that no shape reaches.
 
 ### The Architecture panel
-The **Architecture** button opens a drawing of the simulator as the page runs it: 39 boxes and 31 lines
+The **Architecture** button opens a drawing of the simulator as the page runs it: 38 boxes and 28 lines
 (`sim/web/architecture.js`). It is there so that nobody takes a model for the real thing.
 
 **The display is drawn as the ride has it.** The page starts with "Display firmware" at the display's box, on the newest
 display file this copy holds (the owner's choice); without one it starts with "Emulated display 1.13". With the emulated display the
-drawing is as described below. With the display firmware it changes from the next new ride: 53 boxes and 37 lines, with a
+drawing is as described below. With the display firmware it changes from the next new ride: 52 boxes and 34 lines, with a
 second chip drawn beside the first. See [With KingSong's display program](#with-kingsongs-display-program).
+
+**Two layouts of the same drawing** (`sim/web/layouts.js`). The button **Layout: new** in the panel's heading goes over to the other one at once, and its
+name changes to **Layout: old**; open cards and the ride go on. The browser remembers the last one looked at. `START` in that file says which comes first: the new one.
+
+| Layout | Where things lie | Lines that cross, with the emulated display / the display firmware |
+|---|---|---|
+| New (2026-12-27) | The inputs along the top, the outputs along the bottom, the chips in the middle, the other parts at the sides | 1 / 1 |
+| Old | As it was, with the places beside each part in `architecture.js` | 15 / 16 |
+
+The lines are about as long in all as before (3 to 4 % longer). What a part is, how it is joined and what lights it is written once, for both.
+
+**Nothing moves when the display is changed.** In each layout a part has one place and the view one size, whichever display is chosen. The emulated display stands where the
+display firmware's box is, and "Screen and lights" stays; the second chip comes into room kept for it. For this the old layout was changed in one thing: with the
+emulated display, that box and its screen are now at the left, and the picture is as wide as with the display firmware. Tests: `test/architecture.test.js`, each layout in both ways.
+Seen in Chrome at 1239 x 755: no box moved by a point when the display was changed, in either layout.
 
 **The firmware choices are on the drawing,** at the part each one changes. There is no Firmware panel any more. A box
 that carries a choice has a button marked ▾ with what the ride has now. The button, or a click on the box, opens a card beside
@@ -1526,22 +1657,22 @@ the page marks its pages; what each card holds). Seen in Chrome with 2.55 and di
 | Kind | Looks like | Which |
 |---|---|---|
 | KingSong's own program, run as it is | Orange, filled, thick outline | The controller program, with its version. The only one, unless KingSong's display program is chosen: then that one too |
-| An emulated part, or a model of our own | Blue, thin outline | The processor core; the parts of the emulated STM32F103 (serial lines 1, 3 and 4, SPI buses 1 and 3, timers 1, 3 and 5, the two converters, the two transfer controllers, the pins, flash, RAM, the watchdog, the clocks); the emulated ICM-42688-P motion sensor; the emulated display and battery packs; and our own models: the motor, the battery, the wheel and rider, the suspension; the screen and light strips as the page draws them; the power hold, the beeper and the headlight as the page follows them |
-| An input: yours, made up or fixed | Violet, rounded like a pill | The rider's lean (the keys), the [Wheel settings panel](#the-wheel-settings-panel) (its commands go into serial line 1), the power button, the lift switch, the charger (yours to plug in; made up), the light sensor (from the time of day in the Scene panel; its two levels, dark and bright, are made up), and the converter inputs with nothing behind them (the temperatures and two of unknown use at half of the range, the reference at 1.2 V); with KingSong's display program also the microphone (fixed, made up, or yours) |
+| An emulated part, or a model of our own | Blue, thin outline | The processor core; the parts of the emulated STM32F103 (serial lines 1, 3 and 4, SPI buses 1 and 3, timers 1, 3 and 5, the two converters, the two transfer controllers, the pins, flash, RAM, the watchdog, the clocks); the emulated ICM-42688-P motion sensor; the emulated external flash; the emulated display and battery packs; and our own models: the motor, the battery, the wheel and rider, the suspension; the screen and light strips as the page draws them; the power hold, the beeper and the headlight as the page follows them |
+| An input: yours, made up or fixed | Violet, rounded like a pill | The rider's lean (the keys), the power button, the lift switch, the charger (yours to plug in; made up), the light sensor (from the time of day in the Scene panel; its two levels, dark and bright, are made up), and the converter inputs with nothing behind them (the temperatures and two of unknown use at half of the range, the reference at 1.2 V); with KingSong's display program also the microphone (fixed, made up, or yours) |
 | Real, outside the simulator | Green, long dashes, rounded | The phone app and this computer's own Bluetooth radio, only while the **Phone link** in the Controls panel is on ([bluetooth-feasibility.md](bluetooth-feasibility.md#12-the-wheel-in-the-3d-page-behind-the-radio)) |
-| Not modelled, or not connected | Grey, dashed | The Bluetooth module on serial line 1, unless the **Phone link** is on; the external flash on the display's bus (every byte reads 0), which the [controller's page](controller/reference.md#board-wiring) calls the memory chip, and timers 4 and 8 with the other plain registers |
+| Not modelled, or not connected | Grey, dashed | The Bluetooth module on serial line 1, unless the **Phone link** is on, and timers 4 and 8 with the other plain registers |
 
-**The Wheel settings panel** has three lines (`sim/web/store.js`, `odometer.js`, `worker.js`). The last two are no wires of the wheel: the page looks past the program.
+**The Wheel settings panel is not drawn:** it is no part of a wheel (the owner's choice, 2026-12-27; before, it had a box and three lines). What it does is
+said in the cards of the parts it uses (`sim/web/store.js`, `odometer.js`, `worker.js`):
 
-| Line | Goes | Lit |
+| Card | Says | Count |
 |---|---|---|
-| Commands | From the panel into serial line 1: every change but the odometer. The program takes it into RAM and saves it in flash itself | When a command is sent |
-| Read while on | From RAM to the panel: all it shows, the settings and the counters, while the wheel is on | With each look, ten a second while the panel is open |
-| Odometer | To flash: an odometer set in the panel. From flash: what the panel shows while the wheel is off (settings, odometer, time in all) | Each way by itself. The Flash box lights too when the odometer is set |
+| Serial line 1 | Every change but the odometer arrives here as a command, on pin B7. The box lights | `settingsSent` |
+| RAM | While the wheel is on, all that the panel shows is read here: the settings, by name, and the counters. A change is put here first, then saved in flash | `settingsRead` |
+| Flash | While the wheel is off, the settings, the odometer and the time in all are read here. An odometer set in the panel is written here by the page; the box lights then | `settingsFlashRead`, `odometerSet` |
 
-The panel does not read the headlight's mode and flashing while the wheel is off, as flash does not keep them. For a file that is not one of the 20 known, nothing is read and
-neither line lights. The Readings panel also reads RAM, for its dials; that is not drawn. Which settings lie where is told in the RAM and Flash cards. Counts:
-`settingsRead` (RAM), `settingsFlashRead`, `odometerSet`; test: `sim/web/test/worker-settings.test.js`.
+Flash does not keep the headlight's mode and flashing, so they are not known while the wheel is off. For a file that is not one of the 20 known, nothing is read.
+The Readings panel also reads RAM, for its dials. Test: `sim/web/test/worker-settings.test.js`.
 
 **What the names say.** "Emulated" and a part number means that the part's registers or signals are followed, from its maker's
 document. It does not mean that the wheel has that part:
@@ -1579,9 +1710,9 @@ logarithm of the count a second, or of the size of a current, a torque or a spee
 are picked for the eye and are not the speed of anything. With "reduce motion" set in the system the dashes stand still.
 
 **An arrowhead shows which way things pass:** it lies at the end that receives. A line with one at each end passes something
-each way: serial lines 3 and 4, serial line 1 while the phone link is on (otherwise nothing answers there), the SPI buses to the motion sensor and the display, the charger's port (B12 in, C1 out), the
+each way: serial lines 3 and 4, serial line 1 while the phone link is on (otherwise nothing answers there), the SPI buses to the motion sensor, the display and the external flash, the charger's port (B12 in, C1 out), the
 current between battery and motor (braking gives it back), and the motor and the wheel (torque out, speed back). All others
-go one way. The bus to the external flash does too, because nothing is there to answer; on a wheel the chip would. Each arrowhead lights with its
+go one way. Each arrowhead lights with its
 own way. Each link in `architecture.js` says it with `flow: 'one'` (from its first box to its second) or `flow: 'both'`.
 
 **The lines** are named for what they are: serial lines 1, 3 and 4; SPI bus 1 with its select pin A4, SPI bus 3 with D2
@@ -1600,7 +1731,8 @@ board it rides (`sim/web/counters.js`):
 |---|---|
 | Bytes on each serial line, each way | In front of the line's `sent` and `feed`. "From the far end" is counted when the pack puts its answer on the line, not as each byte arrives |
 | Requests a pack answered, and the last one's command | In front of the pack's `receive` |
-| Bytes on SPI bus 1; bytes on SPI bus 3 while the display is selected, and while it is not; messages the display took, and the last one's kind | In front of each bus's `exchange` and the display's `select` |
+| Bytes, reads, writes and erases of the external flash | Counted by its model, read at each sample |
+| Bytes on SPI bus 1; bytes on SPI bus 3 while the display is selected; messages the display took, and the last one's kind | In front of each bus's `exchange` and the display's `select` |
 | Measurements by the converters, by input | In front of each converter's `input` |
 | Changes of the Hall pins; writes to flash | In front of the board's `hall` and the flash controller's `program` |
 | Instructions run, interrupt handlers started (timer 1, converter, timer 5, transfers), times the watchdog was served | Counts the engine keeps anyway, read at each sample |
@@ -1711,18 +1843,18 @@ list, by a write that changes nothing, and the model follows the chip's manual. 
 The owner's wishes (2026-12-26): the wheel leans back onto its stand when the lift switch stops the program, with nobody on
 it; a ride starts there, switched off, with the program loaded; and no new buttons.
 The owner on the real wheel (2026-12-26): parked, no part of the wheel itself touches the ground; it rests on a stand at its
-back. In the simulated physics there is no stand: parked is taken as the wheel leaning back 45°. The drawing has one since 2026-12-27.
+back.
 
-**KingSong's manual draws it further over** [160]: the parked wheel leans back about 64° (measured on the picture: the box's front edge runs
-26° above level), resting on the foot of the stand, with the tyre on the ground line too. We kept 45° until the owner decides. So that our stand's foot reaches
-the road at 45°, it is drawn about 6 cm further out (3 cm back, 5 cm down) than in the manual.
+**The angle is 64°** (`STAND` in `sim/engine/wheel.js`, the only place that holds it). The owner confirmed it for a real S16 Pro on 2026-12-27. KingSong's
+manual draws the same [160]: the box's front edge runs 26° above level (measured on the picture). Until then the page used the owner's first "about 45 degrees".
+The simulated physics has no stand as a body: the shell stops at that angle. In the drawing the stand's foot is where the manual has it, and the tyre and the foot are on the road.
 
-- **At the start** (opening the page, "Start a new ride", or another program chosen) the wheel rests 45° back with
+- **At the start** (opening the page, "Start a new ride", or another program chosen) the wheel rests 64° back with
   nobody on it, switched off. While the page says "Getting the wheel ready" it fetches the program, takes a new chip through the first power-on with its
   calibration, and gives it a serial number; after the first time it takes a [kept copy](#the-kept-chip) of that chip instead. **Nothing of the program runs after that until the power button is pressed;** then it starts from
   power-on, as a chip does, with no loading left to wait for. Keys pressed before the wheel is ready are ignored.
-- **That first calibration is done upright,** before the wheel is put on its stand: done on the stand, the
-  program would take 45° for level ([reference](controller/reference.md#the-lift-switch-and-the-stand)).
+- **That first calibration is done upright,** before the wheel is put on its stand: at 64° the program waits and
+  does not calibrate, and at less than 60° it would take the lean for level ([reference](controller/reference.md#the-lift-switch-and-the-stand)).
 - **To ride:** hold P for two seconds, press Space. In the other order it works too: a hand holds the wheel upright until it is switched on.
 - **To park:** hold the lift switch (L) at a standstill. If the program stops the motor, the rider steps off and the wheel
   goes back onto its stand. If it does not, as when rolling, the wheel rides on and the page says so. Nothing is forced.
@@ -1735,17 +1867,18 @@ the road at 45°, it is drawn about 6 cm further out (3 cm back, 5 cm down) than
   balances (run, 2.55; 2.40 alike). In the first 5 s the hand therefore lets go only after 1.5 s of a quiet motor.
 - **To pick it up:** let the switch go and press Space, or "Stand it up". A hand brings it upright, KingSong's program starts by
   itself, **with no restart**, and when the motor has stopped pushing against the hand, the hand lets go and the rider is back.
-- **What is made up:** the angle is the owner's "about 45 degrees", taken as 45. The rest is ours: with nobody on it and no motor
-  the shell's weight is taken 2° behind upright, so it goes backwards; it takes about 0.7 s and stops dead, with no bounce or sliding; the hand
+- **What is made up:** all but the angle: with nobody on it and no motor
+  the shell's weight is taken 2° behind upright, so it goes backwards; it takes about 0.8 s and stops dead, with no bounce or sliding; the hand
   turns it up at 45° a second and lets go when the motor has pushed less than 2 N·m for 0.3 s; a wheel leaning more than
-  20° to the side falls instead. The suspension carries the 25 kg shell as if it stood upright. In our drawing the tyre
-  and the stand's foot are on the road; the pedals are folded up.
+  20° to the side falls instead. The suspension carries the 25 kg shell as if it stood upright. The pedals are drawn folded up.
+  On its way back the wheel passes 45°, where a wheel with a rider on counts as fallen, because a pedal touches the road; a loose one does not.
 - **Falls stay falls:** with a rider on, or sideways, or forwards. What follows in the page is [A crash](#a-crash).
-- **The level calibration** from the Wheel settings does not end on the stand, where it would take 45° for level: a hand holds the wheel upright from
+- **The level calibration** from the Wheel settings does not end on the stand, where the program would only wait: a hand holds the wheel upright from
   the program's restart until it balances again.
 - **How it is checked:** `engine/test/wheel.test.js` (tipping back against the pendulum formula, the sensor at rest),
   `web/test/park.test.js` (the start, parking, refusing while rolling, picking up, switching off at a standstill and while riding, with 2.55), `web/test/riding.test.js` (the keyboard rides: speeding up, stopping, tilt-back, parking and riding again, with 2.37, 2.50, 2.54 and 2.55), `web/test/model.test.js` (the
-  picture and the shadow). Seen in Chrome on 2026-12-26 with 2.55: the start, power and Space, L at a standstill, the wheel on
+  picture and the shadow). Seen in Chrome on 2026-12-27 at 64° with 2.55: switched on, stood up, ridden, parked with the lift switch and with Park, switched off at a
+  standstill. Seen on 2026-12-26, then at 45°, with 2.55: the start, power and Space, L at a standstill, the wheel on
   its stand in both views, picking it up, and L at 3 to 11 km/h, which the program refused; no errors. On a busy computer
   getting ready took over 30 s, not ten.
 
@@ -1953,7 +2086,7 @@ second in 2.55, plus the chip's parts, the motor and the wheel. Two things make 
   exception: a program that reads a result in the middle of such a list gets the input as it is at that moment, less than one conversion late, the first time;
   after that each conversion has its event again. KingSong's program does not read one.
 - **A wheel that is off runs nothing:** see [The power](#the-power).
-- Smaller: the search for the next interrupt ends at the highest interrupt ever asked for, and is skipped when none waits.
+- Smaller: the search for the next interrupt looks only at the interrupts that are asked for, and is skipped when none waits.
 
 **How it is checked**
 - `test/translate.test.js`, on all 20 versions: wherever a running program comes to an address in flash, the function
@@ -2133,7 +2266,7 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 | 1 | One clock counted in processor cycles; events in order; the same run twice gives the same result | Done |
 | 2 | The chip's core in JavaScript: every instruction, checked against Unicorn; then all interrupts with priorities, and the core, clock and bus joined into one machine | Done |
 | 3 | The chip parts the probe showed are used: PWM timer, converters, transfers, serial lines, SPI, flash, watchdog | Done |
-| 4 | Motion sensor, batteries, display and phone as simple devices; the program reaches "ready" | Done: every version reaches riding, with or without battery packs and display answering. The memory chip on the display's bus is left out |
+| 4 | Motion sensor, batteries, display and phone as simple devices; the program reaches "ready" | Done: every version reaches riding, with or without battery packs and display answering. The external flash followed on 2026-12-27 |
 | 5 | Motor and battery, checked against formulas | Done |
 | 6 | Wheel and rider, forwards and backwards only; the program balances a rider | Done |
 | 7 | Rides with a pass or fail check for each finding; the same ride on all 20 versions | Done: the seven findings of `findings.test.js`, the battery faults at a standstill, and in `limits.test.js` the speed warnings, the low-battery limit, the low-voltage tilt-back and the region limit |
@@ -2175,7 +2308,7 @@ Each step starts with a failing test. Expected values come from a formula, a dat
 - How a real rider changes a ride. The model rider is stiff and does not react, which matters most for tilt-back.
 - How a real tyre turns when leaned. The banked-turn rule is the simplest that keeps a rider upright.
 - Whether the parts of the battery's chip work as those of its sister chips do ([The battery's chip](#the-batterys-chip)), above all how a program asks for a transfer itself.
-- What the memory chip on the display's bus holds, and what the program does with it.
+- Which chip the external flash of a real wheel is: see [the controller's page](controller/reference.md#the-external-flash).
 - What the program does after a long silence from the battery packs or the display, and what it does with the packs' measurements:
   only the fault flags were tried.
 - How a real pack numbers itself in its answers. The controller asks for pack 1 on both lines and takes only answers numbered 1.

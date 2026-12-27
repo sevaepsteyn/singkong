@@ -23,6 +23,7 @@ const RXNE = 1, TXE = 2, OVR = 0x40, BSY = 0x80, MSTR = 4, SPE = 0x40, SSI = 0x1
 
 export class Spi extends Part {
   exchange = null
+  second = null                  // as master: another device on the bus, { selected, exchange }, heard instead while it is selected
   ask = null                     // called with 'tx' or 'rx' when the bus wants a transfer: the wiring to the transfer controller
   selected = false               // as a slave: is the select pin low? The wiring sets it
   underruns = 0                  // as a slave: bytes the master clocked while the program had nothing to send
@@ -45,7 +46,7 @@ export class Spi extends Part {
     if (this.#r[CR2 >> 2] & 0x80) this.system.request(this.irq)
     this.#busy = this.clock.after(8 * (2 << (control >> 3 & 7)) * this.scale, () => {
       this.#busy = null
-      const back = (this.exchange ? this.exchange(out) : 0) & 0xFF
+      const back = (this.second?.selected ? this.second.exchange(out) : this.exchange ? this.exchange(out) : 0) & 0xFF
       if (this.#status & RXNE) this.#status |= OVR           // the last byte was not read: this one is lost
       else { this.#arrived = back; this.#status |= RXNE; if (this.#r[CR2 >> 2] & 0x40) this.system.request(this.irq) }
       if (!(this.#status & TXE) && this.#on()) this.#start(); else this.#status &= ~BSY

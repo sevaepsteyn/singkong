@@ -8,6 +8,7 @@
 
 import { box, cylinder, ring, limb, prism, arc, coil, taper, merge } from './shapes.js'
 import { chain, translate, turnX, turnY, turnZ } from './matrix.js'
+import { STAND } from '../engine/wheel.js'
 import { part, between, shock, RADIUS, PEDAL, FOOT, DISPLAY, SHOCK, REST } from './model.js'
 
 const TUBE = 0.038                                   // half the width of a 3.0 inch tyre [m]
@@ -53,9 +54,10 @@ export function wheelParts() {
   // the shock lies along the line between its two ends as that is at rest; the few degrees it turns more are not drawn on its solid parts
   const { slant } = shock(REST), low = chain(translate(SHOCK.x, SHOCK.low, 0), turnZ(-slant)), high = chain(translate(SHOCK.top, SHOCK.high, 0), turnZ(-slant))
   const deck = chain(down(0.12, 0.33, 0), turnZ(0.5)), ahead = turnY(Math.PI / 2), across = turnX(Math.PI / 2)
-  // the stand: a foot whose sole is flat on the road when the shell leans back 45 degrees, behind the tyre, on an arm each side
-  const sole = back => [-back, back - RADIUS * Math.SQRT2 - PARKED]
-  const foot = prism([sole(0.272), sole(0.322), [-0.31, -0.07], [-0.27, -0.07]].reverse(), 0.13)
+  // the stand: a foot whose sole is flat on the road when the shell leans back on it, behind the tyre, on an arm each side.
+  // stood(behind, above): a place in the shell, given by where it is on the parked wheel, behind the tyre's contact and above the road
+  const stood = (behind, above) => [-behind * Math.cos(STAND) - (RADIUS - above) * Math.sin(STAND), behind * Math.sin(STAND) - (RADIUS - above) * Math.cos(STAND) - PARKED]
+  const foot = prism([stood(0.112, 0.018), stood(0.166, 0.025), stood(0.182, 0), stood(0.108, 0)], 0.14)
   return [
     // what turns: the tyre with its blocks, the rim and the motor, with spokes so that the turning shows
     part('tyre', 'wheel', ring(RADIUS - TUBE, TUBE), 'tyre'),
@@ -69,7 +71,7 @@ export function wheelParts() {
     ...both((side, z) => between(`${side} arm`, 'fork', 'frame', 0.008, [0, 0], [SHOCK.x, SHOCK.low], z * 0.054)),
     part('shock mount', 'fork', limb(0.01, 0.108), 'steel', chain(translate(SHOCK.x, SHOCK.low, -0.054), across)),
     part('shock body', 'fork', limb(0.017, 0.12), 'black', low),
-    part('rear mudguard', 'fork', arc(RADIUS + 0.005, RADIUS + 0.012, 1.85, 3.4, 0.084), 'black'),
+    part('rear mudguard', 'fork', arc(RADIUS + 0.005, RADIUS + 0.012, 1.85, 3.1, 0.084), 'black'),
     // the spring between its two seats, the ring that sets its preload below, and a link each side. The pose stretches them
     // along the shock from its lower end (0) to its upper one (1)
     part('spring', 'spring', coil(0.024, 0.005, 6, 0.56), 'rim', translate(0, 0.32, 0)),
@@ -84,7 +86,8 @@ export function wheelParts() {
     ...both((side, z) => part(`${side} speaker grille`, 'shell', grille, 'screen', down(-0.132, 0.096, z * 0.1143))),
     // the top, with the display, and the trolley handle folded down at the front with its two rails
     part('top', 'shell', taper([0.318, -0.172, 0.115, 0.106], [0.378, -0.06, 0.082, 0.064]), 'black', down(0, 0, 0)),
-    part('display', 'shell', box(0.064, 0.004, 0.064), 'screen', translate(DISPLAY[0], DISPLAY[1], 0)),
+    // the display is larger than the real one on purpose, the owner's wish: it covers most of the flat top, to be read while riding
+    part('display', 'shell', box(0.12, 0.004, 0.12), 'screen', translate(DISPLAY[0], DISPLAY[1], 0)),
     part('handle', 'shell', box(0.012, 0.014, 0.114), 'black', down(0.128, 0.36, 0)),
     ...both((side, z) => part(`${side} handle rail`, 'shell', rail, 'black', down(0.128, 0.235, z * 0.05))),
     // under the trolley handle: the power button between the two charger sockets
@@ -104,11 +107,13 @@ export function wheelParts() {
     ...both((side, z) => part(`${side} upper headlight`, 'shell', lamp, 'light', chain(down(0.173, 0.161, z * 0.079), ahead), 1)),
     ...both((side, z) => part(`${side} lower headlight`, 'shell', lamp, 'light', chain(down(0.173, 0.119, z * 0.079), ahead), 1)),
     part('tail light', 'shell', box(0.008, 0.016, 0.11), 'tail', down(-0.173, 0.308, 0), 1),
+    // the lift switch, at the rear edge of the roof, where a hand lifts the wheel
+    part('lift switch', 'shell', box(0.016, 0.009, 0.036), 'steel', chain(down(-0.16, 0.328, 0), turnZ(0.49))),
     // the front mudguard over the tyre, round the axle when the suspension is pushed right in; the pedals and what they hang from; the stand
     part('mudguard', 'shell', arc(RADIUS + 0.016, RADIUS + 0.024, 0.85, 1.95, 0.084), 'black'),
     ...both((side, z) => part(`${side} hanger`, 'shell', hanger, 'black', translate(0.005, PEDAL + 0.002, z * 0.107))),
     ...both((side, z) => part(`${side} pedal`, 'shell', pedal, 'pedal', translate(0.005, PEDAL - 0.011, z * FOOT))),
-    ...both((side, z) => between(`${side} stand arm`, 'shell', 'black', 0.009, [-0.05, PEDAL + 0.004], [-0.285, -0.085], z * 0.075)),
+    ...both((side, z) => between(`${side} stand arm`, 'shell', 'black', 0.009, [-0.05, PEDAL + 0.004], stood(0.14, 0.02), z * 0.075)),
     part('stand', 'shell', foot, 'steel'),
   ]
 }

@@ -260,7 +260,7 @@ simulator in all 20 versions (`sim/web/test/odometer.test.js`, with `KS_VERSIONS
 - **When it is saved:** after two seconds almost at a standstill, if the wheel has gone more than 14.4 m since the last save (`080182d0`; run). So if the power is
   lost while riding, the distance since the last stop is lost.
 - **Who is told:** the phone, in `A9` (odometer), `B9` (trip, time, top speed) and `F6` (energy, time in all): see
-  [app.md](../app.md#wheel-to-phone). The display is not told (read, `0801648c`). A log record for the [memory chip](#board-wiring) also has it (`08014a20`).
+  [app.md](../app.md#wheel-to-phone). The display is not told (read, `0801648c`). A record of the [ride log](#the-external-flash) also has it (`08014a20`).
 - **Time in all** is not in those records: each power-on adds one number of 2 bytes, in tens of seconds, at `0803A000` (`0801958c`);
   a full page is folded into the block of settings at `5E`. Run: it came back after a restart, up to 10 s short.
 
@@ -295,7 +295,7 @@ means: one more line in `sim/web/store.js` and one in a panel. None of what is i
 | **Temperatures:** motor electronics, motor, processor, motion sensor | `A9` and `B9` for the first two; `200030F8`, `200030F6`, `200030FA`, `200030FC` | Yes, but our simulated sensors stand still, so the numbers would too |
 | **Energy** in all, and used and put back this trip | `F6`; `20003160`, `20003164`, `20003168`, `2000316C` | Yes, once the unit is checked |
 | Lowest and highest voltage, highest current and temperatures of this trip | `20003140` to `20003157`, kept for the log | Yes |
-| The ride log: for each power-on the start and end time, voltages, highest speed, current and temperatures, average speed, odometer, trip, energy | 64 bytes, `08014a20`, written to the [memory chip](#board-wiring) from `400000` on (`08014f50`) and sent to a phone in `F9` | No: the simulator has no such chip. The record in RAM (`200071FA`) is filled only at switch-off |
+| The ride log and the event log, with the state of the wheel at every warning, fall and switch-off | The [external flash](#the-external-flash) | Shown since 2026-12-27: the card of the Architecture panel's **External flash** box |
 | Processor load; the program's own reading of the light sensor | `F5` byte 14; `20003102` (`lightad`) | Yes |
 | **Each battery pack's** cell voltages, temperatures, current, charge left, name and fault flags | The packs' answers, passed on in `F1` and `F2` (`D0`, `D1`) | Yes, but with our stand-in packs it only repeats our battery model. Worth it when KingSong's battery program runs |
 | The charge limit, 50 to 100 % | Settings block `4C`; command `8A` with 9 | Yes, and it can be changed: one more setting |
@@ -434,7 +434,7 @@ manual was opened later, for the parts the simulator models; read every "use" be
 | Timer 3 | PC6, PC7, PC8 | Hall-sensor mode: the three inputs are combined and the counter restarts at every change. It counts 72 MHz / 401 | Hall sensors |
 | SPI 1 | PA5, PA6, PA7; select on PA4 | Master, 4.5 MHz at first, 18 MHz later | Motion sensor |
 | SPI 3 (full start) | PB3, PB4, PB5; select on PD2 | Master, 18 MHz. 21 bytes every 20 ms | The display: see below |
-| | Select on PA15 | Command `90`, then command `03` with a 3-byte address and 4 bytes read, every 20 ms at first | A memory chip: see below |
+| | Select on PA15 | Command `90`, then command `03` with a 3-byte address and 4 bytes read, every 20 ms at first | The external flash: [its own section](#the-external-flash) |
 | Timer 5 (full start) | | 2,000 interrupts a second | The beat for the tasks |
 | Timer 4 (full start) | PB9 | PWM, 500 periods a second, off at start | Not known |
 | Timer 8 (full start) | PC9 | PWM with a period of 89 processor cycles, about 809,000 a second, with a transfer at every period | Likely the light strips: this is the usual way to drive LEDs that take their data at 800,000 bits a second. Not followed in the code |
@@ -447,7 +447,7 @@ manual was opened later, for the parts the simulator models; read every "use" be
 | Output | PB8 | | The beeper (`0801a0f0`, 2.55, read; beeps counted on it in all 20 versions) |
 | Output | PB9 | Timer 4, output 4: 500 times a second, in 2,000 steps | The headlight's brightness (`08017818`, 2.55, read; run in all 20 versions): see [the headlight](#the-headlight) |
 | Input | PC13 | Pulled down | The power button, high when pressed |
-| Input (full start) | PA11 | | The lift switch in the handle, high when lifted |
+| Input (full start) | PA11 | | The lift switch, at the back of the wheel (the owner's word, 2026-12-27), high when lifted |
 | Watchdog | | Restarts the chip if not served for about 4.4 s. Its clock is a rough one: the chip's manual allows 3 to 6 s for this setting | |
 | Flash | | Seven 2 KB pages are erased when the chip is new: `0803B000`, `0803B800`, the four from `0803E000` to `0803FFFF` and, later in the start, `0803A000`. An eighth, `0803A800`, is erased when the calibration ends, 6.6 to 8.3 s after the press (run: 2.37, 2.49, 2.55). The program then writes a few half-words (27 in 2.55), follows the chip's rules for flash, and locks flash again | Saved values; the settings themselves are at `0803C000` and `0803C800`: see [Where the settings are kept](#where-the-settings-are-kept). So the chip has at least 256 KB of flash |
 
@@ -546,11 +546,7 @@ manual was opened later, for the parts the simulator models; read every "use" be
   Answer `01` with a last byte above 100 (the display's music mode) sets `200031ac` to 200; what that does was not traced.
   Answers `C0` to `C2` and `D0` to `D2` are passed on, likely to the phone. Run with the simulator's
   [stand-in display](../simulator.md#battery-packs-and-display), the answer lay in memory at `20007769`; all 20 versions took it.
-- **A memory chip shares that bus, selected by PA15.** At start the program sends command `90` and reads two bytes, then every
-  20 ms sends command `03` with a 3-byte address and reads 4 bytes. The addresses halve their step each time, starting at
-  `07FFC0`, and move up or down with what was read: a search through 1 MB in records of 64 bytes, likely for the end of a log.
-  `90` and `03` are the "identity" and "read" commands of common serial flash chips, from memory; no datasheet was opened and
-  the code was not read. All 20 versions.
+- **The external flash shares that bus, selected by PA15.** The program keeps two logs in it: see [The external flash](#the-external-flash).
 - **When the currents are measured.** Timer 1's fourth output is set to compare at 2,249, one count below the top, and its rising
   edge starts converter 2. With the PWM mode the program chooses, the three phase outputs are low around the top of the count, so
   the currents are measured in the middle of that low time. Each of the two inputs takes 26 periods of the converter's 12 MHz
@@ -584,7 +580,137 @@ is delivered and the slow crystal never reports ready, so the program does not g
 `tools/verify.py` repeats the probe run for all 20 versions and checks the values in this table. It then starts all 20 on the
 simulator's own machine, written separately in JavaScript, which must give the same values. With the timer and the converters
 modelled there, it also checks that the current measurement and its interrupt come once in every PWM period, and the
-"full start" facts above: the display's messages, the memory chip's commands, the battery requests and the sensor's readings.
+"full start" facts above: the display's messages, the external flash's commands, the battery requests and the sensor's readings.
+
+## The external flash
+A separate flash chip on the controller's board, on the display's SPI bus with pin PA15 as its select line. The program keeps two logs there:
+a **ride log**, one record for each switch-off, and an **event log**, the state of the wheel at every event. Nothing else.
+
+**How it is known:** read in 2.55 (addresses below are its), then run in the simulator with [a model of such a chip](../simulator.md#the-external-flash)
+(`sim/engine/test/extflash.test.js`). All 20 versions have the same three functions, equally long and with the same numbers in them, at other addresses
+(compared by script; 2.37, 2.50 and 2.54 were also run once, standing still, and wrote the same ride record; the tests run 2.55). No board was seen and nothing was read from a wheel.
+
+### Which chip it is
+**A common SPI NOR flash of 8 MB or more, likely.** The program checks nothing that would name the part.
+
+| Command | What it is for | Function |
+|---|---|---|
+| `90 00 00 00`, two bytes read | Maker and device number. Kept at `20000566`, and **nothing reads that**: any answer will do | `080122ec` |
+| `03` and an address of 3 bytes | Read | 4 bytes: `08012354`; any number: `0801229c` |
+| `05` | Status; bit 0 is "busy", the only one looked at | `08012330` |
+| `06` | Write enable, before each write and erase | `080123a0` |
+| `02` and an address | Write up to 64 bytes, never over the end of a 256-byte page | `080123c0`, `08012414` |
+| `D8` and an address | Erase 64 KB | `080121b8` |
+| `C7` | Erase everything. The code is there, but nothing found asks for it | `080121f8` |
+
+- **The kind:** these are the commands of Winbond's W25Q family ([170] in [sources.md](../sources.md#chip-documents)), and many makers sell chips that take the same ones.
+- **The size:** the highest address written is `600000`, so 4 MB is too small if the logs are to stay apart. 8 MB (64 Mbit) is the smallest
+  usual size that fits; an address of 3 bytes reaches 16 MB. Likely 8 MB.
+
+### What is stored where
+| Address | What |
+|---|---|
+| `000000`-`1FFFFF` | Event log: 32,768 places of 64 bytes |
+| `200000` | `90 10 45 01`, written only after the event log was cleared. Nothing reads it |
+| `400000`-`5FFFFF` | Ride log: 32,768 places of 64 bytes |
+| `600000` | The same mark for the ride log |
+| The rest | Not used |
+
+No sound, picture, setting, calibration or update is kept there: the functions above are the only ones that select the chip, and only the log code calls them
+(read). The display's program has no access to it: the display is a slave on that bus.
+
+- **Finding the end** (`08014ea8`). There is no index. After power-on the program halves its way through the first 1 MB of a log for the first
+  place that reads `FF FF FF FF`, then through the second if the first is full. Those are the 4-byte reads every 20 ms: 15 for each log, from 0.39 s to 0.97 s (run).
+- **Going round** (`08014f50`). Each log is a ring of two halves. Just before the last place of a half is written, the other half is erased, 16 blocks of 64 KB.
+  So a full log always keeps about the newest 16,384 records at least.
+- **One step every 20 ms,** in the task that also serves the display. Before each step the program asks the chip whether it is busy.
+
+### The ride log
+Built at `08014a20`. **Written when the wheel is switched off,** 1.6 s after the button is let go, before the power goes (run); idle power-off takes the same way (read).
+If the power is lost in another way, that ride has no record. Low byte first.
+
+| Bytes | What | Unit |
+|---|---|---|
+| 0-3 | `90 10 45 01`: the place is in use | |
+| 4-7 | Switched off at | Seconds since 1970 by the wheel's clock |
+| 8 | `F0` | |
+| 9-12 | Switched on at | The same |
+| 13, 14 | Battery at the start, at the end | V |
+| 15, 16 | Motor electronics at the start, hottest | °C |
+| 17 | 0 | |
+| 18-19 | Most battery power, either way | Likely W, about 5 % high |
+| 20, 21 | Fastest, average over the whole time on | km/h |
+| 22 | Most battery current, either way | A |
+| 23-26 | Odometer | m |
+| 27-28 | Distance of this ride | 0.1 km |
+| 29-30 | Energy, net | Likely Wh |
+| 32, 33 | Lowest and highest voltage | V |
+| 34, 35 | Hottest: motor; the battery packs' average | °C |
+| 36-37, 38-39 | Energy taken from the battery, put back | Likely Wh |
+| 31, 40-63 | 0 | |
+
+Run: the distance, odometer, top speed, voltages and times agree with the simulated ride.
+
+### The event log
+Built at `08014d0c`. The program takes the state every 0.42 s and keeps the last 64 in RAM (`2000617a`): the last 27 seconds.
+
+- **An ordinary event** is put among them, marked with its kind, and goes to the chip when its turn comes, some 27 s later, or at the switch-off.
+- **A motor cut-off, a forced tilt-back or a loss of supply** has all 64 written at once, in about 1.5 s: the 27 seconds before it (run for a fall).
+- So an ordinary event in the last 27 s before the power is lost is lost too.
+
+| Kind | When | Kind | When |
+|---|---|---|---|
+| `00` | The state, only written after `E0`, `E1` or `EF` | `0A` | Too much motor load ([18](../troubleshooting.md#error-numbers)), only above 90 % |
+| `01` | Switched on | `0B` | Motor electronics too hot (22) |
+| `03` | Headlight changed with the button | `0C` | Electronics fault (5, 6) |
+| `04` | Started balancing | `0D` | Motion sensor (7) |
+| `05` | Motor position sensor (1, 17) | `0E` | Battery warning (26) |
+| `06` | Battery almost empty (29) | `0F` | A low battery lowers the speed limit; again every 2 to 16 s |
+| `07` | Voltage too high (31) | `E0`, `E1` | Motor cut off, as in a fall; forced tilt-back |
+| `08` | Spinning freely (19) | `EF` | Supply under 57.33 V while on; once for each power-on |
+| `09` | Too much battery current (20) | `F0` | Switched off |
+
+Numbers in brackets are those on the screen.
+
+| Bytes | What | Unit |
+|---|---|---|
+| 0-3, 4-7 | The mark; time | As above |
+| 8 | Kind | |
+| 9, 10, 11, 12 | Power state (`cartstep`), [riding state](#riding) (`motionstep`), `motorstep`, low byte of `200032da` | |
+| 13-16 | [Warnings](#the-limit-now-the-motor-drive-and-the-warning-bits) 1 to 32 | A bit each |
+| 18-19, 20-21 | Battery voltage, current | 0.01 V; likely 0.01 A |
+| 22-23 | Speed | 0.1 km/h |
+| 24-25 | Motor drive | 30,000 = full |
+| 26-27 | Motor current | Likely about 0.035 A |
+| 28-29, 30-31 | Roll, pitch | 0.1° |
+| 32 | The roll at which the motor is cut | ° |
+| 33, 36 | Charge current; charging state | A |
+| 34, 35 | Motor electronics, motor | °C |
+| 38 | Hall errors, up to 255 | |
+| 46-57 | For `0E` and `EF` (and `F0`, by the code): the kind again, then the packs' fault bits | |
+| The rest | 0 | |
+
+The times come from the wheel's own clock. A phone app sets it (`F9 01`); a clock that was never set starts at 2015-01-14 17:42:55 (`0800de58`).
+
+### Read and cleared by a phone
+Bluetooth command `F9` (`08010350`), with a sub-command in byte 17 and the check sum of [the battery commands](#commands-passed-on-to-the-battery). Run in 2.55.
+
+| Sub-command | What it does |
+|---|---|
+| `23` events, `A3` rides | How many there are: bytes 2-3 the oldest one's number, counted back from the newest, 0; then a first and a last number and their two times. Bytes 4-7 of the question can narrow the range. At most 16,376 are offered |
+| `61` events, `E1` rides | Send that range, oldest first: answers `F9 8B` and `F9 7B`, each followed by the 64 bytes |
+| `60`, `E0` | Stop sending |
+| `10` events, `90` rides, with `01 00` and a date | Set the clock and **clear that log**: 2 MB erased, about 5 s |
+
+- **With a [connection password](../app.md#bluetooth-messages) set,** the program drops these until the phone has logged in (read, `08010388`). Without one, any phone that connects can read both logs.
+- KingSong's iPhone app sends `F9 23` [at every connection](../bluetooth-feasibility.md#what-kingsongs-iphone-app-writes). It was not seen to ask for the records.
+
+### Without the chip, or with a broken one
+**The program does not notice, gives no warning and rides on.**
+
+- **Every byte reads 0** (run; the simulator before 2026-12-27): it takes both logs for full, sends the erase commands for all 64 blocks in the first 4 s after
+  power-on, and does the same for half a log again before writing. Nothing is kept, and `F9 23` answers with 16,375, the most there can be.
+- **Every byte reads `FF`** (read): it takes the logs for empty, waits for "busy" to end at the first write, and waits for ever. Only the logs stop.
 
 ## Switching on
 **How it is known:** run on the simulator's [machine](../simulator.md#devices-on-the-board) with a motion sensor, all 20
@@ -613,9 +739,10 @@ program uses them. Nothing was tested on a wheel.
   accepted, not locked, and more that was not followed) and `200003b4` at 0 (not lifted). Read in `0800c580`, 2.55.
 
 ## The lift switch and the stand
-The owner, who rides an S16 Pro, says that the wheel leans back about 45° to rest on its shell, as on a stand; that the
+The owner, who rides an S16 Pro, says that the parked wheel leans back 64° on its stand (2026-12-27; "about 45°" was said before), which is also what
+KingSong's manual draws ([160] in [sources.md](../sources.md#the-wheels-look-and-the-riders), measured on the picture); that the switch is at the back of the wheel; that the
 lift switch stops the balancing so that it can be put there; and that this works only standing still and upright. **That is
-the owner's description, not something we measured.** Below is what the program does. **How it is known:** read in 2.55
+the owner's description, not something we measured on a wheel.** Below is what the program does. **How it is known:** read in 2.55
 (`0800b57c`, `0800c580`), and run on the simulator with the wheel moved by hand, all 20 versions, once
 (2026-12-26). `sim/engine/test/lift.test.js` repeats the main cases with 2.54 and 2.55.
 
@@ -630,6 +757,7 @@ the owner's description, not something we measured.** Below is what the program 
 | At rest 45° back, 10 s with the switch held, 10 s without | Motor off, power on, no error, no voice message. The beeps are the 2 for letting the switch go |
 | Raised from there at 5° a second, switch let go | Drives from 9.9° on, by its own reading |
 | Switched on while resting 45° back (2.55) | Stays in state 2 and waits |
+| **At rest 64° back, as on the stand** (2.37 to 2.50, 2.54 and 2.55; 2026-12-27) | As at 45°: motor off, power on, 10 s with the switch held and 10 s without; 2 beeps for letting it go; switched on there it waits; raised, it drives |
 
 - **"No speed" is in the code.** When the count passes 40 the speed must be below 0.3 km/h by the program's own reading
   (`VehicleSpeed` under 300). If it is not, a flag (`20000383`) refuses the switch until it has been let go below that speed.
@@ -638,21 +766,23 @@ the owner's description, not something we measured.** Below is what the program 
 - **"Upright" is not in the code for the switch,** in any version: no tilt is looked at before the motor is cut. What makes
   it look so is likely the wheel itself: a tilted wheel that balances rolls, and then the speed refuses the switch. Upright
   is needed for **starting**: pitch and roll within 10° and the sensor feeling its weight the right way up (`acce_z` above 1024).
-- **Put on its stand without the lift switch, the program keeps driving the motor,** because 45° is short of its own 48°. By
-  the simulator only. On a wheel the last degrees may well differ.
+- **Tilted back onto its stand without the lift switch, the motor stops on the way,** at the program's own 48°, and stays off at 64° until the
+  wheel is raised to within 10° of level. Up to 48° it keeps driving. By the simulator only, with the wheel moved by hand.
 - **After starting tilted, it aims for that tilt first** and moves to level at 5° a second (`p_angleoffset_int`, 200 of 4096
   every 10 ms). Brought upright faster than that by a hand, the simulated motor pushed against the hand for about 2 s, with up to 38 N·m.
 - **The display is told of stop mode** while the switch is held, from 2.42 on (byte 8, bit 6; `200031a6`). 2.37 to 2.41 do not
   send it. Rolling faster than 0.2 km/h in stop mode gives 2 beeps again and again (`0801a178`).
 - **The setting of the switch** (`7E`): 0 off, 1 the switch, which is the factory value. With a higher value, from 2.42 on, the program
   uses a tap instead: it starts or ends stop mode below 0.1 km/h, and a wheel that lies more than 45° over with its motor off leaves
-  stop mode. This mode was read, not run.
-- **A first power-on on the stand calibrates wrongly.** With the wheel 45° back, 2.54 and 2.55 calibrated all the same, took
-  that lean for level, then balanced there and refused to start upright (they read 45°). Run with a new chip. The same
-  can be expected of the level calibration from the app. **Calibrate only with the wheel upright.**
+  stop mode. A wheel on its stand, at 64°, does lie that far over. This mode was read, not run.
+- **A first power-on on the stand, 64° back, does not calibrate: it waits** (not calibrated there: 2.37 to 2.50, 2.54, 2.55). The calibration step (`motionstep` 8) waits for readings of
+  the sensor's own up-and-down direction above 2048 of 4096, which is less than 60° of tilt. At 60° and 64° the program stayed in that step with the
+  power on; raised upright, it calibrated after some 7 s, and rode at the next start (run with a new chip: 2.37, 2.40, 2.50, 2.54, 2.55).
+- **Tilted less than 60° it calibrates wrongly.** At 45° and 58° the same five versions took that lean for level, and then balanced there; brought
+  upright, they read the lean as a tilt forward and did not start (2.55). The same can be expected of the level calibration from the app. **Calibrate only with the wheel upright.**
 
 Not known: what the wheel does in the moment between the cut and the stand; whether the real switch sits so that lifting
-or tilting by the handle presses it; whether a real wheel on its stand reads 45°.
+or tilting by the handle presses it; what a real wheel on its stand reads (the owner says 64°).
 
 ## Motor
 What the program expects of the motor and of the board's sensors. **How it is known:** read in the code of 2.55, and run on
@@ -872,14 +1002,15 @@ The starting values of RAM hold 7 pointers into the program: see [rebuilding.md]
 - Charging: what pins PC1 and PB12 are wired to; the real scale and rest level of the charge-current sensor on PC0; whether the charger powers the board; what sets error 33, which the charging code only clears; whether anything stops a balancing wheel when a charger is plugged in (none found).
 - What the light mode and spectrum mode from the app were meant to do, and whether a newer app asks for the side lights in the form that is answered.
 - How the controller accepts its own updates: that is in the bootloader, which has not been seen.
-- What the controller does with the display's music-mode answer (`200031ac`). The memory chip on the display's bus: a ride log is written to it (read; see [the table](#what-the-program-knows-and-the-page-does-not-show)); whether it holds more is not known.
+- What the controller does with the display's music-mode answer (`200031ac`).
+- The [external flash](#the-external-flash): its marking, maker and size, as no board was seen. Whether KingSong's apps read the logs out or send them anywhere: the iPhone app asked only how many events there are. What the bytes `28`-`38` of an event record mean one by one.
 - How long a real wheel's pedals take to come level after a tilt-back, whether they go past level as in the simulation, and why KingSong made the return
   three times slower. Whether the faster return when rolling backwards is meant.
 - What PB9's 500 Hz output drives, and whether timer 8 drives the light strips.
 - Whether a real chip starts converter 2's list of 16 as the manual says: no chip was measured. Whether KingSong meant
   the list. Whether it disturbs the battery-current reading: converter 1 measures PA0 too, at times that overlap, and for
   converters working as a pair the manual warns against that [31, 11.9.1]. Here they are not a pair.
-- Whether a wheel's board keeps the real-time clock running with the power off.
+- Whether a wheel's board keeps the real-time clock running with the power off. The times in the logs depend on it.
 - What the numbers in the page `0803B000` mean. Nine of 2 bytes, each followed by its key, `5501` to `5509`, are written at one moment, 6.7 s into a new wheel's first power-on, as its sensor calibration ends (run: 2.55; 2.37 and 2.49 write the same number of them). So they are likely what it measured of the motion sensor. What `0803A800` is for. `0803B000` and the [odometer's pages](#the-odometer) start with a mark `EEEE` or `0000` (`0800a5a4`), likely ST's way of keeping values in flash.
 - Whether a real S16 Pro's serial number has a `3` or `4` as its sixth character. Whether the 8 mm for each step of the Hall sensors is right for a real tyre. The unit of the energy.
 - What reads the flag `20000502` that command `70` sets, and whether the controller restarts by itself after it.
