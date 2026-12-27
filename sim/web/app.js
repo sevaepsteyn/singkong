@@ -69,8 +69,9 @@ for (const button of document.querySelectorAll('[data-panel]')) {
 // ---- looking around ----------------------------------------------------------------------------------------------------
 
 // Drag a view to turn its camera, and scroll to move it nearer, between two distances [m]
-function look(view, scene, nearest, farthest) {
+function look(view, scene, nearest, farthest, turned = () => {}) {
   view.addEventListener('pointerdown', down => {
+    turned()
     view.setPointerCapture(down.pointerId)
     let x = down.clientX, y = down.clientY
     const move = e => { scene.around -= (e.clientX - x) * 0.006; scene.above = Math.max(0.02, Math.min(1.4, scene.above + (e.clientY - y) * 0.005)); x = e.clientX; y = e.clientY }
@@ -79,7 +80,12 @@ function look(view, scene, nearest, farthest) {
   })
   view.addEventListener('wheel', e => { e.preventDefault(); scene.distance = Math.max(nearest, Math.min(farthest, scene.distance * Math.exp(e.deltaY * 0.001))) }, { passive: false })
 }
-look($('view'), scene, 1.6, 30); look($('wheel-view'), alone, 0.8, 6)
+// The Wheel panel's views: straight on from four sides, and "3D", the slanted view it opens with and any view turned by hand.
+// Angles are around the wheel from straight behind, and above the level [rad]
+const LOOKS = { front: [Math.PI, 0.02], top: [0, 1.5], rear: [0, 0.02], side: [Math.PI / 2, 0.02], free: [2.3, 0.3] }
+const looking = name => { for (const button of document.querySelectorAll('[data-look]')) button.classList.toggle('on', button.dataset.look === name) }
+for (const button of document.querySelectorAll('[data-look]')) button.addEventListener('click', () => { [alone.around, alone.above] = LOOKS[button.dataset.look]; looking(button.dataset.look) })
+look($('view'), scene, 1.6, 30); look($('wheel-view'), alone, 0.8, 6, () => looking('free'))
 
 // ---- readings and charts -----------------------------------------------------------------------------------------------
 

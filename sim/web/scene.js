@@ -90,7 +90,7 @@ function program(gl, vertex, fragment, names, inputs) {
 }
 
 export class Scene {
-  around = 0.9                   // the camera's place: angle around the wheel [rad], 0 = straight behind
+  around = 0.45                  // the camera's place: angle around the wheel [rad], 0 = straight behind
   above = 0.22                   // angle above the ground [rad]
   distance = 4.6                 // metres from the wheel
   aim = 0.95                     // the height the camera looks at [m]
