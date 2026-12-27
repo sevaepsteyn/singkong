@@ -5,6 +5,7 @@
 import { controller, BASE } from './controller.js'
 
 const HZ = 72_000_000
+const RESERVE = 0.02 * HZ                             // how long the chip runs on after its supply is gone [cycles]: made up
 const TIMER4_TOP = 0x4000082C, TIMER4_COMPARE4 = 0x40000840   // timer 4: its reload value and the compare value of output 4
 const FLASH_END = 0x08040000                         // the program and its saved settings lie between BASE and here
 // A made-up serial number that the programs accept: they want "KSSE6" and a digit from 1 to 9 at the start
@@ -28,14 +29,23 @@ export class Board {
   // chip stops at once (machine.cut), and the boards fed with it (follows). To switch on again, make a new Board from flash().
   // A board that is made and run without any of the three is taken to have its power from elsewhere, as on a bench,
   // until the first of them comes
-  #pressed = false; #plugged = false; #fed = false
+  #pressed = false; #plugged = false; #fed = false; #running = false       // running: on the capacitors' reserve, until RESERVE is over
   follows = []                                       // other machines that lose their power together with this one
 
   // Look whether the power is gone now
+  // The chip does not stop the instant the last of the three goes: the supply's capacitors are taken to carry it for
+  // RESERVE (made up: 20 ms; no board was measured). That matters for a long press from off: the program lets go of A12
+  // about 1.5 s after it took it (2.55; 2.9 s in 2.40), while the button is still held, and takes it again within 10 ms of
+  // the button's release. Without the reserve the wheel would come on and go off again
   #supply() {
-    if (!this.#fed || this.machine.off || this.#pressed || this.#plugged || this.powered) return
-    this.machine.cut()
-    for (const machine of this.follows) machine.cut()
+    if (!this.#fed || this.machine.off || this.#pressed || this.#plugged || this.powered || this.#running) return
+    this.#running = true
+    this.machine.clock.after(RESERVE, () => {
+      this.#running = false
+      if (this.machine.off || this.#pressed || this.#plugged || this.powered) return
+      this.machine.cut()
+      for (const machine of this.follows) machine.cut()
+    }, true)
   }
 
   // Has the chip lost its power?

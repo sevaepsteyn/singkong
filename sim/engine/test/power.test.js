@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { skip, files, image, each } from './versions.js'
 import { prepared } from './jobs.js'
 import { files as displays, skip as noDisplays, image as displayImage } from './display-jobs.js'
-import { Board } from '../board.js'
+import { Board, factory } from '../board.js'
 import { Rig } from '../rig.js'
 import { attach } from '../displaychip.js'
 import { Clock } from '../clock.js'
@@ -43,7 +43,7 @@ test('the chip runs while the button, the program\'s pin or a charger gives it p
   t.board.button(false); assert.equal(t.runs(), true)
   t.board.charger(true); t.hold(0); assert.equal(t.runs(), true); assert.equal(t.board.powered, false)   // the charger is left
   t.board.button(true); t.board.charger(false); assert.equal(t.runs(), true)                              // the button is left
-  t.board.button(false); assert.equal(t.board.off, true)
+  t.board.button(false); assert.equal(t.runs(), true); t.board.run(0.02); assert.equal(t.board.off, true)       // it runs on for the supply's reserve, 20 ms
   const time = t.board.time
   assert.equal(t.runs(), false); assert.ok(Math.abs(t.board.time - time - 0.001) < 1e-6)                 // time passes all the same
   t.board.button(true); t.board.charger(true); assert.equal(t.runs(), false)                              // a new life needs a new Board
@@ -52,12 +52,12 @@ test('the chip runs while the button, the program\'s pin or a charger gives it p
 test('a program that lets go of its pin stops there, with nothing more run', () => {
   const t = counting()
   t.board.button(true); t.hold(1); t.board.run(0.001); t.board.button(false); t.board.run(0.001); assert.equal(t.board.off, false)
-  t.hold(0); t.board.run(0.001); assert.equal(t.board.off, true); assert.equal(t.runs(), false)
+  t.hold(0); t.board.run(0.001); assert.equal(t.board.off, false); t.board.run(0.02); assert.equal(t.board.off, true); assert.equal(t.runs(), false)
 })
 
 test('a button let go before the program holds the power: the wheel does not come on', { skip }, () => {
   const board = new Board(prepared(files.at(-1)).flash)
-  board.button(true); board.run(0.3); board.button(false); assert.equal(board.off, true)
+  board.button(true); board.run(0.3); board.button(false); board.run(0.021); assert.equal(board.off, true)
   board.run(3); assert.equal(board.powered, false)
 })
 
@@ -85,4 +85,15 @@ test('KingSong\'s display on its own chip loses its power together with the cont
   rig.run(1)
   assert.deepEqual([core.r[15], real.machine.strips.map(s => s.frames).join()], at)
   assert.equal(real.picture().supply, false); assert.ok(real.picture().rows.every(row => row === 0))
+})
+
+// Read in a trace of pin A12 (2.55, 2.40, 2.37): held from off, the program takes A12 at 0.55 s, lets go of it while the button
+// is still held (2.1 s in 2.55), and takes it again within 10 ms of the button's release
+test('a long press from off: the wheel is on after the button is let go', { skip }, () => {
+  const board = new Board(factory(new Uint8Array(image(files.findLast(f => f.includes('_v255')) ?? files.at(-1)))).flash)
+  board.hall(1, 0, 1)
+  board.button(true); board.run(4)
+  assert.equal(board.powered, false)                 // the program has let go of A12, and the button alone feeds the chip
+  board.button(false); board.run(1)
+  assert.equal(board.off, false); assert.equal(board.powered, true)
 })
