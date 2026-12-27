@@ -1464,7 +1464,7 @@ the page as it was, in pictures a second (three tries of 2.2 s each, with the wh
   without the panels' shadows 78, with the main view not drawn 81. So none of these is the cause.
 - **Sharpness without the blur:** 120 at both 2.2 and 1.5 with eight panels. With twice the dots 74 to 112, and with three times 61 to 76. So
   the page's own screen is well within reach, and a much larger one may not be.
-- **The script:** 1.1 to 1.5 ms a picture with eight panels, about half of it the charts.
+- **The script:** 1.1 to 1.5 ms a picture with eight panels, about a third of it the charts.
 
 **What was changed:**
 - One sheet lies under all the panels, cut to their shapes, and has the page's only blur (`sim/web/glass.js`). It is cut again only when a panel
