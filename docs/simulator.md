@@ -1217,12 +1217,24 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   saved file take either or both. Each part moves with one of six groups: the tyre's turning, the fork that stays on the
   axle, the shell that rides on the suspension, the spring stretched between those two, the rider's feet on the pedals, and the rest of the rider.
   - **The wheel is our own drawing, made to look like the S16 Pro.** It was drawn from the six product pictures on
-    KingSong's page and the figures given there: a 16 x 3.0 tyre, 88 mm of travel, a linkage and a spring [54]. It has the
-    battery boxes beside the tyre with their grey caps and light strips, the orange frame with two lamps on each front leg,
-    a mudguard, the top with the display and the handle, pedals, and a coil spring with its arms at the back. **Nothing was
+    KingSong's page and the figures given there: a 16 x 3.0 tyre, 88 mm of travel, a linkage and a spring [54]. On 2026-12-27 it was
+    brought closer to six drawings in KingSong's manual, which the owner supplied [160]. **Nothing was
     traced or copied, and no model, drawing or picture of KingSong's is in the repository.** The sizes were judged by eye
-    against the tyre, so they are not the wheel's real sizes. KingSong's name and marks are left off. It is made of about
-    45 simple shapes, so it is a likeness, not a copy.
+    against the tyre, so they are not the wheel's real sizes. KingSong's name and marks are left off. It is made of 66
+    simple shapes, so it is a likeness, not a copy.
+    - **From the manual's drawings, by eye:** the outline from the side (the boxes, caps that run on to a point at the back, a roof that slopes
+      down to the rear; the top is now 38 cm above the axle at rest, 5 cm lower than we had it), a body about 22 cm wide, the slanted shock with its coil, preload ring
+      and red rebound knob, a speaker behind each box, the lamps' rounded housings, the front handle, the trolley handle under the front of the roof,
+      the power button between two charger sockets below it, the tyre's blocks, the stand, and pedals that fold up on the stand.
+    - **Which way round.** We read the drawing with the power button and the sockets as a view from the front: it shows the same lamps and handle as
+      the numbered view of the front, and no stand. So the button and the sockets are at the front of our model. Not checked on a wheel.
+    - **Guessed:** all colours; how wide the parts inside are; which end of the shock is up; the rear mudguard, which here stays with the axle so that the
+      shock clears it; the pedals (53 cm from tip to tip, about 47 in the drawing), left as they were because the riders' feet are placed on them; the
+      tail light, which the drawings do not show plainly, so it is still from the product pictures. The USB port is left out.
+    - **Drawn simpler than it is:** the shock's lower end stays with the axle. It shortens by about 6 cm over the 88 mm of travel (KingSong gives 51 mm), and
+      the links beside it stretch with it, which real ones do not.
+    - **The cost:** 66 drawing calls and 9,600 triangles for the wheel, 46 and 5,500 before. Small parts that belong together are one shape. In Chrome a ride with both
+      views open was drawn 106 times a second (2026-12-27, one 3 s count).
   - **It is kept as a model file,** `sim/web/models/s16-pro.gltf`, which the page loads with our own small reader in
     `gltf.js`. `node sim/web/models/build.mjs` writes the file from `wheel.js`; change the drawing there and run it again.
     A test fails if the file and the drawing differ. The reader reads what our writer writes and no more.
@@ -1550,7 +1562,11 @@ list, by a write that changes nothing, and the model follows the chip's manual. 
 The owner's wishes (2026-12-26): the wheel leans back onto its stand when the lift switch stops the program, with nobody on
 it; a ride starts there, switched off, with the program loaded; and no new buttons.
 The owner on the real wheel (2026-12-26): parked, no part of the wheel itself touches the ground; it rests on a stand at its
-back. The stand is not modelled: parked is taken as the wheel leaning back 45°.
+back. In the simulated physics there is no stand: parked is taken as the wheel leaning back 45°. The drawing has one since 2026-12-27.
+
+**KingSong's manual draws it further over** [160]: the parked wheel leans back about 64° (measured on the picture: the box's front edge runs
+26° above level), resting on the foot of the stand, with the tyre on the ground line too. We kept 45° until the owner decides. So that our stand's foot reaches
+the road at 45°, it is drawn about 6 cm further out (3 cm back, 5 cm down) than in the manual.
 
 - **At the start** (opening the page, "Start a new ride", or another program chosen) the wheel rests 45° back with
   nobody on it, switched off. While the page says "Getting the wheel ready" it fetches the program, takes a new chip through the first power-on with its
@@ -1574,7 +1590,7 @@ back. The stand is not modelled: parked is taken as the wheel leaning back 45°.
   the shell's weight is taken 2° behind upright, so it goes backwards; it takes about 0.7 s and stops dead, with no bounce or sliding; the hand
   turns it up at 45° a second and lets go when the motor has pushed less than 2 N·m for 0.3 s; a wheel leaning more than
   20° to the side falls instead. The suspension carries the 25 kg shell as if it stood upright. In our drawing the tyre
-  touches the road and the mudguard hangs 3 cm above it: which part a real wheel rests on is not known.
+  and the stand's foot are on the road; the pedals are folded up.
 - **Falls stay falls:** with a rider on, or sideways, or forwards.
 - **The level calibration** from the Wheel settings does not end on the stand, where it would take 45° for level: a hand holds the wheel upright from
   the program's restart until it balances again.
@@ -2004,6 +2020,6 @@ Our own code and runs. The chip parts follow ST's manual RM0008: [31] in [source
 choice of 2 cycles an instruction follow EUC Studio: [30] in [sources.md](sources.md#related-projects). Its documents were read; no code was copied.
 The second opinion on the interrupt rules is rp2040js: [33] in [sources.md](sources.md#tools). It was run, and what it did is saved; no code was copied.
 The other emulators are [34] to [38] in [sources.md](sources.md#related-projects).
-The wheel's look and KingSong's figures for it are from KingSong's product page [54]; the averages' weights and heights from the CDC's
+The wheel's look and KingSong's figures for it are from KingSong's product page [54] and pictures from its manual [160]; the averages' weights and heights from the CDC's
 tables [55]; the S16's weight from a review [56]: all in [sources.md](sources.md#the-wheels-look-and-the-riders).
 The suspension's figures are from KingSong's pages for the S16 Pro [54] and the S16 [90], and a dealer's [91]: [sources.md](sources.md#the-suspension).
