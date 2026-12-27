@@ -6,7 +6,7 @@ Branch `real-parts`, worktree `worktrees/real-parts`. Rules for these notes: [AG
 Run KingSong's own battery and display programs in the simulator, each on its own simulated chip, next to the controller's
 program, so that the page can offer "our model" or "KingSong's program" for each.
 
-## Where it stands (26 December 2026, 20:15)
+## Where it stands (26 December 2026, 19:57)
 The owner answered the plan's eight questions (they are in the plan with the answers). Main is merged in at `794d674`
 (`sim-performance`, Bluetooth, the 3D models), and again at `890b66c` (the Architecture panel). The battery stages are not to be started without word from the coordinator.
 
@@ -46,7 +46,7 @@ The owner answered the plan's eight questions (they are in the plan with the ans
 - **Done, the charging docs:** `docs/simulator.md` "Charging", `docs/controller/reference.md` "Charging",
   `docs/controller/changelog.md` (2.50, 2.53), `docs/app.md` (`8A` data byte 9), `docs/troubleshooting.md` (error 25
   corrected), `docs/tools.md`, README, the plan page's table.
-- **Being done now (26 December 2026, 20:15):** the checks for charging in our own models: `verify.py --changed`, then
+- **Being done now (26 December 2026, 19:57):** the checks for charging in our own models: `verify.py --changed`, then
   the full `verify.py --jobs 8`, the benchmark, the page in headless Chrome; then the report that it can be merged.
 - **Next:** B0's probe run of battery 2.19 (`docs/real-parts-plan.md`), new sources numbered from [63]; then B1 onward,
   and charging in the real battery program (its charger input, limits and cut-offs, as read or run).
