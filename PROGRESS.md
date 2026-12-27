@@ -6,10 +6,12 @@ Larger work is done on branches, each in its own worktree with its own `PROGRESS
 | Branch | Worktree | What it is for | State on 2026-12-26 |
 |---|---|---|---|
 | `rename-app` | `worktrees/rename-app` | Move `app/` to `software/android/softtuner/` | Done and up to date with main at `dd8cec2`. **Parked by the owner**: not important now. Its full verify is owed (a complete run, as the move changes every check's record). After a merge, move the ignored files in the main folder by hand (see its `PROGRESS.md`) |
-| `real-parts` | `worktrees/real-parts` | Running KingSong's battery and display programs in the simulator | The display stages are merged (see below). **The battery stages wait for the owner's word.** Open: the strip timers make a ride with the real display only just keep real time; no manual for the battery's chip was found |
+| `real-parts` | `worktrees/real-parts` | Running KingSong's battery and display programs in the simulator | Display stages merged. An agent is building charging in our own models, then the battery stages (the owner's word, 2026-12-26) |
+| `real-display` | `worktrees/real-display` | The real display: the strip timers' cost, the computer's microphone as its input | An agent is building it |
+| `bluetooth` | `worktrees/bluetooth` | A real phone app connected to the simulator over Bluetooth | Merged once (see below). An agent is adding an audit log of every phone command and the option to keep the wheel's flash between runs |
 | `firmware-bugs` | `worktrees/firmware-bugs` | Faults in the controller's program, checked in the emulator and the simulator | Findings committed. **Left out of every merge for now, by the owner's word** |
 
-Nothing waits to be merged. A branch needs a full `verify.py` pass first, one heavy run at a time. After each merge the
+A branch needs a full `verify.py` pass first, one heavy run at a time. After each merge the
 other branches are brought up to date by merging main into them. Worktrees and branches stay after a merge, for more
 work. Branches stay on this computer; only main is pushed.
 
