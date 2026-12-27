@@ -6,7 +6,7 @@ Branch `real-parts`, worktree `worktrees/real-parts`. Rules for these notes: [AG
 Run KingSong's own battery and display programs in the simulator, each on its own simulated chip, next to the controller's
 program, so that the page can offer "our model" or "KingSong's program" for each.
 
-## Where it stands (26 December 2026, 16:31)
+## Where it stands (26 December 2026, 17:22)
 The owner answered the plan's eight questions (they are in the plan with the answers). Main is merged in at `794d674`
 (`sim-performance`, Bluetooth, the 3D models). The battery stages are not to be started without word from the coordinator.
 
@@ -25,14 +25,18 @@ The owner answered the plan's eight questions (they are in the plan with the ans
 - **Done, chip parts and B0's reading:** as before: `spi.js` slave, `timer.js` transfers, sources [57] to [62], `scratch/`.
 - **Done, D5:** the page's Display choice "KingSong's program" (`sim/web/worker.js`, `app.js`, `real.js`, `firmware.js`;
   `sim/web/test/real.test.js`); `node sim/bench.mjs 255 20 wall 113` measures a ride with the display's chip.
-- **Being done now (26 December 2026, 16:31):** the last of the breaking-on-purpose runs (`displaychip.js`), then the
-  docs' last numbers, `verify.py --changed`, the full `verify.py`, and the report to the coordinator. After that this branch
-  stops: the display stages are the end of what was asked for.
+- **Done:** the new code broken on purpose in 80 places, tests added until every break that can show is caught; the docs
+  (`docs/real-parts-plan.md` "Where the work stands", `docs/simulator.md` "The display on its own chip",
+  `docs/display/reference.md` "When the reply goes out", `docs/tools.md`).
+- **Being done now (26 December 2026, 17:22):** nothing. The display stages are finished and reported to the coordinator.
+  **The battery stages (B0's probe run to B7) are not to be started without the coordinator's word.**
 
 ## Open, or not checked
-- **The full `tools/verify.py` is owed** before this branch is merged, by the project's rule.
 - No user manual for the BAT32G157 was found; only its register list, header, driver code and datasheet.
 - What the page still lacks for the real display is listed in `docs/real-parts-plan.md`, "What the page still needs".
 - `tools/boot_display.py` gives the display program no timer 2 interrupt. It was left as it is.
-- Last check: `verify.py --changed` on this branch after the merge of main: all 67 checks passed, in 15.3 min (every check ran,
-  because `.gitignore` changed). The pages were changed after it started; the quick checks, with the documentation links, passed after that.
+- Last check, 26 December 2026, 17:15, at `528a469`: `verify.py --changed` ran 76 of the 78 checks in 12.4 min, all passed;
+  the full `verify.py` straight after: all 78 passed, 71 of them taken from that run with the same files.
+  `node sim/bench.mjs 255 20`: 5.47 s, ending at 3.909044 km/h as before the work.
+- Main has moved on since it was merged in here at `794d674`; it is not merged in again.
+- Next, if asked: the strip timers worked out only when needed, for speed; the microphone; the battery stages.
