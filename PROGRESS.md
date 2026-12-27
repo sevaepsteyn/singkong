@@ -8,8 +8,8 @@ The owner's words: "there are various settings you can change via the app, like 
 feature/worktree to implement those settings as another widget". So: a panel in the 3D page (`sim/web/`) with the settings KingSong's
 app offers. Each one sends the app's own Bluetooth command to KingSong's program in the simulated controller, and shows what the program answers.
 
-## Being done now (2026-12-26 20:04 PST)
-- The full `verify.py`, then the report. The panel is built, seen in Chrome and written up.
+## Being done now (2026-12-26 20:38 PST)
+- Nothing. The panel is built, seen in Chrome and written up. The owner stopped the queued full `verify.py` before it began; the Orchestrator takes it from here.
 
 ## Done
 - The App settings panel: `sim/web/settings.js`, `remote.js`, `remotepanel.js`, `phone.js`, and the worker's part. Tests beside them in `sim/web/test/`.
@@ -18,7 +18,7 @@ app offers. Each one sends the app's own Bluetooth command to KingSong's program
   worker running.
 
 ## Next
-- Nothing planned.
+- **The full `verify.py` has not been run on this branch.** It must pass before the merge.
 
 ## Open or not checked
 - The `bluetooth` branch should call `phone.leave()` and `phone.back()` in the worker when a real phone connects and disconnects, and post
