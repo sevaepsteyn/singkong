@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { box, cylinder, ring, limb, ball, prism, arc, coil } from '../shapes.js'
 import { apply, chain, translate, turnX, turnY, turnZ, multiply, identity, lookAt, perspective } from '../matrix.js'
-import { pose, lying, RADIUS, PEDAL, SHOCK, REST, DISPLAY } from '../model.js'
+import { pose, lying, toppled, RADIUS, PEDAL, SHOCK, REST, DISPLAY } from '../model.js'
 import { BODY } from '../../engine/rider.js'
 import { wheelParts } from '../wheel.js'
 import { riderParts, crown, aboard } from '../rider.js'
@@ -132,8 +132,22 @@ test('a fallen wheel is drawn lying on its side on the road: flat, not tilted fo
     assert.equal(Math.sign(down.roll), side); assert.ok(Math.abs(down.roll) > 1.3 && Math.abs(down.roll) <= Math.PI / 2, `rolled ${down.roll}`)
     // every corner of every part of the wheel, where the pose puts it: its height above the road
     const groups = pose(down); let lowest = 1e9
-    for (const p of list) { const at = multiply(groups[p.group], p.place); for (let i = 0; i < p.shape.positions.length; i += 3) lowest = Math.min(lowest, apply(at, [...p.shape.positions.slice(i, i + 3)])[1] - 0.02) }
+    for (const p of toppled(down, list)) { const at = multiply(groups[p.group], p.place); for (let i = 0; i < p.shape.positions.length; i += 3) lowest = Math.min(lowest, apply(at, [...p.shape.positions.slice(i, i + 3)])[1] - 0.02) }
     assert.ok(lowest > -0.002 && lowest < 0.02, `the lowest point is ${lowest} m above the road`)
+  }
+})
+
+test('the pedal under a fallen wheel is folded up against the shell, so that the tyre is near the road; the other parts stay', () => {
+  const list = wheelParts(), low = (p, groups) => { const at = multiply(groups[p.group], p.place); let y = 1e9; for (let i = 0; i < p.shape.positions.length; i += 3) y = Math.min(y, apply(at, [...p.shape.positions.slice(i, i + 3)])[1]); return y }
+  assert.equal(toppled({ fallen: false, roll: 0.3 }, list), list)
+  for (const [roll, under] of [[1.4, 'right pedal'], [-1.4, 'left pedal']]) {
+    const state = { fallen: true, roll, rise: REST }, shown = toppled(state, list)
+    assert.deepEqual(shown.filter((p, k) => p !== list[k]).map(p => p.name), [under])
+    // folded, the 14 cm that stuck out sideways stand up from the hinge, 125 mm from the middle
+    const flat = list.find(p => p.name === under), folded = shown.find(p => p.name === under), z = Math.sign(roll)
+    const tip = p => apply(p.place, [0, 0, z * 0.07])
+    near(tip(flat)[2], z * 0.265, 1e-6); near(tip(folded)[2], z * 0.125, 1e-6); near(tip(folded)[1] - tip(flat)[1], 0.14, 1e-6)
+    assert.ok(low(shown.find(p => p.name === 'tyre'), pose(lying(state, list))) < 0.12)
   }
 })
 

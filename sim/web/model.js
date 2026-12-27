@@ -47,21 +47,32 @@ export function pose({ x = 0, z = 0, heading = 0, roll = 0, pitch = 0, lean = 0,
     spring: chain(fork, translate(SHOCK.x, SHOCK.low, 0), scale(1, SHOCK.high - SHOCK.low + rise, 1)) }
 }
 
-const LIE = 1.4                                      // how far over a fallen wheel is drawn [rad]: the lean at which the engine's wheel lies down
+const LIE = 1.5                                      // how far over a fallen wheel is drawn [rad]: nearly flat, on the side of its shell
+const HINGE = FOOT - 0.07                            // where a pedal folds, out from the middle of the wheel: its inner edge
+const fell = state => state.roll < 0 ? -1 : 1        // the side a fallen wheel lies on: 1 its right, also if it went straight over forwards
 const lifts = new WeakMap()                          // for each list of parts: how far each way of lying has to be lifted
+
+// The parts of a fallen wheel: the pedal under it is folded up against the shell, as the road would push it. With the pedal
+// out, the wheel would lie on the pedal's tip with its tyre 20 cm in the air. A wheel that is up keeps its own list
+export function toppled(state, list) {
+  if (!state.fallen) return list
+  const side = fell(state), name = side < 0 ? 'left pedal' : 'right pedal', y = PEDAL - 0.011
+  const fold = chain(translate(0, y, side * HINGE), turnX(-side * Math.PI / 2), translate(0, -y, -side * HINGE))
+  return list.map(p => p.name === name ? { ...p, place: multiply(fold, p.place) } : p)
+}
 
 // How a fallen wheel is drawn: lying on its side on the road, whichever way it fell. It lies to the side it leaned to
 // (to the right if it went straight over forwards), not tilted forward, and lifted so that its lowest point is on the
-// road: turned about the tyre's contact alone, a pedal would be under it. list: the parts drawn, to find that lowest
+// road: turned about the tyre's contact alone, the shell would be under it. list: the wheel's parts, to find that lowest
 // point; it is found once for each side and suspension height. A wheel that has not fallen is given back as it is
 export function lying(state, list) {
   if (!state.fallen) return state
-  const side = state.roll < 0 ? -1 : 1, rise = state.rise ?? 0, key = `${side} ${Math.round(rise * 1000)}`
+  const side = fell(state), rise = state.rise ?? 0, key = `${side} ${Math.round(rise * 1000)}`
   if (!lifts.has(list)) lifts.set(list, new Map())
   const known = lifts.get(list)
   if (!known.has(key)) {
     const groups = pose({ roll: side * LIE, rise }); let lowest = 0
-    for (const p of list) {
+    for (const p of toppled(state, list)) {
       const at = multiply(groups[p.group], p.place), all = p.shape.positions
       for (let i = 0; i < all.length; i += 3) lowest = Math.min(lowest, apply(at, [all[i], all[i + 1], all[i + 2]])[1])
     }

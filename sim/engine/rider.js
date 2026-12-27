@@ -14,7 +14,7 @@
 // RIDERS and BODY. One figure is drawn for every rider, so a woman's and a man's differ in size only.
 //
 // With no rider only the shell tilts. The sideways balance of wheel.js stays as it is, though it stands for what a rider
-// does: a real wheel with nobody on it would fall over sideways.
+// does: a real wheel with nobody on it would likely fall over sideways.
 //
 // RIDDEN (wheel.js) and SPRUNG (suspension.js) are not made here: the test rides on the 20 controller versions keep
 // their own rider of 80 kg on a 30 kg wheel. Putting the first rider here in their place was tried and held back: see

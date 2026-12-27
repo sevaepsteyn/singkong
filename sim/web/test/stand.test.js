@@ -40,3 +40,21 @@ for (const [name, fall, rider] of [['sideways', { tip: 1.5 }, RIDER], ['forwards
     assert.ok(Math.abs(last.used - sag) < 0.001, `pushed in ${last.used} m, expected ${sag}`)
   })
 }
+
+test('"Stand it up" pressed while the wheel is up: the page is told afterwards that it rides, so that the notice goes', { skip: !file && 'needs a controller file', timeout: 180_000 }, async () => {
+  const worker = new Worker(new URL('./host.js', import.meta.url)), says = []
+  try {
+    await new Promise((done, fail) => {
+      let asked = 0, ridden = 0
+      worker.on('error', fail)
+      worker.on('message', data => {
+        if (data.say) says.push(data.say)
+        if (!asked && /^Riding/.test(data.say)) { asked = says.length; worker.postMessage({ stand: true }) }
+        // a second of riding after the notice is time enough for the page to be told
+        if (asked && says.length > asked && data.state && ++ridden >= 50) done()
+      })
+      worker.postMessage({ firmware: new Uint8Array(image(file)), rider: RIDER })
+    })
+    assert.match(says.at(-1), /^Riding/)
+  } finally { await worker.terminate() }
+})

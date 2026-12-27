@@ -32,8 +32,7 @@ All six steps are done and committed. Nothing is pushed or merged.
 | F | Documents | Done: `docs/simulator.md` ("Wheel and rider", "Recordings and the 3D view", "Future", "Not known"), `docs/sources.md` [54] to [56], README, `docs/tools.md` |
 
 ## Being done now
-**2026-12-26 20:57** Main (`62d2d43`) is merged in; the page is wired for the fall picture and the four riders. Now: a look in Chrome,
-then the documents, then main again if it moved, then one full verify.
+**2026-12-26 21:12** All built and written up. Main (`62d2d43`) is in. Running `verify.py --changed --jobs 8`: the owner has loosened the rule for now, so no full run.
 
 ## In hand: the fall picture and two more riders (2026-12-26)
 The owner's words: **"on a fall show the wheel on the side and no rider, also enable no rider and average male rider"**.
@@ -71,8 +70,15 @@ man rides on all 20 (2.9 to 3.4 km/h after 3 s on a 2° lean).
    Tests: `model.test.js`, and `stand.test.js` has a third case, a fall and a stand-up with no rider, and checks what
    the suspension carries.
 
-**Next:** 3. look in Chrome; 4. `docs/simulator.md` and `docs/sources.md` [55]; 5. merge main again if it moved; 6. one full
-`verify.py`; 7. report.
+3. Looked at in Chrome with 2.54, on a busy computer (0.1 to 0.8 of real time), no page errors: all four choices of rider; forward falls with the
+   default and the average man, a sideways fall with no rider; "Stand it up" after the default man's fall. **Two things
+   found and mended:** the fallen wheel was propped on its pedal in the air (now `toppled()` in `model.js` folds the pedal
+   under it, and the shadow follows a leaning wheel); and "Stand it up" pressed while the wheel is up left its notice on
+   the page for good (`said` in `worker.js`; that fault was there before; test in `stand.test.js`).
+4. `docs/simulator.md` and `docs/sources.md` [55].
+
+**Not checked:** the average woman's fall, and a stand-up with no rider, in the browser (the worker's test covers the
+second); the Rider panel's text on a small window; the ride at full speed.
 
 **Scratch files, outside the repository, may be gone:** `/private/tmp/claude-501/s/201266315565/scratchpad/rides/`:
 `norider.mjs` (the 20-version run above: `node norider.mjs <worktree path>`), and the files of the 33 kg work below.

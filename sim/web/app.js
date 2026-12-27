@@ -3,7 +3,7 @@
 import { Scene } from './scene.js'
 import { gltf, read } from './gltf.js'
 import { riderParts, aboard } from './rider.js'
-import { lying } from './model.js'
+import { lying, toppled } from './model.js'
 import { available, bytes, parts, displayFiles, displayBytes } from './firmware.js'
 import { sides, drawStrips } from './real.js'
 import { dots, lights } from './screen.js'
@@ -33,9 +33,8 @@ const scene = new Scene($('view'))
 const wheelModel = read(await (await fetch(new URL('./models/s16-pro.gltf', import.meta.url))).json())
 // The wheel alone, in its own small view: a second picture of the same ride, looked at from nearer and lower
 const alone = Object.assign(new Scene($('wheel-view')), { aim: 0.32, distance: 1.7, around: 2.3, above: 0.3 })
-alone.show(wheelModel)
 let rider = RIDERS[0]                              // the rider on the wheel now
-let figure                                         // whose figure the main view has: a rider, null for nobody, undefined before the first picture
+let figure, down                                   // what the main view has: the rider's figure (null for nobody), and the side a fallen wheel lies on (0: up)
 const DEGREES = 180 / Math.PI
 
 let live = null                  // the worker that runs a controller program, and its latest state
@@ -196,11 +195,13 @@ function mount(who) {
   rider = who; sprung.mass = ridden(rider).carried
   if (!live) state = { ...STANDING, rise: sprung.travel - sprung.sag }
 }
-// Give the main view the wheel and the figure that belongs on it now: none after a fall or with no rider. Only on a change
+// Give the views the parts that belong in them now: after a fall the wheel with a pedal folded under it and no figure, and
+// no figure with no rider. Only on a change
 function dress() {
-  const who = aboard(state, rider)
-  if (who === figure) return
-  figure = who; scene.show([...wheelModel, ...(who ? riderParts(who) : [])])
+  const who = aboard(state, rider), side = !state.fallen ? 0 : state.roll < 0 ? -1 : 1
+  if (who === figure && side === down) return
+  const parts = toppled(state, wheelModel)
+  figure = who; down = side; alone.show(parts); scene.show([...parts, ...(who ? riderParts(who) : [])])
 }
 const showRider = readout('rider-list', [
   ['Weight', () => chosen().mass ? `${chosen().mass.toFixed(1)} kg` : 'none'], ['Height', () => chosen().mass ? `${(chosen().height * 100).toFixed(1)} cm` : 'none'],
