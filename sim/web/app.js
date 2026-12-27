@@ -98,7 +98,7 @@ const READINGS = [
   ['Battery level', s => `${((s.level ?? 1) * 100).toFixed(1)} %`],
   ['Battery voltage', s => `${s.volts.toFixed(1)} V`],
   ['Motor', s => s.fallen ? 'fallen' : s.parked ? 'off, on its stand' : s.driven ? 'driving' : 'off', s => s.fallen || !s.driven],
-  ['Speed limit now', s => limitNow(live && s.dials, s.driven), s => s.driven && lowered(live && s.dials)],
+  ['Speed limit', s => limitNow(live && s.dials, s.driven), s => s.driven && lowered(live && s.dials)],
   ['Motor drive', s => driveNow(live && s.dials), s => overloaded(live && s.dials)],
   ['Warnings', s => warningsNow(live && s.dials), s => live && s.dials?.warnings.length],
 ]

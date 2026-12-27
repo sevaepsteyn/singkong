@@ -19,8 +19,8 @@ test('off, or a program that is not known: the rows and the words say nothing', 
 test('the words: nothing to explain on a healthy wheel, the cause of a lower limit, the drive, and a warning', () => {
   assert.deepEqual([limitNow(fine, true), driveNow(fine), warningsNow(fine), explained(fine, true)], ['50 km/h', '12 % (tilts at 85)', 'none', []])
   const low = { ...fine, limit: 37.5, low: true, warnings: [18, 26], drive: 91 }, words = explained(low, true)
-  assert.equal(limitNow(low, true), '37.5 km/h (set to 50)'); assert.equal(warningsNow(low), '18, 26')
-  assert.match(words[0], /37\.5 instead of 50 km\/h: the battery is low.*from 41\.5 km\/h/); assert.match(words[1], /^18: Too much motor load.*4 quick beeps/); assert.match(words[2], /^26: Battery warning/); assert.match(words[3], /above 85 %/)
+  assert.equal(limitNow(low, true), '37.5 km/h (set 50)'); assert.equal(warningsNow(low), '18, 26')
+  assert.match(words[0], /37\.5, not 50 km\/h: the battery is low.*from 41\.5 km\/h/); assert.match(words[1], /^18: Too much motor load.*4 quick beeps/); assert.match(words[2], /^26: Battery warning/); assert.equal(words.length, 3); assert.match(explained({ ...fine, drive: 91 }, true)[0], /above 85 %/)
   assert.match(explained({ ...fine, limit: 20, warnings: [17] }, true)[0], /sensor has a fault/); assert.match(explained({ ...fine, limit: 40 }, true)[0], /likely for a cold battery/)
   assert.match(explained({ ...fine, limit: 50, set: 60, top: 50 }, true)[0], /goes no higher/)
   assert.match(limitNow({ ...fine, limit: null, set: 200 }, true), /tilt-back is off/); assert.equal(lowered({ ...fine, limit: null, set: 200 }), false)

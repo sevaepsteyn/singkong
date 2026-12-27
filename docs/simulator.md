@@ -1676,7 +1676,7 @@ The last three rows of the Readings panel are not the simulator's measurements b
 
 | Row | What it says |
 |---|---|
-| Speed limit now | The limit in force, and the one that is set if it is higher. Only while the wheel balances: the program does not work it out at other times |
+| Speed limit | The limit in force, and the one that is set if it is higher. Only while the wheel balances: the program does not work it out at other times |
 | Motor drive | How hard the motor is driven, in % of its full drive, and from where the pedals tilt back for it |
 | Warnings | The error numbers that are on now, also while riding, when the wheel's own screen shows none |
 
