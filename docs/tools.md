@@ -150,6 +150,9 @@ no hashes, so for a new file the manifest records the hash of what was downloade
 | The Bluetooth helper for a simulated wheel, replaying a recording; its tests (no radio). See [bluetooth-feasibility.md](bluetooth-feasibility.md#6-the-first-experiment-a-helper-that-replays-a-recording) | `sim/bluetooth/run.sh start`; `sim/bluetooth/run.sh test` |
 | The live simulated wheel that a phone app can connect to: keys to ride, or `--script`. See [bluetooth-feasibility.md](bluetooth-feasibility.md#8-the-live-simulator-behind-the-helper) | `sim/bluetooth/run.sh live` |
 | The tests of the bridge between the simulator and the radio (also run by `verify.py Bluetooth`) | `node --test sim/bluetooth/test/` |
+| The radio for the 3D page: a phone app then talks to the wheel the page shows. Prints the address to open. See [bluetooth-feasibility.md](bluetooth-feasibility.md#12-the-wheel-in-the-3d-page-behind-the-radio) | `sim/bluetooth/run.sh page` |
+| A summary of the audit log of what phones wrote to the simulated wheel (`sim/bluetooth/log/audit.jsonl`): by kind, and in full what changes the wheel. `--last` for the last session | `sim/bluetooth/run.sh log` |
+| The live wheel that keeps its flash (settings, lock, passwords) between runs, in `sim/bluetooth/state/`; `--fresh` starts anew | `sim/bluetooth/run.sh live --keep` |
 | Record the messages the helper replays (kept in `sim/bluetooth/recording.json`) | `node sim/bluetooth/record.mjs` |
 | Open the 3D view | In the top folder: `python3 -m http.server 8000 --bind 127.0.0.1`, then open `http://localhost:8000/sim/web/`. Served from there, the page offers the decrypted controller files it finds in `firmware/controller/` for a live ride |
 | Only the measurements converter 2 makes and the program never reads (2.55 and 2.37, about 25 s) | `node --test sim/engine/test/unread.test.js` |

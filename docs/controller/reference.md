@@ -175,6 +175,22 @@ numbers tried.
 - **Field weakening** adds motor current at high drive to reach more speed.
 - **Ride-mode strength** rises between 8 and 40 km/h.
 
+### Where the settings are kept
+In the chip's own flash, above the program (2.55; run in the simulator through a simulated phone, and read). More, with the
+flash before and after each command: [bluetooth-feasibility.md](../bluetooth-feasibility.md#10-what-a-phones-commands-change-and-what-survives).
+
+- **One block of 272 bytes, kept twice:** at `0803C000` and `0803C800`. In memory it is at `200031BC`. `0801881c` writes one
+  copy with a sum of the block after it, `080187ac` writes both and reads them back, `080186e8` loads one, `08018e88` chooses
+  at power-on, `080188d8` sets the defaults.
+- **Places in the block:** alarm speeds and tilt-back speed `4E`, serial number `62`, lock `90`, connection password `92`
+  (plain text; `FF FF FF FF` for none), idle time before power-off `A0`, speed password `A6`.
+- **A changed setting is in both copies within a second** (run: `85`, `3F`, `5D`, `41`). It survives a power-off.
+- **Factory settings (`66`, `0800d938`)** writes the defaults to the block and erases `0803A000`. Alarms, idle time, lock and
+  password go back; the serial number stays (run).
+- **Command `40`** switches the wheel off and writes two bytes at `0803A000` (run). What that page holds is not known.
+- **Command `70`** writes `55AAAA55` at `0803D000` when the wheel is stopped (read in `08010350`; run). At the next start the
+  program erases it (run, with no bootloader before the program).
+
 ## Bluetooth commands
 Commands are 20-byte messages starting `AA 55`, with the command number at byte 16, counting from 0. They set limits, alarms, pedal strength,
 lights, lock and idle-off time. A diagnostic mode can read all named internal values and change about 20, including
@@ -253,7 +269,7 @@ manual was opened later, for the parts the simulator models; read every "use" be
 | Input | PC13 | Pulled down | The power button, high when pressed |
 | Input (full start) | PA11 | | The lift switch in the handle, high when lifted |
 | Watchdog | | Restarts the chip if not served for about 4.4 s. Its clock is a rough one: the chip's manual allows 3 to 6 s for this setting | |
-| Flash | | Seven 2 KB pages are erased when the chip is new: `0803B000`, `0803B800`, the four from `0803E000` to `0803FFFF` and, later in the start, `0803A000`. The program then writes a few half-words (27 in 2.55), follows the chip's rules for flash, and locks flash again | Saved settings. So the chip has at least 256 KB of flash |
+| Flash | | Seven 2 KB pages are erased when the chip is new: `0803B000`, `0803B800`, the four from `0803E000` to `0803FFFF` and, later in the start, `0803A000`. The program then writes a few half-words (27 in 2.55), follows the chip's rules for flash, and locks flash again | Saved values; the settings themselves are at `0803C000` and `0803C800`: see [Where the settings are kept](#where-the-settings-are-kept). So the chip has at least 256 KB of flash |
 
 - **Motion sensor.** The program reads the sensor's ID from register `75`. For ID `47` it sets registers `11`, `4E`, `50` and `4F`; for any other
   ID it sets `6B`, `19`, `1A`, `1C`, `1B` and `38`. It then checks that the ID reads the same again and is not zero (`0800c160`).
@@ -587,6 +603,8 @@ The starting values of RAM hold 7 pointers into the program: see [rebuilding.md]
   the list. Whether it disturbs the battery-current reading: converter 1 measures PA0 too, at times that overlap, and for
   converters working as a pair the manual warns against that [31, 11.9.1]. Here they are not a pair.
 - Whether a wheel's board keeps the real-time clock running with the power off.
+- What the pages `0803A000`, `0803B000`, `0803E000` and `0803F000` hold. Three pairs of pages start with a mark `EEEE` or `0000` (`0800a5a4`), likely ST's way of keeping values in flash.
+- What reads the flag `20000502` that command `70` sets, and whether the controller restarts by itself after it.
 - What converter 1's inputs on PC1 and PC0 measure, how the temperature inputs are scaled, and what PB12 is for.
 - Whether PA12 really holds the power on, and what else `0801a178` checks before the wheel may balance.
 - The motor's real resistance, flux and inductance, the tyre's real size, and the real units of current: 0.01 A for the battery and about 0.035 A for a phase are likely.

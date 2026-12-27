@@ -21,6 +21,7 @@ import { tag, preferred, WORDS } from './status.js'
 import { changelog } from './changes.js'
 import { CHOICES, carriers, label, plug, told as says, fit } from './choices.js'
 import { popouts } from './windows.js'
+import { Radio } from './radio.js'
 
 // An element of the page by its id. A panel can be in a window of its own (windows.js): its elements are found there
 const $ = popouts({ say: text => { $('banner').hidden = !text; $('banner').textContent = text ?? '' } })
@@ -246,6 +247,8 @@ function drawChart() {
 // while the panel is open, and the drawing is lit only then
 const drawing = new Drawing($('arch'), $('arch-words'), $('arch-legend'), $('arch-choices')), activity = new Activity({ thresholds: thresholds() })
 let watching = false                               // whether the worker of this ride has been asked for its counts
+// The phone link: off until its switch is on. While the helper is there, the drawing shows the phone as a live link
+const radio = new Radio($('radio'), { send: message => live?.worker.postMessage(message), changed: on => drawing.link(on) })
 function showBuilt(now) {
   const open = !$('built').hidden
   if (open !== watching) { watching = open; live?.worker.postMessage({ watch: open }) }
@@ -312,6 +315,7 @@ function startLive(name, firmware) {
   state = { ...STANDING, rise: sprung.travel - sprung.sag }      // not the last picture of the ride before
   const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
   live = { worker, lean: 0, tip: 0 }; pace.clear(); history.clear(); activity.clear(); watching = false
+  radio.reset()                                    // a new ride has a new worker, whose link is off
   // the Architecture panel draws the display as this ride has it: our model, or KingSong's program on its own chip,
   // and its boxes show what this ride was started with
   const parts = chosenParts()
@@ -323,6 +327,7 @@ function startLive(name, firmware) {
   worker.onmessage = ({ data }) => {
     if (data.say) { $('live-state').textContent = data.say; banner(data.busy ? data.say : null) }
     if (data.activity) activity.take(data.activity, performance.now() / 1000)
+    if (data.radio) radio.take(data.radio)
     if (data.made) {                                 // what the models in this ride call themselves
       for (const id of ['pack3', 'pack4']) drawing.detail(id, `In this ride it reports as ${data.made.pack}.`)
       if (data.made.display) drawing.detail('display', `In this ride it reports as version ${data.made.display[0]}.${String(data.made.display[1]).padStart(2, '0')}.`)
@@ -335,7 +340,7 @@ function startLive(name, firmware) {
     }
   }
   worker.onerror = error => { $('live-state').textContent = `It stopped: ${error.message}`; banner(null) }
-  worker.postMessage({ firmware, level: $('level').value / 100, rider: { mass: rider.mass, height: rider.height }, parts, ...settings(), road: $('road').value, daylight: daylight() })
+  worker.postMessage({ firmware, name, level: $('level').value / 100, rider: { mass: rider.mass, height: rider.height }, parts, ...settings(), road: $('road').value, daylight: daylight() })
 }
 $('firmware').addEventListener('change', async e => { const file = e.target.files[0]; if (file) startLive(file.name, new Uint8Array(await file.arrayBuffer())) })
 $('ride').addEventListener('click', async () => { const option = $('version').selectedOptions[0]; if (option) startLive(option.dataset.label, await bytes(option.value)) })
