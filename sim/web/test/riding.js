@@ -8,8 +8,9 @@ export const RIDER = { mass: 80, height: 1.75 }, NOBODY = { mass: 0, height: 0 }
 
 // A ride in the worker, for `body` to steer: send(message), until(what holds for the latest state), pass(seconds). Its
 // clock runs fast, so a ride is as quick as the computer; every state, every word to the page and every answer to a change of rider are kept
-export async function ride(rider, body, on = true) {
-  const worker = new Worker(new URL('./host.js', import.meta.url), { workerData: { hurry: 50 } }), states = [], says = [], swaps = []
+// host: more for host.js, such as { breakable: true }
+export async function ride(rider, body, on = true, host = {}) {
+  const worker = new Worker(new URL('./host.js', import.meta.url), { workerData: { hurry: 50, ...host } }), states = [], says = [], swaps = []
   let check = null, fail
   const failed = new Promise((_, no) => { fail = no; worker.on('error', no) }); failed.catch(() => {})
   worker.on('message', data => { if (data.say) says.push(data.say); if (data.state) states.push(data.state); if (data.swapped) swaps.push(data.swapped); check?.() })
