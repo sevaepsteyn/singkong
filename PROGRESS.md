@@ -7,41 +7,9 @@ A simulated wheel that a real phone app connects to over Bluetooth as if it were
 the owner then approved the helper and the live link. Everything found is in
 [docs/bluetooth-feasibility.md](docs/bluetooth-feasibility.md).
 
-## Being done now (2026-12-26 18:32): PAUSED
-Paused at the owner's word (usage limit), in the middle of **the link from the 3D page to the Bluetooth helper**
-(the owner: "implement the 3d page to bluetooth helper link"). Nothing is running; no helper is advertising.
-
-**Finished and passing** (each with tests in `sim/bluetooth/test/`):
-- `websocket.mjs`: who may connect to the relay's socket (Origin from this computer, Host, the run's token, one page at a
-  time) and the WebSocket frames. `websocket.test.js`, 4 pass.
-- `link.js`: the page's end, with `bridge.js` and `audit.js` behind a socket; `address(key)`. `link.test.js`, 4 pass.
-- `page.mjs`: the relay: starts the helper with `--pipe`, serves the socket on 127.0.0.1, adds the page's records to the
-  audit log, logs writes that come with no page connected. `page.test.js`, 1 pass (stand-in helper; no radio).
-- `bridge.js`: `heard(byte)` and the `wire` option, so that the worker can give it the line's bytes.
-
-**Half-done, committed as work in progress:**
-- `sim/web/worker.js` imports `../bluetooth/link.js`, joins it in `power()` and `step()`, takes `{ radio: { key } }` /
-  `{ radio: {} }` from the page, posts `{ radio: status }`, and now makes the wheel with serial `KSSE61SIMULATED00`.
-  `sim/web/counters.js` has two new counts, `radioIn` and `radioOut`.
-- **`sim/bluetooth/test/worker-link.test.js` HANGS** (stopped after three minutes, where it stood not looked at): it runs
-  the worker in a Node thread with a stand-in WebSocket (`test/page-host.js`). Find which `wait` never comes true first.
-- **Not run since these changes:** `sim/web/test/` (the worker, counters and architecture tests may need the two new counts
-  and the new serial number), and `verify.py` in any form.
-
-**Not started:**
-- The page: a module `sim/web/radio.js` with one element (`<div id="radio">`, planned in the Controls panel): a switch,
-  a box for the key (also taken from `#radio=PORT.TOKEN` in the address), and the state (no helper / connected / phone
-  connected, bytes each way, the last held command). `app.js` must pass `name` with the firmware and route `data.radio`.
-- The Architecture panel: the `phone` part and `line1` drawn as a live link when the link is on (planned: a `linked`
-  variant on those two items, a new kind for "real, outside the simulator", signals `radioIn`/`radioOut`).
-- `run.sh page` (build, then `node page.mjs`), `docs/bluetooth-feasibility.md` section 12 (how to use, the socket's risks,
-  what the owner should see for lock, lights, horn, power-off, what slow motion does), `docs/tools.md`, `docs/simulator.md`.
-
-**Next three steps:** 1. make `worker-link.test.js` pass and run `node --test sim/web/test/`; 2. the page control and the
-Architecture variant, with tests; 3. `run.sh page`, the docs, then `verify.py --changed` and the full `verify.py --jobs 8`.
-
-**For the owner:** the page will not keep the wheel's flash at all (the live wheel has `--keep`): is that enough? The
-relay's port is 8377 unless `--port` says otherwise. The page's wheel now always has the made-up serial number.
+## Being done now (2026-12-26 19:57)
+The link from the 3D page to the Bluetooth helper is built and documented (section 12 of the page). Now: `verify.py --changed`
+is running, then the full `verify.py --jobs 8`. After that the branch is ready to merge; nothing else is in hand.
 
 ## Done
 - The study (sections 1 to 5): feasible, with a helper program as the radio; a web page alone cannot be a Bluetooth device.
@@ -61,16 +29,27 @@ relay's port is 8377 unless `--port` says otherwise. The page's wheel now always
   do to flash, shown in `test/survives.test.js`. `run.sh live --keep` keeps the flash between runs (off by default; `--fresh`).
 - **Updates from the phone (section 11):** which commands start one for each part, what the bridge holds, what the simulated
   wheel does. No bootloader was added.
+- **The wheel in the 3D page behind the radio (section 12):** `sim/bluetooth/run.sh page` starts `page.mjs`, a Node relay
+  with the Swift helper behind it and a WebSocket on 127.0.0.1 in front (`websocket.mjs`: Origin, Host, a token for each run,
+  one page). The page's worker runs `link.js` (the bridge and the audit records). In the page: `sim/web/radio.js`, the
+  switch "Phone link" in the Controls panel, and the phone drawn as "real, outside the simulator" in the Architecture
+  panel (`architecture.js` `linked`, `drawing.js` `link()`, counts `radioIn` and `radioOut`). The page's wheel now has the
+  serial number `KSSE61SIMULATED00`. `sim/web/pace.js`: in Node, `soon()` uses `setImmediate`, so that a worker behind the
+  clock hears a test's messages (it could be deaf for a thousand steps; that was the hanging test).
+  Tried in Chrome with the real helper and no phone: connected, drawn, logged. `Radio`'s `changed(on)` is where a
+  simulated phone in the page (`phone.js` on branch app-settings: `leave()`, `back()`) should be told.
 - Corrected `docs/app.md`: message `A9` caps the voltage at 84.5 V, not 84 V (run). Added a short section on the iPhone app.
 - Main merged in (`b93b3f0`, the new `verify.py`), keeping this file. `verify.py` now has three Bluetooth checks.
 
 ## Next
-1. The owner connects a phone to the live version and says what the app shows while riding with the keys.
-2. A scanner app on the iPhone, to see the list of services a Mac presents (still not known).
-3. A third-party app (EUC Planet with `--name KS-S16P-SIM`, FreeWheel, DarknessBot).
-4. If wanted: the page's worker in place of Node, as the design note says.
+1. The owner tries the page link with the iPhone, offline: `sim/bluetooth/run.sh page`, open the address it prints, switch
+   on "Phone link", connect the app. Then `sim/bluetooth/run.sh log --last`.
+2. When app-settings is merged: call its `phone.js` `leave()` and `back()` from `Radio`'s `changed(on)` in `sim/web/app.js`.
+3. What the headlight (`53`) and beep (`88`) commands show in the page; a scanner app; a third-party app.
 
 ## Open or not checked
+- **No phone has connected to the page link or to the audit log's new code.** The page link was tried in Chrome with the
+  real helper only.
 - **No phone has connected to the live version.** The bridge and the live program are tested against controller 2.55 and a
   stand-in for the radio; the real helper was run under it for 8 s with no phone.
 - Checks run here: `verify.py Bluetooth` (3 checks) and the four quick checks (links, Python scripts, JavaScript, choosing):
