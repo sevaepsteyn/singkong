@@ -115,6 +115,10 @@ test('when the battery chip falls silent the program keeps the last readings, an
   assert.ok(lost() > 50, `${lost()}`); assert.equal(ask(pack, '42').slice(19, 23), '0F78')                                               // 3,960 mV
 })
 
+test('the bus in the pack has the battery chip\'s own limit for a transfer, 64 ms (datasheet [17])', { skip }, () => {
+  assert.equal(realPack(load(program), { below: load(boot) }).wire.limit / HZ, 0.064)
+})
+
 // ---- on the controller's line ----------------------------------------------------------------------------------------
 const wired = skip || noControllers
 
