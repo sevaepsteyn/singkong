@@ -588,7 +588,7 @@ a **ride log**, one record for each switch-off, and an **event log**, the state 
 
 **How it is known:** read in 2.55 (addresses below are its), then run in the simulator with [a model of such a chip](../simulator.md#the-external-flash)
 (`sim/engine/test/extflash.test.js`). All 20 versions have the same three functions, equally long and with the same numbers in them, at other addresses
-(compared by script; run with 2.55 only). No board was seen and nothing was read from a wheel.
+(compared by script; 2.37, 2.50 and 2.54 were also run once, standing still, and wrote the same ride record; the tests run 2.55). No board was seen and nothing was read from a wheel.
 
 ### Which chip it is
 **A common SPI NOR flash of 8 MB or more, likely.** The program checks nothing that would name the part.

@@ -17,6 +17,6 @@ Branch `external-flash`, worktree `worktrees/external-flash`, made from main at 
 The last check before the report: `verify.py --changed` with main merged in.
 
 ## Open
-- The older versions were compared by script only, not run (`KS_VERSIONS`): the test takes 2.55.
+- The older versions were compared by script; 2.37, 2.50 and 2.54 were run once by hand. The test takes 2.55.
 - What kind of chip a wheel has; whether KingSong's apps fetch the logs. See "Not known" in the reference.
 - The clock starts anew at every switch-on in the simulator.
