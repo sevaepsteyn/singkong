@@ -70,7 +70,8 @@ function look(view, scene, nearest, farthest, turned = () => {}) {
     turned()
     view.setPointerCapture(down.pointerId)
     let x = down.clientX, y = down.clientY
-    const move = e => { scene.around -= (e.clientX - x) * 0.006; scene.above = Math.max(0.02, Math.min(1.4, scene.above + (e.clientY - y) * 0.005)); x = e.clientX; y = e.clientY }
+    // the usual way of a view that circles a thing: what is seen follows the pointer, to the side and up and down, as if grabbed
+    const move = e => { scene.around += (e.clientX - x) * 0.006; scene.above = Math.max(0.02, Math.min(1.4, scene.above + (e.clientY - y) * 0.005)); x = e.clientX; y = e.clientY }
     view.addEventListener('pointermove', move)
     view.addEventListener('pointerup', () => view.removeEventListener('pointermove', move), { once: true })
   })
