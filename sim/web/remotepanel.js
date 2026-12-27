@@ -4,7 +4,7 @@
 import { GROUPS, SETTINGS, ACTIONS, same } from './settings.js'
 
 const ABSENT = 'This controller version does not have it.'
-const REFUSED = 'The wheel did not take this.', STANDING = ' It must stand still for it.'
+const REFUSED = 'The wheel did not take this.', STANDING = ' It takes it only at a standstill.', NEW = ' A new wheel also refuses high speeds.'
 
 // An element with its properties and what is in it
 const make = (tag, props = {}, ...inside) => { const e = Object.assign(document.createElement(tag), props); e.append(...inside); return e }
@@ -60,7 +60,7 @@ export function controls(place, remote, time) {
       const value = remote.value(row.one.id) ?? null, word = remote.word(row.one.id) || (on && value === null && remote.known.pitch !== undefined ? 'absent' : ''), usable = on && value !== null
       // after a refusal the control is put back to what the wheel has, though that did not change
       if (row.shown === undefined || !same(value, row.shown) || word !== row.said) { row.shown = value; row.made.show(value) }
-      if (word !== row.said) { row.said = word; row.word.textContent = word === 'refused' ? REFUSED + (row.one.standing ? STANDING : '') : word === 'absent' ? ABSENT : row.one.note ?? ''; row.word.classList.toggle('refused', word === 'refused') }
+      if (word !== row.said) { row.said = word; row.word.textContent = word === 'refused' ? REFUSED + (row.one.standing ? STANDING : '') + (row.one.capped ? NEW : '') : word === 'absent' ? ABSENT : row.one.note ?? ''; row.word.classList.toggle('refused', word === 'refused') }
       if (usable !== row.on) { row.on = usable; for (const input of row.made.inputs) input.disabled = !usable }
     }
   }

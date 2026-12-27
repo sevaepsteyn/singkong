@@ -988,6 +988,7 @@ their colours, voice, units, idle time, the lift switch, the level calibration a
 - **Many settings are taken only at a standstill,** as on the program's own terms: see
   [Settings from the app](controller/reference.md#settings-from-the-app). Tilt the pedals with an upright rider and the wheel rolls
   away: after that, it takes no more of these until it is stopped.
+- **A new wheel refuses high speeds** for the alarms and tilt-back: above 32 km/h up to 2.45, 40 in 2.46 and 50 in 2.55 (run on those and 2.37).
 - **The settings are kept** in the simulated wheel's flash when it is switched off and on during a ride, except the headlight's mode and flashing. A new ride starts with a new wheel.
 - **The level calibration** restarts the controller's chip. The page restarts it when the program asks, and a hand holds the wheel.
   Then hold the power button: the program calibrates and switches off after about 9 s. Hold it once more to ride. With KingSong's
@@ -1010,10 +1011,12 @@ panel's state. `sim/bluetooth/test/inbox.test.js` and `worker-link.test.js` have
 the worker's tests failed on a busy computer. The worker's "go on at once" (`soon` in `pace.js`) now uses Node's own call there.
 In Chrome, messages came through at a tenth of real time as it was.
 
-Seen in Chrome (2026-12-26, with 2.55, the computer very busy, so the ride ran at about a tenth of real time): the panel filled in; the third
-alarm, a colour, the headlight, the pedal angle and the side angle were changed and shown back; the headlight lit and the pedals tilted;
-the pedal angle was refused at 4 km/h, and the panel said so. **Not checked:** the panel in a window of its own, the calibration button
-pressed in the page (its steps are tested in the worker), Firefox, Safari and a phone. The light strips drawn for our own display model do
+Seen in Chrome (2026-12-26, the computer very busy, so the ride ran at about a tenth of real time). With 2.54: the panel filled in; the third alarm,
+the headlight, the idle time and a colour were changed and shown back; factory settings put them back; after "Switch off" the panel showed what the
+wheel kept, greyed out. With 2.41: an alarm was changed, 45 km/h was refused, and the panel said so; pedal strength was marked as not in that version. With
+a 2.54 file changed in one byte the panel said that it does not know where the settings are. The Architecture drawing showed the panel, its two lines and
+the module that is not connected. **Not checked:** a real phone beside the panel, the panel in a window of its own, the calibration button
+pressed in the page (its steps are tested in the worker), Firefox and Safari. The light strips drawn for our own display model do
 not use the chosen colours; KingSong's display program does get them, but the strips were not looked at with it.
 
 ### Panels in windows of their own

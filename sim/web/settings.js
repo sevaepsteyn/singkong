@@ -26,7 +26,8 @@ const numbered = (from, to) => Array.from({ length: to - from + 1 }, (_, k) => [
 const STORED = 'Controller 2.55 keeps this value but does nothing else with it.'
 
 // Each: id, group, name, kind with its choices or range, write(value, known): the commands that set it, given every
-// setting as store.js reads it now. standing: the program takes it only (almost) standing still
+// setting as store.js reads it now. standing: the program takes it only (almost) standing still.
+// capped: on a new wheel it takes no high values
 export const SETTINGS = [
   { id: 'pitch', group: 'Ride', name: 'Pedal angle, front to back', kind: 'range', min: -10, max: 10, step: 0.1, unit: '°', standing: true,
     write: v => [command(ANGLE, 1, 0, ...word(Math.round(v * 10)))] },
@@ -40,7 +41,7 @@ export const SETTINGS = [
     write: v => [command(0x87, 0x65, 1, ...word(v))] },
 
   ...[['alarm1', 'First alarm'], ['alarm2', 'Second alarm'], ['alarm3', 'Third alarm'], ['limit', 'Tilt-back']].map(([id, name]) => ({
-    id, group: 'Speed', name, kind: 'range', min: 1, max: 60, step: 1, unit: ' km/h', standing: true, write: alarm(id) })),
+    id, group: 'Speed', name, kind: 'range', min: 1, max: 60, step: 1, unit: ' km/h', standing: true, capped: true, write: alarm(id) })),
   { id: 'load', group: 'Speed', name: 'Tilt-back by motor load', kind: 'range', min: 30, max: 90, step: 1, unit: ' %', standing: true, newer: true,
     write: v => [command(ANGLE, 0x0D, 0, ...word(v))] },
 

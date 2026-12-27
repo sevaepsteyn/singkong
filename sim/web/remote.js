@@ -42,10 +42,11 @@ export class Remote {
 }
 
 // What the panel says above its controls. riding: a ride is there; state: its last picture; version: the program's, null if store.js
-// does not know its memory; known: what the wheel holds
+// does not know its memory, undefined before the first look; known: what the wheel holds
 export function sentence({ riding, state, version, known }) {
   if (!riding) return 'No ride is running.'
   if (state.time === undefined) return 'The ride is starting…'
+  if (version === undefined) return 'Reading the settings…'
   const off = 'The wheel is switched off. Hold the power button for two seconds to switch it on.'
   if (version === null) return `${state.powered ? '' : off + ' '}Where this controller program keeps its settings is not known here, so they cannot be shown or changed. The buttons work.`
   if (!state.powered) return `${off} These are the settings it kept.`

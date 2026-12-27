@@ -12,8 +12,8 @@ The App settings panel no longer goes through a stand-in Bluetooth module. Appro
 4. The stand-in (`phone.js`) and the hand-over of the line (`leave`, `back`, `told`, `{ line }`) go.
 5. The Architecture panel says what is really there. 6. No tool that writes bytes in flash.
 
-## Being done now (2026-12-26, 21:07 PST)
-- A look at the page in Chrome, on a server of my own on 127.0.0.1:8123.
+## Being done now (2026-12-26, 21:12 PST)
+- `verify.py --changed --jobs 8`, with main merged in. The owner loosened the rule for now: that is enough to report ready, no full run.
 
 ## Done
 - **Point 3, settled:** with nothing on the line, all 20 versions take phone commands, also during and right after their question for the module's
@@ -24,9 +24,10 @@ The App settings panel no longer goes through a stand-in Bluetooth module. Appro
   The reader of the wheel's answers lives on in the tests (`sim/web/test/answers.js`).
 - **The Architecture panel** and the docs (`docs/simulator.md`, `docs/controller/reference.md`, `docs/bluetooth-feasibility.md`).
 - `tools/verify.py` now counts the threads of a test outside `sim/engine/test/` that runs every version.
+- Looked at in Chrome with 2.54, 2.41 and a changed file: see `docs/simulator.md`, "The App settings panel".
 
 ## Next
-- Merge main again if it moved, then one full `.venv/bin/python tools/verify.py --jobs 8`.
+- The coordinator merges.
 
 ## Open or not checked
 - A real phone on the link beside the panel: tested only with a stand-in for the radio.
