@@ -89,7 +89,7 @@ const READINGS = [
   ['Charger', s => !s.plugged ? 'out' : `in, ${(s.charging ?? 0).toFixed(1)} A`],
   ['Battery level', s => `${((s.level ?? 1) * 100).toFixed(1)} %`],
   ['Battery voltage', s => `${s.volts.toFixed(1)} V`],
-  ['Motor', s => s.fallen ? 'fallen' : s.driven ? 'driving' : 'off', s => s.fallen || !s.driven],
+  ['Motor', s => s.fallen ? 'fallen' : s.parked ? 'off, on its stand' : s.driven ? 'driving' : 'off', s => s.fallen || !s.driven],
 ]
 // A list of names and values in a panel: rows of [name, text(state), warn(state)]. Returns the function that fills it in
 function readout(id, rows) {
@@ -470,7 +470,7 @@ navigator.mediaDevices?.addEventListener?.('devicechange', listSpeakers); listSp
 addEventListener('keydown', e => {
   if (!live || e.target.closest?.('input, select')) return
   const key = e.key.toLowerCase()
-  if (!e.repeat) { keys.add(key); if (key === 'p') press(true); if (key === 'l') lift(true) }
+  if (!e.repeat) { keys.add(key); if (key === 'p') press(true); if (key === 'l') lift(true); if (key === ' ') live.worker.postMessage({ upright: true }) }      // Space also brings a wheel up from its stand
   if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) e.preventDefault()
 })
 addEventListener('keyup', e => { const key = e.key.toLowerCase(); keys.delete(key); if (key === 'p') press(false); if (key === 'l') lift(false) })
@@ -484,6 +484,7 @@ function steer(seconds) {
   const held = (...names) => names.some(n => keys.has(n))
   const ahead = (held('arrowup', 'w') ? 1 : 0) - (held('arrowdown', 's') ? 1 : 0), side = (held('arrowright', 'd') ? 1 : 0) - (held('arrowleft', 'a') ? 1 : 0)
   live.lean = Math.max(-LEAN, Math.min(LEAN, live.lean + ahead * 15 * seconds)); live.tip = side ? Math.max(-TIP, Math.min(TIP, live.tip + side * 50 * seconds)) : live.tip * Math.exp(-seconds * 4)
+  if (state.parked || (state.aboard === false && rider.mass)) live.lean = live.tip = 0      // a rider who is off the wheel does not lean
   if (held(' ')) { live.lean *= Math.exp(-seconds * 6) }
   if (told.worker === live.worker && told.lean === live.lean && told.tip === live.tip) return
   told = { worker: live.worker, lean: live.lean, tip: live.tip }

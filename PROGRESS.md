@@ -4,8 +4,9 @@
 when the lift switch is pressed and the program stops balancing. Simulate that: KingSong's program must decide, the rider
 is off the wheel while it is parked. Find and write down what the program does with the lift switch.
 
-## Being done now (2026-12-26 21:35)
-Main merged in. Reading the program: who reads the lift switch (pin A11), and under which conditions it stops the motor.
+## Being done now (2026-12-26 21:51)
+A new wish of the owner: the page starts with the wheel parked on its stand, switched off, with the firmware loaded and
+the chip made ready. A run of the lift-switch cases on all 20 versions goes on in the background.
 
 ## Plan
 1. Read 2.55 and 2.54, then run them: lift switch at a standstill, rolling, tilted; the cut-off angle; at rest at 45 degrees; starting again. All 20 versions where cheap.
@@ -14,8 +15,12 @@ Main merged in. Reading the program: who reads the lift switch (pin A11), and un
 4. The picture in both 3D views, the page's words, the readings.
 5. Docs: `docs/controller/reference.md`, `overview.md`, `docs/simulator.md`, the Architecture panel's texts. A look in a browser.
 
+6. The page starts parked and switched off; the power button, then Space, start the ride. Main merged in again (2.55 by default).
+
 ## Done
-Nothing yet.
+- Read in 2.55 and 2.54 and run: the lift switch stops the motor after 0.41 s, below 0.3 km/h, whatever the tilt; pressed while rolling it is refused until let go; at 45 degrees with the motor running the program does **not** cut (it does at 48).
+- The physics (`loose`, `parked`, `raise`, `carry` in `sim/engine/wheel.js`), the worker (`handle`, `upright`, `mount`), Space, the readings, the shadow.
+- Tests that passed: engine `wheel.test.js`, web `park.test.js`, `model.test.js`, `scene.test.js`.
 
 ## Checks
 Only the tests of the touched files, one at a time, by the owner's word. No `--changed` and no full run on this branch.

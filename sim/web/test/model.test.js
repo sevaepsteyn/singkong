@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { box, cylinder, ring, limb, ball, prism, arc, coil } from '../shapes.js'
 import { apply, chain, translate, turnX, turnY, turnZ, multiply, identity, lookAt, perspective } from '../matrix.js'
-import { pose, lying, toppled, RADIUS, PEDAL, SHOCK, REST, DISPLAY } from '../model.js'
+import { pose, lying, toppled, shadow, RADIUS, PEDAL, SHOCK, REST, DISPLAY } from '../model.js'
 import { BODY } from '../../engine/rider.js'
 import { wheelParts } from '../wheel.js'
 import { riderParts, crown, aboard } from '../rider.js'
@@ -120,6 +120,27 @@ test('whose figure is drawn: the rider while the wheel is up, nobody after a fal
   const [man, , , none] = RIDERS, up = { fallen: false }, down = { fallen: true }
   assert.deepEqual([up, down, up].map(state => aboard(state, man)), [man, null, man])
   assert.deepEqual([up, down, up].map(state => aboard(state, none)), [null, null, null])
+})
+
+test('a wheel on its stand is drawn as it is: 45 degrees back, on its tyre, nothing under the road, nobody on it', () => {
+  const state = { parked: true, aboard: false, pitch: -Math.PI / 4, roll: 0, rise: 0.0824, ground: 0.02 }, list = wheelParts()
+  assert.equal(aboard(state, RIDERS[0]), null); assert.equal(aboard({ aboard: true }, RIDERS[0]), RIDERS[0])
+  assert.equal(lying(state, list), state); assert.equal(toppled(state, list), list)
+  const groups = pose(state), heights = {}
+  for (const p of list) { const at = multiply(groups[p.group], p.place); let y = 1e9; for (let i = 0; i < p.shape.positions.length; i += 3) y = Math.min(y, apply(at, [...p.shape.positions.slice(i, i + 3)])[1] - 0.02); heights[p.name] = y }
+  assert.ok(Math.abs(heights.tyre) < 0.003, `the tyre is ${heights.tyre} m above the road`)
+  assert.ok(Math.min(...Object.values(heights)) > -0.003, 'nothing under the road')
+  // the display, on the top of the shell, is behind the axle, and lower than it stands: 0.446 m along the shell, less 45 degrees
+  const top = apply(groups.shell, [DISPLAY[0], DISPLAY[1], 0]), along = DISPLAY[1] + state.rise
+  near(top[0], (DISPLAY[0] - along) * Math.SQRT1_2, 1e-6); near(top[1], 0.02 + RADIUS + (along + DISPLAY[0]) * Math.SQRT1_2, 1e-6)
+})
+
+test('the shadow is beside an upright wheel, goes back with a shell that leans back, and to the side with one that lies down', () => {
+  nearAll(shadow({ x: 1, z: 2 }), [1.15, 1.8])
+  nearAll(shadow({ pitch: -Math.PI / 4 }), [0.15 - 0.2 * Math.SQRT1_2, -0.2])
+  // turned to the right by a quarter turn, back is towards -z
+  nearAll(shadow({ pitch: -Math.PI / 4, heading: Math.PI / 2 }), [0.15, -0.2 - 0.2 * Math.SQRT1_2])
+  nearAll(shadow({ roll: Math.PI / 2 }), [0, 0.35])
 })
 
 test('a fallen wheel is drawn lying on its side on the road: flat, not tilted forward, nothing under the road, something on it', () => {
