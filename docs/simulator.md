@@ -1328,12 +1328,12 @@ recording's exact row, where a part sits in the exported 3D file, and the batter
 now catches it. One miss made no difference to any result. One is a guard in the 3D file's padding that no shape reaches.
 
 ### The Architecture panel
-The **Architecture** button opens a drawing of the simulator as the page runs it: 39 boxes and 30 lines
+The **Architecture** button opens a drawing of the simulator as the page runs it: 39 boxes and 31 lines
 (`sim/web/architecture.js`). It is there so that nobody takes a model for the real thing.
 
 **The display is drawn as the ride has it.** The page starts with "Display firmware" at the display's box, on the newest
 display file this copy holds (the owner's choice); without one it starts with "Emulated display 1.13". With the emulated display the
-drawing is as described below. With the display firmware it changes from the next new ride: 53 boxes and 36 lines, with a
+drawing is as described below. With the display firmware it changes from the next new ride: 53 boxes and 37 lines, with a
 second chip drawn beside the first. See [With KingSong's display program](#with-kingsongs-display-program).
 
 **The firmware choices are on the drawing,** at the part each one changes. There is no Firmware panel any more. A box
@@ -1399,7 +1399,7 @@ the browser for its list of old entries, which can come up with nothing in it; t
 #### What is in the chips' memory
 Each emulated chip has a **Flash** box and a **RAM** box, the controller's always and the display's while the display firmware runs. Each opens a card of its own, so
 the two can be open side by side. Flash is what a chip keeps with the power off, RAM what the program works with while it is on. The Flash box lights when the program
-writes to flash. The RAM box never lights: the program writes to RAM all the time and nothing counts that; the map shows what changes.
+writes to flash, and the controller's also when the page sets the odometer. The RAM box never lights: the program writes to RAM all the time and nothing counts that; the map shows what changes.
 
 | Card | Shown | How it is known |
 |---|---|---|
@@ -1410,6 +1410,8 @@ writes to flash. The RAM box never lights: the program writes to RAM all the tim
 | RAM | How many bytes get starting values or zeros, and where the main stack starts | Read from the program's file |
 | RAM | How deep the main stack has been | The deepest place that is no longer 0, so the least it can have been |
 | RAM | Odometer, trip and time switched on, with their addresses | Read from RAM, only for the 20 known programs |
+| RAM, controller | The settings of the Wheel settings panel by name, and where the block and the headlight's mode lie | `sim/web/store.js`, for the 20 known programs; three names only from 2.54 |
+| Flash, controller | That the program saves a changed setting, that the panel reads this copy while the wheel is off, and that the odometer set there is written by the page | `sim/web/store.js`, `odometer.js` |
 | Flash, controller | The chip that this browser keeps | `sim/web/chips.js`: its flash after a new wheel's first power-on. A ride works on a copy |
 | Flash, controller | The external flash, the display and the packs | From the docs, not from the ride |
 
@@ -1431,8 +1433,17 @@ the page marks its pages; what each card holds). Seen in Chrome with 2.55 and di
 | Real, outside the simulator | Green, long dashes, rounded | The phone app and this computer's own Bluetooth radio, only while the **Phone link** in the Controls panel is on ([bluetooth-feasibility.md](bluetooth-feasibility.md#12-the-wheel-in-the-3d-page-behind-the-radio)) |
 | Not modelled, or not connected | Grey, dashed | The Bluetooth module on serial line 1, unless the **Phone link** is on; the external flash on the display's bus (every byte reads 0), which the [controller's page](controller/reference.md#board-wiring) calls the memory chip, and timers 4 and 8 with the other plain registers |
 
-**The settings** have two lines of their own: the panel's commands into serial line 1, and, not a wire of the wheel, the look into
-the chip's memory that fills the panel. Each is lit only when that happens.
+**The Wheel settings panel** has three lines (`sim/web/store.js`, `odometer.js`, `worker.js`). The last two are no wires of the wheel: the page looks past the program.
+
+| Line | Goes | Lit |
+|---|---|---|
+| Commands | From the panel into serial line 1: every change but the odometer. The program takes it into RAM and saves it in flash itself | When a command is sent |
+| Read while on | From RAM to the panel: all it shows, the settings and the counters, while the wheel is on | With each look, ten a second while the panel is open |
+| Odometer | To flash: an odometer set in the panel. From flash: what the panel shows while the wheel is off (settings, odometer, time in all) | Each way by itself. The Flash box lights too when the odometer is set |
+
+The panel does not read the headlight's mode and flashing while the wheel is off, as flash does not keep them. For a file that is not one of the 20 known, nothing is read and
+neither line lights. The Readings panel also reads RAM, for its dials; that is not drawn. Which settings lie where is told in the RAM and Flash cards. Counts:
+`settingsRead` (RAM), `settingsFlashRead`, `odometerSet`; test: `sim/web/test/worker-settings.test.js`.
 
 **What the names say.** "Emulated" and a part number means that the part's registers or signals are followed, from its maker's
 document. It does not mean that the wheel has that part:

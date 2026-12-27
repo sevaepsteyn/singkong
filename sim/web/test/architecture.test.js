@@ -69,7 +69,7 @@ test('flash and RAM are two parts of each chip, each with a card of its own; fla
   const own = [['flash', 'controller', 'flash', 'Flash'], ['ram', 'controller', 'ram', 'RAM']]
   assert.deepEqual(shown('model'), own)
   assert.deepEqual(shown('real').sort(), [...own, ['displayFlash', 'display', 'flash', 'Flash'], ['displayRam', 'display', 'ram', 'RAM']].sort())
-  assert.deepEqual([part('flash').signals, part('displayFlash').signals], [['flashWrites'], ['displayFlashWrites']])
+  assert.deepEqual([part('flash').signals, part('displayFlash').signals], [['flashWrites', 'odometerSet'], ['displayFlashWrites']])
   for (const id of ['ram', 'displayRam']) { assert.equal(part(id).signals, undefined); assert.match(part(id).about, /never lights/) }
   assert.ok(!PARTS.some(p => p.name.includes('Memory')))
   // the chip beside them on the display's bus has a name of its own, so that it is not taken for the controller's flash

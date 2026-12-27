@@ -229,7 +229,7 @@ function step() {
 
 // While the page's Wheel settings panel is open: tell the page what the wheel's memory holds, when that has changed
 function tell() {
-  counters.note('settingsRead')
+  if (store.known) counters.note(board.powered ? 'settingsRead' : 'settingsFlashRead')       // where store.js looks: RAM while the wheel is on, flash while it is off
   const settings = store.read(board), distance = store.counters(board), text = JSON.stringify([settings, distance])
   if (text !== shown) { shown = text; postMessage({ settings, distance, version: store.version }) }
 }
@@ -239,7 +239,7 @@ function tell() {
 function odometer(metres) {
   const { powered } = board, balances = drives(1) && !wheel.held && !wheel.fallen && !lift && Math.abs(wheel.velocity) < WALK
   const done = store.known && (!powered || !charger.plugged && (wheel.parked || balances)) && wind(board, metres)
-  if (done) memories.wound(ridden)
+  if (done) { memories.wound(ridden); counters.note('odometerSet') }
   if (done && powered && wheel.parked) { power(board.flash()); board.button(true); run(1.5); board.button(false); run(2.5) } else if (done && powered) stand()
   postMessage({ wound: { metres, done } })
 }

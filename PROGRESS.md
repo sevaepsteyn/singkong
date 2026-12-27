@@ -3,9 +3,9 @@
 The Architecture panel, after the owner's review of it at a window of 1363 x 732 (2026-12-26). Main is merged in at `7d21802`.
 
 ## State (2026-12-27)
-**Being done:** the owner's "wheel settings is in RAM/flash? maybe move that info and lines to there?" The panel reads RAM while the wheel is on and flash while it
+**Done, being checked:** the owner's "wheel settings is in RAM/flash? maybe move that info and lines to there?" The panel reads RAM while the wheel is on and flash while it
 is off (`store.js`), and writes only the odometer, into flash (`odometer.js`). So: `remembered` starts at the RAM box, a new line `kept` joins the panel and the Flash
-box (read one way, odometer the other), and the two cards say which settings lie there. Next: a look in Chrome, `verify.py --changed`.
+box (read one way, odometer the other), and the two cards say which settings lie there. Seen in Chrome (2.55, display 1.13).
 
 The owner's review and the independent cards are merged. The Memory cards are merged too, and so are their two halves: a Flash and a RAM
 part on each emulated chip, each with its own box and card (`sim/web/memory.js` reads, `memoryview.js` draws). The box "Memory chip" is now called "External flash"; branch `external-flash` takes that part over (ids `memory` and `memoryBus`). How it works now: [docs/simulator.md](docs/simulator.md#the-architecture-panel), and
