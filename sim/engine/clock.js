@@ -47,6 +47,12 @@ export class Clock {
     return event
   }
 
+  // An event that has just fired, for a new time: as at(), without making a new one
+  again(event, time) {
+    event.time = time; event.order = this.#added++
+    return this.#dead && !event.world ? event : this.#push(event)
+  }
+
   // Take an event back. Cancelling twice, or after it has fired, does nothing
   cancel(event) { event.cancelled = true }
 

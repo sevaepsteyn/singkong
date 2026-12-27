@@ -170,8 +170,15 @@ export class StripDecoder {
         }
         if (bit !== this.#bit) { this.#bit = bit; this.#low = (counts - Math.min(h, counts)) * ns; continue }
       }
-      // The long pause at the start of a round: nothing taken yet, and still nothing
-      if (bit === 0) { let still = 0; while (n > 0 && bytes[at] === 0) { still++; at += step; n-- } this.#low += still * counts * ns; if (n === 0) return; if (still > 0) continue }
+      // Periods without a pulse: together, up to the one that makes the pause long enough
+      if (bytes[at] === 0) {
+        const most = bit === 0 ? n : Math.min(n, Math.max(1, Math.ceil((this.#pause - this.#low) / (counts * ns))))
+        let still = 0
+        while (still < most && bytes[at] === 0) { still++; at += step }
+        n -= still; this.#low += still * counts * ns
+        if (bit > 0 && this.#low >= this.#pause) this.#latch()
+        continue
+      }
       this.period(bytes[at], counts, ns); at += step; n--
     }
   }

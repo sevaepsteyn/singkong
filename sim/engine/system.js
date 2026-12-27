@@ -20,6 +20,9 @@ const BASE = 0xE000E000
 // system priority register
 const MISSING = o => (o >= 0x104 && o < 0x180) || (o >= 0x184 && o < 0x200) || (o >= 0x204 && o < 0x280) || (o >= 0x284 && o < 0x400) || (o >= 0x420 && o < 0x500) || o === 0xD18
 
+// Take a number out of a short list; it is most often the last
+function drop(list, n) { const last = list.pop(); if (last !== n) list[list.indexOf(n)] = last }
+
 export class System {
   resetAsked = false                                 // the program asked for a restart of the chip
   #priority = new Uint8Array(COUNT)
@@ -51,7 +54,7 @@ export class System {
     this.#stale = true
     if (this.#pending[n] === value) return
     this.#pending[n] = value; this.#waiting += value ? 1 : -1
-    if (value) this.#asked.push(n); else this.#asked.splice(this.#asked.indexOf(n), 1)
+    if (value) this.#asked.push(n); else drop(this.#asked, n)
   }
 
   // The answers of the two searches below are asked for far more often than they change. So they are kept, and worked out again only after a request, a switch, a priority or a running handler has changed
@@ -97,7 +100,7 @@ export class System {
   entered(n) { this.#pend(n, 0); if (!this.#active[n]) { this.#active[n] = 1; this.#handling.push(n) } this.core.attention = true }
 
   // The processor returned from the handler of interrupt n
-  returned(n) { if (this.#active[n]) { this.#active[n] = 0; this.#handling.splice(this.#handling.indexOf(n), 1) } this.#stale = true; this.core.attention = true }
+  returned(n) { if (this.#active[n]) { this.#active[n] = 0; drop(this.#handling, n) } this.#stale = true; this.core.attention = true }
 
   // ---- registers ----------------------------------------------------------------------------------------------------
 
