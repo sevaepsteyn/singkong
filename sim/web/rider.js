@@ -45,7 +45,7 @@ export const crown = rider => rider.height
 export const aboard = (state, rider) => state.fallen || state.aboard === false || !rider.mass ? null : rider
 
 // The turn that lays the y axis along the way from one point to another, starting at the first
-function along(from, to) {
+export function along(from, to) {
   const [x, y, z] = to.map((v, k) => v - from[k])
   return chain(translate(...from), turnZ(-Math.atan2(x, y)), turnX(Math.asin(z / Math.hypot(x, y, z))))
 }
