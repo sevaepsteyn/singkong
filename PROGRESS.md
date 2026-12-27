@@ -32,9 +32,29 @@ All six steps are done and committed. Nothing is pushed or merged.
 | F | Documents | Done: `docs/simulator.md` ("Wheel and rider", "Recordings and the 3D view", "Future", "Not known"), `docs/sources.md` [54] to [56], README, `docs/tools.md` |
 
 ## Being done now
-**2026-12-26 18:30** The owner answered the three rider questions. Work: **the wheel weighs 33 kg, not 30, and the test
-rides carry the default rider.** Main (`8f7ac26`) is merged in at `3d640b5`. Right now: the ride jobs are being run on all
-20 versions with the old values, to have something to compare the new results with. No value is changed yet.
+**2026-12-26 18:45 Paused** at the coordinator's word (the owner is near a usage limit). Nothing is running.
+
+**Where it stopped:** step 1 of the plan below is done, steps 2 to 8 are not started. **No value and no code is changed
+yet:** the wheel is still 30 kg, `RIDDEN` and `SPRUNG` are the old ones, every test is as it was at `3d640b5`. Nothing is
+half-done in any file of the repository.
+
+**Step 1's result is outside the repository** and may be gone after a restart:
+`/private/tmp/claude-501/s/201266315565/scratchpad/rides/before.json` (what the jobs `ridden`, `tiltback`, `turned`,
+`equipped` and `limited` with the four rides `voiced`, `beeping`, `low`, `dropped` of `limits.test.js` return on the 20
+versions, old values), written by `dump.mjs` beside it. The `region` ride was left out by mistake. If the file is gone,
+make it again before changing anything: a short script that calls `each(jobs, name, how)` from
+`sim/engine/test/versions.js` for each of those and writes the results as JSON. It takes about 12 minutes.
+
+**The next three steps:**
+1. Add the `region` ride to the record of the old values (and make the record again if it is gone).
+2. Plan steps 2 and 3: the failing test in `rider.test.js`, then the 25 kg shell in `rider.js` with `RIDDEN` and
+   `SPRUNG.mass` worked out from the default rider. `rider.js` must stop importing `wheel.js` first (a circle otherwise).
+   The last test in `rider.test.js` says "the rider must change the ride" against the plain ride: with the default rider
+   in the plain ride that holds for the woman only.
+3. Plan step 4: record again, compare version by version, and stop and report if any version rides badly.
+
+**Worked by hand for the new values, to be checked again:** the man on a 25 kg shell: 113.5 kg, centre about 0.7926 m up,
+inertia about 34.99 kg m^2 (the test rides have 12 now), drag 0.43303, sag about 28.5 mm (so `REST` about 0.051).
 
 ### The owner's words (2026-12-26)
 - "bring the tests' rider into line with the new riders"
