@@ -48,7 +48,8 @@ Two things for KingSong's display program on its own simulated chip (`sim/engine
   `remote.set('music', ...)`, the App settings panel's own "Music spectrum", so it has no message or bytes of its own.
 
 ## Being done now
-- 2026-12-26 21:18: main (`a932296`) merged in and the microphone fitted to it; `verify.py --changed` and a look in Chrome are next.
+- 2026-12-26 21:30: nothing. Ready to merge: main (`8d07a16`) is in. `verify.py --changed` was not run to its end (the checking rules
+  changed); it is for whoever merges. The two questions below wait for the owner.
 
 ## Measurements (20 s of riding; the computer was busy with other agents throughout)
 | Where, load average | Controller alone | Display 1.13, one event a period | Display 1.13, working ahead |
@@ -61,6 +62,8 @@ Ends: controller alone 3.909044 km/h, 35.984297 m, pitch -0.013232633 (Node), as
 3.896520 km/h, 35.966947 m (Node); 3.889499 km/h, 35.960330 m (Chrome).
 
 ## Not checked
+- The music-light switch does not follow a change made in the App settings panel, and does nothing while a real phone has the
+  Bluetooth line. The branch `app-settings` replaces that line's stand-in; the switch calls only `remote.set('music', ...)`.
 - The computer's real microphone: never switched on. Only the tone, the sweep and, in tests, a made-up stream.
 - Speed on a quiet computer, in Chrome without a window, and of the whole page (it showed slow motion at a load of 30 to 70).
 - The wheel's microphone, amplifier and their levels: made up (silence is half of the range).
@@ -81,5 +84,11 @@ Ends: controller alone 3.909044 km/h, 35.984297 m, pitch -0.013232633 (Node), as
 - Benchmarks: `node sim/bench.mjs 255 20` (controller alone), `node sim/bench.mjs 255 20 wall 113` (with display 1.13),
   `sim/web/bench.html?version=255&seconds=20&display=113` (a browser worker).
 - Checks: `.venv/bin/python tools/verify.py --changed`; the full run `.venv/bin/python tools/verify.py --jobs 8`.
-- Last `verify.py` result on this branch: the full run, all 89 checks passed, 2026-12-26 20:39, at commit `a23b3ad`.
+- After main was merged in (2026-12-26, 21:18 to 21:29): `verify.py` by name, all 8 passed: ahead, displaychip, realdisplay,
+  translate, worker, worker-phone, phone-display, worker-link; and `node --test` one file at a time, all passed: feed,
+  microphone, core, timer, transfer, display-parts, bus, spi in the engine; microphone, architecture, choices, remote,
+  settings, phone in the page.
+- Looked at in Chrome after the merge, controller 2.54 with display 1.13: tone, sweep, the music-light switch off and on (App
+  settings followed it), the Architecture panel; no page errors.
+- Last full `verify.py` result on this branch, before that: the full run, all 89 checks passed, 2026-12-26 20:39, at commit `a23b3ad`.
 - `node sim/bench.mjs 255 20 wall 113 slow`: the ride with the strip timers the old way, to compare.
