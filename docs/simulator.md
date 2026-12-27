@@ -818,7 +818,7 @@ the last merge of main: two short taps to 8.4 km/h, Space held to a stop, switch
 
 **Sideways** it is simpler and less of it is physics. While the rider balances, the lean to the side follows the angle
 the rider asks for, and the wheel turns at the rate of a banked turn: g × tan(lean) / speed, fading out below walking
-pace. When the rider stops balancing, everything falls over as one piece about the tyre's contact with the ground.
+pace. When the rider stops balancing, everything falls over as one piece about the tyre's contact with the ground. That is up to the fall: from there on see [A crash](#a-crash).
 
 **The motion sensor** shows what a sensor at the axle would: the tilt, the push of speeding up, the turning rates, and in
 a banked turn no pull to the side.
@@ -1602,7 +1602,7 @@ the road at 45°, it is drawn about 6 cm further out (3 cm back, 5 cm down) than
   turns it up at 45° a second and lets go when the motor has pushed less than 2 N·m for 0.3 s; a wheel leaning more than
   20° to the side falls instead. The suspension carries the 25 kg shell as if it stood upright. In our drawing the tyre
   and the stand's foot are on the road; the pedals are folded up.
-- **Falls stay falls:** with a rider on, or sideways, or forwards.
+- **Falls stay falls:** with a rider on, or sideways, or forwards. What follows in the page is [A crash](#a-crash).
 - **The level calibration** from the Wheel settings does not end on the stand, where it would take 45° for level: a hand holds the wheel upright from
   the program's restart until it balances again.
 - **How it is checked:** `engine/test/wheel.test.js` (tipping back against the pendulum formula, the sensor at rest),
