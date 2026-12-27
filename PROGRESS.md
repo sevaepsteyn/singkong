@@ -1,9 +1,7 @@
 # Progress: suspension
 
-**Now (2026-12-27, 04:05):** left of the paved road, a strip of level grass (to 12 m), then hills with moguls, real ground (the owner's words: "to the left of the road is a bit of grass and then it goes into hills and moguls").
-- Done: `sim/engine/hills.js` (the shape, the grass's hold), `track.js`, `sim/web/land.js` and `scene.js` (one more sheet), tests `hills.test.js`, `land.test.js`.
-- Being done: a look in Chrome, day and night.
-- Next: docs ("The hills" in `docs/simulator.md`), the page's help line, `verify.py --changed`, report.
+**Now (2026-12-27, 04:30):** left of the paved road, a strip of level grass (to 12 m), then hills with moguls, real ground: built, looked at in Chrome and written up ("The hills" in `docs/simulator.md`). `verify.py --changed` is running.
+- `sim/engine/hills.js` (the shape, the grass's hold), `track.js`, one line in `wheel.js` (a sideways fall on grass and sand starts at 43 degrees, as on the road), two in `crash.js` (`floor`: ground may be high), `sim/web/land.js`, `scene.js`.
 
 The soft patches are ready to merge at 7a7493b (coordinator told).
 

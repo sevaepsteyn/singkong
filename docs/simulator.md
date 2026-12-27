@@ -1127,7 +1127,7 @@ then the same again. `engine/track.js` is its shape, `engine/dirt.js` what happe
 
 **Where.** Its middle is 8 m to the right of the paved road's, and it is 4 m wide. Where the wheel is across the scene says what
 it rides on: up to 3.2 m either side of the middle line the paved road, with the Scene panel's choice of bumps; from 6 to 10 m to the
-right the dirt; from there on to the right [the desert](#the-desert); everything else is level grass, for ever to the left, with no kerb. Grass and dirt roll as easily as the paved road here, which is made up. Until this
+right the dirt; from there on to the right [the desert](#the-desert); between the two roads is level grass, and to the left of the paved road a strip of grass and then [hills with moguls](#the-hills). No kerb anywhere. Grass and dirt roll as easily as the paved road here, which is made up. Until this
 change the paved road's bumps went on for ever to both sides, without being drawn there; now they end with the road.
 
 **The series.** Six sizes, 10, 22, 34, 46, 58 and 70 cm. Of each size first a bump, then a jump, one every 20 m from 50 m
@@ -1219,7 +1219,7 @@ over the bumps and jumps of 10 to 46 cm and was thrown off at the 58 cm bump (16
 on its side without a rider, and "Stand it up" put both back, riding. The drawn knees bent on landing and were almost straight in the air. No errors came from the page.
 
 ### The desert
-The owner's wish (2026-12-27): past the dirt track, to the right, a desert, a bit sandy and uneven; to the left of the paved road, grass. `engine/desert.js` is the
+The owner's wish (2026-12-27): past the dirt track, to the right, a desert, a bit sandy and uneven; to the left of the paved road, grass (since then a strip of it, and [hills](#the-hills)). `engine/desert.js` is the
 ground, `engine/dirt.js` rides it as it rides the dirt road (knees, leaving the ground, being thrown off), `web/land.js` draws it. **All of its figures are made up.**
 
 **The ground.** It starts at the dirt road's right edge, 10 m from the paved road's middle. The first half metre is level, and over the next 7.5 m it takes on its shape little by little, so there is no edge to feel.
@@ -1285,11 +1285,58 @@ over. Reset stands wheel and rider up at the same spot, in the patch, with the p
 Looked at in Chrome on 2026-12-27 by day and at night: the page drew moments of two rides that had been recorded from the page's worker in Node (a wheel left standing, and one that fell), because the computer was too busy to ride live there.
 Not tried: other versions and riders.
 
+### The hills
+The owner's wish (2026-12-27): "to the left of the road is a bit of grass and then it goes into hills and moguls". `engine/hills.js` is the ground, `engine/dirt.js` rides it as it rides the dirt road and the desert, `web/land.js` draws it.
+**All of its figures are made up.**
+
+**The ground.** The strip of grass is level, from the paved road's edge to 12 m from its middle: 8.8 m wide. From there the ground rises little by little, and from 54 m on the hills are whole: three waves that cross each other, 96, 61 and 41 m
+from crest to crest, up to about 9 m above the road and never below it. They get as **steep as 1 in 2.6 (38 %, 21°)**. About half of the ground has **moguls**: bumps in rows, 4 m from one to the next in a row, each row shifted by half of
+that, 24 cm from hollow to crest. With them the ground is up to 52 % steep for a metre or so. **Grass holds the wheel back** with 2 % of the weight on the strip and 3.5 % on the hills, on top of the 1 % of every road here. The grass between the two roads does not.
+
+**Plain slopes with 2.55** (the average female, on a slope without moguls or grass, run in the simulator). By hand the motor has to give the weight's part along the slope, 107.9 kg × 9.81 × sin(slope) × the wheel's radius, and it does:
+
+| Slope | Up at 15 km/h | Up at 25 km/h | Down at 15 km/h | Down at 25 km/h |
+|---|---|---|---|---|
+| 10 % | lean 2°, 28 N·m, 7 A, drive 25 % | 3°, 31 N·m, 13 A, 40 % | brakes with 20 N·m, 4 A back into the battery | 18 N·m, 6 A back, pedals 6° back |
+| 20 % | 4°, 51 N·m, 16 A, 30 % | 5°, 54 N·m, 25 A, 47 % | 43 N·m, 7 A back | 41 N·m, 12 A back, pedals 8° back |
+| 30 % | 6°, 73 N·m, 26 A, 35 % | 9°, 76 N·m, 39 A, 53 % | 65 N·m, 8 A back | 63 N·m, 17 A back, pedals 12° back |
+| 40 % | 8°, 94 N·m, 37 A, 41 % | 15°, 96 N·m, 55 A, 61 %, with warning 20 and beeps | 86 N·m, 9 A back | not tried |
+| 50 % | all of the 10° that the arrow keys lean: 14 km/h, 112 N·m | with 15° the speed was not kept, and she fell | 104 N·m, 9 A back | not tried |
+| 60 % | with 10° it slows, stops and rolls back. With 11° (Shift and the arrow keys) it gets up, with warning 20 and beeps | not tried | 121 N·m | not tried |
+| 80 % and more | she fell where the slope began | not tried | 149 N·m, at 80 % | not tried |
+
+- **What limits a climb here is the rider's lean first,** not the motor: its torque can never be more than the leaning weight balances.
+- **The speed was held** at 15 km/h up and down as far as the lean was enough. The program keeps the pedals level to within about 3° of level, not along the slope: a bit forward up a slope, a bit back down it.
+- **At 25 km/h** the pedals go back as well: that is 2.55's own tilt-back of a new wheel, from 24 km/h, and has nothing to do with the slope. Below that no slope up to 50 % brought a tilt-back or a warning.
+- Braking put current back into the battery. The battery was full and nothing came of it here; whether the model's battery takes that as a real full one would, was not checked.
+
+**Rides over the hills with 2.55** (the same rider, about 200 m at 70 and 90 m from the road, the lean kept within 10°):
+
+| Speed asked for | Where | Speed | Pedals | Suspension used, of 88 mm | Longest in the air | |
+|---|---|---|---|---|---|---|
+| 15 km/h | hills without moguls | 12 to 20 | -2° to 3° | 21 to 23 mm | none | stays on |
+| 25 km/h | hills without moguls | 20 to 31 | -15° to 3°, tilt-back | 20 to 25 | none | stays on |
+| 10 km/h | with moguls | 7 to 13 | -2° to 3° | 15 to 34 | none | stays on |
+| 15 km/h | with moguls | 13 to 22 | -4° to 5° | 0 to 68; 5 to 39 on the gentler line | 0.35 s | stays on |
+| 20 km/h | with moguls | 16 to 28 | -5° to 16° | 0 to 86 | 0.43 s | stayed on, both times, with beeps. Asked for 18 she was thrown off once |
+| 22 and 25 km/h | with moguls | up to 31 | -15° to 12° | all of it | 0.45 s | thrown off, after 140 and 125 m |
+
+So a hill alone hardly moves the suspension, and the moguls use all of it from about 15 km/h on. Downhill the wheel gets faster than asked for, and that is where she comes off. The motor turned up to 100 % of its drive on the moguls at 20 km/h.
+
+**Left out:** that a pedal can touch the ground on a steep slope, that a wheel standing across a slope wants to slip down it, and that wet or long grass is slippery. A rider or a wheel that has gone down lies where it stops; the slope does not pull a fallen rider on.
+
+**Drawn.** One more sheet, made like the sand's, with corners every half metre near the wheel; at most about 26,000 corners and 52,000 triangles, made anew every 8 m in 3 to 6 ms in Node. The tufts stand on the hills too. The moguls' crests are painted drier and paler and their
+hollows darker, so that a rider sees them coming. The camera goes up and down with the hills, not with the moguls, and stays above them.
+
+**Checked:** `engine/test/hills.test.js` (no step at any edge, the slopes, the rows of moguls, the grass's hold and the motor's torque on a slope by sums worked by hand, plain slopes, the hills at 15 km/h, a fall on a hill),
+`web/test/land.test.js` (drawn height against ridden height, a ride in the page's worker up into the hills and back). Looked at in Chrome on 2026-12-27 with 2.55: a live ride by day from the road into the hills, at 0.14 of real time on a busy computer, and at more
+places, also at night, moments of a ride recorded from the worker. Not tried: other versions and riders.
+
 ### A crash
 `engine/crash.js` (the wheel) and `engine/faller.js` (the rider), since 2026-12-27; `web/fallen.js` draws them. **This is a picture of a fall, our own model. It does not say
 what a real wheel does, and nothing at all about what a fall does to a person. No crash was measured.** Before this, everything stopped dead when the wheel went over.
 
-**When it starts** has not changed on the dirt road: pitch 45° either way, 80° to the side, or a landing that bends the knees right through. On the paved road it now
+**When it starts** has not changed on the dirt road: pitch 45° either way, 80° to the side, or a landing that bends the knees right through. On the paved road, and on grass and sand, it now
 starts at 43° to the side in place of 80°: just past the 40° at which KingSong's program cuts the motor at low speed. With 80° the pedal and the shell would already be
 inside the road. The test rides give the wheel no crash, and there it still stops dead.
 

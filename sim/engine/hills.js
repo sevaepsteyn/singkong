@@ -11,7 +11,7 @@ export const GRASS = 0.02, ROUGH = 0.035             // the grass's extra rollin
 const wave = w => ({ ...w, x: 2 * Math.PI / w.long * Math.cos(w.way), z: 2 * Math.PI / w.long * Math.sin(w.way) })
 export const HILLS = [{ long: 96, high: 2.6, way: 0.35, at: 1 }, { long: 61, high: 1.4, way: -0.8, at: 4 }, { long: 41, high: 0.6, way: 1.3, at: 2 }].map(wave)
 export const MOGULS = { along: 4, across: 3.6, high: 0.12 }                // from one to the next in a row, from row to row but one [m], and the crest above the middle [m]
-const FIELDS = [{ long: 83, way: 1.1, at: 0.6 }, { long: 52, way: -0.4, at: 3 }].map(wave)                 // where the moguls are: where these two together are high
+export const FIELDS = [{ long: 83, way: 1.1, at: 0.6 }, { long: 52, way: -0.4, at: 3 }].map(wave)                 // where the moguls are: where these two together are high
 const MIDDLE = HILLS.reduce((sum, w) => sum + w.high, MOGULS.high)                   // the hills' middle height, so that no valley is lower than the road
 
 const smooth = t => t <= 0 ? [0, 0] : t >= 1 ? [1, 0] : [t * t * (3 - 2 * t), 6 * t * (1 - t)]

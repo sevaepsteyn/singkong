@@ -8,7 +8,7 @@ import { box } from './shapes.js'
 import { standing } from './dirtroad.js'
 import { FIRST, PERIOD, PAVED, DIRT } from '../engine/track.js'
 import { EDGE, FIRM, CELL, CELLS, WIDEST, RIM, PATCHES, desert } from '../engine/desert.js'
-import { START, hills as hilly } from '../engine/hills.js'
+import { START, MOGULS, FIELDS, hills as hilly } from '../engine/hills.js'
 import { sand, hills, grass, stones, bushes, middle } from './land.js'
 import { multiply, translate, perspective, lookAt } from './matrix.js'
 
@@ -55,6 +55,12 @@ vec3 land(vec2 p, float fine) {
   // grass: patches of lighter and darker green, and blades up close
   vec3 c = mix(vec3(0.045, 0.095, 0.03), vec3(0.085, 0.15, 0.045), 0.6 * spots(p * 0.23) + 0.4 * spots(p * 1.3));
   c *= 1.0 + near * 0.7 * (hash(floor(p * vec2(22.0, 60.0))) - 0.5);
+  // moguls: dry, paler grass on their crests and darker in the hollows between, so that they can be seen from afar (engine/hills.js, field)
+  if (p.y < ${START.toFixed(1)}) {
+    float much = smoothstep(0.0, 1.0, 0.5 + 1.5 * (${FIELDS.map(w => `sin(dot(p, vec2(${w.x.toFixed(6)}, ${w.z.toFixed(6)})) + ${w.at.toFixed(3)})`).join(' + ')}));
+    float bump = much * cos(p.x * ${(2 * Math.PI / MOGULS.along).toFixed(6)}) * cos(p.y * ${(2 * Math.PI / MOGULS.across).toFixed(6)}) * smoothstep(2.0, 0.3, fine) * smoothstep(${START.toFixed(1)}, ${(START - 15).toFixed(1)}, p.y);
+    c = mix(c, vec3(0.17, 0.19, 0.06), 0.6 * smoothstep(0.15, 0.9, bump)) * (1.0 - 0.45 * smoothstep(0.15, 0.9, -bump));
+  }
   // the dirt road: brown and blotchy, with a worn line in the middle and an edge that wanders into the grass
   float out3 = abs(p.y - ${DIRT.middle.toFixed(1)}), wander = 0.35 * (spots(p * vec2(1.7, 0.6)) - 0.4) + 0.12 * (spots(p * 7.0) - 0.5);
   vec3 earth = mix(vec3(0.17, 0.105, 0.06), vec3(0.24, 0.155, 0.09), 0.6 * spots(p * vec2(0.9, 2.2)) + 0.4 * hash(floor(p * 16.0)));
