@@ -20,10 +20,11 @@ export class Remote {
     for (const [id, change] of this.#changes) if (same(this.known[id], change.value)) this.#changes.delete(id)
   }
 
-  // Call this with every picture of the ride: a change that has not shown by now was not taken. Switching off ends the waiting
+  // Call this with every picture of the ride: a change that has not shown by now was not taken. Switching off ends the waiting.
+  // The worker tells only of what has changed, so a value put back to what the wheel held all along never shows: it holds it
   tick(time, powered) {
     if (!powered) this.#changes.clear()
-    for (const change of this.#changes.values()) if (time - change.time > WAIT) change.refused = true
+    for (const [id, change] of this.#changes) if (!change.refused && time - change.time > WAIT) { if (same(this.known[id], change.value)) this.#changes.delete(id); else change.refused = true }
   }
 
   // A control was changed: send it

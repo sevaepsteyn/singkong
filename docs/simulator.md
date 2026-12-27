@@ -1176,8 +1176,12 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   glass buttons and floating panels. Only its style sheet was looked at; no code or pictures were copied.
 - **The camera** starts a quarter of the way round from straight behind the wheel (0.45 rad; it was 0.9 until 2026-12-26, the owner's choice).
   The Wheel panel has buttons for the front, top, rear and side views, and "3D" for the slanted view it opens with; a view turned by hand counts as 3D.
+- **A dragged panel stops at the window's bottom edge** as it does at the sides, and keeps its size (the owner's wish, 2026-12-27). Before, it could
+  be dragged down until only its heading was left, and shrank on the way. **The Display panel is open from the start,** in the bottom right corner,
+  as far from the edges as the speaker is in the bottom left; the notices' strip ends to the left of it. Seen in Chrome: it opens there, and
+  a drag far down stops with the whole panel in the window.
 - **The third button's words follow the wheel** (the owner's wish, 2026-12-27; `sim/web/corner.js`): "Stand it up" on the stand or on the way
-  there; "Park" while the program balances the wheel, greyed above 3 km/h; "Reset" after a fall, or when the wheel is off with nothing
+  there; "Park" while the program balances the wheel, greyed above 3 km/h; "Reset" after a fall, when the simulated chip has stopped, or when the wheel is off with nothing
   holding it. Park does what a rider does by hand: it brakes to a standstill with the lift switch held, the program stops the motor,
   the rider steps off and the wheel goes onto its stand; then the switch is let go. It gives up after 8 s. Space is unchanged: it never parks.
   The fall messages say "Reset" too. Tests: `sim/web/test/corner.test.js`,

@@ -30,6 +30,8 @@ export function shown({ real, mode, failed = null, asked = 'live' }) {
     words: failed ? `${asked === 'tab' ? "This tab's sound" : "This computer's microphone"} could not be used (${failed}): the fixed level stays.` : 'A fixed level: half of the range, so the display hears nothing.' }
 }
 
+const READY = 0.5                // seconds after the wheel's power-on until it is asked for the music light; made up (2.55 takes the command at once)
+
 export class MicrophoneControl {
   mode = 'off'                   // the kind of sound now
   changed = null                 // called after every change, for whoever shows the state elsewhere
@@ -37,6 +39,8 @@ export class MicrophoneControl {
   #failed = null                 // why the computer's microphone or the tab's sound could not be used
   #asked = 'live'                // which of the two was asked for last
   #choice = 0                    // counts the choices, so that a late answer of the browser is known as late
+  #wish = null                   // the music light to ask for once the wheel is on, or null: a wheel that is off takes no command
+  #on = null                     // when the wheel was switched on, in its own time; null while it is off
   #stream = null; #context = null; #node = null              // the browser's microphone or tab while listening
   #send; #light; #media; #Context
 
@@ -57,7 +61,7 @@ export class MicrophoneControl {
     element.append(label, this.light, this.stop, lights, this.words)
     this.select.addEventListener('change', () => this.choose(this.select.value))
     this.stop.addEventListener('click', () => this.choose('off'))
-    this.music.addEventListener('change', () => { this.#light(this.music.checked); this.changed?.() })
+    this.music.addEventListener('change', () => this.lightUp(this.music.checked))
     this.#show()
   }
 
@@ -68,22 +72,26 @@ export class MicrophoneControl {
   get failure() { return this.#failed }
 
   // A ride has started, with KingSong's display program or without: its worker is told the sound that is chosen. With
-  // the small emulated display nothing listens, so the microphone is let go
+  // the small emulated display nothing listens, so the microphone is let go. A new ride's wheel is off and has the music light on
   ride(real) {
-    this.#real = real
+    this.#real = real; this.#on = null; this.#wish = real && !this.music.checked ? false : null
     if (!real) { this.#choice++; this.#release(); this.mode = 'off' }
-    else {
-      this.#send({ microphone: { mode: this.#kind } })
-      if (!this.music.checked) this.#light(false)
-    }
+    else this.#send({ microphone: { mode: this.#kind } })
     this.#show()
   }
 
   // The kind of sound for the worker: to it all real sound is alike
   get #kind() { return LISTENS.includes(this.mode) ? 'live' : this.mode }
 
-  // Switch the wheel's music light, from elsewhere in the page: the tick here follows
-  lightUp(on) { this.music.checked = on; this.#light(on); this.changed?.() }
+  // Switch the wheel's music light, by the tick here or from elsewhere in the page: the tick follows. Kept for later while the wheel is off
+  lightUp(on) { this.music.checked = on; if (this.#on === null) this.#wish = on; else { this.#wish = null; this.#light(on) }; this.changed?.() }
+
+  // Call this with every picture of the ride: the wheel's time [s], and whether it is on. What was asked for while it was off goes out
+  wheel(time, powered) {
+    if (!powered) { this.#on = null; return }
+    this.#on ??= time
+    if (this.#wish !== null && time - this.#on >= READY) { const on = this.#wish; this.#wish = null; this.#light(on) }
+  }
 
   // Choose a kind of sound. Only 'live' asks the browser for the microphone, and only 'tab' for the tab's sound: both
   // must come from a click. view: the window that asks to share its tab, for a panel in a window of its own
