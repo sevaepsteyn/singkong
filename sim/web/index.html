@@ -29,7 +29,7 @@
   </nav>
 </header>
 
-<section class="panel" id="live" style="left:24px; top:132px; width:330px">
+<section class="panel" id="live" style="left:24px; top:132px; width:330px" hidden>
   <h2>Controls <button class="close" aria-label="Close">×</button></h2>
   <p id="live-state" class="quiet">Nothing loaded.</p>
   <p><button class="pill small" id="power">Power button</button> <button class="pill small" id="lift">Lift switch</button>
@@ -60,12 +60,12 @@
   and the shell move with the suspension.</p>
 </section>
 
-<section class="panel" id="readings" style="right:24px; top:132px; width:250px">
+<section class="panel" id="readings" style="right:24px; top:132px; width:250px" hidden>
   <h2>Readings <button class="close" aria-label="Close">×</button></h2>
   <dl id="reading-list"></dl>
 </section>
 
-<section class="panel" id="shown" style="right:24px; top:420px; width:250px">
+<section class="panel" id="shown" style="right:24px; top:420px; width:250px" hidden>
   <h2>Display <button class="close" aria-label="Close">×</button></h2>
   <canvas id="dots" width="352" height="352"></canvas>
   <div class="strips" id="strips-drawn"><span id="strip-left"></span><span id="strip-right"></span></div>
