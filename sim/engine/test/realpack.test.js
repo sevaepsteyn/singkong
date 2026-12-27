@@ -11,7 +11,7 @@ import { realPack, join } from '../realpack.js'
 import { Pack, connect } from '../pack.js'
 import { Board } from '../board.js'
 import { Rig } from '../rig.js'
-import { files as controllers, skip as noControllers, names, value } from './versions.js'
+import { files as controllers, pick, skip as noControllers, names, value } from './versions.js'
 import { prepared } from './made.js'
 
 const FOLDER = new URL('../../../firmware/bms/', import.meta.url)
@@ -163,10 +163,10 @@ test('while the controller says that the wheel is in use, too much current does 
   assert.deepEqual(pack.log, []); ask(pack, '44', true); run(pack, 3); assert.equal(pack.chip.output, false)
 })
 
-// 2.14, 2.17 to 2.19, 3.14 and 3.16 to 3.18 have code for this battery chip (docs/bms/chips.md)
-const EIGHT = ['KSS16+A_afe_v214_id945', 'KSS16+A_v217_id1012', 'KSS16+A_v218_id1032', 'KSS16+A_v219_id1049', 'KSS16BA_Working_powe_v314_id970', 'KSS16+B_Temp4_v316_id997', 'KSS16+B_Temp2_v317_id1025', 'KSS16+B_Temp1_2_v318_id1041']
-test('all eight programs that know this battery chip read the cells, set the same limits in it and switch the output on', { skip: skip || !EIGHT.every(name => files.includes(`${name}.bin`)) && 'needs the battery files' }, () => {
-  for (const name of EIGHT) {
+// 2.14, 2.17 to 2.19, 3.14 and 3.16 to 3.18 have code for this battery chip (docs/bms/chips.md). 2.19 is last, as it is the one that runs unless KS_VERSIONS asks for more
+const EIGHT = ['KSS16+A_afe_v214_id945', 'KSS16+A_v217_id1012', 'KSS16+A_v218_id1032', 'KSS16BA_Working_powe_v314_id970', 'KSS16+B_Temp4_v316_id997', 'KSS16+B_Temp2_v317_id1025', 'KSS16+B_Temp1_2_v318_id1041', 'KSS16+A_v219_id1049']
+test('the programs that know this battery chip read the cells, set the same limits in it and switch the output on', { skip: skip || !EIGHT.every(name => files.includes(`${name}.bin`)) && 'needs the battery files' }, () => {
+  for (const name of pick(EIGHT)) {
     const pack = awake(p => p.cells.set(5, 3.7), load(`${name}.bin`)), reply = ask(pack, '42')
     assert.equal(parseInt(reply.slice(39, 43), 16), 3700, name); assert.equal(pack.chip.output, true, name); assert.equal(pack.chip.charge, false, name)
     assert.deepEqual([0x5E, 0x5F, 0x60, 0x61, 0x62, 0x63].map(at => pack.chip.read(at)), [0x59, 0x4A, 0x12, 0xFF, 0x54, 0x3F], name)
