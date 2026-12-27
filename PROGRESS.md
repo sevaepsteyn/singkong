@@ -1,7 +1,13 @@
 # Progress: suspension
 
-**Now (2026-12-27, 02:50):** the desert and the grass are ready to merge. Next, on top of them: patches of soft sand that stop the wheel (the owner's wish of the same day).
-Files of the desert: `sim/engine/desert.js`, `track.js`, `dirt.js` (soft ground, no figures added to the last obstacle on sand), `sim/web/land.js`, the world's part of `scene.js`.
+**Now (2026-12-27, 03:10):** patches of soft sand in the desert that stop the wheel while the rider goes on (the owner's wish of 2026-12-27).
+- Done: the patches' fixed pattern and hold (`desert.js`), sinking and "the rider goes on without it" (`dirt.js`).
+- Being done: a wheel held by the sand after that, lying or standing (`crash.js`, few lines: the branch crash-physics works there too).
+- Next: drawing them paler (`scene.js`, from the same table), words on the page, tests, docs, a look in Chrome, `verify.py --changed`.
+
+**After that:** left of the grass strip, hills with moguls (the owner's words: "to the left of the road is a bit of grass and then it goes into hills and moguls"): real ground, slopes said, 2.55 up and down them.
+
+The desert and the grass are merged into main (bc29682).
 
 ## Done
 - `sim/engine/track.js` (the shape), `sim/engine/dirt.js` (slopes, flight, landing), `sim/web/dirtroad.js` (mounds and signs),
