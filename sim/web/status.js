@@ -21,7 +21,8 @@ export const WORDS = {
   unknown: 'Unknown: a side list whose purpose KingSong does not explain, or a file chosen by hand.',
 }
 
-// Which of the files, newest first, the page starts with: the newest that is stable; if none is, the newest. -1 for none
+// Which of the files, newest first, is the newest that is stable; if none is, the newest. -1 for none. The page starts
+// with it for the display. For the controller it starts with the newest of all, 2.55 (the owner's choice)
 export function preferred(files) {
   const stable = files.findIndex(file => standing(file.name).status === 'stable')
   return stable >= 0 ? stable : files.length ? 0 : -1

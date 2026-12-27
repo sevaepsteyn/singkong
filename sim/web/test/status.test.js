@@ -29,7 +29,7 @@ test('the tag never says more than the evidence', () => {
   assert.match(WORDS.stable, /KingSong does not/)
 })
 
-test('the page starts with the newest version that is stable', () => {
+test('the preferred file is the newest that is stable', () => {
   const files = ['KS-S16Pt 255', 'KS-S16P 254', 'KS-S16Pt 253', 'KS-S16P 252'].map(text => ({ name: text.split(' ')[0] }))
   assert.equal(preferred(files), 1)
   assert.equal(preferred(files.slice(1)), 0)
@@ -39,7 +39,7 @@ test('the page starts with the newest version that is stable', () => {
   assert.equal(preferred([]), -1)
 })
 
-test("with this project's own lists that is 2.54, not 2.55, and display 1.13", () => {
+test("with this project's own lists that is 2.54 (the page itself starts with the newest, 2.55) and display 1.13", () => {
   const files = listed(readFileSync(new URL('../../../firmware/controller/manifest-decrypted.csv', import.meta.url), 'utf8'))
   assert.equal(files[0].label, '2.55 (KS-S16Pt)')
   assert.equal(files[preferred(files)].label, '2.54 (KS-S16P)')

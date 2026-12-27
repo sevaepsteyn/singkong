@@ -652,7 +652,7 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   battery, a battery pack on each line, the display, the wheel, a rider and the suspension. KingSong's programs are not in
   this repository. Served from the top folder of a copy that has fetched and decrypted them, the page lists the versions it
   finds in `firmware/controller/` (from `manifest-decrypted.csv`) at the controller program's box in the **Architecture**
-  panel and rides the newest on KingSong's main list (2.54; see [Which version the page starts with](#which-version-the-page-starts-with)). Otherwise it says that no controller program was found, opens that panel at that box and
+  panel and rides the newest, 2.55 (see [Which version the page starts with](#which-version-the-page-starts-with)). Otherwise it says that no controller program was found, opens that panel at that box and
   asks there for a controller file. It takes one as KingSong's update server gives it, or one already made readable by
   `tools/decrypt_controller.py`, and does not ask which: `sim/web/image.js` undoes the cipher in the browser
   ([encryption.md](controller/encryption.md)), checked against the Python tool's output for 2.55. The page's words do not
@@ -974,8 +974,8 @@ list, by a write that changes nothing, and the model follows the chip's manual. 
 [Board wiring](controller/reference.md#board-wiring).
 
 ### Which version the page starts with
-The page used to start with the newest controller file, 2.55. It now starts with **the newest file on KingSong's main
-list, `KS-S16P`: 2.54** with all 20 files. If no file is on the main list, it starts with the newest of all.
+The page starts with **the newest controller file, 2.55** (the owner's choice, 2026-12-26). For a while it started with
+the newest file on KingSong's main list, `KS-S16P`: 2.54. The selector still says each version's standing.
 
 - **Nothing of KingSong's calls 2.55 a test version.** The saved answer of KingSong's server
   (`firmware/controller/release-notes.json`) gives all 21 entries the same `status` 1 and `useRange` 1. What sets 2.53
@@ -990,7 +990,7 @@ list, `KS-S16P`: 2.54** with all 20 files. If no file is on the main list, it st
   starts with 1.13, as before. The battery's list is not tagged: its names are too many to sort by name alone.
 - The tests and benches that name 2.55 still use 2.55.
 
-Seen in Chrome (2026-12-26): the page started with "Live · 2.54 (KS-S16P)", with 2.55 first in the selector as "test (guessed)".
+Seen in Chrome (2026-12-26), under the earlier rule: the page started with "Live · 2.54 (KS-S16P)", with 2.55 first in the selector as "test (guessed)".
 
 ### The Changelog panel
 The **Changelog** button, and a button of that name at each box's choice in the Architecture panel, opens a panel with

@@ -402,12 +402,12 @@ document.querySelector('[data-panel=changes]').addEventListener('click', () => {
 async function offerLocal() {
   const [files, packs, screens, programs] = await Promise.all([available(), parts('bms'), parts('display'), displayFiles()])
   // KingSong's display program can be chosen if this copy of the project holds display files
-  // a program's option says its standing and how that is known (status.js); the page starts with the newest stable one
-  const offer = (id, list) => { list.forEach(item => { const option = new Option(`${item.label} · ${tag(item.name)}`, item.file); option.dataset.label = item.label; $(id).append(option) }); $(id).selectedIndex = preferred(list) }
+  // a program's option says its standing and how that is known (status.js); the page starts with the newest controller program (the owner's choice) and the newest stable display program
+  const offer = (id, list, start = preferred) => { list.forEach(item => { const option = new Option(`${item.label} · ${tag(item.name)}`, item.file); option.dataset.label = item.label; $(id).append(option) }); $(id).selectedIndex = start(list) }
   offer('screen-file', programs)
   if (programs.length) $('screen-kind').querySelector('[value=real]').disabled = false
   const fill = (id, list, key) => list.forEach((item, k) => { const option = document.createElement('option'); option.value = key(item, k); option.textContent = item.label; $(id).append(option) })
-  offer('version', files)
+  offer('version', files, list => list.length ? 0 : -1)
   $('standing').textContent = Object.values(WORDS).join(' ')
   fill('pack', packs, (item, k) => { picked.set(`pack ${k}`, item); return `pack ${k}` })
   fill('screen', screens, (item, k) => { picked.set(`screen ${k}`, item); return `screen ${k}` })
