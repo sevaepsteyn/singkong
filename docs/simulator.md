@@ -682,7 +682,10 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   this repository. Served from the top folder of a copy that has fetched and decrypted them, the page lists the versions it
   finds in `firmware/controller/` (from `manifest-decrypted.csv`) at the controller program's box in the **Architecture**
   panel and rides the newest on KingSong's main list (2.54; see [Which version the page starts with](#which-version-the-page-starts-with)). Otherwise it says that no controller program was found, opens that panel at that box and
-  asks there for a decrypted controller file. The program stays in the
+  asks there for a controller file. It takes one as KingSong's update server gives it, or one already made readable by
+  `tools/decrypt_controller.py`, and does not ask which: `sim/web/image.js` undoes the cipher in the browser
+  ([encryption.md](controller/encryption.md)), checked against the Python tool's output for 2.55. The page's words do not
+  mention the cipher. The program stays in the
   browser. **Serve it only to your own computer** (`--bind 127.0.0.1`): the server gives out the whole folder, KingSong's
   files included.
 - **Recorded rides are set aside for now, and will come back.** It used to play three recorded rides of 2.55 and showed them
@@ -728,7 +731,8 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   or rough, is chosen in the Scene panel. It moves the picture only. In the picture the shell, the pedals and the rider ride up and down on it, and the spring at the back
   gets longer and shorter by the wheel's whole movement: the drawing has no linkage yet, so the drawn spring moves more
   than the model's shock does.
-- **Time of day:** a slider for the sky and the light (`sky.js`): sunrise at 6, noon overhead, sunset at 18.
+- **Time of day:** a slider for the sky and the light (`sky.js`): sunrise at 6, noon overhead, sunset at 18. It starts at this
+  computer's own time and follows its clock until the slider is moved; **Follow the clock** goes back to that.
 - **Performance:** the panel shows how fast the ride runs against the clock, pictures a second and the computer's work
   for each 20 ms of the ride. Below 0.9 of real time the page says "slow motion" at the bottom. A slow ride shows the same
   things happening, only more slowly.
@@ -815,13 +819,12 @@ marked ▾ carries a choice and shows what the ride has now; a click on it shows
 
 | Box | Shows | Choice |
 |---|---|---|
-| KingSong's own controller program | The version riding, such as "2.55 (KS-S16Pt)" | The version, from the files found; or a decrypted controller file chosen by hand, which starts a ride at once |
+| KingSong's own controller program | The version riding, such as "2.55 (KS-S16Pt)" | The version, from the files found; or a controller file chosen by hand, which starts a ride at once |
 | The display (our model), or KingSong's display program when that rides | "our model, as 1.13", or the program's version | Our model or KingSong's program; what our model reports as; for KingSong's program, which file |
 | Each battery pack | "our model, as 2.19" | What both packs report as. KingSong's battery program is listed but cannot be chosen: it is not built |
 
-A choice made during a ride does not change that ride. The box goes on showing what rides, and an orange note says
-what is chosen and that it applies from the next new ride; the **Start a new ride** button is beside it. When the ride
-starts, the box shows the new choice, and the drawing changes to the matching view. If the page finds no controller
+A program or a model chosen here takes effect at once: a new ride starts with it, the box shows the new choice, and the
+drawing changes to the matching view. The **Start a new ride** button beside it starts the same choices again. If the page finds no controller
 file, the Architecture panel opens with the controller program's box chosen, the box says "no file yet: click here",
 and the file chooser is under the drawing.
 

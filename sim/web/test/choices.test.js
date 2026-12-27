@@ -61,7 +61,7 @@ test('told: before any ride the box shows the choice; with nothing to choose fro
 
 test('told: with no controller file found, the controller\'s box says so and asks for one', () => {
   const none = told('controller', { running: null, picked: null })
-  assert.equal(none.text, 'no file yet: click here'); assert.match(none.note, /No controller program was found here/); assert.match(none.note, /decrypted controller file/)
+  assert.equal(none.text, 'no file yet: click here'); assert.match(none.note, /No controller program was found here/); assert.match(none.note, /Choose a controller file/); assert.doesNotMatch(none.note, /crypt/i)
   // a file chosen by hand is a ride like any other
   const own = label('controller', { name: 'KS-S16Pt_v255-decrypted.bin' })
   assert.deepEqual(told('controller', { running: own, picked: null }), { text: 'KS-S16Pt_v255-decrypted.bin', note: '' })
