@@ -436,7 +436,7 @@ test('arrows, honest: the settings are only read from memory: nothing in store.j
 })
 
 test('arrows, honest: the worker gives the packs the battery\'s state and the suspension the wheel\'s place, and takes nothing back', () => {
-  assert.match(worker, /packs\[line\]\.reads\(drive\.volts, [^\n]*battery\.charge\)/); assert.equal(link('reported').from[0], 'battery')
+  assert.match(worker, /of battery\.shown\.entries\(\)\) packs\[3 \+ n\]\.reads\(volts, amps, level\)/); assert.equal(link('reported').from[0], 'battery')
   assert.equal(link('reported3').to[0], 'pack3')                       // the battery's line ends at pack 4; this one carries on from there
   assert.match(worker, /suspension\.step\([^\n]*wheel\.place/); assert.doesNotMatch(worker, /(wheel|drive|board)\.\w+ = [^;\n]*suspension/)
   assert.match(worker, /wheel\.asked = data\.lean/)

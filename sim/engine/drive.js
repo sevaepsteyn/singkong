@@ -25,13 +25,14 @@ export class Drive {
   torque = 0                     // motor torque now, N m
   charging = 0                   // current from the charger into the battery now, amperes
   #plugged = false
+  #live = true                   // whether the battery gave power at the last look
 
-  // board: a Board. motor: a Motor. battery: a Battery. load: has speed [rad/s at the wheel] and step(dt, torque)
+  // board: a Board. motor: a Motor. battery: a Battery, or a Supply of real packs (supply.js), which can also be cut off. load: has speed [rad/s at the wheel] and step(dt, torque)
   // voltsFull: the battery voltage that the program's voltage input shows at the top of its range
   // charger: a Charger, or nothing. Its current goes into the battery while the program lets it through
   constructor(board, { motor, battery, load, voltsFull = VOLTS_FULL, charger = null }) {
     this.board = board; this.motor = motor; this.battery = battery; this.load = load; this.voltsFull = voltsFull; this.charger = charger
-    this.volts = battery.volts(0)
+    this.volts = battery.live === false ? 0 : battery.volts(0)
     board.analog[REFERENCE_INPUT] = REFERENCE; board.analog[BUS_INPUT] = BUS_ZERO
     this.#sense()
     const tick = () => { this.#step(); board.machine.clock.after(this.#period(), tick, true) }
@@ -43,8 +44,10 @@ export class Drive {
 
   #step() {
     const { timer1 } = this.board.machine.parts, dt = this.#period() / HZ
-    // a chip without power drives nothing, whatever its timer's registers still hold
-    const on = !this.board.machine.off && timer1.drives(1) && timer1.drives(2) && timer1.drives(3)
+    // a chip without power drives nothing, nor does a bridge without a battery, whatever its timer's registers still hold
+    const live = this.battery.live !== false
+    if (live !== this.#live) { this.#live = live; this.board.supplied(live) }
+    const on = live && !this.board.machine.off && timer1.drives(1) && timer1.drives(2) && timer1.drives(3)
     const duty = on ? [timer1.duty(1), timer1.duty(2), timer1.duty(3)] : null
     const before = this.motor.sixth(), halls = this.motor.hall()
     this.motor.step(dt, duty && duty.map(d => d * this.volts), this.load.speed)
@@ -57,16 +60,16 @@ export class Drive {
     const phase = this.motor.currents()
     this.current = duty ? duty[0] * phase[0] + duty[1] * phase[1] + duty[2] * phase[2] : 0
     if (this.charger) this.#charge()
-    this.battery.step(dt, this.current - this.charging)
-    this.volts = this.battery.volts(this.current - this.charging)
+    this.battery.step(dt, this.current - this.charging, this.charging)
+    this.volts = live ? this.battery.volts(this.current - this.charging, this.charging) : 0
     this.#sense(false)
   }
 
   // The charger: tell the board when it is plugged in or out, and work out its current for this period
   #charge() {
     const charger = this.charger
-    if (charger.plugged !== this.#plugged) { this.#plugged = charger.plugged; this.board.charger(charger.plugged) }
-    this.charging = charger.current(this.battery.volts(this.current), this.battery.resistance, this.board.charging)
+    if (charger.plugged !== this.#plugged) { this.#plugged = charger.plugged; this.board.charger(charger.plugged); this.battery.plug?.(charger.plugged) }
+    this.charging = charger.current(this.battery.volts(this.current), this.battery.resistance, this.board.charging && this.battery.takes !== false)
   }
 
   // The Hall sensors change at the moment the rotor passes from one sixth of a turn to the next, not at the period's end.

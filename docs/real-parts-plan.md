@@ -1,6 +1,6 @@
 # Plan: run KingSong's battery and display programs in the simulator
 
-**The display half of this plan is built. Of the battery half, stages B0 to B4 are done: the battery program runs on a simulated chip of its own with a simulated battery chip and cells, on the controller's line. Two packs that feed the wheel, and the page's choice, are not: see [Where the work stands](#where-the-work-stands).**
+**The display half of this plan is built. Of the battery half, stages B0 to B5 are done: the battery program runs on a simulated chip of its own with a simulated battery chip and cells, on the controller's line, and two packs feed the wheel. The page's choice is not done: see [Where the work stands](#where-the-work-stands).**
 The owner has answered the [questions](#6-risks-questions-sizes). The [simulator](simulator.md) runs the controller's program,
 and can now run KingSong's display program beside it on a second simulated chip: at the display's box in the page's Architecture panel, the display can be
 set to "KingSong's program". The battery is still a small model of our own, `sim/engine/pack.js`, made to answer as battery
@@ -30,7 +30,8 @@ repository), **counted** (in the firmware file, on 26 December 2026, by pattern,
 | B2 | **Done.** `sim/engine/bat32-*.js` (interrupts, flash, pins, serial units, transfers, converter, timer, watchdog) and `batterychip.js`, which joins them. The times and rules are from the user manual of two sister chips [140], found on 27 December, so this was not guesswork; the few made-up places are listed in [simulator.md](simulator.md#the-batterys-chip). `bat32.test.js` (worked by hand), `batterychip.test.js` (2.19 and the bootloader against a recording of the probe, `python -m sim.battery_boot`; all 11 newer files start) |
 | B3 | **Done.** `cells.js`, `i2c.js`, `dvc1124.js`; `dvc1124.test.js` by hand from the datasheet [17]. Which register holds what is not in the datasheet and was read in 2.19 ([bms/chips.md](bms/chips.md#dvc1124)) |
 | B4 | **Done.** `realpack.js`: 2.19 with those parts, on controller 2.55's line. `realpack.test.js`: its replies against our `Pack` and `pack-frames.json`, eight faults caused physically, balancing, the "in use" rule, the controller's reactions; all eight programs with DVC1124 code start. The idle loop is passed over in one go, so that a pack costs little. See [simulator.md](simulator.md#a-real-pack) |
-| B5 to B7 | Not started |
+| B5 | **Done.** `supply.js`: two packs in place of the small `Battery`, each with its own switches; `supply.test.js`. The start through the bootloader; the slow line between the packs; the charger's pin. The motor's current comes from the packs, and with no output on the wheel loses its power. A hard ride on one battery passes a pack's current limit while in use, and the power stays. The small packs now have a battery each too, and either can be taken out. See [simulator.md](simulator.md#the-wheels-two-batteries) |
+| B6, B7 | Not started |
 
 **Broken on purpose.** After the stages the new code was changed in one place at a time, and the tests run: 19 places in the
 machine's sleeping and its helpers (`machine.js`, `system.js`, `core.js`, `translate.js`), 26 in `rig.js`, 23 in

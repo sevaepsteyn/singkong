@@ -7,7 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { HZ } from '../batterychip.js'
-import { realPack, join } from '../realpack.js'
+import { realPack, join, pair } from '../realpack.js'
 import { Pack, connect } from '../pack.js'
 import { Board } from '../board.js'
 import { Rig } from '../rig.js'
@@ -59,8 +59,21 @@ test('2.19 reads the cells, the temperatures, the current and the charge, and re
   assert.equal(pack.machine.core.read32(0x200005F0), pack.machine.core.read32(0x200005F8))                                       // its own counts: readings tried, readings with every check byte right
 })
 
+// Byte 39 of the status data: bit 0 the charge switch and bit 1 the output switch do not do as they are told, bit 3 the electronics' supply (2.19, 08011148)
+const odd = text => parseInt(text.slice(13 + 2 * 39, 15 + 2 * 39), 16)
+
+test('a switch that does not follow: a voltage below 8 V while it is on, or above 6 V while it is off, is reported after 25 s', { skip }, () => {
+  const stuck = (input, level) => { const pack = awake(); pack.machine.analog[input] = level; run(pack, 24); const early = odd(ask(pack, '44')); run(pack, 3); return [early, odd(ask(pack, '44'))] }
+  assert.deepEqual(stuck(26, 0), [0, 2]); assert.deepEqual(stuck(0, 0.6), [0, 1])                                // 0.6 x 4096 x 16 / 54 = 728: 7.3 V, with charging off
+})
+
+test('a charger at the pack: charging goes on within 2 s, and nothing is reported in the next 40', { skip }, () => {
+  const pack = awake(); pack.log.length = 0; pack.plug(true); run(pack, 2); assert.equal(pack.chip.charge, true); pack.chip.carry(-2.5); run(pack, 40)
+  assert.deepEqual([...faults(ask(pack, '44')), odd(ask(pack, '44'))], [0, 0, 0]); assert.equal(pack.chip.charge, true)
+})
+
 test('a healthy pack: no fault, the output goes on by itself 13 s after power-on, charging stays off', { skip }, () => {
-  const pack = awake(); run(pack, 60)
+  const pack = awake(); run(pack, 60); assert.equal(odd(ask(pack, '44')), 0)
   assert.deepEqual(faults(ask(pack, '44')), [0, 0])
   assert.equal(pack.log.length, 1); assert.ok(Math.abs(pack.log[0][0] - 12.9) < 0.2); assert.deepEqual(pack.log[0].slice(1), [true, false])
 })
@@ -171,4 +184,18 @@ test('the programs that know this battery chip read the cells, set the same limi
     assert.equal(parseInt(reply.slice(39, 43), 16), 3700, name); assert.equal(pack.chip.output, true, name); assert.equal(pack.chip.charge, false, name)
     assert.deepEqual([0x5E, 0x5F, 0x60, 0x61, 0x62, 0x63].map(at => pack.chip.read(at)), [0x59, 0x4A, 0x12, 0xFF, 0x54, 0x3F], name)
   }
+})
+
+test('a pack starts in the bootloader, which gives its version, 28, and passes on to the program', { skip }, () => {
+  const pack = realPack(load(program), { below: load(boot) }), sent = []; pack.machine.parts.serial1.sent = b => sent.push(b); assert.ok(pack.machine.core.r[15] < 0x08003000)
+  run(pack, 1); assert.ok(Buffer.from(sent).toString().includes('Ver=1c')); assert.ok(ask(pack, 'C1').startsWith('~250146C1'))
+})
+
+test('two packs on one slow line: the first passes on what is for pack 2, with A5 before it, and the answer comes back with AA before it', { skip }, () => {
+  const first = awake(), second = awake(p => p.cells.set(0, 3.7)), rig = new Rig(), out = [], line = [[], []]
+  rig.add(first.machine); rig.add(second.machine); const wire = pair(rig, first, second); wire.watch = (way, byte) => line[way].push(byte); first.machine.parts.serial1.sent = b => out.push(b)
+  const body = '25024642E00202', sum = [...Buffer.from(body)].reduce((a, b) => a + b, 0), request = `~${body}${(-sum & 0xFFFF).toString(16).toUpperCase()}\r`
+  first.machine.parts.serial1.feed([...Buffer.from(request)]); rig.run(1)
+  assert.deepEqual(line[0], [0xA5, ...Buffer.from(request)]); assert.equal(line[1][0], 0xAA); const answer = Buffer.from(out).toString('latin1')
+  assert.equal(answer.slice(0, 9), '~25024642'); assert.equal(answer.slice(19, 23), '0E74'); assert.deepEqual(wire.garbled, [0, 0])                       // 3,700 mV: the second's cell 1
 })
