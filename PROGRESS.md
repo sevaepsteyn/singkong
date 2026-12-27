@@ -60,8 +60,8 @@ HTML, escaped), `changes.js` (the Changelog panel), their tests `test/status.tes
   to `test/real.test.js`, which was not run again.
 - No `verify.py` run since `bfa6112`. Nothing in `docs/` written for D.
 
-## Being done now
-- Nothing: paused.
+## Being done now (2026-12-26, resumed)
+- D resumed: the page tests, then the browser.
 
 ## Next
 1. Run `node --test sim/web/test/`; look into `worker.test.js` if it still fails.
