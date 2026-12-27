@@ -981,7 +981,7 @@ then the same again. `engine/track.js` is its shape, `engine/dirt.js` what happe
 
 **Where.** Its middle is 8 m to the right of the paved road's, and it is 4 m wide. Where the wheel is across the scene says what
 it rides on: up to 3.2 m either side of the middle line the paved road, with the Scene panel's choice of bumps; from 6 to 10 m to the
-right the dirt; everything else is level grass, with no kerb. Grass and dirt roll as easily as the paved road here, which is made up. Until this
+right the dirt; from there on to the right [the desert](#the-desert); everything else is level grass, for ever to the left, with no kerb. Grass and dirt roll as easily as the paved road here, which is made up. Until this
 change the paved road's bumps went on for ever to both sides, without being drawn there; now they end with the road.
 
 **The series.** Six sizes, 10, 22, 34, 46, 58 and 70 cm. Of each size first a bump, then a jump, one every 20 m from 50 m
@@ -1071,6 +1071,42 @@ steers from the paved road over the grass to the first bump and back in the page
 bumps and jumps of 10, 22 and 34 cm at 22 to 28 km/h and was thrown off by the 46 cm bump at 24 km/h. Before that, on 2026-12-26 and before the rider's own balance and the weightless feet, with 2.55, the page's keys pressed by a script, at a tenth to a third of real time: the rider stayed on
 over the bumps and jumps of 10 to 46 cm and was thrown off at the 58 cm bump (16.2 km/h, 0.58 s in the air, down at 3.7 m/s). The Suspension panel said why, the wheel lay
 on its side without a rider, and "Stand it up" put both back, riding. The drawn knees bent on landing and were almost straight in the air. No errors came from the page.
+
+### The desert
+The owner's wish (2026-12-27): past the dirt track, to the right, a desert, a bit sandy and uneven; to the left of the paved road, grass. `engine/desert.js` is the
+ground, `engine/dirt.js` rides it as it rides the dirt road (knees, leaving the ground, being thrown off), `web/land.js` draws it. **All of its figures are made up.**
+
+**The ground.** It starts at the dirt road's right edge, 10 m from the paved road's middle. The first half metre is level, and over the next 7.5 m it takes on its shape little by little, so there is no edge to feel.
+The shape is five waves that cross each other, on and on without repeating soon:
+
+| | From crest to crest | Crest above the middle |
+|---|---|---|
+| Two long ones: the dunes | 38 and 23 m | 24 and 10 cm |
+| Three short ones: the uneven ground | 7.5, 4.3 and 3.1 m | 5.5, 4 and 2.4 cm |
+
+Together it is never steeper than 1 in 5. **Soft:** the sand holds the wheel back with 4 % of the weight, on top of the 1 % of every road here (about 42 N for the average female). The sand does not sink in, slide or grip less.
+
+**What a ride over it shows** (run in the simulator, 2.55, the average female, 20 s with the speed held as well as the lean could):
+
+| Speed | Suspension used, of 88 mm (22 at rest) | Pedals tilt | Longest time in the air |
+|---|---|---|---|
+| 10 km/h | 19 to 25 mm | -0.4° to 1.1° | none |
+| 15 km/h | 15 to 30 | -0.7 to 1.3 | none |
+| 20 km/h | 8 to 38 | -1.1 to 1.6 | none |
+| 25 to 27 km/h | 0 to 49 | -10 to 0, most of it 2.55's own tilt-back of a new wheel | 0.08 s |
+| up to 32 km/h | 0 to 59 | -17 to 0, the same | 0.23 s |
+
+She stayed on in all of them. Upright from 15 km/h the wheel lost 4.2 km/h in 6 s on the sand and 1.0 on the pavement. Holding 25 km/h took about 5° of lean. Other versions and the other riders were not tried.
+
+**Drawn.** The hills are one sheet whose corners are at the very heights that are ridden, every half metre near the wheel and further apart away from it; between corners it is within 1 cm there. The fine ripples are paint, and the
+stones, bushes and tufts of grass are for the eye: the wheel rides through them. The camera goes up and down with the dunes, not with the bumps. The grass on both sides is green with blades now and has no lines every 5 m any more.
+It adds four drawing calls: at most about 22,000 triangles of sand and 5,000 of stones and bushes, or 3,000 of grass. They are made anew every 8 m, one of the four in a picture, 0.2 to 6 ms each in Node on a busy computer.
+A picture 2,726 dots wide took about as long as before by the clock (5 to 10 ms, both with much scatter), with the painted sand left out where hills lie over it; before that was done, the sand took about half as long again.
+
+**Checked:** `engine/test/desert.test.js` (no step at any edge, the slopes, the softness by a sum worked by hand, the rides at 15 and 25 km/h, sand against pavement), `web/test/land.test.js` (drawn height against ridden height,
+no holes, nothing moves when the sheet is made anew, a ride in the page's worker from the paved road onto the sand and back). Looked at in Chrome on 2026-12-27 with 2.55 by day, at dusk and at night with the headlight, onto the sand and
+back over dirt and grass; there the lean went further than meant and she rode the sand at up to 48 km/h, 0.30 s in the air, without falling.
+A fall on the sand is in the worker test too, and was seen in Chrome: the wheel lay on the dunes and the rider stood on them, with both shadows.
 
 ### A crash
 `engine/crash.js` (the wheel) and `engine/faller.js` (the rider), since 2026-12-27; `web/fallen.js` draws them. **This is a picture of a fall, our own model. It does not say

@@ -9,9 +9,10 @@
 //   jump   a ramp that curves up over its first half and then rises 1 in 3 (18 degrees) to a lip, with a drop behind it:
 //          a face of 45 degrees, down to the level road
 //
-// The shapes are made up.
+// The shapes are made up. To the right of it, for as far as anyone rides, is the desert (desert.js); to the left, grass.
 
 import { S16 } from './motor.js'
+import { EDGE, SOFT, desert } from './desert.js'
 
 export const PAVED = 3.2                             // the paved road and its edge reach this far to both sides of its middle [m]
 export const DIRT = { middle: 8, half: 2, shoulder: 0.4 }                  // the dirt road's middle, half of its width, and the part of that where an obstacle runs out to nothing [m]
@@ -73,20 +74,22 @@ export function across(z) {
   return [t * t * (3 - 2 * t), -Math.sign(out) * 6 * t * (1 - t) / DIRT.shoulder]
 }
 
-// The dirt road as dirt.js takes one: whether a place across is on it; the height [m] of a wheel's lowest point at x, z with the ground's slope
-// ahead and to the right; and the obstacle at x if the wheel is on it, or null
+// The dirt road, and the desert beside it, as dirt.js takes them: whether a place across is on either; the height [m] of a wheel's lowest point at x, z with
+// the ground's slope ahead and to the right; the obstacle at x if the wheel is on it, or null; and how much more the ground there holds a wheel back, as a part of the weight
 export const track = {
-  on: z => Math.abs(z - DIRT.middle) < DIRT.half,
+  on: z => z > DIRT.middle - DIRT.half,
   ground(x, z) {
+    if (z >= EDGE) return desert(x, z)
     table ??= rolled(S16.radius)
     const [side, turn] = across(z)
     if (!side) return [0, 0, 0]
     const [high, rise] = table(x)
     return [high * side, rise * side, high * turn]
   },
-  over(x) { const o = obstacle(x); return x < o.start + o.long ? o : null },
+  over(x, z = DIRT.middle) { const o = obstacle(x); return z < EDGE && x < o.start + o.long ? o : null },
+  soft: z => z < EDGE ? 0 : SOFT,
 }
 let table = null
 
-// The ground's height under the wheel at x, z [m]: the paved road's own, given as road(x), the dirt's, or flat grass
+// The ground's height under the wheel at x, z [m]: the paved road's own, given as road(x), the dirt's, the desert's, or flat grass
 export const height = (x, z, road) => Math.abs(z) <= PAVED ? road(x) : track.on(z) ? track.ground(x, z)[0] : 0

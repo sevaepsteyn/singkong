@@ -7,6 +7,8 @@ import { sky } from './sky.js'
 import { box } from './shapes.js'
 import { standing } from './dirtroad.js'
 import { FIRST, PERIOD, PAVED, DIRT } from '../engine/track.js'
+import { EDGE, desert } from '../engine/desert.js'
+import { sand, grass, stones, bushes, middle } from './land.js'
 import { multiply, translate, perspective, lookAt } from './matrix.js'
 
 const SOLID_VERTEX = `
@@ -31,6 +33,55 @@ void main() {
   gl_FragColor = vec4(mix(lit, haze, far * far), 1.0);
 }`
 
+// The land: its colours at a place, and the light on it (time of day, the wheel's shadow, the headlight's pool, haze). Both the painted sheet below and
+// the sand's own hills use these, so that the two look alike and meet without a line
+const LAND = `
+precision highp float;
+uniform vec3 eye, haze; uniform vec4 shadow, beam; uniform vec2 other; uniform float ground, lamp;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// soft spots: the same between the corners of a square metre as at them
+float spots(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y); }
+// p: metres ahead and to the right, off the paved road; fine: how much of that one dot of the picture covers
+vec3 land(vec2 p, float fine) {
+  float near = smoothstep(0.35, 0.03, fine);
+  // grass: patches of lighter and darker green, and blades up close
+  vec3 c = mix(vec3(0.045, 0.095, 0.03), vec3(0.085, 0.15, 0.045), 0.6 * spots(p * 0.23) + 0.4 * spots(p * 1.3));
+  c *= 1.0 + near * 0.7 * (hash(floor(p * vec2(22.0, 60.0))) - 0.5);
+  // the dirt road: brown and blotchy, with a worn line in the middle and an edge that wanders into the grass
+  float out3 = abs(p.y - ${DIRT.middle.toFixed(1)}), wander = 0.35 * (spots(p * vec2(1.7, 0.6)) - 0.4) + 0.12 * (spots(p * 7.0) - 0.5);
+  vec3 earth = mix(vec3(0.17, 0.105, 0.06), vec3(0.24, 0.155, 0.09), 0.6 * spots(p * vec2(0.9, 2.2)) + 0.4 * hash(floor(p * 16.0)));
+  earth *= 1.0 - 0.22 * smoothstep(0.55, 0.1, out3);
+  c = mix(earth, c, smoothstep(-0.08, 0.08 + fine, out3 - ${DIRT.half.toFixed(1)} - wander));
+  // the desert: sand with fine ripples across the wind. The ripples are paint only
+  if (p.y > ${(EDGE - 0.6).toFixed(1)}) {
+    vec3 dune = mix(vec3(0.25, 0.185, 0.11), vec3(0.31, 0.24, 0.15), 0.7 * spots(p * 0.35) + 0.3 * spots(p * 2.1));
+    dune *= 1.0 + near * (0.10 * sin(p.x * 30.0 + 7.0 * spots(p * 0.8) + p.y * 9.0) + 0.12 * (hash(floor(p * 30.0)) - 0.5));
+    c = mix(c, dune, smoothstep(-0.08, 0.08 + fine, p.y - ${EDGE.toFixed(1)} - wander));
+  }
+  return c;
+}
+vec3 lit(vec3 c, vec3 p) {
+  vec2 from = (p.xz - shadow.xy) / shadow.zw;
+  c *= ground * (1.0 - 0.55 * smoothstep(1.0, 0.2, min(length(from), length((p.xz - other) / vec2(0.85, 0.85)))));
+  // the headlight's pool of light on the ground ahead of the wheel
+  vec2 out2 = p.xz - beam.xy; float along = dot(out2, beam.zw), across = abs(dot(out2, vec2(-beam.w, beam.z)));
+  float pool = lamp * smoothstep(0.2, 1.2, along) * smoothstep(0.3 + 0.4 * along, 0.0, across) * exp(-along / 6.0);
+  c += (c / ground * 7.0 + vec3(0.05, 0.047, 0.04)) * pool;
+  float far = clamp(distance(eye, p) / 140.0, 0.0, 1.0);
+  return mix(c, haze, far * far);
+}`
+
+// The sand's hills, and what lies or grows on the land (land.js): the land's own colour, or that of `tint`, brighter on the side towards the sun
+const LAND_VERTEX = `
+attribute vec3 position; attribute vec3 normal; uniform mat4 camera; varying vec3 vNormal, vPlace;
+void main() { vPlace = position; vNormal = normal; gl_Position = camera * vec4(position, 1.0); }`
+const LAND_FRAGMENT = `
+uniform vec3 sun; uniform vec4 tint; varying vec3 vNormal, vPlace;
+void main() {
+  vec3 c = tint.a > 0.5 ? tint.rgb : land(vPlace.xz, fwidth(vPlace.x) + fwidth(vPlace.z));
+  gl_FragColor = vec4(lit(c * clamp(1.0 + 2.0 * dot(normalize(vNormal).xz, sun.xz), 0.4, 1.7), vPlace), 1.0);
+}`
+
 // The sky and the ground are painted on one sheet that fills the screen: for each dot, the direction it looks in decides
 // whether it sees sky or road, and where on the road
 const WORLD_VERTEX = `
@@ -38,13 +89,9 @@ attribute vec2 corner; varying vec2 vCorner;
 void main() { vCorner = corner; gl_Position = vec4(corner, 0.9999, 1.0); }`
 
 const WORLD_FRAGMENT = `
-precision highp float;
-uniform vec3 eye, right, up, ahead, sun, sunLight, haze, mid, zenith; uniform vec2 lens; uniform vec4 shadow, beam; uniform vec2 other;
-uniform float time, stars, ground, lamp;
+uniform vec3 right, up, ahead, sun, sunLight, mid, zenith; uniform vec2 lens;
+uniform float time, stars;
 varying vec2 vCorner;
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-// soft spots: the same between the corners of a square metre as at them
-float spots(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y); }
 vec3 sky(vec3 d) {
   float h = clamp(d.y, 0.0, 1.0);
   vec3 c = mix(haze, mid, smoothstep(0.0, 0.22, h));
@@ -66,29 +113,16 @@ void main() {
   float edge = smoothstep(width, 0.0, abs(side - 2.9) - 0.06);
   float dash = smoothstep(width, 0.0, side - 0.06) * step(0.5, fract(p.x / 6.0));
   c = mix(c, vec3(0.93, 0.86, 0.74), max(edge, dash) * 0.85);
-  if (side > ${PAVED.toFixed(1)}) {
-    // grass on both sides
-    c = mix(vec3(0.065, 0.105, 0.07), vec3(0.085, 0.13, 0.08), hash(floor(p.xz * 14.0)));
-    // faint lines every 5 m, so that speed and turning show away from the road too
-    vec2 grid = abs(fract(p.xz / 5.0 + 0.5) - 0.5) * 5.0, thin = fwidth(p.xz) + 0.01;
-    c += vec3(0.05, 0.04, 0.07) * max(smoothstep(thin.x, 0.0, grid.x - 0.02), smoothstep(thin.y, 0.0, grid.y - 0.02));
-    // the dirt road: brown and blotchy, with a worn line in the middle and an edge that wanders into the grass
-    float out3 = abs(p.z - ${DIRT.middle.toFixed(1)}), rough = ${DIRT.half.toFixed(1)} + 0.35 * (spots(p.xz * vec2(1.7, 0.6)) - 0.4) + 0.12 * (spots(p.xz * 7.0) - 0.5);
-    vec3 earth = mix(vec3(0.17, 0.105, 0.06), vec3(0.24, 0.155, 0.09), 0.6 * spots(p.xz * vec2(0.9, 2.2)) + 0.4 * hash(floor(p.xz * 16.0)));
-    earth *= 1.0 - 0.22 * smoothstep(0.55, 0.1, out3);
-    c = mix(earth, c, smoothstep(-0.08, 0.08 + fwidth(p.z), out3 - rough));
-  }
-  // metre marks along the edge, and the wheel's shadow
+  // (where the sand's hills are drawn over this sheet, which is for more than 100 m, its colour is not worked out here as well)
+  float fine = fwidth(p.x) + fwidth(p.z);
+  if (p.z > ${(EDGE + 0.4).toFixed(1)} && t < 100.0) c = vec3(0.28, 0.21, 0.13);
+  else if (side > ${PAVED.toFixed(1)}) c = land(p.xz, fine);          // grass to the left for ever; to the right grass, the dirt road, and the desert
+  // metre marks along the edge
   c = mix(c, vec3(0.98, 0.45, 0.2), smoothstep(width, 0.0, abs(fract(p.x / 10.0 + 0.5) - 0.5) * 10.0 - 0.05) * step(3.2, side) * step(side, 3.6));
-  vec2 from = (p.xz - shadow.xy) / shadow.zw;
-  c *= ground * (1.0 - 0.55 * smoothstep(1.0, 0.2, min(length(from), length((p.xz - other) / vec2(0.85, 0.85)))));
-  // the headlight's pool of light on the ground ahead of the wheel
-  vec2 out2 = p.xz - beam.xy; float along = dot(out2, beam.zw), across = abs(dot(out2, vec2(-beam.w, beam.z)));
-  float pool = lamp * smoothstep(0.2, 1.2, along) * smoothstep(0.3 + 0.4 * along, 0.0, across) * exp(-along / 6.0);
-  c += (c / ground * 7.0 + vec3(0.05, 0.047, 0.04)) * pool;
-  float far = clamp(t / 140.0, 0.0, 1.0);
-  gl_FragColor = vec4(mix(c, haze, far * far), 1.0);
+  gl_FragColor = vec4(lit(c, p), 1.0);
 }`
+
+const DERIVATIVES = '#extension GL_OES_standard_derivatives : enable\n'
 
 // Compile the two halves of a drawing program and look up its inputs
 function program(gl, vertex, fragment, names, inputs) {
@@ -98,6 +132,9 @@ function program(gl, vertex, fragment, names, inputs) {
   if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p))
   return { p, at: Object.fromEntries(names.map(n => [n, gl.getUniformLocation(p, n)])) }
 }
+
+// The land's shapes, and the colour of each: red, green, blue and 1, or 0 for the land's own colour
+const LAND_PARTS = [{ make: sand, tint: [0, 0, 0, 0] }, { make: grass, tint: [0.085, 0.16, 0.045, 1] }, { make: stones, tint: [0.2, 0.165, 0.135, 1] }, { make: bushes, tint: [0.13, 0.12, 0.06, 1] }]
 
 export class Scene {
   around = 0.45                  // the camera's place: angle around the wheel [rad], 0 = straight behind
@@ -118,7 +155,8 @@ export class Scene {
     gl.getExtension('OES_standard_derivatives')
     this.canvas = canvas
     this.solid = program(gl, SOLID_VERTEX, SOLID_FRAGMENT, ['model', 'camera', 'colour', 'eye', 'glow', 'sun', 'sunLight', 'low', 'high', 'haze'], ['position', 'normal'])
-    this.world = program(gl, WORLD_VERTEX, '#extension GL_OES_standard_derivatives : enable\n' + WORLD_FRAGMENT, ['eye', 'right', 'up', 'ahead', 'lens', 'shadow', 'time', 'sun', 'sunLight', 'haze', 'mid', 'zenith', 'stars', 'ground', 'lamp', 'beam', 'other'], ['corner'])
+    this.world = program(gl, WORLD_VERTEX, DERIVATIVES + LAND + WORLD_FRAGMENT, ['eye', 'right', 'up', 'ahead', 'lens', 'shadow', 'time', 'sun', 'sunLight', 'haze', 'mid', 'zenith', 'stars', 'ground', 'lamp', 'beam'], ['corner'])
+    this.land = program(gl, LAND_VERTEX, DERIVATIVES + LAND + LAND_FRAGMENT, ['camera', 'eye', 'sun', 'haze', 'shadow', 'beam', 'other', 'ground', 'lamp', 'tint'], ['position', 'normal'])
     this.sheet = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.sheet); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
     this.parts = []
     this.post = { colour: [0.98, 0.45, 0.2], ...this.#load(box(0.06, 0.9, 0.06)) }
@@ -132,6 +170,37 @@ export class Scene {
   show(list) {
     for (const old of this.parts) for (const name of ['positions', 'normals', 'indices']) this.gl.deleteBuffer(old[name])
     this.parts = list.map(part => ({ ...part, ...this.#load(part.shape) }))
+  }
+
+  lying = LAND_PARTS.map(part => ({ ...part, at: null, item: null }))       // the land's shapes round the wheel (land.js), each with the middle it was made for
+
+  // Bring the land's shapes up to where the wheel is: all at once in the first picture, later one in each, as making one takes some milliseconds
+  #lay(x, z) {
+    const [mx, mz] = middle(x, z), first = !this.lying.some(part => part.at)
+    for (const part of this.lying) {
+      if (part.at?.[0] === mx && part.at[1] === mz) continue
+      const { gl } = this, shape = part.make(mx, mz)
+      if (part.item) for (const name of ['positions', 'normals', 'indices']) gl.deleteBuffer(part.item[name])
+      part.at = [mx, mz]; part.item = shape?.indices.length ? this.#load(shape) : null
+      if (!first) return
+    }
+  }
+
+  // Draw them: the sand's hills over the painted sheet, then what is strewn about
+  #ground({ x, z, heading }, [shade, other], camera, eye, light) {
+    const gl = this.gl, { at } = this.land
+    this.#lay(x, z)
+    if (!this.lying.some(part => part.item)) return
+    gl.useProgram(this.land.p); gl.uniformMatrix4fv(at.camera, false, camera)
+    gl.uniform3fv(at.eye, eye); gl.uniform3fv(at.sun, light.sun); gl.uniform3fv(at.haze, light.haze); gl.uniform1f(at.ground, light.ground); gl.uniform1f(at.lamp, this.headlight)
+    gl.uniform4f(at.beam, x, z, Math.cos(heading), Math.sin(heading)); gl.uniform4f(at.shadow, ...shade, 0.75, 0.45); gl.uniform2f(at.other, ...other)
+    for (const { item, tint } of this.lying) {
+      if (!item) continue
+      gl.uniform4f(at.tint, ...tint)
+      gl.bindBuffer(gl.ARRAY_BUFFER, item.positions); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0)
+      gl.bindBuffer(gl.ARRAY_BUFFER, item.normals); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0)
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, item.indices); gl.drawElements(gl.TRIANGLES, item.count, gl.UNSIGNED_SHORT, 0)
+    }
   }
 
   // Put a shape's numbers on the graphics card
@@ -166,8 +235,9 @@ export class Scene {
     const { x = 0, z = 0, heading = 0, further = 0, lower = 0 } = state.view ?? state, aim = this.aim - lower, distance = this.distance + further, light = sky(this.hour)
     // the camera circles the wheel, measured from the way the wheel is going
     const angle = this.around + heading, level = Math.cos(this.above) * distance
-    const target = [x, aim, z], eye = [x - Math.cos(angle) * level, aim + Math.sin(this.above) * distance, z - Math.sin(angle) * level]
-    eye[1] = Math.max(eye[1], 0.15)
+    const base = z > EDGE ? desert(x, z, 2)[0] : 0                            // it goes up and down with the dunes, not with every bump
+    const target = [x, base + aim, z], eye = [x - Math.cos(angle) * level, base + aim + Math.sin(this.above) * distance, z - Math.sin(angle) * level]
+    eye[1] = Math.max(eye[1], 0.15 + (eye[2] > EDGE ? desert(eye[0], eye[2])[0] : 0))
     const fov = 0.8, aspect = wide / high, view = lookAt(eye, target), camera = multiply(perspective(fov, aspect, 0.1, 400), view)
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE)
     // sky and ground
@@ -178,14 +248,14 @@ export class Scene {
     for (const name of ['sun', 'sunLight', 'haze', 'mid', 'zenith']) gl.uniform3fv(w[name], light[name])
     gl.uniform1f(w.stars, light.stars); gl.uniform1f(w.ground, light.ground); gl.uniform1f(w.lamp, this.headlight)
     gl.uniform4f(w.beam, x, z, Math.cos(heading), Math.sin(heading))
-    const [shade, other] = state.shades ?? [shadow(state)]
-    gl.uniform4f(w.shadow, ...shade, 0.75, 0.45); gl.uniform2f(w.other, ...(other ?? [0, 1e4]))
+    const [shade, second] = state.shades ?? [shadow(state)], other = second ?? [0, 1e4]
+    gl.uniform4f(w.shadow, ...shade, 0.75, 0.45); gl.uniform2f(w.other, ...other)
     gl.bindBuffer(gl.ARRAY_BUFFER, this.sheet); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.disableVertexAttribArray(1)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     // solid things
-    gl.enable(gl.DEPTH_TEST); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.CULL_FACE)
-    gl.useProgram(this.solid.p); this.#last = {}
-    gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1)
+    gl.enable(gl.DEPTH_TEST); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1)
+    this.#ground({ x, z, heading }, [shade, other], camera, eye, light)
+    gl.enable(gl.CULL_FACE); gl.useProgram(this.solid.p); this.#last = {}
     gl.uniformMatrix4fv(this.solid.at.camera, false, camera); gl.uniform3fv(this.solid.at.eye, eye)
     for (const name of ['sun', 'sunLight', 'low', 'high', 'haze']) gl.uniform3fv(this.solid.at[name], light[name])
     const groups = state.groups ?? pose(state)
