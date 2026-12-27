@@ -17,7 +17,8 @@ Larger work is done on branches, each in its own worktree with its own `PROGRESS
 | `firmware-bugs` | `worktrees/firmware-bugs` | Faults in the controller's program, checked in the emulator and the simulator | Findings committed. **Left out of every merge for now, by the owner's word** |
 
 The checking rules are loosened for now ([AGENTS.md](AGENTS.md#rules)): a branch is merged once `--changed` passes on it
-with main merged in, and the full run is made on main once after a batch of merges and before a push. Worktrees and
+with main merged in, run by whoever merges; agents run only the tests of the files they touched; no full run is made
+unless the owner asks. Worktrees and
 branches stay after a merge, for more work. Branches stay on this computer; only main is pushed. New agents run on
 Opus 5.6 at medium effort, by the owner's word.
 
