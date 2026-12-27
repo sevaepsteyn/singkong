@@ -9,6 +9,8 @@
 // With KingSong's display program, the page may also choose the sound on the display chip's microphone input: a test tone, a sweep, or
 // samples from the computer's microphone, which the page sends as they come (engine/microphone.js). They are kept for a
 // quarter of a second at most, and go nowhere but to the simulated chip.
+// Beside the paved road runs a dirt road with bumps and jumps (engine/track.js, engine/dirt.js): there the state also says how long the wheel
+// has been in the air and what the last obstacle did.
 // A ride starts with the wheel on its stand and switched off: the chip is made ready, but runs nothing until the power button is
 // pressed. With { on: true } it starts switched on, upright and balancing with its rider: the tests that are about riding start so.
 // The rider steps off when the program has stopped the motor for the lift switch: with nobody on it the wheel tips back onto its stand
