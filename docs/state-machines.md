@@ -24,7 +24,7 @@ the simulated wheel does; they were about what the page shows and about `verify.
 | 5 | Two programs chosen quickly: the ride could start with the one chosen first. For the display it could start with KingSong's program while the list said our model, and nothing on the page said so | `sim/web/app.js`, the `ride` button, `again()`, `chooseDisplay()` | model, run (the page, with one file made slow by a script) | The choices are numbered, of the controller and of the display apart, and a file that is not the newest one's is dropped |
 | 6 | `verify.py` remembered a pass under the hash of the files as they were when it started, also if a file changed before its check ran | `tools/verify.py`, `main()` | model, read | Repaired before, by another change: `timed()` hashes the files just before and just after each check, and the checks are chosen anew after the wait |
 | 7 | A run of `verify.py` in the main folder did not always go ahead of the worktrees' runs: three short gaps | `tools/verify_lib.py`, `Lock` | model, read; two of the gaps run (tests) | It marks its place before its first try and keeps it; a worktree's run holds the second file while it tries the lock |
-| 8 | The "Music light on the wheel" box could disagree with the wheel: the worker drops commands for a wheel that is off, and every ride starts so. The box said off while the wheel had the light on | `sim/web/microphone.js`, `ride()` | read, then run (2.55 in the worker: sent before power-on, the setting stayed on; sent 0 to 3 s after it, it went off) | The box keeps what was asked for while the wheel is off, and sends it half a second after power-on (`wheel()`) |
+| 8 | The "Music light on the wheel" box could disagree with the wheel: the worker drops commands for a wheel that is off, and every ride starts so. The box said off while the wheel had the light on | `sim/web/microphone.js`, `ride()` | read, then run (2.55 in the worker: sent before power-on, the setting stayed on; sent 0 to 3 s after it, it went off) | The box keeps what was asked for while the wheel is off, and sends it half a second after power-on (`wheel()`). Run in the page in Chrome: nothing sent while off, one command after power-on, and the wheel's memory then said off |
 
 Found on the way, by reading only, and left as it is: if `begin()` fails in the worker, `waiting` stays set and every
 later message is kept and never taken. The page already says "It stopped", and a new ride makes a new worker, so this
@@ -124,6 +124,7 @@ rider…" with nothing on its way. It was run in the page in Chrome on 2026-12-2
 answers kept back by a script. **Now** each request has a number, which the worker gives back with its answer
 (`sim/web/newest.js`, `answered()`): a refusal that is not the newest one's does nothing, since that answer is still to
 come. A "done" always counts, as that rider is on the wheel. Tests: `newest.test.js`, and `swap.test.js` for the worker.
+In the page in Chrome (2026-12-27), with the first answer replaced by a late refusal from a script, the list kept the second.
 
 ### 4. Keys and held buttons
 `sim/web/app.js`: `keydown`, `keyup`, `hold()`, `steer()`. Model: `tla/Keys.tla`.
@@ -176,7 +177,9 @@ Each choice fetches a file and goes on when it has come. Each has a number, and 
 While a display file is on its way, a ride started for another reason is also labelled with the new choice and runs
 the old; that passes when the file comes. **Now** the choices are numbered, of the controller and of the display apart
 (`sim/web/newest.js`), and a file that is not the newest one's is dropped. A program chosen while the first ride's
-is still on its way starts too: before, neither did. PAGERUN
+is still on its way starts too: before, neither did. Run in
+the page in Chrome on 2026-12-27, with files held back 2.5 s: 2.54 then 2.53 gave one ride, with 2.53; KingSong's
+display then our model gave one ride, with our model; display 1.11 then 1.12 gave one ride, with 1.12.
 
 ### 7. A run of `verify.py`
 `tools/verify.py`: `main()`; `tools/verify_lib.py`: `Lock`, `Hashes`, `Passes`. Model: `tla/VerifyLock.tla`, with one run
