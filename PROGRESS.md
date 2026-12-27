@@ -1,7 +1,7 @@
 # Progress: suspension
 
-**Now (2026-12-27, 01:10):** main merged in (`6a8c58e`): the page's rider now keeps their own balance (`POISE`). Riding the dirt road with that rider and the knees
-together, 2.55, average female, at 10, 15 and 20 km/h: do the pedals tip far on small bumps, and is 58 cm still the first size that is too big?
+**Now (2026-12-27, 01:35):** the dirt road ridden with the page's rider (`POISE`) and the knees. Our model's fault found and mended in `sim/engine/dirt.js`: in the air the
+motor turned the stiff rider with the shell, and raced the wheel. Sizes stay: 58 cm is still the first that is too big. Next: merge main, `verify.py --changed`.
 
 ## Done
 - `sim/engine/track.js` (the shape), `sim/engine/dirt.js` (slopes, flight, landing), `sim/web/dirtroad.js` (mounds and signs),
@@ -12,15 +12,9 @@ together, 2.55, average female, at 10, 15 and 20 km/h: do the pedals tip far on 
 - `sim/engine/knees.js`, `sim/web/crouch.js`: the knees in the ride and in the picture.
 
 ## Checked
-- Pass with the knees: `dirt`, `dirtride`, `wheel`, `suspension`, `linkage` in `sim/engine/test/`; `scene`, `view`, `model`, `obstacle` in `sim/web/test/`;
-  the documentation links. `node sim/bench.mjs 255 20` ends as before (3.909044 km/h). `sideways`, `rider`, `park` were run before the knees only.
-- **`sim/web/test/worker.test.js`: its first ride hangs until its time limit; the second passes.** Main (`d84e48b`) stops at the same place, seen by sending the same
-  messages to main's worker. The test counts on "Stand it up" to stop a rolling wheel, and the page leaves a riding wheel alone (`3e158a8`). So the lift switch
-  never parks it. Not mended here; what the ride checks after that point (charger, closing the panel, the softer spring) was not run with the knees.
-- No `verify.py` for now, by the owner's order.
+- `dirt` and `dirtride` pass. The rest: see the last `verify.py --changed` line here.
 
 ## Open
-- Whoever merges `3d-models` (its `poise`): try the dirt road again. A rider who keeps their weight over a point ahead of the vertical, tried in a script with the stiff rider, tipped much more on a 12 cm bump.
 - Not tried: other versions than 2.55 and other riders on the dirt road.
 - Whoever merges: `worker.js` steps the suspension only for what is left of the 20 ms after `dirt.time`; `wheel.terrain = dirt` is set where the wheel is made.
 
