@@ -2,17 +2,28 @@
 // Run: node --test sim/web/test/
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { box, cylinder, ring, limb, ball, prism, arc, coil } from '../shapes.js'
+import { box, cylinder, ring, limb, ball, prism, arc, coil, loft } from '../shapes.js'
 import { apply, chain, translate, turnX, turnY, turnZ, multiply, identity, lookAt, perspective } from '../matrix.js'
 import { pose, lying, toppled, shadow, RADIUS, PEDAL, SHOCK, REST, DISPLAY } from '../model.js'
 import { BODY } from '../../engine/rider.js'
 import { wheelParts } from '../wheel.js'
-import { riderParts, crown, aboard } from '../rider.js'
+import { riderParts, crown, aboard, joints } from '../rider.js'
 import { RIDERS, ridden } from '../../engine/rider.js'
 import { suspended } from '../../engine/linkage.js'
 import { gltf, read } from '../gltf.js'
 import { readFileSync } from 'node:fs'
 
+const [WOMAN, MAN, , NOBODY] = RIDERS
+// Riders of both builds at the ends of what may be entered (custom.js), and the two averages
+const MANY = [WOMAN, MAN, ...['female', 'male'].flatMap(build => [[1.4, 40], [1.4, 150], [2.1, 40], [2.1, 150], [1.854, 88.5]].map(([height, mass]) => ({ build, height, mass })))]
+const told = r => `${r.build}, ${r.height} m, ${r.mass} kg`
+// The volume inside a closed surface: a sixth of the sum of a . (b x c) over its triangles
+const volume = ({ positions: p, indices: i }) => { let sum = 0
+  for (let t = 0; t < i.length; t += 3) { const [a, b, c] = [0, 1, 2].map(k => [0, 1, 2].map(d => p[i[t + k] * 3 + d]))
+    sum += a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0]) }
+  return sum / 6 }
+// Every corner of a part, where it sits in its group
+const corners = part => Array.from({ length: part.shape.positions.length / 3 }, (_, k) => apply(part.place, [...part.shape.positions.slice(3 * k, 3 * k + 3)]))
 const parts = () => [...wheelParts(), ...riderParts()]
 const near = (a, b, by = 1e-6) => assert.ok(Math.abs(a - b) <= by, `${a}, expected ${b}`)
 const nearAll = (a, b, by = 1e-6) => a.forEach((x, i) => near(x, b[i], by))
@@ -31,7 +42,8 @@ test('the camera looks down its own -z axis at the target, and the lens keeps th
 
 test('every shape has sound triangles: corners that exist, outward directions of length 1, and faces that look outward', () => {
   for (const [name, shape, inside] of [['box', box(1, 2, 3), [0, 0, 0]], ['cylinder', cylinder(1, 2), [0, 0, 0]], ['limb', limb(0.1, 1), [0, 0.5, 0]], ['ball', ball(1), [0, 0, 0]], ['ring', ring(1, 0.2), null],
-    ['prism', prism([[0, 0], [2, 0], [2, 1], [1, 2], [0, 1]], 3), [1, 0.5, 0]], ['arc', arc(1, 1.2, 0.3, 2.5, 0.4), null], ['coil', coil(0.5, 0.05, 6, 2), null]]) {
+    ['prism', prism([[0, 0], [2, 0], [2, 1], [1, 2], [0, 1]], 3), [1, 0.5, 0]], ['arc', arc(1, 1.2, 0.3, 2.5, 0.4), null], ['coil', coil(0.5, 0.05, 6, 2), null],
+    ['tapered limb', limb(0.1, 1, 12, 4, 0.05), [0, 0.5, 0]], ['loft', loft([[0, 1, 2], [1, 1.5, 1, 0.2], [3, 0.5, 0.5, 0.1]]), [0.1, 1, 0]]]) {
     const { positions: p, normals: n, indices: i } = shape
     assert.equal(p.length, n.length, name); assert.equal(i.length % 3, 0, name)
     assert.ok(i.every(k => k < p.length / 3), name)
@@ -52,13 +64,12 @@ test('every shape has sound triangles: corners that exist, outward directions of
 })
 
 test('a prism\'s volume is its outline\'s area times its width, and an arc\'s is its part of the ring: summed from the triangles', () => {
-  // the volume inside a closed surface: a sixth of the sum of a . (b x c) over its triangles
-  const volume = ({ positions: p, indices: i }) => { let sum = 0
-    for (let t = 0; t < i.length; t += 3) { const [a, b, c] = [0, 1, 2].map(k => [0, 1, 2].map(d => p[i[t + k] * 3 + d]))
-      sum += a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0]) }
-    return sum / 6 }
   near(volume(prism([[0, 0], [2, 0], [2, 1], [1, 2], [0, 1]], 3)), (2 + 1) * 3, 1e-5)          // a 2 x 1 block and a triangle of area 1 on top
   near(volume(box(1, 2, 3)), 6, 1e-6)
+  // a loft of one oval is a cylinder: pi x 0.5 x 0.3 x 2 = 0.94248; moving its top along x changes nothing
+  near(volume(loft([[0, 0.5, 0.3], [2, 0.5, 0.3]], 200)), Math.PI * 0.3, 1e-3); near(volume(loft([[0, 0.5, 0.3], [2, 0.5, 0.3, 1]], 200)), Math.PI * 0.3, 1e-3)
+  // a limb that thins from 0.2 to 0.1 over 1 m: half a ball of each radius and the cone's part between, 2/3 pi (0.008 + 0.001) + pi / 3 (0.04 + 0.02 + 0.01)
+  near(volume(limb(0.2, 1, 100, 40, 0.1)), 2 / 3 * Math.PI * 0.009 + Math.PI / 3 * 0.07, 2e-4)
   // a quarter of a ring between radii 1 and 2, 0.5 wide: (pi / 4) x (4 - 1) x 0.5 = 1.1781, a little less in 64 straight steps
   near(volume(arc(1, 2, 0, Math.PI / 2, 0.5, 64)), Math.PI / 4 * 3 * 0.5, 1e-3)
 })
@@ -76,7 +87,7 @@ test('the shapes have the sizes asked for', () => {
 test('the model is a tyre of the program\'s radius, a shell and a rider, each part with a group and a colour', () => {
   const list = parts(), names = list.map(p => p.name)
   assert.equal(new Set(names).size, names.length)
-  assert.deepEqual([...new Set(list.map(p => p.group))].sort(), ['fork', 'rider', 'shell', 'spring', 'wheel'])
+  assert.deepEqual([...new Set(list.map(p => p.group))].sort(), ['feet', 'fork', 'rider', 'shell', 'spring', 'wheel'])
   const tyre = list.find(p => p.name === 'tyre'), [, high] = bounds(tyre.shape); near(high[0], RADIUS, 1e-3); near(RADIUS, 0.229, 1e-3)
   for (const p of list) { assert.equal(p.colour.length, 3, p.name); assert.equal(p.place.length, 16, p.name) }
 })
@@ -84,10 +95,10 @@ test('the model is a tyre of the program\'s radius, a shell and a rider, each pa
 test('the wheel and the rider are two lists: no part of one is in the other, and both can be saved alone', () => {
   const wheel = wheelParts(), rider = riderParts()
   assert.deepEqual([...new Set(wheel.map(p => p.group))].sort(), ['fork', 'shell', 'spring', 'wheel'])
-  assert.deepEqual([...new Set(rider.map(p => p.group))], ['rider'])
+  assert.deepEqual([...new Set(rider.map(p => p.group))].sort(), ['feet', 'rider'])
   for (const name of ['tyre', 'left pedal', 'display', 'left upper headlight']) assert.ok(wheel.some(p => p.name === name) && !rider.some(p => p.name === name), name)
   for (const name of ['helmet', 'left shoe', 'chest']) assert.ok(rider.some(p => p.name === name) && !wheel.some(p => p.name === name), name)
-  for (const list of [wheel, rider]) assert.deepEqual(read(gltf({}, list)).map(p => p.name), list.map(p => p.name))
+  for (const list of [wheel, rider]) assert.deepEqual(read(gltf({}, list)).map(p => p.name).sort(), list.map(p => p.name).sort())
   assert.equal(gltf().nodes.length, 0)
 })
 
@@ -101,23 +112,22 @@ test('standing still and upright the tyre touches the ground, and the rider stan
   const shoe = list.find(p => p.name === 'right shoe'); near(apply(shoe.place, [0, 0, 0])[2], apply(pedal.place, [0, 0, 0])[2], 0.011)
 })
 
-test('a rider is as tall as asked: the top of the head is the height above the pedals, for 1.854 m, 1.626 m and 1.758 m', () => {
-  assert.deepEqual(RIDERS.map(r => r.height), [1.854, 1.626, 1.758, 0])
-  for (const rider of RIDERS.filter(r => r.mass)) {
+test('a rider is as tall as asked: the top of the head is the height above the pedals, whatever the build and the weight', () => {
+  for (const rider of MANY) {
     const head = riderParts(rider).find(p => p.name === 'head'), [, high] = bounds(head.shape)
     near(apply(head.place, [0, high[1], 0])[1], rider.height, 1e-6); near(crown(rider), rider.height, 1e-9)
-    const shoe = riderParts(rider).find(p => p.name === 'left shoe'), [low] = bounds(shoe.shape)
-    assert.ok(apply(shoe.place, [0, low[1], 0])[1] >= 0 && apply(shoe.place, [0, low[1], 0])[1] < 0.02, 'soles on the pedal')
+    const shoe = riderParts(rider).find(p => p.name === 'left sole'), [low] = bounds(shoe.shape)
+    near(apply(shoe.place, [0, low[1], 0])[1], 0, 1e-9)                      // the soles on the pedals
   }
-  assert.deepEqual(riderParts().map(p => p.name), riderParts(RIDERS[1]).map(p => p.name))
+  assert.deepEqual(riderParts().map(p => p.name), riderParts(MAN).map(p => p.name))
 })
 
 test('no rider is no figure: the list of parts is empty', () => {
-  assert.deepEqual(riderParts(RIDERS[3]), []); assert.deepEqual(riderParts({ mass: 0, height: 0 }), [])
+  assert.deepEqual(riderParts(NOBODY), []); assert.deepEqual(riderParts({ mass: 0, height: 0 }), [])
 })
 
 test('whose figure is drawn: the rider while the wheel is up, nobody after a fall, the rider again when it is stood up; with no rider, nobody', () => {
-  const [man, , , none] = RIDERS, up = { fallen: false }, down = { fallen: true }
+  const man = MAN, none = NOBODY, up = { fallen: false }, down = { fallen: true }
   assert.deepEqual([up, down, up].map(state => aboard(state, man)), [man, null, man])
   assert.deepEqual([up, down, up].map(state => aboard(state, none)), [null, null, null])
 })
@@ -172,12 +182,81 @@ test('the pedal under a fallen wheel is folded up against the shell, so that the
   }
 })
 
+test('the limbs of every rider hold together: each joint is inside both parts that meet there, on both sides alike', () => {
+  for (const rider of MANY) {
+    const list = riderParts(rider), j = joints(rider), find = name => list.find(p => p.name === name)
+    for (const [side, z] of [['left', -1], ['right', 1]]) {
+      const there = ([x, y, out]) => [x, y, z * out]
+      for (const [name, from, to] of [['shin', 'ankle', 'knee'], ['thigh', 'knee', 'hip'], ['upper arm', 'shoulder', 'elbow'], ['forearm', 'elbow', 'wrist']]) {
+        // a limb is drawn along its own y axis, with a round end past each joint
+        const { place, shape } = find(`${side} ${name}`), long = Math.hypot(...j[to].map((v, d) => v - j[from][d])), [low, high] = bounds(shape)
+        nearAll(apply(place, [0, 0, 0]), there(j[from]), 1e-6); nearAll(apply(place, [0, long, 0]), there(j[to]), 1e-6); assert.ok(low[1] < -0.01 && high[1] > long + 0.01, name)
+      }
+      // the ankle is inside the shoe, the hand starts at the wrist
+      const [low, high] = [0, 1].map(k => [0, 1, 2].map(d => Math[k ? 'max' : 'min'](...corners(find(`${side} shoe`)).map(c => c[d])))), ankle = there(j.ankle)
+      assert.ok(ankle.every((v, d) => v > low[d] && v < high[d]), told(rider)); nearAll(apply(find(`${side} hand`).place, [0, 0, 0]), there(j.wrist), 1e-6)
+    }
+    // the shoulder's round end reaches into the shirt, and the hip joint is inside the trousers
+    const wide = (name, y) => Math.max(...corners(find(name)).filter(c => Math.abs(c[1] - y * rider.height) < 0.02 * rider.height).map(c => c[2]))
+    assert.ok(j.shoulder[2] - j.thick.arm < wide('chest', 0.79) - 0.01, `${told(rider)}: the arm at ${j.shoulder[2]}, the shirt ${wide('chest', 0.79)}`)
+    assert.ok(j.hip[2] < wide('hips', 0.51), told(rider))
+    // the neck goes from inside the shirt to inside the head
+    const neck = corners(find('neck')).map(c => c[1]), chest = Math.max(...corners(find('chest')).map(c => c[1])), chin = Math.min(...corners(find('head')).map(c => c[1]))
+    assert.ok(Math.min(...neck) < chest && Math.max(...neck) > chin, told(rider))
+  }
+})
+
+test('nothing of a rider goes through the wheel or the pedals: the legs are beside the shell, the hands clear of the hips', () => {
+  for (const rider of MANY) {
+    const list = riderParts(rider), find = name => list.find(p => p.name === name)
+    for (const p of list) for (const [x, y, z] of corners(p)) {
+      assert.ok(y >= -1e-9, `${told(rider)}: ${p.name} is ${y} m under the top of the pedals`)
+      // the shell with its caps: 0.13 m to each side with the strips, up to 0.475 m above the pedals. 1 cm of a trouser leg may press against it
+      if (y < 0.475 && x > -0.14 && x < 0.14) assert.ok(Math.abs(z) > 0.12, `${told(rider)}: ${p.name} is inside the wheel at ${[x, y, z].map(v => v.toFixed(3))}`)
+    }
+    // the knees are bent a little: 10 to 40 degrees between the shin and the thigh
+    const j = joints(rider), shin = Math.atan2(j.knee[0] - j.ankle[0], j.knee[1] - j.ankle[1]), thigh = Math.atan2(j.knee[0] - j.hip[0], j.hip[1] - j.knee[1]), bend = (shin + thigh) * 180 / Math.PI
+    assert.ok(bend > 10 && bend < 40, `${told(rider)}: ${bend} degrees`)
+    const hand = Math.min(...corners(find('right hand')).map(c => c[2])), hips = Math.max(...corners(find('hips')).map(c => c[2]))
+    assert.ok(hand > hips - 0.005, `${told(rider)}: the hand from ${hand}, the hips to ${hips}`)
+  }
+})
+
+test('a rider who leans keeps the feet flat on the pedals, and the ankles stay inside the shoes', () => {
+  for (const rider of [WOMAN, MAN]) for (const lean of [-0.35, 0, 0.35]) {                       // 20 degrees each way
+    const at = pose({ lean }), list = riderParts(rider), shoe = list.find(p => p.name === 'right shoe')
+    nearAll(at.feet, pose().feet); const top = apply(at.feet, [0, 0, 0])[1]
+    for (const p of list.filter(p => p.group === 'feet')) for (const c of corners(p)) assert.ok(apply(at.feet, c)[1] >= top - 1e-9)
+    const ankle = apply(at.rider, joints(rider).ankle), all = corners(shoe).map(c => apply(at.feet, c))
+    for (const d of [0, 2]) assert.ok(ankle[d] > Math.min(...all.map(c => c[d])) && ankle[d] < Math.max(...all.map(c => c[d])), `${lean}`)
+  }
+})
+
+test('the two builds differ where they should, at the same height and weight: the shoulders wider on the man, the hips on the woman, a narrower waist on her', () => {
+  const size = { height: 1.7, mass: 75 }, woman = joints({ ...size, build: 'female' }), man = joints({ ...size, build: 'male' })
+  assert.ok(man.shoulder[2] > 1.1 * woman.shoulder[2]); assert.ok(woman.hip[2] > man.hip[2]); assert.ok(man.thick.arm > woman.thick.arm)
+  const wide = (build, name) => Math.max(...corners(riderParts({ ...size, build }).find(p => p.name === name)).map(c => c[2]))
+  assert.ok(wide('male', 'chest') > 1.1 * wide('female', 'chest')); assert.ok(wide('female', 'hips') > 1.1 * wide('male', 'hips'))
+  assert.deepEqual(riderParts({ ...size, build: 'female' }).map(p => p.name), riderParts({ ...size, build: 'male' }).map(p => p.name))
+})
+
+test('a figure takes about the room its weight does: a body weighs about 1 kg a litre, the parts overlap at the joints, and clothes and a helmet are on it', () => {
+  for (const rider of MANY) {
+    const litres = riderParts(rider).reduce((sum, p) => sum + volume(p.shape), 0) * 1000
+    // within an eighth for the averages; at the ends of the limits looser: a head and shoes do not get as thin as 40 kg on 2.1 m asks
+    const by = rider === WOMAN || rider === MAN ? [0.88, 1.12] : [0.7, 1.4]
+    assert.ok(litres / rider.mass > by[0] && litres / rider.mass < by[1], `${told(rider)}: ${litres.toFixed(0)} litres`)
+  }
+})
+
 test('thickness goes with the square root of the weight for each metre of height: 4 times the weight, twice as thick, no taller', () => {
   const chest = rider => bounds(riderParts(rider).find(p => p.name === 'chest').shape), thin = { height: 1.8, mass: 45 }, thick = { height: 1.8, mass: 180 }
-  near(chest(thick)[1][0] / chest(thin)[1][0], 2, 1e-5); near(chest(thick)[1][1] - chest(thin)[1][1], 0.125 * (Math.sqrt(100 / (80 / 1.75)) - Math.sqrt(25 / (80 / 1.75))), 1e-5)
+  const [a, b] = [thin, thick].map(rider => joints(rider)); near(b.thick.knee / a.thick.knee, 2, 1e-9); near(b.thick.arm / a.thick.arm, 2, 1e-9)
+  // the shoulders are further apart by the square root of that, and the shirt's highest ring stays where it was
+  near(b.shoulder[2] / a.shoulder[2], Math.SQRT2, 1e-9); near(chest(thick)[1][1], chest(thin)[1][1], 1e-6)
   near(crown(thick), crown(thin), 1e-12)
-  // the first figure drawn is the one for 1.72 m and 80 kg at 1.75 m: its chest is 0.125 m in radius
-  near(chest({ height: 1.75, mass: 80 })[1][0], 0.125, 1e-6)
+  // the figure as it is written down is the one of 1.75 m and 80 kg: thighs of 8 cm radius on the man
+  near(joints({ build: 'male', height: 1.75, mass: 80 }).thick.thigh, 0.08, 1e-9)
 })
 
 test('a pose moves the right things: the place moves all, the spin only the wheel, the pitch the shell and rider, the lean only the rider', () => {
@@ -196,7 +275,7 @@ test('leaning to the right turns about the point where the tyre touches the grou
 })
 
 test('the glTF file is whole: version 2.0, one node for each group and each part, and every list of numbers inside the buffer', () => {
-  const file = JSON.parse(JSON.stringify(gltf({ pitch: 0.1 }, parts()))), list = parts(), groups = ['wheel', 'fork', 'spring', 'shell', 'rider']
+  const file = JSON.parse(JSON.stringify(gltf({ pitch: 0.1 }, parts()))), list = parts(), groups = ['wheel', 'fork', 'spring', 'shell', 'feet', 'rider']
   assert.equal(file.asset.version, '2.0'); assert.equal(file.nodes.length, list.length + groups.length)
   assert.deepEqual(file.scenes[0].nodes.map(k => file.nodes[k].name), groups)
   assert.equal(file.scenes[0].nodes.reduce((sum, k) => sum + file.nodes[k].children.length, 0), list.length)
@@ -255,8 +334,8 @@ test('the wheel is drawn to the figures it stands for: a 3 inch tyre, the engine
   near(bounds(find('tyre').shape)[1][2] * 2, 3 * 0.0254, 1e-3)
   near(top('left pedal', 'shell') - RADIUS, BODY.pedal, 1e-9); near(PEDAL, BODY.pedal - REST, 1e-12)
   near(top('display', 'shell'), top('top', 'shell') + 0.004, 1e-6); near(DISPLAY[1] + REST, 0.427, 1e-12)
-  // the drawing's resting height is the default rider's: 88 mm less the sag of 113.5 kg on KingSong's spring, 1113.4 N / 44.115 N/mm = 25.2 mm, to the millimetre
-  near(REST, 0.063, 1e-12); near(REST, 0.088 - 1113.435 / 44115.3, 5e-4); near(REST, 0.088 - suspended(ridden(RIDERS[0]).carried).sag, 5e-4)
+  // the drawing's resting height is the average male's: 88 mm less the sag of 110.5 kg on KingSong's spring, 1084.0 N / 44.115 N/mm = 24.6 mm, to the millimetre
+  near(REST, 0.063, 1e-12); near(REST, 0.088 - 1084.005 / 44115.3, 5e-4); near(REST, 0.088 - suspended(ridden(MAN).carried).sag, 5e-4)
   // pushed right in, the mudguard still clears the tyre, and every part of the shell is above the road
   assert.ok(Math.hypot(...find('mudguard').shape.positions.slice(0, 2)) > RADIUS + 0.01)
   for (const p of list) { const [low] = bounds(p.shape), at = pose()
