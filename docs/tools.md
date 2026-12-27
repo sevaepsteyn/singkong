@@ -52,7 +52,7 @@ worktrees on the computer share (`verify.lock`, also in git's own folder). If an
 and waits. The system frees the lock when the run ends, however it ends. A run with only quick or single-process checks does not wait.
 Start the long engine tests through `verify.py`, for example `verify.py limits`, so that they take their turn.
 
-**Processors.** A run keeps at most half the processors busy, unless `--jobs` or the `KS_VERIFY_JOBS` setting says otherwise.
+**Processors.** A run keeps at most four fifths of the processors busy (8 of 10 here), unless `--jobs` or the `KS_VERIFY_JOBS` setting says otherwise.
 The test files that run all 20 controller versions get that many worker threads (the `KS_JOBS` setting, read in `sim/engine/test/versions.js`).
 
 **What a run with `--changed` can miss.** It trusts each check's list. The lists are made from the scripts' own imports, with the
@@ -94,8 +94,8 @@ so one run could have more than 30 threads busy on 10 processors, and three runs
 
 | Run | Time |
 |---|---|
-| Every check, nothing remembered, 5 of 10 processors (the default) | 19.6 minutes |
-| Every check, nothing remembered, `--jobs 8` | 13.1 minutes |
+| Every check, nothing remembered, 5 of 10 processors (the default when this was measured) | 19.6 minutes |
+| Every check, nothing remembered, `--jobs 8` (the default now) | 13.1 minutes |
 | Every check again, nothing changed | 1 to 3 seconds |
 | `--changed` after a change to pages only | 1 to 2 seconds |
 | One engine test of all 20 versions, such as `verify.py turning` | 1.5 to 2.4 minutes |

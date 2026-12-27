@@ -6,7 +6,7 @@ Usage: .venv/bin/python tools/verify.py                  every check: needed bef
        .venv/bin/python tools/verify.py --list           the checks, what each takes, and whether it would run now
 
 Options: --since BRANCH   with --changed: compare with this branch or commit and not with main
-         --jobs N         keep at most N processors busy (default: half of them, or the KS_VERIFY_JOBS setting)
+         --jobs N         keep at most N processors busy (default: four fifths of them, or the KS_VERIFY_JOBS setting)
          --no-cache       run every chosen check, also those that passed before with the same files
          --no-wait        if another run holds the lock, stop at once with exit code 2
          --full           every check: the same as giving no names
