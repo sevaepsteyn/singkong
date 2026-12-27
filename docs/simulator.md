@@ -1264,9 +1264,14 @@ inside the road. The test rides give the wheel no crash, and there it still stop
 **The wheel** is one stiff body of 33 kg, free in all directions, with the tyre turning in it on its axle: Euler's equations of a turning body, with the tyre's own turning in them. The
 motor pushes the tyre one way and the shell the other for as long as KingSong's program drives it. The road pushes on the tyre's lowest point and on 38 corners of the shell, the stand and the pedals,
 each as a stiff spring with a damper, and friction rubs against the way each point slips. So it rolls on, skids, bounces, spins, or goes end over end. A pedal pushed from below folds up.
+- **From the owner,** who has seen real wheels crash (his word on 2026-12-27, not a measurement): a wheel that shoots out from under its rider falls over very fast, sometimes spiralling to the right
+  or left, sometimes tumbling; and on its own it rolls on a bit, but not far. The first form of this model was wrong in both: it ran on for up to 140 m, balanced on its tyre and stand.
 - **From sources:** the shell's friction on the road is 0.45. Motorcycles that slid on asphalt slowed by 0.45 g on average in 15 crashes and 0.48 g in 14 tests [151].
   That a falling machine **digs in** when it strikes, and that what sticks out wears down as it slides, is also seen with motorcycles [150].
-- **Made up:** how much a hard strike digs in (up to 2 more on the friction) and how it wears off. **The flips come from this figure:** without it our wheel only skids along on its nose. Also made up: the
+- **Made up, to do what the owner saw:** a pull to one side on a wheel that rolls with nobody on it. It grows with the time it rolls (400 rad/s² for each second), so the wheel leans, curves off that way and drops. Which side,
+  and how strongly, looks like chance but is worked out from the wheel's place and speed, so the same fall goes the same way again. And a drag of 1.3 times the ground's push, besides the friction: the shell digs in and the tyre scrubs. That is about three times what the
+  motorcycles' tests give; with their figure alone the wheel went much too far. It fades out below 1 m/s.
+- **Also made up:** how much a hard strike digs in and turns the wheel over (up to 2 more on the friction) and how it wears off. **The flips come from this figure:** without it our wheel only skids along on its nose. And the
   tyre's friction (0.8), the corners (read off our own drawing), the stiffness and damping, what a corner loses as the wheel turns over it, how the
   shell's inertia is shared out, the hub's drag (0.5 N·m), and the small push (45 N·s) with which rider and wheel part.
 - **Left out:** the suspension's movement, parts that break, the posts beside the road, and rider and wheel hitting one another. A wheel that stops on an edge is tipped to its side, and one still
@@ -1275,9 +1280,19 @@ each as a stiff spring with a damper, and friction rubs against the way each poi
 **The rider** is a stiff rod with a weight that tips over and slides, with friction 0.6 (a paper on simulated pedestrian throws uses that figure [152]). Up to 12.6 km/h, a jog, she runs it out and stays up. That limit, how she runs, every bend of the
 arms and legs, and that a body rolls about its long axis from about 22 km/h on are made up.
 
-**What came out,** wheel and rider without KingSong's program and with no motor, tipped forward at 45°: up to 10 km/h the wheel falls on its nose and then on its side within about 1 m; at 30 km/h it goes end over end about twice and
-stops after 5 to 6 m, and the rider after about 8 m. At 50 to 60 km/h it goes over 5 to 10 times in 17 to 30 m. Tipped **backwards** it does not flip: it comes down on its stand and runs on, on tyre and stand,
-for 37 m at 30 km/h and about 140 m at 60. That hangs on the stand as we drew it (13 cm wide), and on nothing breaking; with an older drawing without a stand it went 13 m and 55 m. A small change in how it starts changes the number of flips and the way it lies. So do small changes to the made-up figures: do not read anything into one fall.
+**What came out,** with the average male, KingSong's program left out and no motor. The way the wheel went over, how far it slid and how often it went end over end:
+
+| Speed | Forwards | Backwards | To the side |
+|---|---|---|---|
+| 10 km/h | 1 m, no turn | 1 m, no turn | under 1 m, no turn |
+| 30 km/h | 2 m, a third of a turn | 3 m, a third | 2 m, half a turn |
+| 40 km/h | 3 m, half a turn to 1 turn | 4 m, a third | 3 m, about 1 turn |
+| 50 km/h | 4 m, 1.5 to 2.5 turns | 7 m, none | 6 m, about 1 turn |
+| 60 km/h | 6 m, 1.5 to 3.5 turns | 10 m, none | 9 m, 1.5 turns |
+
+**With KingSong's program driving on** it goes up to twice as far: 8 to 11 m after falls forwards at 45 to 57 km/h, against 4 to 6 m for the same falls with the motor dead. The program goes on balancing for about half a second after the
+rider is off, and at 50 km/h that alone is 7 m. In the first form of the model the same three falls gave 29 to 40 m with the motor and 15 to 27 m without: so the motor was a good part of it, but not all.
+A small change in how a fall starts changes the number of turns and the way it lies. So do small changes to the made-up figures: do not read anything into one fall.
 
 **What KingSong's program does in a crash** is its own: see [controller/reference.md](controller/reference.md#what-simulated-rides-showed). Its motion sensor is given the tumbling
 shell's true turning and pull (cut off at the range it sets, ±500°/s and ±2 g) and its Hall sensors the tyre's true turning.
@@ -1286,10 +1301,11 @@ shell's true turning and pull (cut off at the range it sets, ±500°/s and ±2 g
 goes on more than about 10 m without the rider. Readings keep showing the wheel's true speed over the ground, tilts and motor. When both lie or stand still, the orange bar says what happened, and "Reset"
 stands the wheel up where it lies. The state has `crash` while the wheel is down: the axle's place, the shell's three axes, the tyre's angle, the pedals' folds, and the rider's place, tilt and limbs.
 
-**Checked:** `engine/test/crash.test.js`, against sums by hand: the time to tip over sideways from rest, as a stiff pendulum on a round tyre; a slide of speed² / (2 × friction × g); energy that never rises without
-the motor, but for the counted push that tips a wheel standing on an edge; no flip at 5 km/h and at least half a turn at 30; rest on a side within 25 s from 35 starts between 0 and 60 km/h; the sensor in free fall and at rest; a rider at 5 km/h who stays up and one at 30 who slides about
-speed² / (2 × friction × g). `engine/test/crashride.test.js`: two crashes with KingSong's program. `web/test/crash.test.js`: the drawing, and a crash and a Reset in the page's worker.
+**Checked:** `engine/test/crash.test.js`, against sums by hand: the time to tip over sideways from rest, as a stiff pendulum on a round tyre; a slide with its friction and drag summed up; energy that never rises without
+the motor, but for the counted push that tips a wheel standing on an edge; no flip at 5 km/h and at least half a turn at 50; a runaway after a fall backwards that is down within 1.2 s, off to one side, and to different sides in different falls; no more than 6 m at 30 km/h and 12 m at 60; rest on a side within 25 s from 35 starts between 0 and 60 km/h; the sensor in free fall and at rest; a rider at 5 km/h who stays up and one at 30 who slides about
+speed² / (2 × friction × g). `engine/test/crashride.test.js`: four crashes with KingSong's program, each no longer than a quarter of a metre for each km/h. `web/test/crash.test.js`: the drawing, and a crash and a Reset in the page's worker.
 **Looked at in Chrome** on 2026-12-27 with 2.55, driven by a script. With the wheel's present shape: a forward fall at speed and a Reset, and stills of falls forward, back and sideways without the program.
+With the shorter runs, a fall forwards at 44 km/h from a lean with the Shift key: the wheel went 7.6 m and lay behind the rider, who slid 14 m.
 With an earlier shape of it: a forward fall at 50 km/h, the average female thrown off by the 58 cm bump at 16 km/h, and a sideways fall at 3 km/h. The computer was busy, so they ran at 0.3 to 1.0 of real time. No errors.
 
 ## Recordings and the 3D view
