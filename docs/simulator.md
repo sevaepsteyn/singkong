@@ -665,6 +665,22 @@ body is everything that tilts: shell, batteries, pedals and a rider standing sti
 forward and the body back by the same torque. The rider rides by `lean`: how far the weight is ahead of the shell's own
 upright line.
 
+**The page's rider keeps their own balance** (`poise` in `engine/wheel.js`, `POISE` in `engine/rider.js`; since 2026-12-26). Before, the
+lean was counted from the shell, so pedals that tilted took the rider's whole weight along. Seen with 2.55 and the 88.5 kg man, run in
+the simulator: after a short lean, upright again, the wheel went on from 15 to over 17 km/h; and after a 9.7° lean to 48 km/h, upright again,
+tilt-back dragged the rider back to -18°, through a standstill and into reverse at 35 km/h. That was our model's fault and not KingSong's program's.
+Now the page's lean is how far the weight is ahead of the **vertical**. The equations are the same; what follows is
+**made-up behaviour, not physics**, and none of it was measured on a rider:
+- **Ankles:** when the pedals tilt, the rider answers within about a quarter of a second, as far as 12°.
+- **Tilt-back beyond 12° takes the weight back.** So a rider who leans on is slowed. We chose this because a rider who stayed
+  upright on any pedals would not be slowed by tilt-back at all: only weight behind the axle brakes. A rider who never stops
+  leaning goes up and down between about 20 and 30 km/h on a new wheel (3° lean, 2.55), as the program raises and lowers the pedals.
+- **Upright at walking pace** (below 5 km/h) the rider leans a little against the roll until the wheel stands still.
+- **Asked to stop** (Space held) the rider leans up to 5° back until it stands still, and does not roll back.
+- **Upright at speed it only rolls out,** by drag and the made-up rolling resistance: about 0.3 km/h less each second at 10 km/h.
+- **The swinging pedals of 2.37 to 2.53** (below) are still there from about 18 km/h on: 2.37, 2.46 and 2.50 were looked at.
+- The test rides, the benchmark, the rides without a rider and `sim/bluetooth/run.sh live` do not use this: there the lean is still counted from the shell.
+
 **Sideways** it is simpler and less of it is physics. While the rider balances, the lean to the side follows the angle
 the rider asks for, and the wheel turns at the rate of a banked turn: g × tan(lean) / speed, fading out below walking
 pace. When the rider stops balancing, everything falls over as one piece about the tyre's contact with the ground.
@@ -858,12 +874,13 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
 - **Parked on its stand,** where a ride starts and where the lift switch puts it: see [Parked on its stand](#parked-on-its-stand).
 - **Controls:** a held arrow key leans the rider further, up to 10° forward or back and 40° to the side. The lean forward or
   back stays when the key is let go (the owner's choice), the lean to the side dies away, and Space stands the rider upright
-  at once (`sim/web/keys.js`, `test/keys.test.js`; made-up figures for the feel of the keys).
+  at once and, held, brings the wheel to a stop. Every press leans the rider by at least 1°, however short: before, a press shorter than a frame did nothing.
+  The figures are in `sim/web/keys.js`; the lean is counted from the vertical ([Wheel and rider](#wheel-and-rider)). (`sim/web/keys.js`, `test/keys.test.js`; made-up figures for the feel of the keys).
   Until 2026-12-26 the limit was 20°: two taps left about 12° to 15° behind, which the wheel could not hold with the
   default rider from a standstill. It dipped its pedals and fell (seen in Chrome, 2.55).
   The keys do nothing while the wheel is being made ready or stood up. The power
   button and the switch under the handle work while they are held; what happens then is the program's own doing. Switched off at a
-  standstill with the rider on, a hand holds the wheel until the program balances again; with nobody on it, it goes onto its stand. "Stand it up" puts a fallen wheel upright and still, with the rider straight, the motor without current and the suspension at rest, and switches the controller off and on again with a hand on the wheel until it balances: after a fall the program keeps the motor off, so a wheel only set upright fell again at once (`test/stand.test.js`). The restart is ours; what a rider does on a wheel after a fall was not looked into.
+  standstill, the rider steps off and it goes onto its stand. "Stand it up" puts a fallen wheel upright and still, with the rider straight, the motor without current and the suspension at rest, and switches the controller off and on again with a hand on the wheel until it balances: after a fall the program keeps the motor off, so a wheel only set upright fell again at once (`test/stand.test.js`). The restart is ours; what a rider does on a wheel after a fall was not looked into.
 - **Display and lights:** the Display panel and the model show what the controller's live-status message asks for: the
   number on the 16 x 16 screen, the battery bar, and the light strips (red at the third alarm speed, red when braking,
   amber when turning). The rules are the ones read in the display program ([overview](display/overview.md)); the digits,
@@ -1170,6 +1187,13 @@ back. The stand is not modelled: parked is taken as the wheel leaning back 45°.
 - **To ride:** hold P for two seconds, press Space. In the other order it works too: a hand holds the wheel upright until it is switched on.
 - **To park:** hold the lift switch (L) at a standstill. If the program stops the motor, the rider steps off and the wheel
   goes back onto its stand. If it does not, as when rolling, the wheel rides on and the page says so. Nothing is forced.
+- **Switched off with the power button,** at a standstill or up to 3 km/h: the same. The program stops the motor when the button is let go, and the power goes
+  about 2.5 s later (run, 2.40 and 2.55). Until 2026-12-26 the page waited for the power to go, so for those seconds nobody
+  held the wheel, and with the least lean it fell with its rider. From the stand, P and Space start it as at the start of a ride.
+- **Switched off while riding:** the program refuses (P held for 4 s from 2.5 km/h up to 15 km/h, 2.55; 2.5 and 15 km/h, 2.40). If the motor stops above 3 km/h for any
+  other reason, nobody steps off in time and the wheel falls: we kept that, as it is the honest result.
+- **The hand waits after a start.** Just started, the program has the motor's outputs on for about a second, then off for 0.4 s, before it
+  balances (run, 2.55; 2.40 alike). In the first 5 s the hand therefore lets go only after 1.5 s of a quiet motor.
 - **To pick it up:** let the switch go and press Space, or "Stand it up". A hand brings it upright, KingSong's program starts by
   itself, **with no restart**, and when the motor has stopped pushing against the hand, the hand lets go and the rider is back.
 - **What is made up:** the angle is the owner's "about 45 degrees", taken as 45. The rest is ours: with nobody on it and no motor
@@ -1178,10 +1202,10 @@ back. The stand is not modelled: parked is taken as the wheel leaning back 45°.
   20° to the side falls instead. The suspension carries the 25 kg shell as if it stood upright. In our drawing the tyre
   touches the road and the mudguard hangs 3 cm above it: which part a real wheel rests on is not known.
 - **Falls stay falls:** with a rider on, or sideways, or forwards.
-- **Not looked after:** a level calibration from the App settings with "No rider" ends with the wheel on its stand; bring it
-  upright with Space before the press that calibrates.
+- **The level calibration** from the App settings does not end on the stand, where it would take 45° for level: a hand holds the wheel upright from
+  the program's restart until it balances again.
 - **How it is checked:** `engine/test/wheel.test.js` (tipping back against the pendulum formula, the sensor at rest),
-  `web/test/park.test.js` (the start, parking, refusing while rolling, picking up, with 2.55), `web/test/model.test.js` (the
+  `web/test/park.test.js` (the start, parking, refusing while rolling, picking up, switching off at a standstill and while riding, with 2.55), `web/test/riding.test.js` (the keyboard rides: speeding up, stopping, tilt-back, parking and riding again, with 2.37, 2.50, 2.54 and 2.55), `web/test/model.test.js` (the
   picture and the shadow). Seen in Chrome on 2026-12-26 with 2.55: the start, power and Space, L at a standstill, the wheel on
   its stand in both views, picking it up, and L at 3 to 11 km/h, which the program refused; no errors. On a busy computer
   getting ready took over 30 s, not ten.

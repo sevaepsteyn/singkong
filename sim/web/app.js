@@ -536,9 +536,10 @@ function steer(seconds) {
   // nothing leans the rider while the wheel is still being made ready or stood up, and a rider who is off the wheel does not lean
   const off = live.busy || state.parked || (state.aboard === false && rider.mass)
   Object.assign(live, off ? { lean: 0, tip: 0 } : leaned(tapped(live, presses), { ahead, side, upright: held(' ') }, seconds)); presses = 0
-  if (told.worker === live.worker && told.lean === live.lean && told.tip === live.tip) return
-  told = { worker: live.worker, lean: live.lean, tip: live.tip }
-  live.worker.postMessage({ lean: live.lean / DEGREES, tip: live.tip / DEGREES })
+  const stopping = !off && held(' ')                  // Space held: the rider brings the wheel to a standstill
+  if (told.worker === live.worker && told.lean === live.lean && told.tip === live.tip && told.stopping === stopping) return
+  told = { worker: live.worker, lean: live.lean, tip: live.tip, stopping }
+  live.worker.postMessage({ lean: live.lean / DEGREES, tip: live.tip / DEGREES, stopping })
 }
 
 // ---- every picture -------------------------------------------------------------------------------------------------------

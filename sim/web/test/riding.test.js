@@ -72,6 +72,14 @@ for (const file of tried) {
     assert.ok(states.every(s => s.driven))
   }))
 
+  test(`${name}: ride, then hold Space: it stops in a few seconds, never rolls back, and can be parked or switched off at once`, more, () => ride(file, async ({ send, until, pass, hold, last, states }) => {
+    await hold({ ahead: 1 }, 0.4); await until(s => s.kmh > 14)
+    send({ stopping: true }); const seen = await hold({ upright: true }, 10); send({ stopping: false })
+    assert.ok(Math.abs(last().kmh) < 0.2, `${last().kmh} km/h`); assert.ok(seen.every(s => s.kmh > -0.5))
+    send({ button: true }); await pass(3); send({ button: false }); await until(s => s.parked, 3); await until(s => !s.powered, 5)
+    assert.ok(states.every(s => !s.fallen)); assert.equal(last().aboard, false)
+  }))
+
   test(`${name}: ride, brake, stand still, park, stand it up, ride again`, more, () => ride(file, async ({ send, until, pass, hold, last, states }) => {
     for (const round of [1, 2]) {
       await hold({ ahead: 1 }, 0.4); await until(s => s.kmh > 12)

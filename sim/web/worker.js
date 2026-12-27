@@ -101,7 +101,7 @@ function power(flash) {
 // Put the ride's rider on the wheel or take them off: the weight that tilts and the load on the suspension change with it
 function mount(on) {
   const load = carrying(on ? who : { mass: 0, height: 0 })
-  aboard = on && who.mass > 0; wheel.carry(load.wheel); suspension.mass = load.carried; wheel.poise = aboard ? POISE : null; wheel.lean = wheel.asked = wheel.tip = 0
+  aboard = on && who.mass > 0; wheel.carry(load.wheel); suspension.mass = load.carried; wheel.poise = aboard ? POISE : null; wheel.lean = wheel.asked = wheel.tip = 0; wheel.stopping = false
 }
 
 // Bring a wheel that rests on its stand, or is on its way there, upright by hand, but not with the charger's cable in it. The program is left as it is: it starts to balance by itself if it will
@@ -169,7 +169,9 @@ function step() {
   run(0.02); ridden += 0.02
   // the two packs report the battery model: its voltage, half of its current each, and its level
   for (const line of [3, 4]) packs[line].reads(drive.volts, (drive.current - drive.charging) / 2, battery.charge)
-  if (board.machine.system.resetAsked) power(board.flash())       // the program asked for a restart of its chip, as it does for the level calibration
+  // The program asked for a restart of its chip, as it does for the level calibration, and then switches off. That calibration must not
+  // happen on the stand, where it would take 45 degrees for level: a hand holds the wheel upright from here until it balances again
+  if (board.machine.system.resetAsked) { power(board.flash()); if (!wheel.parked && !wheel.loose && !wheel.fallen) { wheel.raise(); picked = true } }
   for (let k = 1; k <= 20; k++) suspension.step(0.001, road(from + (wheel.place[0] - from) * k / 20))
   link.step(ridden); if (!asleep) inbox.step()                    // the link first: its answer to the program's question for the module's name goes ahead
   cost += (performance.now() - began - cost) * 0.1
@@ -211,11 +213,11 @@ function ride() {
       : wheel.held && picked && !board.powered ? 'The wheel is off, and a hand holds it upright. Hold P for two seconds to switch it on.'
       : wheel.held && picked && lift ? 'A hand holds the wheel upright. Let go of the lift switch (L), and it balances.'
       : wheel.held && picked ? 'A hand holds the wheel until it balances…'
-      : refused ? 'The lift switch is held, but the program keeps driving: it stops the motor only if the switch is pressed at a standstill.'
+      : refused ? 'The lift switch is held, but the program keeps driving: it stops the motor only if the switch is pressed at a standstill. Let go of L, hold Space to stop, then hold L again.'
       : wheel.fallen ? 'The wheel is down. "Stand it up" starts again.'
       : !board.powered ? 'The wheel is off. Hold P for two seconds to switch it on.'
-      : back ? 'The program tilts the pedals back to slow you down. A new wheel does this from 24 km/h; App settings can raise its speed limit. Space stands the rider upright, ↓ brakes.'
-      : timer.drives(1) ? 'Riding. Lean with the arrow keys.' : 'Switched on, the motor is off.'
+      : back ? 'The program tilts the pedals back to slow you down. A new wheel does this from 24 km/h; App settings can raise its speed limit. Hold Space to stop.'
+      : timer.drives(1) ? 'Riding. Lean with the arrow keys, hold Space to stop.' : wheel.held || aboard ? 'Switched on, the motor is off.' : 'The motor is off, and the wheel goes onto its stand.'
     if (say !== said) { said = say; postMessage({ say, hint: !wheel.fallen && (wheel.parked || !board.powered || refused || back || (wheel.held && picked)) }) }       // hint: what to do next, shown even with every panel closed
     if (board.machine.stopped) return
     // behind the clock: go on at once, after the page's messages; in step with it: sleep until the next 20 ms are due
@@ -253,6 +255,7 @@ self.onmessage = ({ data }) => {
   if (aboard || !who.mass) {                         // a rider who has stepped off does not lean; with no rider at all the keys push the wheel
     if (data.lean !== undefined) { wheel.asked = data.lean; if (!wheel.poise) wheel.lean = data.lean }
     if (data.tip !== undefined) wheel.tip = data.tip
+    if (data.stopping !== undefined) wheel.stopping = data.stopping
   }
   if (data.lifted !== undefined) { if (data.lifted && !lift) picked = false; lift = data.lifted; board.lifted(lift) }
   if (data.upright) upright()

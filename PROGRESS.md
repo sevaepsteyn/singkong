@@ -1,20 +1,19 @@
-# Progress: 3d-models, riding with the keys
+# Progress: 3d-models, riding with the keys, stopping, switching off
 
-**Goal.** The owner tried the page: two taps forward speed the wheel up, then it slows, the pedals tilt, Space does not quite
-bring it upright. Find the fault, fix it, and ride, park, and ride again in Chrome until it all works. Keep the lean remembered
-after the key is let go (the owner likes it).
+**Goal.** The owner tried the page: two taps forward speed the wheel up, then it slows, the pedals tilt, Space does not bring it upright;
+switched off, it falls over. Make riding, stopping, parking and riding again work from the keyboard.
 
-## Being done now (2026-12-26 22:50)
-Main merged in. Reproducing the fault in Node through the page's worker, before any change.
-Suspected: in `sim/engine/wheel.js` the rider's lean is counted from the shell, so tilting pedals drag the rider's weight with them.
+## Being done now (2026-12-26, late)
+Nothing in hand: built, checked file by file, ridden in Chrome, ready to merge. `verify.py --changed` is left to whoever merges.
 
-## Next
-1. A failing test of what a rider at the keyboard can count on (`sim/web/test/riding.test.js`).
-2. The fix, tried on several versions; `node sim/bench.mjs 255 20` must end as before.
-3. A ride in Chrome; help text, `docs/simulator.md`.
-
-## Checks
-Only the tests of the touched files, one at a time, by the owner's word; no `--changed`, no full run.
+## Done
+- The rider keeps their own balance: `poise` in `sim/engine/wheel.js`, `POISE` in `rider.js`, used by the page's worker only.
+- Space held stops the wheel; every key press counts; the page says when the program tilts the pedals back.
+- Switched off at a standstill: the rider steps off, the wheel goes onto its stand. A calibration stays upright.
+- Tests: `sim/web/test/riding.test.js` (new), `park`, `worker-settings`, `keys`, engine `wheel`. Docs: `docs/simulator.md`.
 
 ## Not checked, open
-Nothing was tested on a wheel.
+- Nothing was tested on a wheel; the rider's behaviour is made up.
+- 2.37 to 2.53 still swing their pedals at speed under the heavy rider.
+- `sim/bluetooth/live.mjs` still leans the rider from the shell, so it has the old fault.
+- No full verify, no `--changed`.
