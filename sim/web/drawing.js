@@ -24,6 +24,7 @@ const DASH = 7                                       // a dash and the gap after
 const LIT = '#fff0b8'
 const CORNER = { kingsong: 9, model: 9, input: 24, absent: 9, outside: 24 }       // an input's box is rounded like a pill
 const HELP = 'Point at a part for its numbers, click it for what it is. Scroll or + to come nearer, drag to move.'
+const PACKS = PARTS.filter(part => part.runs).map(part => part.id)
 const LEGEND = { kingsong: "KingSong's firmware", model: 'Emulated, or a model of ours', input: 'Input: yours, made up or fixed', absent: 'Not modelled or not connected', outside: 'Real, outside the simulator' }
 const LEGENDS = [['lit', 'Lit: active, that way; faster for more']]
 
@@ -59,6 +60,7 @@ export class Drawing {
   #layout; #shaped = null; #names = new Map()    // the layout that is drawn: { view, parts, links }; `id line` -> what the page wrote there, for a new layout
   #variant = null; #size = { width: 0, height: 0 }; #view = null; #moved = false
   #out = new Set()               // the ids of the parts that are taken out of the wheel: a battery and its pack
+  #runs = false                  // whether both packs run KingSong's battery program in this ride
   #linked = false                // whether the page's phone link is on: the phone and its line are then drawn as live
   #drew = 0; #wrote = 0; #said = ''
 
@@ -97,7 +99,7 @@ export class Drawing {
     const variant = this.#variant, linked = this.#linked
     this.#lay(name); this.#variant = null; this.#linked = false
     for (const [at, text] of this.#names) { const [id, line] = at.split(' '); this.#lines.get(id)[line].textContent = text }
-    this.show(variant); this.link(linked); for (const id of this.#out) this.#dress(id); this.#mark()
+    this.show(variant); this.link(linked); for (const id of new Set([...this.#out, ...PACKS])) this.#dress(id); this.#mark()
   }
 
   // The names of the layouts, and of the one that is drawn
@@ -316,7 +318,10 @@ export class Drawing {
   }
 
   // A part or a link as it is now, with the face it has while the phone link is on or while it is out of the wheel
-  #now(item) { return as(item, this.#linked, this.#out.has(item.id)) }
+  #now(item) { return as(item, this.#linked, this.#out.has(item.id), this.#runs) }
+
+  // The packs of this ride run KingSong's battery program, or are the emulated ones
+  programs(on) { if (on !== this.#runs) { this.#runs = on; for (const id of PACKS) this.#dress(id); this.#said = '' } }
 
   // The battery on this line, with its pack, is in the wheel or taken out: then both are drawn as not there, in their places
   fitted(line, on) {

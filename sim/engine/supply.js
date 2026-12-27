@@ -32,9 +32,12 @@ export class Supply {
   constructor(batteries, rig = null) {
     this.#all = batteries.map(it => ({ it, pack: it.chip ? it : null, fitted: true, open: 0, ohms: 0, on: true, takes: true, main: 0, fed: 0, used: 0, joined: false }))
     this.#real = this.#all.filter(b => b.pack)
-    if (this.#real.length) { this.#rig = rig; rig.beats = true }
+    this.into(rig)
     this.#look()
   }
+
+  // Go on in another rig: the wheel's controller is made anew at each power-on, and the packs live on
+  into(rig) { this.#rig = rig; this.#due = false; if (this.#real.length) rig.beats = true }
 
   // Tell each real pack its mean current since the last time, and see how it stands
   #tell() {

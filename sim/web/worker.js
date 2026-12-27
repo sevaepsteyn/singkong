@@ -2,7 +2,8 @@
 // battery pack on each line, the display, the wheel, a rider and the suspension. The page sends the controller file once,
 // then the rider's lean, the buttons and the settings; this sends back the state of the ride. If the page also sends a
 // display file, KingSong's display program runs too, on a second simulated chip joined to the controller's by their wire
-// (engine/rig.js, engine/displaychip.js), in place of our small model of the display. The rider's weight and
+// (engine/rig.js, engine/displaychip.js), in place of our small model of the display. With a battery file and the bootloader (parts.packFile,
+// packBoot) KingSong's battery program runs in both packs, on two more chips (engine/realpack.js). The rider's weight and
 // height come with the controller file, and the battery's level; one of the chargers can be plugged in and out (engine/charger.js),
 // { charger: its id, or null for out }, but only while the wheel is parked on its stand, and with one in it cannot be stood up;
 // and the two packs report the battery model's state. The rider's weight and height: the wheel and the suspension's load are made for that rider when a ride starts,
@@ -19,7 +20,7 @@
 // The page's lean is how far the rider's weight is ahead of the vertical: the rider keeps their own balance when the pedals tilt (POISE in
 // engine/rider.js). With no rider it is how far the wheel's own weight is ahead of its upright line.
 // The wheel has two batteries side by side, each behind the pack on its own line, 3 and 4 (engine/supply.js). { battery: { line: 3 or 4, fitted: false } } takes one
-// out, with its pack, and true puts it back; the last one stays in. The state's `batteries` tells how each stands: { line, fitted, on, volts, amps, level }.
+// out, with its pack, and true puts it back; the last one stays in. The state's `batteries` tells how each stands: { line, fitted, on, volts, amps, level }; on: its output is on.
 // The suspension's settings come as { suspension: its damping } and { spring: the rate and preload of the spring behind the linkage }.
 // Commands of KingSong's app (settings.js) go to the program on its serial line 1, whole and one after another, through the one
 // queue that the phone link uses too (bluetooth/inbox.js). While the page's Wheel settings panel is open, what the wheel holds
@@ -46,6 +47,7 @@ import { track, height, PAVED } from '../engine/track.js'
 import { Rig } from '../engine/rig.js'
 import { Charger, CHARGERS } from '../engine/charger.js'
 import { attach } from '../engine/displaychip.js'
+import { realPack, join, pair, settle, BEAT } from '../engine/realpack.js'
 import { Microphone } from '../engine/microphone.js'
 import { soon, Beat } from './pace.js'
 import { Chips, recipe, storage } from './chips.js'
@@ -59,7 +61,8 @@ import { look } from './external.js'
 
 let board, wheel, drive, timer, display, motor, battery, packs
 const charger = new Charger()                      // what is in the charging ports, or was last
-let rig = null, real = null                        // with a display file: the rig that runs both chips, and the real display on it
+let rig = null, real = null                        // with a display or battery file: the rig that runs the chips; and the real display on it
+let cells = null                                   // with a battery file: the two real packs, for lines 3 and 4
 let who = RIDERS[0], aboard = true                 // the ride's rider (a mass of 0: nobody), and whether they are on the wheel now
 let lift = false, picked = false                   // the lift switch is held; the wheel was brought upright by hand since it was last pressed
 let parking = null                                 // when the page's Park button was pressed, in the wheel's time; null when it is not parking
@@ -116,10 +119,13 @@ function power(flash, external = board?.external?.contents()) {
   asleep = false; woken = ridden; board = new Board(flash, { external }); timer = board.machine.parts.timer1
   // The display: KingSong's program on its own chip if the page gave a file, started together with the controller; else our
   // model. With the program, `display` is our model all the same, only listening: it reads the controller's messages for the page's words
-  if (parts.displayFile) { rig = new Rig(); rig.add(board.machine); real = attach(rig, board, parts.displayFile); display = real.heard; real.machine.sound = seconds => microphone.level(seconds) }
-  else { rig = real = null; display = show(board, new Display(parts.display ? { version: parts.display } : {})) }
+  rig = parts.displayFile || cells ? new Rig(cells ? { quantum: BEAT } : {}) : null; rig?.add(board.machine)
+  if (parts.displayFile) { real = attach(rig, board, parts.displayFile); display = real.heard; real.machine.sound = seconds => microphone.level(seconds) }
+  else { real = null; display = show(board, new Display(parts.display ? { version: parts.display } : {})) }
   packs = {}
-  for (const line of [3, 4]) { packs[line] = plug(board, line, new Pack(parts.pack ? { name: parts.pack } : {})); packs[line].fitted = fitted[line] }
+  // The packs: KingSong's program on two chips of their own if the page gave a file. They were on before the wheel and live on when it is switched off
+  if (cells) { cells.forEach((pack, n) => { join(rig, board, 3 + n, pack); packs[3 + n] = pack }); pair(rig, ...cells); battery.into(rig); battery.plug(charger.plugged) }
+  else for (const line of [3, 4]) { packs[line] = plug(board, line, new Pack(parts.pack ? { name: parts.pack } : {})); packs[line].fitted = fitted[line] }
   drive = new Drive(board, { motor, battery, load: wheel, charger })
   board.daylight(daylight); board.lifted(lift)
   board.machine.parts.serial1.sent = byte => link.heard(byte)                 // the Bluetooth line: nowhere, unless the link is on
@@ -127,7 +133,7 @@ function power(flash, external = board?.external?.contents()) {
   board.machine.parts.pinsB.watch(8, level => { if (level === 1) { beeps++; counters.note('beeps') } })       // the beeper, on pin B8
   counters.attach(board, { display, real, packs, drive, wheel, suspension, charger })
   memories.attach({ controller: board.machine, display: real?.machine }, () => ridden)
-  postMessage({ made: { pack: packs[3].name, display: real ? null : display.version } })       // what the models call themselves; no display model answers when KingSong's program runs
+  postMessage({ made: { pack: cells ? null : packs[3].name, display: real ? null : display.version } })       // what the models call themselves; no model answers where KingSong's program runs
 }
 
 // Put the ride's rider on the wheel or take them off: the weight that tilts and the load on the suspension change with it
@@ -221,7 +227,7 @@ function step() {
   if (parking !== null) { if (wheel.parked || wheel.fallen || ridden - parking > 8) { parking = null; lift = false; board.lifted(false) } else if (aboard) wheel.stopping = true }
   dirt.time = 0; dirt.rider = wheel.crash.who = aboard ? who : null; run(0.02); ridden += 0.02
   // each pack reports its own battery: volts, current and level
-  for (const [n, { volts, amps, level }] of battery.shown.entries()) packs[3 + n].reads(volts, amps, level)
+  if (!cells) for (const [n, { volts, amps, level }] of battery.shown.entries()) packs[3 + n].reads(volts, amps, level)
   // The program asked for a restart of its chip, as it does for the level calibration, and then switches off. That calibration must not
   // happen on the stand: 64 degrees back the program waits, and less than 60 it would take for level. A hand holds the wheel upright from here until it balances again
   if (board.machine.system.resetAsked) { power(board.flash()); if (!wheel.parked && !wheel.loose && !wheel.fallen) { wheel.raise(); picked = true } }
@@ -280,7 +286,9 @@ function ride() {
     const refused = lift && drives(1) && Math.abs(wheel.velocity) > 0.3        // the switch is held and the program rides on
     // from 4 degrees back above 15 km/h, until they are within 2 degrees again: made up, only for the page's words
     back = aboard && drives(1) && !wheel.fallen && wheel.velocity * 3.6 > (back ? 10 : 15) && wheel.pitch < (back ? -2 : -4) / 180 * Math.PI
+    const dead = cells?.findIndex(pack => pack.machine.stopped) ?? -1
     const say = board.machine.stopped ? `The chip stopped: ${board.machine.stopped}`
+      : dead >= 0 ? `The chip of the pack on line ${3 + dead} stopped: ${cells[dead].machine.stopped}`
       : wheel.parked && charger.plugged ? 'The charger is in, and the motor is off. Take the charger out before you stand the wheel up.'
       : wheel.parked && !board.powered ? 'The wheel is off, resting on its stand. Hold the power button for two seconds to switch it on.'
       : wheel.parked ? `The wheel is on its stand. ${lift ? 'Let go of the lift switch, then stand it up' : 'Stand it up'} to ride.`
@@ -311,7 +319,14 @@ async function begin(data) {
   link.about.controller = data.name ?? null; store = new Store(data.firmware); memories = new Memories(data.firmware, parts.displayFile)
   who = data.rider ?? RIDERS[0]; aboard = who.mass > 0; lift = picked = false
   const rider = carrying(who)
-  wheel = new Wheel(rider.wheel); wheel.poise = aboard ? POISE : null; wheel.terrain = dirt; wheel.crash = Object.assign(new Crash(), { ground: under, bog: track.bog }); dirt.last = null; motor = new Motor(S16.motor); battery = new Supply(halves())
+  wheel = new Wheel(rider.wheel); wheel.poise = aboard ? POISE : null; wheel.terrain = dirt; wheel.crash = Object.assign(new Crash(), { ground: under, bog: track.bog }); dirt.last = null; motor = new Motor(S16.motor)
+  cells = null
+  if (parts.packFile) {                              // two packs with KingSong's battery program, on for a while when the wheel is there
+    postMessage({ say: "Getting the wheel ready. KingSong's battery program runs for 15 seconds of its own time first…", busy: true })
+    cells = [3, 4].map(() => realPack(parts.packFile, { below: parts.packBoot })); if (data.level !== undefined) for (const pack of cells) pack.cells.charge.fill(data.level)
+    settle(cells)
+  }
+  battery = new Supply(cells ?? halves(), cells && new Rig())
   for (const line of [3, 4]) battery.fit(line - 3, fitted[line])
   if (data.level !== undefined) battery.charge = data.level
   charger.plugged = false

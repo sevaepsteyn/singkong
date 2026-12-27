@@ -11,7 +11,7 @@ import { riderParts, aboard } from './rider.js'
 import { groups, arrange, restored, watched, shadows } from './fallen.js'
 import { lying, toppled } from './model.js'
 import { STAND } from '../engine/wheel.js'
-import { available, bytes, parts, displayFiles, displayBytes } from './firmware.js'
+import { available, bytes, parts, displayFiles, displayBytes, batteryFiles, batteryBytes, BOOTLOADER } from './firmware.js'
 import { sides, drawStrips } from './real.js'
 import { dots, lights } from './screen.js'
 import { sky } from './sky.js'
@@ -431,7 +431,7 @@ function stopLive() { if (live) { live.worker.terminate(); live = null; banner(n
 // What the chosen battery and display call themselves, for the worker; and the display's own program, if that was chosen
 function chosenParts() {
   const pack = picked.get($('pack').value), screen = picked.get($('screen').value)
-  return { pack: pack && `${pack.name}-${pack.compiled}-${pack.version[0]}.${String(pack.version[1]).padStart(2, '0')}`, display: screen?.version, displayFile: realDisplay }
+  return { pack: pack && `${pack.name}-${pack.compiled}-${pack.version[0]}.${String(pack.version[1]).padStart(2, '0')}`, display: screen?.version, displayFile: realDisplay, ...realPack }
 }
 let realDisplay = null                             // the bytes of the display program to run, or null for our model
 
@@ -445,6 +445,16 @@ async function chooseDisplay() {
   if (!displays.is(number)) return false
   realDisplay = file; return true
 }
+// The same for the battery packs: the emulated ones, or KingSong's battery program with the bootloader it starts in
+let realPack = null                                // { packFile, packBoot }, their bytes, or null for the emulated packs
+const cells = new Newest()
+async function choosePack() {
+  const number = cells.next(), file = $('pack-kind').value === 'real' && $('pack-file').value
+  $('pack-row').hidden = Boolean(file); $('pack-file-row').hidden = !file
+  const [packFile, packBoot] = file ? await Promise.all([file, BOOTLOADER].map(batteryBytes)) : []
+  if (!cells.is(number)) return false
+  realPack = file ? { packFile, packBoot } : null; return true
+}
 const picked = new Map()
 
 // The choices on the Architecture drawing's boxes (choices.js). What is picked now, in words, for each choice
@@ -453,7 +463,7 @@ function picks() {
   return {
     controller: label('controller', { name: $('version').selectedOptions[0]?.dataset.label }),
     display: label('display', real ? { kind: 'real', file: $('screen-file').selectedOptions[0]?.dataset.label } : { kind: 'model', version: picked.get($('screen').value)?.version }),
-    pack: label('pack', { kind: 'model', version: picked.get($('pack').value)?.version }),
+    pack: label('pack', $('pack-kind').value === 'real' ? { kind: 'real', file: $('pack-file').selectedOptions[0]?.dataset.label } : { kind: 'model', version: picked.get($('pack').value)?.version }),
     microphone: { short: microphone.state.box, long: microphone.state.box },
     charger: plug(Boolean(state.plugged), charger()),
     sound: played($('sound').classList.contains('on')),
@@ -489,8 +499,9 @@ function showChoices() {
 }
 // A program or a model chosen on the drawing takes effect at once: a new ride starts with it, as if its button were pressed
 const again = () => { showChoices(); if (live || starting) $('ride').click() }
-for (const id of ['version', 'screen', 'pack', 'pack-kind']) $(id).addEventListener('change', again)
+for (const id of ['version', 'screen', 'pack']) $(id).addEventListener('change', again)
 for (const id of ['screen-kind', 'screen-file']) $(id).addEventListener('change', async () => { if (await chooseDisplay()) again() })
+for (const id of ['pack-kind', 'pack-file']) $(id).addEventListener('change', async () => { if (await choosePack()) again() })
 let last = null                                    // the controller program of the last ride started: { name, firmware }
 
 // Start a live ride with a controller program and the chosen rider: the program's name for the title, and its bytes
@@ -504,7 +515,7 @@ function startLive(name, firmware) {
   // and its boxes show what this ride was started with
   const parts = chosenParts()
   running = { ...picks(), controller: label('controller', { name }) }
-  drawing.show(parts.displayFile ? 'real' : 'model'); showChoices()
+  drawing.show(parts.displayFile ? 'real' : 'model'); drawing.programs(Boolean(parts.packFile)); showChoices()
   for (const id of ['power', 'lift', 'power-near', 'lift-near']) $(id).classList.remove('held')
   worker.onmessage = ({ data }) => {
     if (data.say) { if (live?.worker === worker) live.busy = Boolean(data.busy); $('live-state').textContent = data.say; banner(data.busy || data.hint ? data.say : null) }
@@ -516,7 +527,7 @@ function startLive(name, firmware) {
     if (data.memory && live?.worker === worker) drawing.memory(data.memory)
     if (data.chip) { live.kept = data.chip.kept; $('forget-say').textContent = ''; if (remembering) sayKept() }
     if (data.made) {                                 // what the models in this ride call themselves
-      for (const id of ['pack3', 'pack4']) drawing.detail(id, `In this ride it reports as ${data.made.pack}.`)
+      for (const id of ['pack3', 'pack4']) drawing.detail(id, data.made.pack ? `In this ride it reports as ${data.made.pack}.` : `In this ride: ${running.pack?.long ?? 'battery firmware'}.`)
       if (data.made.display) drawing.detail('display', `In this ride it reports as version ${data.made.display[0]}.${String(data.made.display[1]).padStart(2, '0')}.`)
     }
     if (data.state) {
@@ -582,13 +593,15 @@ document.querySelector('[data-panel=changes]').addEventListener('click', () => {
 // Offer the controller files that this copy of the project holds, if the page is served from one, with the battery and
 // display programs it lists, and start a ride with the newest controller that is on KingSong's main list. Without them, say so and point at the file chooser
 async function offerLocal() {
-  const [files, packs, screens, programs] = await Promise.all([available(), parts('bms'), parts('display'), displayFiles()])
+  const [files, packs, screens, programs, batteries] = await Promise.all([available(), parts('bms'), parts('display'), displayFiles(), batteryFiles()])
   // KingSong's display program can be chosen if this copy of the project holds display files
   // a program's option says its standing and how that is known (status.js); the page starts with the newest controller program and the newest display program (the owner's choices)
-  const offer = (id, list, start = preferred) => { list.forEach(item => { const option = new Option(`${item.label} · ${tag(item.name)}`, item.file); option.dataset.label = item.label; $(id).append(option) }); $(id).selectedIndex = start(list) }
+  const offer = (id, list, start = preferred, words = item => ` · ${tag(item.name)}`) => { list.forEach(item => { const option = new Option(item.label + words(item), item.file); option.dataset.label = item.label; $(id).append(option) }); $(id).selectedIndex = start(list) }
   // the display runs KingSong's newest display program from the start, if this copy holds one (the owner's choice); else our emulated display
   offer('screen-file', programs, list => list.length ? 0 : -1)
   if (programs.length) { $('screen-kind').querySelector('[value=real]').disabled = false; $('screen-kind').value = 'real'; await chooseDisplay() }
+  // the battery's program is only offered, with 2.19 first: a ride starts with the emulated packs
+  offer('pack-file', batteries, list => list.length ? 0 : -1, () => ''); $('pack-kind').querySelector('[value=real]').disabled = !batteries.length
   const fill = (id, list, key) => list.forEach((item, k) => { const option = document.createElement('option'); option.value = key(item, k); option.textContent = item.label; $(id).append(option) })
   offer('version', files, () => $('version').length ? 0 : -1)      // a file chosen by hand meanwhile is the first entry
   $('standing').textContent = Object.values(WORDS).join(' ')

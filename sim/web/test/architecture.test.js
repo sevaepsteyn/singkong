@@ -99,6 +99,8 @@ test('two batteries, each with its own pack and its own current; one that is tak
   const link = id => LINKS.find(l => l.id === id), activity = new Activity({ thresholds: thresholds() })
   for (const n of [3, 4]) {
     const battery = part(`battery${n}`), away = as(battery, false, true), pack = as(part(`pack${n}`), false, true)
+    // with KingSong's battery program a pack is drawn as KingSong's, but one that is out is still drawn as not there
+    assert.deepEqual([false, true].map(out => as(part(`pack${n}`), false, out, true).kind), ['kingsong', 'absent']); assert.equal(as(battery, false, false, true), battery)
     assert.deepEqual([battery.kind, battery.choice, away.kind, pack.kind], ['model', `battery${n}`, 'absent', 'absent']); assert.equal(as(battery, true, false), battery)
     assert.deepEqual([away.box, away.name.length], [battery.box, battery.name.length]); assert.ok(away.about.length <= 420 && pack.about.length <= 420); assert.deepEqual([away.signals, pack.signals], [[], []])
     assert.match(away.about, /range is half/); assert.match(pack.about, /27/)
