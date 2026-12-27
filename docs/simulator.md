@@ -592,7 +592,19 @@ counted; 1.04, 1.08 and 1.12 have the same loops at other addresses and the same
 | The other timers' registers, the converter and its transfers | 5 % |
 
 ### Several times cheaper, 2026-12-27
-The goal was a tenth of that cost. **It was not reached: the display now adds about a quarter to a fifth of what it did.** @@TABLE@@
+The goal was a tenth of that cost. **It was not reached: the display now adds about a quarter to a fifth of what it did.**
+Measured as above, the engine as it was and as it is, in turn, on the same busy laptop (load 32 to 62):
+
+| | Before | After | Times less |
+|---|---|---|---|
+| What the display adds to each second of riding, 5 to 20 s into the ride; three rounds, thousand million of Node's instructions | 3.27, 3.18, 3.12 | 0.62, 0.84, 0.90 | about 4 (3.5 to 5.3) |
+| The same, 40 to 80 s into the ride, when the browser's compiler has settled; one run before, two after | 3.47 | 0.60, 0.71 | about 5 |
+| The display's chip alone, 75 to 135 s | 3.05 | 0.53 | 5.8 |
+| Processor time of the 20 s ride with the display, three rounds | 18.0, 17.0, 22.6 s | 10.1, 10.1, 10.4 s | |
+| Processor time of the 20 s ride without it, same rounds | 8.7, 9.2, 10.2 s | 12.7, 8.6, 10.3 s | |
+
+What the display adds is a small difference of two large numbers now, so the figures after are good to about 0.15 only; in processor time it is lost in the noise. Not measured in a browser.
+
 
 **What was done,** the biggest first. All of it is for the display's chip, unless it says otherwise:
 
