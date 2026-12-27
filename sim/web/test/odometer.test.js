@@ -1,14 +1,13 @@
 // The odometer: what the program keeps, what store.js reads and writes, and that the speeds the program takes follow from it. The
 // program decides: every speed is asked for with the phone app's own command, and what counts is what it then holds.
-// Needs the controller files; takes about 20 s. Run: node --test sim/web/test/odometer.test.js
+// Needs the controller files; takes about 25 s. Run: node --test sim/web/test/odometer.test.js
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { chosen, skip, runs, files, version } from '../../engine/test/versions.js'
+import { chosen, skip, files, version, image } from '../../engine/test/versions.js'
 import { prepared } from '../../engine/test/made.js'
 import { Board } from '../../engine/board.js'
 import { Store, speeds } from '../store.js'
 import { wind, crc16 } from '../odometer.js'
-import { image } from '../../engine/test/versions.js'
 import { setting, action, SETTINGS } from '../settings.js'
 import { wheel } from './settings-wheel.js'
 
@@ -27,7 +26,7 @@ function highest(w, id = 'limit') {
   for (const speed of [30, 33, 34, 40, 41, 50, 51, 60, 61]) { w.send(setting(id).write(speed, w.has)); w.run(0.1); if (w.has[id] === speed) best = speed }
   return best
 }
-// The three distances in the wheel's own messages A9 and B9: a 4-byte number is sent high half first (0800e41c)
+// The distances in the wheel's own messages A9 and B9: a 4-byte number is sent high half first (0800e41c)
 const long = m => ((m[0] | m[1] << 8) << 16 | m[2] | m[3] << 8) >>> 0
 const message = (w, number) => w.said.filter(m => m.length === 20 && m[16] === number).at(-1)
 
@@ -59,7 +58,8 @@ for (const name of chosen) test(`${name}: the counters in memory are what the wh
   turn(500); w.run(1); let c = w.store.counters(w.board)
   assert.ok(Math.abs(c.trip - 4) <= 1, `trip ${c.trip} m`); assert.equal(c.odometer, 1_234_567 + c.trip)
   w.run(3); assert.equal(saved(), 1_234_567, 'under 14.4 m nothing is written')
-  turn(2000); w.run(4); c = w.store.counters(w.board)
+  turn(2000); w.run(6);       // some two seconds until the program takes the wheel for stopped, and two more
+  c = w.store.counters(w.board)
   assert.ok(Math.abs(c.trip - 20) <= 1, `trip ${c.trip} m`); assert.equal(saved(), c.odometer, 'stopped for two seconds: written')
   const a = message(w, 0xA9), b = message(w, 0xB9), f = message(w, 0xF6)
   assert.deepEqual([long(a.slice(6)), long(b.slice(2))], [c.odometer, c.trip]); about(b[6] | b[7] << 8, c.on); assert.equal(b[8] | b[9] << 8, Math.floor(c.top * 100)); assert.equal(f[12] | f[13] << 8, Math.floor(c.all / 3600))
