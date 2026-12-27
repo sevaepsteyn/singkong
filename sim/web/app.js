@@ -57,7 +57,7 @@ const DEGREES = 180 / Math.PI
 
 let live = null                  // the worker that runs a controller program, and its latest state
 // A wheel on its stand and switched off: how a ride starts, and what is shown before one does
-const RESTING = { x: 0, z: 0, heading: 0, roll: 0, pitch: -Math.PI / 4, parked: true, aboard: false, lean: 0, spin: 0, kmh: 0, torque: 0, amps: 0, volts: 84, driven: false, fallen: false, ground: 0 }
+const RESTING = { x: 0, z: 0, heading: 0, roll: 0, pitch: -Math.PI / 4, parked: true, aboard: false, lean: 0, spin: 0, kmh: 0, torque: 0, amps: 0, volts: 84, driven: false, fallen: false, ground: 0, rise: 0.0824 }      // rise: on its stand, with nobody on it
 let state = { ...RESTING }
 
 // The panels: open and close from the buttons, drag by the heading, and stay in the window (panels.js)
@@ -226,7 +226,7 @@ const chosen = () => { const pick = RIDERS[$('rider').value]; return pick.custom
 // Put a rider on the wheel: the load on the page's copy of the suspension. The figure follows with the next picture (dress)
 function mount(who) {
   rider = who; sprung.mass = ridden(rider).carried
-  if (!live) state = { ...RESTING, rise: sprung.travel - sprung.sag }
+  if (!live) state = { ...RESTING }
 }
 // Give the views the parts that belong in them now: after a fall the wheel with a pedal folded under it and no figure, and
 // no figure with no rider. Only on a change
@@ -463,7 +463,7 @@ let last = null                                    // the controller program of 
 // Start a live ride with a controller program and the chosen rider: the program's name for the title, and its bytes
 function startLive(name, firmware) {
   stopLive(); last = { name, firmware }; mount(chosen())
-  state = { ...RESTING, rise: sprung.travel - sprung.sag }; sayRider()      // not the last picture of the ride before
+  state = { ...RESTING }; sayRider()      // not the last picture of the ride before
   const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
   live = { worker, lean: 0, tip: 0, busy: true, real: Boolean(realDisplay) }; pace.clear(); history.clear(); activity.clear(); watching = false; remote.forget(); reading = false; layout = undefined; distance = null
   radio.reset()                                    // a new ride has a new worker, whose link is off

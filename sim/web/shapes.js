@@ -1,6 +1,8 @@
 // Simple solid shapes as triangles, for the wheel and the rider. Each is { positions, normals, indices }: three numbers a
 // corner for the first two, three corners a triangle for the last. Axes: x forward, y up, z to the right.
 
+import { apply } from './matrix.js'
+
 const shape = (positions, normals, indices) => ({ positions: new Float32Array(positions), normals: new Float32Array(normals), indices: new Uint16Array(indices) })
 
 // A box with its centre at the origin
@@ -142,6 +144,30 @@ export function coil(radius, wire, turns, length, around = 16, across = 6) {
   for (let s = 0; s < steps; s++) for (let k = 0; k < across; k++) {
     const a = s * rows + k, b = a + 1, d = a + rows
     i.push(a, b, d + 1, a, d + 1, d)
+  }
+  return shape(p, n, i)
+}
+
+// A block whose top is smaller than its bottom (a roof), with flat sides. Each end is [height, from x, to x, half its size along z]
+export function taper([y0, a0, b0, w0], [y1, a1, b1, w1]) {
+  const p = [], n = [], i = [], low = [[a0, y0, w0], [b0, y0, w0], [b0, y0, -w0], [a0, y0, -w0]], high = [[a1, y1, w1], [b1, y1, w1], [b1, y1, -w1], [a1, y1, -w1]]
+  const face = (...c) => {
+    const [u, v] = [1, 3].map(k => c[k].map((x, d) => x - c[0][d])), out = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], size = Math.hypot(...out), first = p.length / 3
+    for (const corner of c) { p.push(...corner); n.push(...out.map(x => x / size)) }
+    i.push(first, first + 1, first + 2, first, first + 2, first + 3)
+  }
+  for (let k = 0; k < 4; k++) face(low[k], low[(k + 1) % 4], high[(k + 1) % 4], high[k])
+  face(...high); face(...[...low].reverse())
+  return shape(p, n, i)
+}
+
+// Several shapes as one, each moved by its matrix (moves and turns only): drawn in one call. list: [shape, matrix] pairs
+export function merge(list) {
+  const p = [], n = [], i = []
+  for (const [{ positions, normals, indices }, at] of list) {
+    const first = p.length / 3, still = [...at.slice(0, 12), 0, 0, 0, 1]
+    for (let k = 0; k < positions.length; k += 3) { p.push(...apply(at, positions.subarray(k, k + 3))); n.push(...apply(still, normals.subarray(k, k + 3))) }
+    for (const k of indices) i.push(first + k)
   }
   return shape(p, n, i)
 }
