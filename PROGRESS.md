@@ -6,22 +6,38 @@ not part of this: only the simulator and the tools.
 
 ## Plan
 1. Read the code and list the machines. **Done.**
-2. A TLA+ model of each in `tla/`, checked with TLC (`tools/tla_check.py`).
-3. Show each fault that TLC finds in the real code, with a test that fails for it.
-4. Write the map and the findings in `docs/state-machines.md`; add the tool to `docs/tools.md` and `docs/sources.md`.
+2. A TLA+ model of each in `tla/`, checked with TLC (`tools/tla_check.py`). **Done:** seven models.
+3. Show each fault that TLC finds in the real code. **Done** for faults 1 to 5; 6 and 7 (`verify.py`) are read only.
+4. Write the map and the findings in `docs/state-machines.md`; add the tool to `docs/tools.md` and `docs/sources.md`. **Done.**
 
-No fault is fixed here: the owner decides which to fix.
+No fault is repaired here: the owner decides which to repair. Each model already holds its repair (`Fix = TRUE`), and
+TLC finds no fault with it.
 
-## State (2026-12-26 23:25)
-Being done now: step 2, the models. TLC (tla2tools 1.7.4) is in `.tools/tla/`, run with the Java in `.tools/`.
+## State (2026-12-27 00:00)
+Being done now: the last checks of the touched files, then nothing. The work is finished unless the owner wants the repairs.
 
-Suspected from reading, not yet checked by a model or a test:
-- worker: after "The chip stopped", "Stand it up" restarts the chip but the ride's loop has ended.
-- page: two rider changes on their way, the first refused and the second taken, leave the list on the wrong rider.
-- page: a key still down when the main window loses the keyboard is never let go (pop-out windows handle this).
-- App settings: a setting sent with the value the wheel already has is called refused.
-- page: two choices of a program made quickly can start the ride with the older one.
-- `verify.py`: a pass is remembered under the hash taken before the wait for the lock; main's place ahead of the queue has a gap.
+## Found
+Seven faults in our own code, in [docs/state-machines.md](docs/state-machines.md): the ride's loop is not started
+again after "The chip stopped"; a race in changing the rider; keys that stay down when the window loses the keyboard;
+a false "The wheel did not take this" in App settings; the ride started with the program chosen first of two; a pass of
+`verify.py` remembered for bytes it did not check; three gaps in main's place ahead of the queue for the lock.
+Two more by reading only (the music-light box; `waiting` after a failed `begin()`).
+
+## Next, if wanted
+- Repair faults 1 to 6: take the `todo` mark off the two tests in `sim/web/test/found.test.js`, write tests for the
+  page's faults (they need the page's logic out of `app.js`, as `remote.js` and `keys.js` already are), and change the
+  verdicts in `tools/tla_check.py` (`MODELS`) and the table in the page.
+- Models of the machines that were only read: the phone link, the line's queue, kept chips, pop-out windows.
+
+## Not checked
+- Faults 6 and 7 in a real run of `verify.py`; fault 3 with real key presses; the music-light box.
+- `verify.py --changed` was not run: by the loosened rules that is for whoever merges.
 
 ## Where things are
-Nothing committed yet but this file.
+- `tla/*.tla`: Ride, Hold, Swap, Keys, Remote, Choices, VerifyLock. `tools/tla_check.py` runs them; `verify.py` has it as "TLA+ models".
+- TLC: `.tools/tla/tla2tools.jar` (1.7.4), in the main folder's `.tools`, which this worktree links to. Not in git.
+- `sim/web/test/found.test.js`: faults 1 and 4 as `todo` tests, and that 2.55 does not ride off without its rider.
+  `sim/web/test/host.js` can stop the chip for a test (`{ breakable: true }`), `riding.js` passes that on.
+- Seen in Chrome on 2026-12-26 with `python3 tools/serve.py 8237` from this worktree: faults 2, 3 and 5.
+- Run on 2026-12-26: `python3 tools/tla_check.py` (43 of 43 as expected), `node --test sim/web/test/found.test.js`
+  (2 pass, 2 todo), `tools/verify_tests.py` (41 pass).

@@ -244,6 +244,9 @@ def checks(jobs):
         arm = ' ' + program_about(R / '.tools/arm-gnu/bin/arm-none-eabi-as')
         all_ += [made('Rebuilding', rebuilding, ['tools/disassemble.py', 'tools/build_firmware.py'], about=arm),
                  tool('Rebuilding with moved code', 'test_rebuild.py', '--fresh', starts=4, about=arm)]
+    # This needs TLC, which nothing else uses: the models of our own code's state machines (docs/state-machines.md)
+    if (R / '.tools/tla/tla2tools.jar').exists():
+        all_.append(tool('TLA+ models', 'tla_check.py', starts=4, more=['tla/'], about=' ' + program_about(R / '.tools/tla/tla2tools.jar')))
     # This needs Node.js, which nothing else uses
     if shutil.which('node'): all_ += engine_checks(jobs, py, scripts)
     return all_
@@ -390,6 +393,7 @@ def main():
     if len(chosen) < len(all_): print(f'{len(all_) - len(chosen)} checks were not chosen. Everything, with no names and without --changed, is run on main after a batch of merges.')
     if not any(n.startswith('Simulator engine') for n in names): print('The simulator engine was skipped: Node.js is not installed')
     if 'Rebuilding' not in names: print('Rebuilding was skipped: the Arm toolchain is not in .tools/arm-gnu')
+    if 'TLA+ models' not in names: print('The TLA+ models were skipped: tla2tools.jar is not in .tools/tla')
     return 1 if failed else 0
 
 

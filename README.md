@@ -143,6 +143,7 @@ firmware the page asks for a decrypted controller file. Details and limits: [sim
 | The suspension: what KingSong publishes about it, what the simulator makes of that, and the plan for more | [suspension-plan.md](docs/suspension-plan.md) |
 | Running the display's own program in the simulator, on a second simulated chip (built); the battery's (it starts and answers in the boot probe; not in the simulator yet) | [simulator.md](docs/simulator.md#the-display-on-its-own-chip), [real-parts-plan.md](docs/real-parts-plan.md) |
 | A simulated wheel that a phone app can connect to over Bluetooth: the study, the helper, and what KingSong's iPhone app wrote to it | [bluetooth-feasibility.md](docs/bluetooth-feasibility.md) |
+| The state machines in our own code (the page, its worker, `verify.py`), a TLA+ model of each, and the faults the models found | [state-machines.md](docs/state-machines.md) |
 | **Tools,** and where the files came from | [tools.md](docs/tools.md) |
 | **Sources and credits** | [sources.md](docs/sources.md) |
 
@@ -181,5 +182,6 @@ Each page lists its own smaller questions.
 | `app/` | `manifest.csv` with the versions of KingSong's app. The files and their decompiled code are not in git |
 | `sim/` | The simulator and its 3D view: see [simulator.md](docs/simulator.md) |
 | `tools/` | Scripts to download, decrypt, decompile, search and emulate: see [tools.md](docs/tools.md) |
+| `tla/` | TLA+ models of our own code's state machines, checked with `tools/tla_check.py`: see [state-machines.md](docs/state-machines.md) |
 | `rebuild/` | Made by `tools/disassemble.py`, not in git: source that builds to KingSong's files |
 | `.venv/`, `.tools/` | Python environment; Ghidra, Java, jadx and the Arm toolchain. All can be recreated |

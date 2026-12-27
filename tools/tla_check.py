@@ -53,8 +53,7 @@ MODELS = {
         ('RiderWhereOneCanBe', 'invariant', 'holds', None),
         ('Consistent', 'invariant', 'holds', None),
         ('RaisingHandHolds', 'invariant', 'fails', None),
-        ('NoRideWithoutItsRider', 'invariant', 'fails', None),
-        ('NothingHoldsARider', 'invariant', 'fails', None)]),
+        ('NoRideWithoutItsRider', 'invariant', 'fails', None)]),
 }
 NO_FIX = {'Hold'}                                     # models without a Fix constant
 

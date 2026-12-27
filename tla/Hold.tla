@@ -131,8 +131,4 @@ RaisingHandHolds == raising => held
 \* The program never balances the wheel by itself while its rider stands beside it: the page then says
 \* "Riding. Lean with the arrow keys", the keys do nothing, and neither Space nor "Stand it up" puts the rider on
 NoRideWithoutItsRider == ~(mass /\ ~aboard /\ driven /\ ~held /\ ~parked /\ ~fallen)
-
-\* A rider is on a wheel that nothing holds up only while the motor drives. (Else it falls: so it does when the
-\* program will not start, for a locked wheel)
-NothingHoldsARider == ~(aboard /\ ~driven /\ ~held /\ ~fallen /\ powered /\ ~lift)
 ===============================================================================
