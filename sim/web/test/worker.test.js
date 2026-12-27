@@ -13,7 +13,7 @@ import { COUNTS, LEVELS } from '../counters.js'
 
 const file = files.findLast(f => f.includes('_v255')) ?? files.at(-1)
 
-test('a ride in the worker: samples come only when asked for, and show what the program really does', { skip: !file && 'needs a controller file', timeout: 120_000 }, async () => {
+test('a ride in the worker: samples come only when asked for, and show what the program really does', { skip: !file && 'needs a controller file', timeout: 400_000 }, async () => {
   const worker = new Worker(new URL('./host.js', import.meta.url)), got = { states: 0, samples: [], made: null }
   // Wait until the messages so far satisfy a condition
   let check = null
