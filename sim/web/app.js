@@ -701,7 +701,7 @@ function steer(seconds) {
   const ahead = (held('arrowup', 'w') ? 1 : 0) - (held('arrowdown', 's') ? 1 : 0), side = (held('arrowright', 'd') ? 1 : 0) - (held('arrowleft', 'a') ? 1 : 0)
   // nothing leans the rider while the wheel is still being made ready or stood up, and a rider who is off the wheel does not lean
   const off = live.busy || state.parked || (state.aboard === false && rider.mass)
-  Object.assign(live, off ? { lean: 0, tip: 0 } : leaned(tapped(live, presses), { ahead, side, upright: held(' ') }, seconds)); presses = 0
+  Object.assign(live, off ? { lean: 0, tip: 0 } : leaned(tapped(live, presses, held('shift')), { ahead, side, upright: held(' '), far: held('shift') }, seconds)); presses = 0
   const pushing = !off && ahead > 0                   // held forward: the rider leans on against pedals that tilt back; a lean only kept gives way
   const stopping = !off && held(' ')                  // Space held: the rider brings the wheel to a standstill
   if (told.worker === live.worker && told.lean === live.lean && told.tip === live.tip && told.stopping === stopping && told.pushing === pushing) return

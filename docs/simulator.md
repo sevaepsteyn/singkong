@@ -1249,6 +1249,9 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   be dragged down until only its heading was left, and shrank on the way. **The Display panel is open from the start,** in the bottom right corner,
   as far from the edges as the speaker is in the bottom left; the notices' strip ends to the left of it. Seen in Chrome: it opens there, and
   a drag far down stops with the whole panel in the window.
+- **Shift with the lean and steer keys** goes much further and faster (the owner's wish, 2026-12-27, to try crashes from a rider's mistake):
+  up to 35° forward or back and 75° to the side, at twice the speed, and 3° for a single press. Without Shift the limits stay 10° and 40°;
+  a lean left past them stays until the other key or Space takes it back. All made up (`sim/web/keys.js`, `test/keys.test.js`). Not tried in a browser.
 - **The third button's words follow the wheel** (the owner's wish, 2026-12-27; `sim/web/corner.js`): "Stand it up" on the stand or on the way
   there; "Park" while the program balances the wheel, greyed above 3 km/h; "Reset" after a fall, when the simulated chip has stopped, or when the wheel is off with nothing
   holding it. Park does what a rider does by hand: it brakes to a standstill with the lift switch held, the program stops the motor,
