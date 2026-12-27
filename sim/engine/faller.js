@@ -28,9 +28,9 @@ const POSES = {
   stands: { hip: [0.02, 0.02], knee: [0.05, 0.05], shoulder: [0.05, 0.05], out: [0.15, 0.15], elbow: [0.2, 0.2] },
   forward: { hip: [0.5, 0.2], knee: [0.8, 0.5], shoulder: [1.6, 1.9], out: [0.35, 0.3], elbow: [0.5, 0.3] },
   back: { hip: [0.8, 1], knee: [0.7, 0.9], shoulder: [-0.7, -0.5], out: [0.6, 0.7], elbow: [0.3, 0.5] },
-  prone: { hip: [0.1, 0.02], knee: [0.45, 0.15], shoulder: [2.75, 2.6], out: [0.4, 0.5], elbow: [0.5, 0.9] },
+  prone: { hip: [0.1, 0.02], knee: [0.5, 0.1], shoulder: [3.05, 3], out: [0.5, 0.9], elbow: [0.12, 0.15] },
   supine: { hip: [0.45, 0.1], knee: [0.8, 0.15], shoulder: [0.1, -0.1], out: [0.9, 1.1], elbow: [0.3, 0.6] },
-  rolls: { hip: [0.35, 0.25], knee: [0.6, 0.5], shoulder: [0.5, 0.6], out: [0.15, 0.15], elbow: [2, 1.9] },
+  rolls: { hip: [0.2, 0.15], knee: [0.4, 0.3], shoulder: [2.9, 2.8], out: [0.25, 0.2], elbow: [0.4, 0.5] },
 }
 
 export class Faller {
@@ -45,14 +45,14 @@ export class Faller {
   #still = 0
 
   // who: { mass, height }. wheel: a Wheel as it goes over. ground(x, z): as in crash.js; high: the ground's height under the wheel, or the
-  // wheel's lowest point in the air; climb: how fast that goes up; aside: to which side they part from the wheel
-  constructor({ mass, height }, wheel, { ground = () => [0, 0, 0], high = 0, climb = 0, aside = 1 } = {}) {
+  // wheel's lowest point in the air; climb: how fast that goes up; aside: to which side they part from the wheel, and `push` with how much [N s]
+  constructor({ mass, height }, wheel, { ground = () => [0, 0, 0], high = 0, climb = 0, aside = 1, push = 0 } = {}) {
     const { heading, velocity } = wheel, ahead = wheel.pitch + wheel.lean, right = wheel.roll, tilt = Math.hypot(ahead, right)
     Object.assign(this, { mass, height, ground, heading, aside, tilt })
     // the upright plane in which the body tips: towards where it leans, or the way it goes
     this.toward = heading + (tilt > 0.02 ? Math.atan2(right, ahead) : velocity < 0 ? Math.PI : 0)
     this.rate = tilt > 0.02 ? (ahead * wheel.rate + right * wheel.rollRate) / tilt : Math.abs(wheel.rate)
-    const up = PEDAL + CENTRE * height, [tx, tz] = [Math.cos(this.toward), Math.sin(this.toward)], out = Math.sin(tilt) * up, part = aside * Math.min(0.6, 0.08 * Math.abs(velocity))
+    const up = PEDAL + CENTRE * height, [tx, tz] = [Math.cos(this.toward), Math.sin(this.toward)], out = Math.sin(tilt) * up, part = aside * push / mass
     this.place = [wheel.place[0] + out * tx, high + Math.cos(tilt) * up, wheel.place[1] + out * tz]
     const swing = this.rate * up
     this.velocity = [velocity * Math.cos(heading) + swing * Math.cos(tilt) * tx - part * Math.sin(heading), climb - swing * Math.sin(tilt), velocity * Math.sin(heading) + swing * Math.cos(tilt) * tz + part * Math.cos(heading)]
@@ -71,7 +71,7 @@ export class Faller {
     this.time += dt
     for (let k = 0; k < count; k++) this.ran ? this.#run(h) : this.#fall(h)
     this.gone += Math.hypot(this.place[0] - from[0], this.place[2] - from[2])
-    if (!this.ran) this.#sprawl()
+    if (!this.ran) this.#sprawl(dt)
     this.#bend(dt)
   }
 
@@ -108,11 +108,12 @@ export class Faller {
     this.#still = slow ? this.#still + h : 0
     if (this.#still > 0.3) { this.mode = 'lies'; if (this.#still > 1) { this.settled = true; this.velocity = [0, 0, 0]; this.rate = 0 } }
   }
-  #from = 0
+  #from = 0; #down = 0           // the way it fell, and seconds since it came down
 
   // While sliding the body turns across the way it goes, and rolls: by how much of the slide is done
-  #sprawl() {
+  #sprawl(dt) {
     if (this.mode === 'falls') return
+    this.#down += dt
     const done = this.#hit ? 1 - Math.min(1, this.speed / this.#hit) ** 2 : 1, early = Math.min(1, 2 * done), smooth = early * early * (3 - 2 * early)
     this.toward = this.#from + this.aside * (this.#turns ? 1.2 : 0.35) * smooth
     this.roll = this.aside * 2 * Math.PI * this.#turns * done
@@ -120,6 +121,12 @@ export class Faller {
 
   // Whether the body came down on its back: 1 on the chest, -1 on the back, in between on a side
   get facing() { return Math.cos(this.#from - this.heading) }
+
+  // One that came down on a side turns onto the chest, or the back if that is nearer, in half a second: how far so far [rad]
+  get #turning() {
+    const off = Math.atan2(Math.sin(this.#from - this.heading), Math.cos(this.#from - this.heading)), part = Math.min(1, 2 * this.#down)
+    return (this.facing >= -0.3 ? off : off - Math.sign(off) * Math.PI) * part * part * (3 - 2 * part)
+  }
 
   // The limbs go to what the body does now, in about an eighth of a second
   #bend(dt) {
@@ -142,7 +149,7 @@ export class Faller {
   shown() {
     const { place, height, tilt } = this, s = Math.sin(tilt), c = Math.cos(tilt)
     const ends = [-CENTRE * height, (SHOULDER - CENTRE) * height].map(long => place[1] + long * c - THICK * Math.abs(s) - this.ground(place[0] + long * s * Math.cos(this.toward), place[2] + long * s * Math.sin(this.toward))[0])
-    return { place: [...place], tilt, toward: this.toward, heading: this.heading + (this.mode === 'falls' || this.ran ? 0 : this.toward - this.#from), roll: this.roll, mode: this.mode, speed: this.speed, low: this.ran ? 0 : Math.max(0, Math.min(...ends)), ground: this.ground(place[0], place[2])[0], bends: copy(this.bends) }
+    return { place: [...place], tilt, toward: this.toward, heading: this.heading + (this.mode === 'falls' || this.ran ? 0 : this.toward - this.#from + this.#turning), roll: this.roll, mode: this.mode, speed: this.speed, low: this.ran ? 0 : Math.max(0, Math.min(...ends)), ground: this.ground(place[0], place[2])[0], bends: copy(this.bends) }
   }
 }
 

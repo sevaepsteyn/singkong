@@ -55,7 +55,7 @@ test('the limbs keep their length however they are bent, and a knee bends the sh
 
 test('the camera looks between the wheel and the rider, further off as they part', () => {
   const crash = { axle: [1, 0.2, 0], rider: { place: [5, 0.1, 3] }, heading: 0.3, time: 2 }
-  const view = watched({ crash }); assert.deepEqual([view.x, view.z, view.heading], [3, 1.5, 0.3]); near(view.further, 3.5, 1e-9)
+  const view = watched({ crash }); assert.deepEqual([view.x, view.z, view.heading], [3, 1.5, 0.3]); near(view.further, 4.5, 1e-9)
   assert.deepEqual([watched({ crash }, true).x, watched({ crash }, true).further], [1, 0])
 })
 

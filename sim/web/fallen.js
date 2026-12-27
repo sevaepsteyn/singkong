@@ -79,7 +79,7 @@ export function restored(parts) { for (const part of parts) if (part.first) part
 // as they go down. alone: the wheel only
 export function watched({ crash }, alone = false) {
   const { axle, rider, heading } = crash, there = rider && !alone ? rider.place : axle, apart = Math.hypot(there[0] - axle[0], there[2] - axle[2])
-  return { x: (axle[0] + there[0]) / 2, z: (axle[2] + there[2]) / 2, heading, further: 0.7 * apart, lower: alone ? 0 : 0.4 * Math.min(1, crash.time) }
+  return { x: (axle[0] + there[0]) / 2, z: (axle[2] + there[2]) / 2, heading, further: 0.9 * apart, lower: alone ? 0 : 0.4 * Math.min(1, crash.time) }
 }
 
 // Where the soft shadows are, [x, z] each: under the wheel, and under the rider

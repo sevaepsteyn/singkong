@@ -35,6 +35,7 @@ const BEARING = 0.5                                  // what the hub's own drag 
 const SLIP = 0.05                                    // friction has its full force from this speed on [m/s]
 const FINEST = 1e-4                                  // the longest step it is worked out in [s]
 const KICK = 2                                       // how fast the leaving rider's feet tip the wheel to a side [rad/s], made up
+const PUSH = 25                                      // and how much rider and wheel push one another aside [N s], at 3 m/s and faster; so that they do not lie on one spot. Made up
 const LYING = 0.8                                    // the wheel lies on its side when its axle stands this steep (1: straight up)
 const LONG = 12                                      // seconds after which a fall is brought to an end by a growing drag: so that it always ends
 export const SIDE = 0.75                                   // the lean to the side at which a ridden wheel counts as going over [rad]: 43 degrees, just past the 40 at which KingSong's program cuts the motor
@@ -42,7 +43,7 @@ export const SIDE = 0.75                                   // the lean to the si
 // The shell's corners [ahead, up, out], for both sides: `up` from the axle with the suspension pushed right in. From web/wheel.js
 const CORNERS = [
   [0.13, -0.123, 0.123], [-0.13, -0.123, 0.123], [0.132, 0.27, 0.13], [-0.13, 0.27, 0.13], [0.105, 0.337, 0.125], [-0.13, 0.337, 0.125],      // the battery boxes and their caps
-  [0.056, 0.38, 0.06], [-0.09, 0.38, 0.06], [0.178, 0.329, 0.05], [0.19, 0.137, 0.108], [-0.28, 0.322, 0.03], [-0.21, -0.148, 0.042],       // handle, front bar, lamps, tail, mudguard
+  [0.056, 0.38, 0.04], [-0.09, 0.38, 0.04], [0.178, 0.329, 0.05], [0.19, 0.137, 0.108], [-0.28, 0.322, 0.03], [-0.21, -0.148, 0.042],       // handle, front bar, lamps, tail, mudguard
 ]
 const PEDAL = { up: -0.124, hinge: 0.125, long: 0.14, half: 0.12, thick: 0.011 }
 
@@ -105,10 +106,13 @@ export class Crash {
     const going = [0, 1, 2].map(k => v * go[k] + rollRate * radius * (Math.cos(roll) * aside[k] - (k === 1 ? Math.sin(roll) : 0)) + (k === 1 ? climb : 0))
     this.place = axle.map((a, k) => a + this.up * up[k])
     const swing = cross(world, up.map(u => u * this.up)); this.velocity = going.map((a, k) => a + swing[k])
+    // rider and wheel part: the rider to the side they fall to, or away from where the wheel tips
+    const apart = Math.abs(roll) > 0.6 ? Math.sign(roll) : -kick, push = this.who?.mass ? PUSH * Math.min(1, Math.abs(v) / 3) : 0
+    this.velocity = this.velocity.map((a, k) => a - apart * push / this.mass * aside[k])
     this.#free()
     const way = Math.abs(roll) > 0.6 ? (roll > 0 ? 'to the right' : 'to the left') : pitch < 0 ? 'backwards' : 'forwards'
     this.began = { kmh: Math.abs(v) * 3.6, way: thrown ? null : way, thrown }
-    this.faller = this.who?.mass ? new Faller(this.who, wheel, { ground: this.ground, high: base, climb, aside: -kick }) : null
+    this.faller = this.who?.mass ? new Faller(this.who, wheel, { ground: this.ground, high: base, climb, aside: apart, push }) : null
     this.#shown(wheel)
   }
 
@@ -226,7 +230,7 @@ export class Crash {
     this.spin = (this.spin + (drive - grip) / disc * h) * less; this.turned += this.speed * h
     // a wheel that stands still by itself on some edge is tipped over to the side, gently
     if (this.#tipping) {
-      const to = cross(right, [0, this.#tipping, 0]), push = 40 * this.#balanced * h
+      const to = cross(right, [0, this.#tipping, 0]), push = 80 * this.#balanced * h
       this.rates = this.rates.map((r, k) => r + push * dot(to, this.#axes[k]))
     }
     const [a, b, c] = this.rates, q = this.turn, moved = product(q, [0, a, b, c]).map((d, k) => q[k] + d * h / 2), size = Math.hypot(...moved)
