@@ -708,7 +708,7 @@ motor values are made up, so the numbers are examples and the pattern is the fin
   before the rising pedals slowed the rider, 13 to 15 km/h over the limit. The model rider is stiff and does nothing about
   the pedals; a person would react sooner or later.
 - **The pedals come back slowly.** After that ride the pedals were still tilted back more than 10° with the wheel below
-  the limit again (2.55).
+  the limit again (2.55): [the program's own pace](#how-fast-the-tilt-back-goes-away).
 - **Switched on tilted, the wheel waits.** At 15° it did not start; turned slowly towards level it started balancing at
   10° (9.5° in 2.54 and 2.55, where the turn was in steps of half a degree).
 - **Tipped forward while riding, the motor was cut at 48°,** as the [riding table](#riding) says.
@@ -759,6 +759,42 @@ Read in 2.55 and run in the simulator; the timer itself is not modelled, only th
 - **Not looked into:** the blinking branch (`20003236`, `2000037d`), the second output value (`200003c0`), the phone's
   commands `53` and `54`, and the "find me" blink (`2000319b`).
 
+## How fast the tilt-back goes away
+Asked because on simulated rides the pedals stayed tilted long after a stop. It is the program's own doing. The function is
+`080183c0` in 2.55, `0801830c` in 2.54, `08018354` in 2.50 and `08018e90` in 2.37; the Motion task runs it 100 times a second while riding.
+
+- **How it moves** (read in those four; run in all 20). Each time it works out the wanted tilt from the speed at that moment, and
+  moves the tilt (`agoffset_splmt`) one step towards it. The step comes from a table (`2000022c` in 2.55: 21, 42, 63, 105, 147, with
+  4096 = 1°) by how far there is to go. **On the way back the step is divided by 3:**
+
+| Still to go | Tilting back | Coming level | Coming level with the wheel rolling backwards |
+|---|---|---|---|
+| 0 to 2° | 0.51° a second | 0.17 | 0.51 |
+| 2 to 4° | 1.03 | 0.34 | 1.03 |
+| 4 to 8° | 1.54 | 0.51 | 1.54 |
+| 8 to 14° | 2.56, or 1.54 above 30 km/h | 0.85 | 2.56 |
+| over 14° | 3.59, or 1.54 above 30 km/h | 1.20 | 3.59 |
+
+- **Coming level depends only on what is left to go.** There is no margin, no wait and no speed in it: 20 km/h and a standstill
+  gave the same (run). It begins as soon as the wanted tilt is less than the present one, which is up to 7 km/h above the limit. From 16°
+  to level takes 33.8 s, from 8° 25 s, from 4° 17 s, from 2° 11 s.
+- **Rolling backwards, even at 0.001 km/h on the program's own reading, it is three times as fast** (11.3 s from 16°): the sign of the
+  speed picks the branch, and tilt left from riding forwards then counts as being on the way in (read; run in all 20).
+- **What shares it:** the tilt for motor load, and a limit lowered by a low battery, a cold battery or a Hall fault, all go through the same
+  wanted angle and the same steps. **What does not** (read, 2.55): the start-up tilt goes to level by 200 a step, 4.9° a second, and the forced
+  tilt-back (`motionstep` 7) moves 100 a step, 2.4° a second, and never comes back; both are in `0800c580`. Acceleration assist
+  (`agoffset_acc`) has its own step, `assist_rate`, kept between 10 and 300: 0.24 to 7.3° a second.
+- **On a simulated ride** (2.55, the page's worker and its default rider, by hand): tilted to 15° at 36 km/h, then braked at 2.4 km/h a second.
+  `agoffset_splmt` fell at the table's rates throughout. It was 7.0° at 3 km/h and 5.5° when the program first read a standstill, and took
+  another 21 s to reach 0. The program's speed was right, 0 at rest, and its pitch followed its own target. So the slow return is not a fault of the simulator.
+- **The pedals go past level, and that is the program's too.** Below 2 km/h the program takes slow turning for the gyroscope's
+  drift (`0800c580`: any rate under 7.6° a second, averaged over 5,000 steps, 50 s). Pedals coming level turn slowly. On that ride it
+  had learnt 0.16° a second of drift that was not there. The slow correction from the accelerometer (8.2 s) can only hold that off with a steady error, 0.16 × 8.2 =
+  1.3°: the program read 0.03° while the model's pedals were 1.26° forward. This faded over a minute or so. It also made
+  the real pedals come level somewhat faster than the table, crossing level 16 s after the stop. Noise of 0.1° a second on the sensor changed nothing.
+  The averaging is also in 2.37, 2.50 and 2.54 (read); the effect was seen with 2.55 only.
+- **To repeat it:** `tools/emulate_tiltback.py` (the return, all versions with `KS_VERSIONS=all`), `node --test sim/engine/test/drift.test.js`.
+
 ## Where to find it in the code
 Addresses are for 2.55. Function names are not in the file. In the code, 4096 = 1°, 1000 = 1 km/h, 100 = 1 V and
 30,000 = full motor drive. The speed unit was first worked out for the S22 by nstimofeev ([sources.md](../sources.md#firmware-projects)).
@@ -803,6 +839,8 @@ The starting values of RAM hold 7 pointers into the program: see [rebuilding.md]
 - What the light mode and spectrum mode from the app were meant to do, and whether a newer app asks for the side lights in the form that is answered.
 - How the controller accepts its own updates: that is in the bootloader, which has not been seen.
 - What the controller does with the display's music-mode answer (`200031ac`). The memory chip on the display's bus: a ride log is written to it (read; see [the table](#what-the-program-knows-and-the-page-does-not-show)); whether it holds more is not known.
+- How long a real wheel's pedals take to come level after a tilt-back, whether they go past level as in the simulation, and why KingSong made the return
+  three times slower. Whether the faster return when rolling backwards is meant.
 - What PB9's 500 Hz output drives, and whether timer 8 drives the light strips.
 - Whether a real chip starts converter 2's list of 16 as the manual says: no chip was measured. Whether KingSong meant
   the list. Whether it disturbs the battery-current reading: converter 1 measures PA0 too, at times that overlap, and for

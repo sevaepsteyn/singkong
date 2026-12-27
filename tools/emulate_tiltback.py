@@ -36,6 +36,8 @@ for ver, (img, fn, speed, offset) in FILES.items():
 
 # What docs/controller/tilt-back.md says: speed (km/h) where tilt-back starts with the limit set to 100, and motor load (%)
 EXPECT = {v: (79, 85) if v in NEW else (59, 86) if v >= '2.46' else (54, 86) for v in V}
+BANDS = (2, 4, 8, 14, 16)                             # degrees still to go: the step changes at these
+RETURN = {'speeds': (.17, .34, .51, .85, 1.20), 'level': 33.8, 'from 8': 25.1, 'rolling back': 11.3}   # degrees a second in each band; seconds
 OVER = {0: 0, 4: 0, 4.5: 0.44, 5: 1.78, 5.5: 4.0, 6: 7.1, 7: 16.0, 8: 16.0}   # km/h over the limit: final tilt in degrees
 
 
@@ -83,6 +85,24 @@ def load_start(v):
         if abs(t.step(400)) > 0.001: return p
 
 
+# How the pedals come level again: 16 degrees back, then the speed drops. Returns the degrees a second in each band, the
+# seconds from 16 and from 8 degrees to level, and the seconds when the wheel rolls back a trace (speed -1, 0.001 km/h)
+def back(v, speed=0):
+    def fall(speed):
+        t = Tilt(v); t.set(speed=60000); seen = [t.step(1500)]; t.set(speed=speed)
+        while seen[-1] > 0.05 and len(seen) < 6000: seen.append(t.step())
+        return seen
+    seen = fall(speed); at = lambda deg: next((i for i, x in enumerate(seen) if x <= deg), None)
+    if at(0.05) is None: return None
+    edges = (0.1,) + BANDS
+    speeds = tuple(round((seen[at(hi - .1)] - seen[at(lo + .1)]) / (at(lo + .1) - at(hi - .1)) * 100, 2) for lo, hi in zip(edges, edges[1:]))
+    return {'speeds': speeds, 'level': at(0.05) / 100, 'from 8': (at(0.05) - at(8)) / 100, 'rolling back': (len(fall(-1)) - 1) / 100}
+
+
+# Whether a return is as documented
+def returns(got): return got is not None and all(abs(a - b) < 0.02 for a, b in zip(got['speeds'], RETURN['speeds'])) and all(abs(got[k] - RETURN[k]) < 0.15 for k in ('level', 'from 8', 'rolling back'))
+
+
 # Everything for one version; versions run at the same time
 def measure(v):
     tilt = {}
@@ -107,6 +127,11 @@ if __name__ == '__main__':
             a = t.step(100)
             if s in (1, 2, 3, 5, 8, 12): out.append(f'{s}s: {a:.2f}')
         print(f'  +{over} km/h  ' + '  '.join(out))
+    print('\nBack to level from 16 degrees with the wheel below the limit: degrees a second with 0-2, 2-4, 4-8, 8-14 and 14-16 degrees to go')
+    with multiprocessing.Pool(6) as pool:
+        for v, got, moving in zip(RUN, pool.map(back, RUN), pool.starmap(back, [(v, 20000) for v in RUN])):
+            same = returns(got) and got == moving; ok &= same      # the same at a standstill and at 20 km/h
+            print(f'  {v:8}{got}' + ('' if same else f'   DIFFERS, at 20 km/h {moving}'))
     print('\n2.55: speed below the limit, 85% motor-load setting (load %: degrees)')
     print('  ' + '  '.join(f'{p}%: {(lambda t: (t.set(speed=40000, pwm=p * 300), t.step(2500))[1])(Tilt("2.55")):.2f}' for p in (80, 85, 88, 90, 95, 100, 105)))
     print('\n2.55: working speed limit for a 50 km/h setting (battery volts: km/h)')
