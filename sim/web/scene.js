@@ -64,7 +64,7 @@ vec3 land(vec2 p, float fine) {
     vec3 dune = mix(vec3(0.25, 0.185, 0.11), vec3(0.31, 0.24, 0.15), 0.7 * spots(p * 0.35) + 0.3 * spots(p * 2.1));
     dune *= 1.0 + near * (0.10 * sin(p.x * 30.0 + 7.0 * spots(p * 0.8) + p.y * 9.0) + 0.12 * (hash(floor(p * 30.0)) - 0.5));
     // a patch of soft sand: paler and smooth, more so the deeper it is
-    float soft = bog(p); dune = mix(dune, vec3(0.46, 0.38, 0.26), min(1.0, soft * 1.1));
+    float soft = bog(p); dune = mix(dune, vec3(0.36, 0.3, 0.205), min(1.0, soft * 1.2));
     c = mix(c, dune, smoothstep(-0.08, 0.08 + fine, p.y - ${EDGE.toFixed(1)} - wander));
   }
   return c;

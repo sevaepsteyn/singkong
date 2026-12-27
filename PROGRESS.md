@@ -1,9 +1,8 @@
 # Progress: suspension
 
-**Now (2026-12-27, 03:10):** patches of soft sand in the desert that stop the wheel while the rider goes on (the owner's wish of 2026-12-27).
-- Done: the patches' fixed pattern and hold (`desert.js`), sinking and "the rider goes on without it" (`dirt.js`).
-- Being done: a wheel held by the sand after that, lying or standing (`crash.js`, few lines: the branch crash-physics works there too).
-- Next: drawing them paler (`scene.js`, from the same table), words on the page, tests, docs, a look in Chrome, `verify.py --changed`.
+**Now (2026-12-27, 03:35):** patches of soft sand in the desert are built, written up ("Soft patches" in `docs/simulator.md`) and looked at in Chrome; `verify.py --changed` is running.
+- `desert.js` (the pattern, `bed`, `ploughs`), `dirt.js` (`#sink`, `stuck`), `track.js` (`bog`), `scene.js` (`bog` in LAND, one texture), few lines in `worker.js`, `app.js`, `index.html`.
+- `crash.js`: `SAND`, `WRENCH`, `bog`, `stands`, `#sand`, a few lines in `begin`, `#rest`, `done`, `story`. The branch crash-physics has VEER in `#move`: it must not act on a wheel in soft sand (`this.bog(...)` above 0), or none stays standing.
 
 **After that:** left of the grass strip, hills with moguls (the owner's words: "to the left of the road is a bit of grass and then it goes into hills and moguls"): real ground, slopes said, 2.55 up and down them.
 

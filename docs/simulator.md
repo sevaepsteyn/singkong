@@ -1116,7 +1116,7 @@ The shape is five waves that cross each other, on and on without repeating soon:
 | Two long ones: the dunes | 38 and 23 m | 24 and 10 cm |
 | Three short ones: the uneven ground | 7.5, 4.3 and 3.1 m | 5.5, 4 and 2.4 cm |
 
-Together it is never steeper than 1 in 5. **Soft:** the sand holds the wheel back with 4 % of the weight, on top of the 1 % of every road here (about 42 N for the average female). The sand does not sink in, slide or grip less.
+Together it is never steeper than 1 in 5. **Soft:** the sand holds the wheel back with 4 % of the weight, on top of the 1 % of every road here (about 42 N for the average female). Outside the [soft patches](#soft-patches) the sand does not sink in, and nowhere does it slide or grip less.
 
 **What a ride over it shows** (run in the simulator, 2.55, the average female, 20 s with the speed held as well as the lean could):
 
@@ -1139,6 +1139,36 @@ A picture 2,726 dots wide took about as long as before by the clock (5 to 10 ms,
 no holes, nothing moves when the sheet is made anew, a ride in the page's worker from the paved road onto the sand and back). Looked at in Chrome on 2026-12-27 with 2.55 by day, at dusk and at night with the headlight, onto the sand and
 back over dirt and grass; there the lean went further than meant and she rode the sand at up to 48 km/h, 0.30 s in the air, without falling.
 A fall on the sand is in the worker test too, and was seen in Chrome: the wheel lay on the dunes and the rider stood on them, with both shadows.
+
+#### Soft patches
+The owner's description of real rides (his word, 2026-12-27): sometimes the wheel gets stuck in the desert and falls to the side while the rider keeps going forward without it, and it can even stay
+standing in the sand. **All figures here are made up** to look like that; none was measured.
+
+**Where:** about every other square of 16 m has one round patch, 1.2 to 2.4 m in radius, none nearer than 20 m to the paved road's middle. The pattern is fixed and repeats after 1,024 m. They are drawn **paler and smoother** than the
+sand around them, the deeper the paler, from the same table that is ridden. A wheel sinks up to 8 cm into the deepest.
+
+**What it does to a wheel:** the sand holds it back with up to 12 % of the weight at a crawl, and with much more the faster it goes: up to 1.3 times the weight from 14 km/h on. KingSong's program pushes against that with all the motor has.
+Where that is not enough, the wheel is stopped and the rider's weight goes on. Once the rider's weight is 20° ahead of the vertical, the rider goes on without the wheel, as in [a crash](#a-crash): down and sliding, or running it out below 12.6 km/h.
+
+| Rides with 2.55, the average female, straight at the middle | What happened |
+|---|---|
+| Deepest sand, up to about 10 km/h at a small lean | She stays on; the wheel comes to a stand in it, or nearly. A lean of 6° from a standstill gets out, 4° does not |
+| Deepest sand, in at 12 to 16 km/h | She stays on and comes out at 5 to 13 km/h |
+| Deepest sand, in at about 17 km/h or more | She goes on without the wheel, which stops within 0.6 to 1.4 m |
+| Shallower sand (half as soft), in at 20 to 32 km/h | She stays on; it drops by 3 to 5 km/h on the way |
+
+**Falls or stands:** the sand props the wheel up like a wedge that gives way when it is pushed too hard, and the leaving rider's feet push it, more the faster it was. So it depends on the ride. Deep, wide sand, straight, up to about
+22 km/h: it mostly stays standing. Leaning, faster, or in a smaller patch: it mostly falls onto a side. Of 24 tried rides that lost the rider it still stood after 6 s in about half. Close to a patch's far edge it can roll out and on.
+
+**What KingSong's program (2.55) does with a wheel that stands stuck, with nobody on it:** it does not notice. It goes on balancing, level to within a few degrees, with about 0.1 to 2 N·m and next to no current. In one run it did so for about 105 s without a beep or
+an error; the wheel swayed slowly to the sides, then went over, and at that the program cut the motor and beeped once. The slow swaying comes from our made-up sand.
+
+**In the page:** the orange bar says that soft sand stopped the wheel, how fast it went in, and whether it stands or fell; Readings says "stuck in the sand, still balancing". The corner button says **Reset** for both, not "Stand it up": the ride with this rider is
+over. Reset stands wheel and rider up at the same spot, in the patch, with the program started anew; lean well forward to get out.
+
+**Checked:** `engine/test/desert.test.js` (the fixed pattern, the slopes at the rim, and with 2.55: standing, falling, slowly through, shallow sand), `web/test/land.test.js` (in the page's worker: into a patch, Reset, and out), `web/test/scene.test.js` (painted from the engine's own table).
+Looked at in Chrome on 2026-12-27 by day and at night: the page drew moments of two rides that had been recorded from the page's worker in Node (a wheel left standing, and one that fell), because the computer was too busy to ride live there.
+Not tried: other versions and riders.
 
 ### A crash
 `engine/crash.js` (the wheel) and `engine/faller.js` (the rider), since 2026-12-27; `web/fallen.js` draws them. **This is a picture of a fall, our own model. It does not say
