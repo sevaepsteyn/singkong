@@ -92,6 +92,7 @@ Found by letting BMS 2.19's own code build its status message with one fault set
 | Pack voltage or charge current too high | No | Yes |
 | Any temperature fault | No | Yes |
 | Electronics' supply voltage out of range (likely) | No | Yes |
+| Charge or output switch does not do as told ([BMS](../bms/reference.md)) | No (run, 2.55 at a standstill) | Yes |
 | Cell voltage too high | No | No |
 | Battery full | No | No |
 

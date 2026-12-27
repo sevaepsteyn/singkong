@@ -695,8 +695,11 @@ battery lines in a rig. The pack may have been on before the wheel is: the rig c
 | `i2c.js` | A device on a two-wire bus whose master moves two pins by hand | The bus's rules as the DVC1124's datasheet [17] gives them | It never holds the clock back |
 | `dvc1124.js` | The battery chip: it measures cells, current and temperatures, holds the two switches, and cuts by itself at far too much current | Datasheet [17]: address, check bytes, scales, steps and ranges of the limits, what is cut. **Which register is which: from 2.19 itself** ([bms/chips.md](bms/chips.md#dvc1124)) | **Made up:** a 1 milliohm shunt (it fits), which current limit is for which direction (likely), 10 kilohm thermistors, readings without delay (the real chip's are up to 0.22 s old). Left out: its first-stage limits, its own cell voltage limits, timed waking |
 
-Because the registers' places come from the program, this model **cannot show a mistake of the program about them**. Not here either: the pack's button, the charger's and the load's inputs, the
-humidity sensor, the clock and the log memory, the slow line to a second pack. The current is set by hand (`chip.carry(amps)`); the wheel's motor does not draw it yet.
+The pack starts in the bootloader, as a real one does; that passes on to the program after about 12 ms. Two voltages the program checks its switches by are given on its converter's inputs 0 and 26:
+10 V while the switch is on, 0 while it is off (made up; the program wants more than 8 V and less than 6). `pack.plug(true)` puts a charger on pin PC05. `pair(rig, first, second)` joins two packs by their slow lines.
+
+Because the registers' places come from the program, this model **cannot show a mistake of the program about them**. Not here either: the pack's button, the load's input, the
+humidity sensor, the clock and the log memory. A pack alone has its current set by hand (`chip.carry(amps)`); on a wheel it comes from the [supply](#two-real-packs-as-the-wheels-supply).
 
 **How it is checked**
 - `test/dvc1124.test.js`: cells, bus and chip alone, by hand from the datasheet's scales and steps.
@@ -708,6 +711,21 @@ humidity sensor, the clock and the log memory, the slow line to a second pack. T
 - All eight programs that know this battery chip (2.14, 2.17 to 2.19, 3.14, 3.16 to 3.18) read the cells and switch the output on; the test runs 2.19 only, unless started with `KS_VERSIONS=all`.
   2.03, 3.04 and `KSS16pA` run but have no code for it and report zeros (tried once by hand).
 - The new code was broken on purpose in 62 places. The tests missed 24 at first; two of those were conditions that could never matter, and were taken out, and tests were added for the others but one: the pull-up set on the data line at the start changes nothing, as an open pin reads 1 anyway.
+
+### Two real packs as the wheel's supply
+`supply.js`: `new Supply(packs, rig)` stands where the small `Battery` stands in a `Drive`. It shares the motor's current among the packs by their voltages and resistances, and the charger's equally among those
+that let it in. Each pack's battery chip hears its mean current once in a millisecond. When a pack's program, or its battery chip by itself, switches the output off, that pack gives nothing more. When no
+output is on, the wheel has no supply: the motor drives nothing, and the controller's chip stops 20 ms later (`board.supplied(false)`); then only a charger powers it.
+
+**Made up, as the wiring is not known:** the output switch lets current in even when it is off, through its diode (0.7 V), so braking always finds a way; the charger has its own way in, through the charge
+switch; the controller has no other source of power; the wheel turns freely when the supply is cut.
+
+**How it is checked** (`test/supply.test.js`)
+- The sharing by hand, with stand-in packs: alike, unequal, one off, none on, with a charger.
+- **A ride of 6 s on two real packs is the ride on the small battery:** the same speed, volts and charge within 0.04 km/h, 0.02 V and 0.001%.
+- Both packs too hot, one pack too hot, and charging: what comes out is in [bms/overview.md](bms/overview.md#4-switching-the-output-off).
+- @MUT@
+- Not run: a ride that draws more than 40 A from a pack. That fault was only caused by hand, in a pack alone.
 
 **Speed.** Two such packs cost about 1.2 to 2.4 s of processor time in a ride of 20 s, 3 to 6% of one processor core each: `node sim/bench.mjs 255 20 cpu none packs` against the same without `packs`,
 five times in turn on 27 December 2026 (load 15 to 220, so the times vary by more than two to one). Lowest of the five: 8.2 s without and 9.8 s with the packs; with the display program 1.13 too, 16.2 s

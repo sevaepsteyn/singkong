@@ -38,6 +38,7 @@ export class Dvc1124 {
   sleeping = 0                   // 0 awake, 1 asleep, 2 shut down
   tripped = 0                    // the limits that have cut the switches: status bits
   changed = null                 // called when a switch goes on or off
+  wired = null                   // the same, for the board around the chip (realpack.js)
   #r = new Uint8Array(COUNT)
   #at = 0; #crc = 0; #step = 0; #held = 0              // of the transfer that is on
   #waiting = new Map()           // status bit -> the event at the end of a limit's delay
@@ -103,7 +104,7 @@ export class Dvc1124 {
   #switching(run) {
     const before = [this.output, this.charge]
     run()
-    if (this.output !== before[0] || this.charge !== before[1]) this.changed?.()
+    if (this.output !== before[0] || this.charge !== before[1]) { this.wired?.(); this.changed?.() }
   }
 
   // ---- registers -----------------------------------------------------------------------------------------------------

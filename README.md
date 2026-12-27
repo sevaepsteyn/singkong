@@ -81,6 +81,8 @@ This list covers problems found so far. Other builds have not been shown to be s
   and the hot-charging limit from 55 °C to 65 °C.
 - The newer program does not cut power for low voltage, and not for any fault while the controller reports the wheel in use. The rider must act on the
   warnings. The older 1.91 does ask for the output to be switched off when a cell is too low.
+- **With a battery warning, step off; do not stand waiting on the wheel.** Standing still counts as "at rest", and then the packs may switch off. On the simulator two packs at 68 °C cut
+  the power under a standing rider within 20 seconds, after a warning but no tilt-back (2.55 with battery 2.19): see [bms/overview.md](docs/bms/overview.md#4-switching-the-output-off).
 - A cell that fails suddenly is reported after about 20 seconds, not 10, as the program smooths the cell voltages first (2.19, run in the simulator with
   simulated cells): see [bms/overview.md](docs/bms/overview.md#3-checks-and-faults).
 - KingSong's notes for the battery are short and leave out changes to the protection limits.

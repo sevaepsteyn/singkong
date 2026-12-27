@@ -29,7 +29,8 @@ export class Board {
   // chip runs on for a moment (RESERVE) and stops (machine.cut), and so do the boards fed with it (follows). To switch on again, make a new Board from flash().
   // A board that is made and run without any of the three is taken to have its power from elsewhere, as on a bench,
   // until the first of them comes
-  #pressed = false; #plugged = false; #fed = false
+  // The battery's side of it: with no pack switched on (supply.js) the button and A12 hold nothing, only a charger does (made up)
+  #pressed = false; #plugged = false; #fed = false; #supplied = true
   #ending = null                                     // the end of the capacitors' reserve, while the chip runs on it
   follows = []                                       // other machines that lose their power together with this one
 
@@ -41,11 +42,14 @@ export class Board {
   #supply() {
     if (!this.#fed || this.machine.off) return
     const { clock } = this.machine
-    if (this.#pressed || this.#plugged || this.powered) {
+    if (this.#plugged || this.#supplied && (this.#pressed || this.powered)) {
       if (this.#ending) clock.cancel(this.#ending)     // it has power again, and the capacitors are full
       this.#ending = null
     } else this.#ending ??= clock.after(RESERVE, () => { this.machine.cut(); for (const machine of this.follows) machine.cut() }, true)
   }
+
+  // Does the battery give power now?
+  supplied(yes) { this.#supplied = yes; if (!yes) this.#fed = true; this.#supply() }
 
   // Has the chip lost its power?
   get off() { return this.machine.off }
