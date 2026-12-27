@@ -1,7 +1,7 @@
 # Progress: suspension
 
 **Now (2026-12-27, 01:50):** the crash on jumps found and mended in `sim/engine/dirt.js`: in the air the rider went on tipping forward and did nothing about it; now they bring the legs back under
-the weight (made up). `sim/web/test/jumps.test.js` rides as the page's keys do. Main merged in; `verify.py --changed` is running.
+the weight (made up). `sim/web/test/jumps.test.js` rides as the page's keys do. Main merged in at `bb5b94e`. Ready to merge.
 
 ## Done
 - `sim/engine/track.js` (the shape), `sim/engine/dirt.js` (slopes, flight, landing), `sim/web/dirtroad.js` (mounds and signs),
@@ -12,8 +12,8 @@ the weight (made up). `sim/web/test/jumps.test.js` rides as the page's keys do. 
 - `sim/engine/knees.js`, `sim/web/crouch.js`: the knees in the ride and in the picture.
 
 ## Checked
-- `verify.py --changed` with main (`f4207db`) merged in: 22 of 23 passed. 3D view `riding` ran into its 45 s limit at a load of 64, and passed when run again by its name.
-- Not looked at in Chrome since the weightless feet.
+- `verify.py --changed` with main (`bb5b94e`) merged in: all 27 checks passed.
+- In Chrome, before that merge: a kept lean of three taps, 10 to 34 cm at 22 to 28 km/h ridden over, thrown off at 46 cm.
 
 ## Open
 - Not tried: other versions than 2.55 and other riders on the dirt road.
