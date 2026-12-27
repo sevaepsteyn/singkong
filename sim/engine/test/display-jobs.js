@@ -1,9 +1,10 @@
 // The long runs of KingSong's display programs that tests give to worker threads through test/versions.js. Each takes a
 // display file's name and returns plain data. Not a test itself.
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { ROOT } from './versions.js'
-import { display, connect, HZ, PLAIN } from '../displaychip.js'
+import { display, connect, attach, HZ, PLAIN } from '../displaychip.js'
 import { Display, message } from '../display.js'
 import { Board } from '../board.js'
 import { Rig } from '../rig.js'
@@ -183,4 +184,26 @@ export function retold(shows, { messages, seconds, at }) {
 
 // wired() for a display file, on the newest controller file
 export function wiredTo(shows, more = {}) { return wired(controllers.at(-1), { ...more, shows }) }
+
+// The page's way: a board in a rig with a real display attached (displaychip.js attach), run for `seconds` in slices of
+// `slice` seconds, the button held for the first 1.5 s. Returns what the page would draw, and a mark of everything both
+// chips hold at the end: registers, memory, clocks
+export function attached(file, { shows = files.at(-1), seconds = 4, slice = 0.02 } = {}) {
+  const board = new Board(prepared(file).flash), rig = new Rig()
+  rig.add(board.machine)
+  const real = attach(rig, board, image(shows)), unit = rig.unit
+  board.hall(1, 0, 1); board.button(true)
+  for (const [until, pressed] of [[1.5, true], [seconds, false]]) {
+    board.button(pressed)
+    while (rig.now < Math.round(until * unit)) rig.to(Math.min(Math.round(until * unit), rig.now + Math.round(slice * unit)))
+  }
+  const mark = createHash('sha256')
+  for (const machine of [board.machine, real.machine]) {
+    const state = machine.core.state()
+    mark.update(state.ram).update(new Uint8Array(state.r.buffer)).update(String([state.flags, state.ipsr, state.masks, state.steps, machine.clock.now, [...machine.taken]]))
+  }
+  const picture = real.picture()
+  return { rows: picture.rows, strips: picture.strips.map(s => hex(s)), supply: picture.supply, status: real.status, mark: mark.digest('hex'),
+    bytes: real.wire.bytes, time: rig.seconds, steps: [board.machine.core.steps, real.machine.core.steps] }
+}
 

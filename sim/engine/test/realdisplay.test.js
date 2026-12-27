@@ -123,3 +123,18 @@ test('the light-settings message is answered in kind from 1.06 on; 1.04 and 1.05
 test('with the controller talking, 1.04 and 1.05 light the screen at 0.4 s, before the controller\'s first message; the others at 1.89 s', { skip }, async () => {
   for (const r of await everyDisplay()) assert.equal(r.first, r.display < 106 ? 0.4 : 1.89, `${r.display}`)
 })
+
+// ---- as the page builds it ------------------------------------------------------------------------------------------
+
+test('a display attached to a board gives the page its picture, and the same run whatever the slice: 20 ms, 3.7 ms, all at once', { skip }, async () => {
+  const [usual, odd, whole] = await Promise.all([0.02, 0.0037, 3.43].map(slice => each(JOBS, 'attached', { seconds: 3.43, slice }, [controllers.at(-1)]).then(r => r[0])))
+  assert.deepEqual(odd, usual)
+  assert.deepEqual(whole, usual)
+  assert.deepEqual([usual.time, usual.steps], [3.43, [123_480_000, 109_760_000]])
+  // At 3.43 s the letters have moved in and the screen shows "KS 16" as recorded, every strip has lit LEDs, and the status is what the controller said
+  assert.deepEqual(usual.rows, recording.moments[1].rows)
+  assert.ok(usual.supply && usual.strips.every(strip => strip.length === 480 && /^(33cc00)+(000000)*$/.test(strip)))
+  assert.deepEqual([usual.status.screen, usual.status.kmh], [3, 0])
+  assert.ok(usual.status.volts >= 77 && usual.status.volts <= 79, `${usual.status.volts} V`)       // the board was given 79 V
+})
+

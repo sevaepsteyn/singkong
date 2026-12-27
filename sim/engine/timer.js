@@ -76,7 +76,7 @@ export class Timer extends Part {
     if (this.#event) this.clock.cancel(this.#event)
     this.#event = null
     this.#settle()
-    for (const n of this.#watched.keys()) this.#planEdge(n)
+    if (this.#watched.size) for (const n of this.#watched.keys()) this.#planEdge(n)
     for (let n = 1; n <= 4; n++) this.#planMatch(n, now)
     if (!this.#on() || !this.#top()) return
     if (this.#phase >= this.#cycle()) this.#phase %= this.#cycle()
@@ -102,8 +102,9 @@ export class Timer extends Part {
   #planMatch(n, now = false) {
     if (this.#matches[n - 1]) this.clock.cancel(this.#matches[n - 1])
     this.#matches[n - 1] = null
+    if (!this.#asksAtMatch(n)) return                        // the usual case, and the timer turns round very often
     const compare = this.#live[n - 1], cycle = this.#cycle()
-    if (!this.#on() || !this.#top() || this.#bothWays() || !this.#asksAtMatch(n) || compare > this.#top()) return
+    if (!this.#on() || !this.#top() || this.#bothWays() || compare > this.#top()) return
     const match = () => { this.#matches[n - 1] = null; this.#r[SR >> 2] |= 2 << n - 1; this.#request(n); this.#settle(); this.#planMatch(n) }
     // A value of 0 matches at the turn-round. That event calls here with `now` once its update is done, so that the match
     // comes after the update, as on the chip, where the transfer takes a few cycles
@@ -155,7 +156,7 @@ export class Timer extends Part {
     this.#left = r[RCR >> 2] & 0xFF
     for (let n = 0; n < 4; n++) this.#live[n] = r[(CCR1 >> 2) + n]
     this.#settle()
-    for (const n of this.#watched.keys()) this.#planEdge(n)
+    if (this.#watched.size) for (const n of this.#watched.keys()) this.#planEdge(n)
     r[SR >> 2] |= 1
     if (r[DIER >> 2] & 1) this.system.request(this.update)
     if ((r[CR2 >> 2] >> 4 & 7) === 2) this.trigger?.()

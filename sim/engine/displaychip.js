@@ -21,6 +21,7 @@ import { Flash } from './flash.js'
 import { Clocks } from './clocks.js'
 import { Screen, StripDecoder } from './leds.js'
 import { SpiWire } from './rig.js'
+import { Display } from './display.js'
 
 export const BASE = 0x8004000                        // where the display program sits in the chip
 export const HZ = 64_000_000                         // processor cycles a second, as the program sets the clocks
@@ -95,3 +96,23 @@ export function connect(rig, board, machine) {
   return new SpiWire(rig, { machine: board.machine, spi: spi3, pins: pinsD, pin: 2 }, { machine, spi: spi2, pins: pinsB, pin: 12 })
 }
 
+// A real display for a board that is in a rig already: the display program in `image` on a machine of its own, added to
+// the rig and joined to the board's wire. Returns what a page needs:
+//   machine, wire   the display's machine and the SPI wire
+//   status          what the controller last told the display, as our model reads the message (display.js): for words, not dots
+//   picture()       { supply, rows, strips }: whether the program holds the supply pin on; the 16 rows of 16 dots the LED
+//                   drivers show; the four strips' LEDs, 3 bytes each in the order green, red, blue. With the supply off
+//                   everything is dark: that the pin switches the supply of the screen and the strips is likely, not known
+export function attach(rig, board, image) {
+  const machine = rig.add(display(image)), wire = connect(rig, board, machine), heard = new Display()
+  wire.select = level => heard.select(level)
+  wire.watch = out => { heard.exchange(out) }
+  return {
+    machine, wire,
+    get status() { return heard.status },
+    picture() {
+      const supply = machine.supply()
+      return { supply, rows: supply ? machine.screen.rows() : new Array(16).fill(0), strips: machine.strips.map(s => supply ? s.shown.slice() : new Uint8Array(s.shown.length)) }
+    },
+  }
+}
