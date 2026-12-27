@@ -1,4 +1,4 @@
-// Riding on ground that is not level, for the dirt road: up and down slopes, off the ground, through the air and down again.
+// Riding on ground that is not level, for the dirt road and the desert: up and down slopes, off the ground, through the air and down again.
 // Wheel (wheel.js) hands its step over to this while the wheel is on such ground or in the air above it; on the
 // paved road nothing here runs. The suspension (suspension.js) is moved from here then, in the same small steps, because
 // here it does act on the ride.
@@ -33,6 +33,7 @@ export class Dirt {
   air = 0                        // seconds since the wheel left the ground; 0 while it is on it
   time = 0                       // seconds that this has moved the suspension by: the page's worker moves it for the rest
   last = null                    // the last obstacle ridden over: see #note
+  #met = null                    // the same while the wheel is still on the dirt road; null on the sand, where nothing is added to it
   rider = null                   // who stands on the wheel, { mass, height }; null, or a mass of 0: nobody, or one stiff weight
   thrown = false                 // the last fall was a rider thrown off by a landing; until the wheel rides here again
   #who = null                    // whose knees the suspension carries now
@@ -46,7 +47,7 @@ export class Dirt {
   #from = [0, 0]                 // where the wheel left the ground
   #hits = 0                      // how often the suspension had reached its stop when the last obstacle began
 
-  // suspension: the Suspension between the wheel and the shell. track: on(z), ground(x, z), over(x), as in track.js
+  // suspension: the Suspension between the wheel and the shell. track: on(z), ground(x, z), over(x, z) and, if it is soft anywhere, soft(z), as in track.js
   constructor(suspension, track) { Object.assign(this, { suspension, track }) }
 
   // Whether the wheel's next step is for this: it is on this ground, or still in the air
@@ -81,7 +82,7 @@ export class Dirt {
     if (!this.air) {
       const k = 1 + this.#slope ** 2
       along = mass + turning * k
-      push = swing + torque / radius * Math.sqrt(k) - wheel.resistance(u) - this.#carried * this.#slope - turning * u * this.#slope * this.#bend
+      push = swing + torque / radius * Math.sqrt(k) - wheel.resistance(u) - (this.track.soft?.(wheel.place[1]) ?? 0) * wheel.weight * Math.tanh(u / 0.01) - this.#carried * this.#slope - turning * u * this.#slope * this.#bend
     }
     const d = along * about - c * c
     wheel.acceleration = (push * about - c * turn) / d
@@ -135,7 +136,7 @@ export class Dirt {
     const { arm, about, radius } = wheel, turning = wheel.wheelInertia / radius ** 2, k = Math.sqrt(1 + slope ** 2)
     const c = arm * Math.cos(wheel.pitch + (wheel.loose ? -wheel.rear : wheel.lean)), body = wheel.along - turning - c * c / about
     if (this.#sway !== null) { wheel.rate = (SHELL * wheel.rate + (about - SHELL) * this.#sway) / about; this.#sway = null }          // the feet have the pedals again
-    const before = wheel.velocity, falling = this.suspension.climb, { last } = this
+    const before = wheel.velocity, falling = this.suspension.climb, last = this.#met
     if (last && this.air > last.air) Object.assign(last, { air: this.air, far: Math.hypot(wheel.place[0] - this.#from[0], wheel.place[1] - this.#from[1]) })
     if (last) last.down = Math.max(last.down, slope * before - falling)
     wheel.velocity = (body * before + k * turning * wheel.spun * radius) / (body + turning * k * k)
@@ -151,20 +152,21 @@ export class Dirt {
   #feel(wheel, dt) {
     const { suspension } = this, { knees } = suspension, part = Math.min(1, dt / SPREAD)
     wheel.felt += (suspension.felt - wheel.felt) * part; this.#tilting += ((knees ?? suspension).felt - this.#tilting) * part
-    if (this.last && knees) this.last.knees = Math.max(this.last.knees, knees.bent)
-    if (knees?.hits) { wheel.fallen = this.thrown = true; if (this.last) this.last.thrown = true }
+    if (this.#met && knees) this.#met.knees = Math.max(this.#met.knees, knees.bent)
+    if (knees?.hits) { wheel.fallen = this.thrown = true; if (this.#met) this.#met.thrown = true }
   }
 
   // Keep what the last obstacle did: { kind, size [m], start, kmh: the speed onto it, air [s] and far [m]: the longest flight,
   // down [m/s]: the fastest landing, used [m]: the most the suspension was pushed in, hits: how often it reached the stop,
   // knees [m]: the most the knees were bent; thrown: the rider was thrown off }
   #note(wheel) {
-    const over = this.track.over(wheel.place[0]), { suspension } = this
+    const [x, z] = wheel.place, over = this.track.over(x, z), { suspension } = this
     if (over && over.start !== this.last?.start) {
-      this.last = { kind: over.kind, size: over.size, start: over.start, kmh: wheel.velocity * 3.6, air: 0, far: 0, down: 0, used: 0, hits: 0, knees: 0, thrown: false }
+      this.last = this.#met = { kind: over.kind, size: over.size, start: over.start, kmh: wheel.velocity * 3.6, air: 0, far: 0, down: 0, used: 0, hits: 0, knees: 0, thrown: false }
       this.#hits = suspension.hits
     }
-    if (!this.last) return
-    this.last.used = Math.max(this.last.used, suspension.used); this.last.hits = suspension.hits - this.#hits
+    if (this.track.soft?.(z)) this.#met = null
+    if (!this.#met || !this.last) return
+    this.#met.used = Math.max(this.#met.used, suspension.used); this.#met.hits = suspension.hits - this.#hits
   }
 }

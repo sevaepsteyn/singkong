@@ -52,12 +52,13 @@ test('the three kinds the owner asked for are there, with one more for what is m
   assert.deepEqual(parts('model').filter(p => p.dchip || p.id.startsWith('display') && p.id !== 'display'), [])
   assert.match(part('heard').about, /answers nothing/)
   assert.equal(part('microphone').kind, 'input'); assert.match(part('microphone').about, /fixed level, half of the range, unless you choose/)
-  // the Wheel settings panel is an input of yours, on the line with nothing between; the module is not there
+  // the module is not there
   assert.deepEqual([part('phone').kind, part('phone').name[1], part('phone').signals], ['absent', 'not connected', undefined]); assert.match(part('phone').about, /unless the phone link .* is on/)
-  assert.equal(part('settings').kind, 'input'); assert.match(part('settings').about, /no Bluetooth module between/)
   const link = id => LINKS.find(l => l.id === id)
-  assert.deepEqual([link('commands').from[0], link('commands').to[0], link('commands').signals], ['settings', 'serial1', ['settingsSent']])
-  assert.deepEqual([link('remembered').from[0], link('remembered').to[0], link('remembered').signals], ['core', 'settings', ['settingsRead']])
+  // the Wheel settings panel is no part of a wheel, so it is not drawn (the owner's word). What it does is said at the parts it uses
+  for (const item of [...PARTS, ...LINKS]) assert.ok(!['settings', 'commands', 'remembered', 'kept'].includes(item.id) && !/^Wheel settings/.test(item.name ?? ''), item.id)
+  assert.deepEqual([part('serial1').also, part('ram').also, part('flash').also], [['settingsSent'], ['settingsRead'], ['settingsFlashRead']])
+  assert.ok(part('flash').signals.includes('odometerSet')); assert.match(part('serial1').about, /no Bluetooth module between/)
   assert.ok(!link('line1').signals.includes('serial1In'), 'what the panel sends does not light the line to the module')
 })
 
@@ -66,7 +67,7 @@ test('flash and RAM are two parts of each chip, each with a card of its own; fla
   const own = [['flash', 'controller', 'flash', 'Flash'], ['ram', 'controller', 'ram', 'RAM'], ['memory', 'external', 'log', 'External flash:']]
   assert.deepEqual(shown('model'), own)
   assert.deepEqual(shown('real').sort(), [...own, ['displayFlash', 'display', 'flash', 'Flash'], ['displayRam', 'display', 'ram', 'RAM']].sort())
-  assert.deepEqual([part('flash').signals, part('displayFlash').signals], [['flashWrites'], ['displayFlashWrites']])
+  assert.deepEqual([part('flash').signals, part('displayFlash').signals], [['flashWrites', 'odometerSet'], ['displayFlashWrites']])
   for (const id of ['ram', 'displayRam']) { assert.equal(part(id).signals, undefined); assert.match(part(id).about, /never lights/) }
   assert.ok(!PARTS.some(p => p.name.includes('Memory')))
   // the chip beside them on the display's bus has a name of its own, so that it is not taken for the controller's flash
@@ -138,9 +139,8 @@ test('honest: every line between the inside of a chip and the outside leaves by 
     if (!at) { assert.equal(l.pins?.[chip.id], undefined, `${l.id} has pins on a chip it does not leave`); continue }
     if (!l.pins?.[chip.id]) none.push(l.id)
   }
-  // the look into the memory is not a wire; the listening model hears the pin that is drawn for the display's bus
-  assert.deepEqual([...new Set(none)].sort(), ['remembered', 'tap'])
-  assert.match(link('remembered').about, /Not a wire of the wheel/)
+  // the listening model hears the pin that is drawn for the display's bus
+  assert.deepEqual([...new Set(none)].sort(), ['tap'])
   const tap = crossing(link('tap'), part('chip')), heard = pinsOf(part('chip'), 'real').filter(pin => pin.link === link('tap').shares)
   assert.ok(heard.some(pin => pin.name === 'PB5' && Math.abs(pin.x - tap.x) < 0.5 && pin.y === tap.y))
 })
@@ -159,7 +159,7 @@ test('honest: every pin named on a chip is one that the docs give for that part,
   const row = (start, at = 2) => names(board.split('\n').find(line => line.startsWith(start)).split('|')[at])
   const has = (id, set, chip = 'chip') => assert.deepEqual([...link(id).pins[chip]].sort(), [...set].sort(), id)
   has('pwm', row('| Timer 1 ')); has('hall', row('| Timer 3 ')); has('sensorBus', row('| SPI 1 ')); has('displayBus', row('| SPI 3 ')); has('displayWire', row('| SPI 3 '))
-  has('line3', row('| Serial 3 ')); has('line4', row('| Serial 4 ')); assert.deepEqual([link('line1').pins.chip, link('commands').pins.chip], [['PB6'], ['PB7']]); assert.match(link('line1').about, /B6 out, B7 in/)
+  has('line3', row('| Serial 3 ')); has('line4', row('| Serial 4 ')); assert.deepEqual(link('line1').pins.chip, ['PB6', 'PB7']); assert.match(link('line1').about, /B6 out, B7 in/)
   has('phases', ['PA1', 'PA2', 'PA3']); has('pressed', ['PC13']); has('lifting', ['PA11']); has('holding', ['PA12']); has('beeping', ['PB8']); has('lamp', ['PB9'])
   const corners = shown.split('\n').filter(line => /^\| (Top|Bottom) (left|right) \|/.test(line)).slice(0, 4).join()
   has('dots', names(corners), 'displayChip'); has('pulses', ['PB0', 'PA9', 'PA10', 'PA11'], 'displayChip'); has('sound', ['PA3'], 'displayChip'); has('displayWire', ['PB12', 'PB13', 'PB14', 'PB15'], 'displayChip')
@@ -281,14 +281,14 @@ const onChip = id => Boolean(part(id).chip || part(id).dchip || id === 'plain')
 
 // Which way each count or level passes, seen from the chip: worked out from what counters.js counts, not from the drawing
 const PASSES = {
-  serial1Out: 'out', serial1In: 'in', radioIn: 'in', settingsSent: 'in', serial3Out: 'out', serial3In: 'in', serial4Out: 'out', serial4In: 'in',
+  serial1Out: 'out', serial1In: 'in', radioIn: 'in', serial3Out: 'out', serial3In: 'in', serial4Out: 'out', serial4In: 'in',
   imuBytes: 'both', displayBytes: 'both', otherBytes: 'both', externalReads: 'both', externalPrograms: 'out', displayMessages: 'out',
   phaseSamples: 'in', batterySamples: 'in', chargeSamples: 'in', lightSamples: 'in', fixedSamples: 'in', micSamples: 'in',
   hallEdges: 'in', button: 'in', lifted: 'in', plugged: 'in',
   driven: 'out', powered: 'out', beeps: 'out', headlight: 'out', chargeStopped: 'out', screenEdges: 'out', stripRounds: 'out',
 }
 // The links between two models of ours, which no chip is part of: each is checked against the engine or the worker below
-const BETWEEN = { told: 'one', words: 'one', lit: 'one', colours: 'one', charge: 'one', reported: 'one', reported3: 'one', current: 'both', torque: 'both', motion: 'one', leaning: 'one', road: 'one', remembered: 'one' }
+const BETWEEN = { told: 'one', words: 'one', lit: 'one', colours: 'one', charge: 'one', reported: 'one', reported3: 'one', current: 'both', torque: 'both', motion: 'one', leaning: 'one', road: 'one' }
 
 test('arrows: every link says whether things pass one way, from its first box to its second, or both ways', () => {
   for (const l of LINKS) assert.ok(['one', 'both'].includes(l.flow), `${l.id}: ${l.flow}`)
@@ -388,6 +388,9 @@ test('arrows, honest: between the models, current goes both ways, torque goes ou
 test('arrows, honest: the settings are only read from memory: nothing in store.js writes, and it is given the board to look at', () => {
   const store = readFileSync(new URL('../store.js', import.meta.url), 'utf8')
   assert.doesNotMatch(store, /core\.write|\.program\(|\.phone\(|\.feed\(/); assert.match(worker, /store\.read\(board\)/)
+  // the one thing the page writes past the program is the odometer, into flash and nowhere else, and that is what lights the line's other way
+  const odometer = readFileSync(new URL('../odometer.js', import.meta.url), 'utf8')
+  assert.deepEqual(odometer.match(/core\.(write|load)\w*\([^)]*\)/g), ['core.load(pair, pages)']); assert.match(worker, /memories\.wound\(ridden\); counters\.note\('odometerSet'\)/)
 })
 
 test('arrows, honest: the worker gives the packs the battery\'s state and the suspension the wheel\'s place, and takes nothing back', () => {
@@ -486,6 +489,6 @@ test('the phone: not connected unless the link to a real radio is on; then it is
   const worker = readFileSync(new URL('../worker.js', import.meta.url), 'utf8')
   assert.match(worker, /note: \(name, by\) => counters\.note\(name, by\)/)
   // and the settings panel's two; both writers have the one queue, and there is no bridge but the link's
-  assert.match(worker, /inbox\.put\(bytes\); counters\.note\('settingsSent', bytes\.length\)/); assert.match(worker, /counters\.note\('settingsRead'\)/)
+  assert.match(worker, /inbox\.put\(bytes\); counters\.note\('settingsSent', bytes\.length\)/); assert.match(worker, /store\.known\) counters\.note\(board\.powered \? 'settingsRead' : 'settingsFlashRead'\)/)
   assert.match(worker, /new Link\(\{[^\n]*\binbox\b/); assert.doesNotMatch(worker, /bridge\.js|\.phone\(/)
 })

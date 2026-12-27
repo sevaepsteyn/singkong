@@ -218,7 +218,7 @@ function step() {
   // the two packs report the battery model: its voltage, half of its current each, and its level
   for (const line of [3, 4]) packs[line].reads(drive.volts, (drive.current - drive.charging) / 2, battery.charge)
   // The program asked for a restart of its chip, as it does for the level calibration, and then switches off. That calibration must not
-  // happen on the stand, where it would take 45 degrees for level: a hand holds the wheel upright from here until it balances again
+  // happen on the stand: 64 degrees back the program waits, and less than 60 it would take for level. A hand holds the wheel upright from here until it balances again
   if (board.machine.system.resetAsked) { power(board.flash()); if (!wheel.parked && !wheel.loose && !wheel.fallen) { wheel.raise(); picked = true } }
   // (on the dirt road the wheel has moved the suspension itself: only what is left of the 20 ms)
   for (let k = 1 + Math.round(dirt.time * 1000); k <= 20; k++) suspension.step(0.001, height(from[0] + (wheel.place[0] - from[0]) * k / 20, from[1] + (wheel.place[1] - from[1]) * k / 20, road))
@@ -231,7 +231,7 @@ function step() {
 
 // While the page's Wheel settings panel is open: tell the page what the wheel's memory holds, when that has changed
 function tell() {
-  counters.note('settingsRead')
+  if (store.known) counters.note(board.powered ? 'settingsRead' : 'settingsFlashRead')       // where store.js looks: RAM while the wheel is on, flash while it is off
   const settings = store.read(board), distance = store.counters(board), text = JSON.stringify([settings, distance])
   if (text !== shown) { shown = text; postMessage({ settings, distance, version: store.version }) }
 }
@@ -241,7 +241,7 @@ function tell() {
 function odometer(metres) {
   const { powered } = board, balances = drives(1) && !wheel.held && !wheel.fallen && !lift && Math.abs(wheel.velocity) < WALK
   const done = store.known && (!powered || !charger.plugged && (wheel.parked || balances)) && wind(board, metres)
-  if (done) memories.wound(ridden)
+  if (done) { memories.wound(ridden); counters.note('odometerSet') }
   if (done && powered && wheel.parked) { power(board.flash()); board.button(true); run(1.5); board.button(false); run(2.5) } else if (done && powered) stand()
   postMessage({ wound: { metres, done } })
 }

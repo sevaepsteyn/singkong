@@ -10,9 +10,10 @@ import { files, skip, image, ROOT } from '../../engine/test/versions.js'
 import { prepared } from '../../engine/test/made.js'
 import { Board } from '../../engine/board.js'
 import { Memories, regions, layout, holds, depth, BASES, RAM, START, PAGE } from '../memory.js'
-import { FlashView, RamView, history, full, ago } from '../memoryview.js'
+import { FlashView, RamView, history, full, ago, inRam } from '../memoryview.js'
 import { PROGRAMS, Store } from '../store.js'
 import { wind } from '../odometer.js'
+import { SETTINGS } from '../settings.js'
 
 const newest = files.at(-1), at = (map, id) => map.find(part => part.id === id), page = address => (address - START) / PAGE
 
@@ -125,5 +126,15 @@ test('two cards: flash has the pages, the writes and what is kept elsewhere; RAM
   assert.equal(ram.element.all('cells')[0].children.length, Math.ceil(0x8E18 / 0x100) + 1)      // a square for every 256 bytes up to 20008E18, and the key under them
   for (const words of [/35\.5 KB/, /20008E18/, /Odometer/, /Trip/, /Switched on for/]) assert.match(ram.element.textContent, words)
   assert.doesNotMatch(ram.element.textContent, /Bootloader|made chip|not been switched on|is off/); assert.match(data.ram.cells, /[12]/)
+  // which settings of the Wheel settings panel lie where: each by its name in RAM, and in flash that it is the saved copy
+  for (const { name } of SETTINGS) assert.ok(ram.element.textContent.includes(name), name)
+  for (const words of [/200031BC/, /200003AC/, /command on serial line 1/]) assert.match(ram.element.textContent, words)
+  assert.match(flash.element.textContent, /Wheel settings panel reads this copy while the wheel is off/); assert.match(flash.element.textContent, /headlight's mode and flashing are not kept/)
   board.machine.cut(); show(); assert.match(ram.element.textContent, /The chip is off/)
+})
+
+test('settings in RAM: the three that came with 2.54 are named only there, and a program that is not known names none', () => {
+  const names = version => inRam(version).flatMap(([, list]) => list)
+  assert.equal(names('2.55').length, SETTINGS.length); assert.deepEqual(SETTINGS.map(s => s.name).filter(name => !names('2.53').includes(name)), ['Pedal strength', 'Acceleration assist', 'Tilt-back by motor load'])
+  assert.deepEqual(inRam(null), [])
 })

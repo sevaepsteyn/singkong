@@ -10,6 +10,7 @@ import { gltf, read } from './gltf.js'
 import { riderParts, aboard } from './rider.js'
 import { groups, arrange, restored, watched, shadows } from './fallen.js'
 import { lying, toppled } from './model.js'
+import { STAND } from '../engine/wheel.js'
 import { available, bytes, parts, displayFiles, displayBytes } from './firmware.js'
 import { sides, drawStrips } from './real.js'
 import { dots, lights } from './screen.js'
@@ -58,7 +59,7 @@ const DEGREES = 180 / Math.PI
 
 let live = null                  // the worker that runs a controller program, and its latest state
 // A wheel on its stand and switched off: how a ride starts, and what is shown before one does
-const RESTING = { x: 0, z: 0, heading: 0, roll: 0, pitch: -Math.PI / 4, parked: true, aboard: false, lean: 0, spin: 0, kmh: 0, torque: 0, amps: 0, volts: 84, driven: false, fallen: false, ground: 0, rise: 0.0824 }      // rise: on its stand, with nobody on it
+const RESTING = { x: 0, z: 0, heading: 0, roll: 0, pitch: -STAND, parked: true, aboard: false, lean: 0, spin: 0, kmh: 0, torque: 0, amps: 0, volts: 84, driven: false, fallen: false, ground: 0, rise: 0.0824 }      // rise: on its stand, with nobody on it
 let state = { ...RESTING }
 
 // The panels: open and close from the buttons, drag by the heading, and stay in the window (panels.js)

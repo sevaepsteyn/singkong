@@ -56,3 +56,17 @@ test('parked and never switched on in this ride, the panel gets what the made ch
   await wait(() => state.time > on + 1); worker.postMessage({ button: false }); await wait(() => state.time > on + 3 && known?.headlight !== undefined)
   worker.postMessage({ commands: setting('idle').write(30, known) }); await wait(() => known?.idle === 30)
 })
+
+test('the counts for the drawing: the settings are looked at in flash while the wheel is off and in RAM while it is on, and a set odometer is counted once', { skip: !file && 'needs the controller files', timeout: 90_000 }, async t => {
+  const worker = new Worker(new URL('./host.js', import.meta.url), { workerData: { hurry: 50 } }); let state = null, counts = null, wound = null, check = null
+  t.after(() => worker.terminate())
+  worker.on('message', data => { if (data.state) state = data.state; if (data.activity) counts = data.activity.counts; if (data.wound) wound = data.wound; check?.() })
+  const failed = new Promise((_, fail) => worker.on('error', fail)), wait = met => Promise.race([failed, new Promise(done => { check = () => { if (met()) { check = null; done() } }; check() })])
+  worker.postMessage({ firmware: new Uint8Array(image(file)), rider: { mass: 80, height: 1.75 } }); worker.postMessage({ watch: true })
+  await wait(() => counts && state?.time > 1); assert.deepEqual([counts.settingsRead, counts.settingsFlashRead], [0, 0], 'the panel is closed')
+  worker.postMessage({ settings: true }); await wait(() => counts.settingsFlashRead > 5); assert.deepEqual([counts.settingsRead, counts.odometerSet], [0, 0])
+  worker.postMessage({ odometer: 5_100 }); await wait(() => wound); await wait(() => counts.odometerSet > 0); assert.deepEqual([wound.done, counts.odometerSet], [true, 1])
+  worker.postMessage({ odometer: -1 }); wound = null; await wait(() => wound); const at = state.time; await wait(() => state.time > at + 0.5); assert.deepEqual([wound.done, counts.odometerSet], [false, 1], 'refused: nothing was written')
+  worker.postMessage({ button: true }); await wait(() => state.powered && counts.settingsRead > 0); const flash = counts.settingsFlashRead, ram = counts.settingsRead
+  await wait(() => counts.settingsRead > ram + 5); assert.equal(counts.settingsFlashRead, flash, 'on: only RAM')
+})
