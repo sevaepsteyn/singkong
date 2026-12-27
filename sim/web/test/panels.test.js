@@ -18,11 +18,14 @@ test('a panel too tall for its place moves up, no higher than the header, and is
   assert.deepEqual(lie({ left: 380, top: 420, width: 340, height: 2000 }, { room, head: 114, foot: 54 }), { left: 380, top: 122, most: 556 })
 })
 
-test('a panel dragged by hand stays where it was put, as far as its whole heading can be seen', () => {
+test('a panel dragged by hand stays where it was put, and stops whole at the window\'s edges without changing its size', () => {
   const at = (left, top) => lie({ left, top, width: 380, height: 300 }, { room, head: 114, foot: 54, moved: true })
-  assert.deepEqual(at(500, 40), { left: 500, top: 40, most: 684 })                       // over the header, if somebody wants it there
+  assert.deepEqual(at(500, 40), { left: 500, top: 40, most: 300 })                       // over the header, if somebody wants it there
   assert.equal(at(1300, 40).left, 1363 - 380 - 8); assert.equal(at(-200, 40).left, 8)
-  assert.equal(at(500, 900).top, 732 - HEADING - 8); assert.equal(at(500, -50).top, 8)
+  assert.deepEqual(at(500, 900), { left: 500, top: 732 - 300 - 8, most: 300 }); assert.equal(at(500, -50).top, 8)       // down: it stops, as at the sides
+  // a panel taller than the room between header and strip keeps that height, and can still be moved up and down
+  const tall = top => lie({ left: 500, top, width: 380, height: 2000 }, { room, head: 114, foot: 54, moved: true })
+  assert.deepEqual(tall(900), { left: 500, top: 732 - 556 - 8, most: 556 }); assert.deepEqual(tall(20), { left: 500, top: 20, most: 556 })
 })
 
 test('in any window the heading of a panel of any size is inside it, with some of the body', () => {

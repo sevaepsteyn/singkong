@@ -757,8 +757,13 @@ Now the page's lean is how far the weight is ahead of the **vertical**. The equa
 **made-up behaviour, not physics**, and none of it was measured on a rider:
 - **Ankles:** when the pedals tilt, the rider answers within about a quarter of a second, as far as 12°.
 - **Tilt-back beyond 12° takes the weight back.** So a rider who leans on is slowed. We chose this because a rider who stayed
-  upright on any pedals would not be slowed by tilt-back at all: only weight behind the axle brakes. A rider who never stops
-  leaning goes up and down between about 20 and 30 km/h on a new wheel (3° lean, 2.55), as the program raises and lowers the pedals.
+  upright on any pedals would not be slowed by tilt-back at all: only weight behind the axle brakes. A rider who leans on
+  against it (the forward key held) goes up and down between about 20 and 30 km/h on a new wheel (3° lean, 2.55), as the program raises and lowers the pedals.
+- **A lean that is only kept gives way to tilt-back.** Above 15 km/h, pedals that come back take away a forward lean with no key held, all of it at 4° back.
+  Any forward lean gains speed on and on, so before this one press of the key ended in that up and down. Now it settles at about 25 km/h
+  with the pedals 3° to 4° back (3° and 4.2° leans, 2.55; 2.40 alike). A 9° lean still swings for over a minute, more and more gently.
+- **After a stop out of tilt-back the pedals are still back,** 7° at 2 km/h, and come level over some 15 s (2.55, about 0.5° a second). The rider
+  stands upright, the wheel stands still and the motor pushes only 1 N·m, so this is likely the program's own tilt running out and not our rider. Left as it is.
 - **Upright at walking pace** (below 5 km/h) the rider leans a little against the roll until the wheel stands still.
 - **Asked to stop** (Space held) the rider leans up to 5° back until it stands still, and does not roll back.
 - **Upright at speed it only rolls out,** by drag and the made-up rolling resistance: about 0.1 km/h less each second at 6 km/h, 0.2 at 14 and 0.7 at 40 (run, 2.55). To
@@ -1187,8 +1192,12 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   glass buttons and floating panels. Only its style sheet was looked at; no code or pictures were copied.
 - **The camera** starts a quarter of the way round from straight behind the wheel (0.45 rad; it was 0.9 until 2026-12-26, the owner's choice).
   The Wheel panel has buttons for the front, top, rear and side views, and "3D" for the slanted view it opens with; a view turned by hand counts as 3D.
+- **A dragged panel stops at the window's bottom edge** as it does at the sides, and keeps its size (the owner's wish, 2026-12-27). Before, it could
+  be dragged down until only its heading was left, and shrank on the way. **The Display panel is open from the start,** in the bottom right corner,
+  as far from the edges as the speaker is in the bottom left; the notices' strip ends to the left of it. Seen in Chrome: it opens there, and
+  a drag far down stops with the whole panel in the window.
 - **The third button's words follow the wheel** (the owner's wish, 2026-12-27; `sim/web/corner.js`): "Stand it up" on the stand or on the way
-  there; "Park" while the program balances the wheel, greyed above 3 km/h; "Reset" after a fall, or when the wheel is off with nothing
+  there; "Park" while the program balances the wheel, greyed above 3 km/h; "Reset" after a fall, when the simulated chip has stopped, or when the wheel is off with nothing
   holding it. Park does what a rider does by hand: it brakes to a standstill with the lift switch held, the program stops the motor,
   the rider steps off and the wheel goes onto its stand; then the switch is let go. It gives up after 8 s. Space is unchanged: it never parks.
   The fall messages say "Reset" too. Tests: `sim/web/test/corner.test.js`,

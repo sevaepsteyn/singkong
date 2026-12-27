@@ -301,6 +301,9 @@ def every_check(jobs, wide=True):
         arm = ' ' + program_about(R / '.tools/arm-gnu/bin/arm-none-eabi-as')
         all_ += [made('Rebuilding', rebuilding, ['tools/disassemble.py', 'tools/build_firmware.py'], about=arm),
                  tool('Rebuilding with moved code', 'test_rebuild.py', '--fresh', starts=4, about=arm)]
+    # This needs TLC, which nothing else uses: the models of our own code's state machines (docs/state-machines.md)
+    if (R / '.tools/tla/tla2tools.jar').exists():
+        all_.append(tool('TLA+ models', 'tla_check.py', starts=4, more=['tla/'], about=' ' + program_about(R / '.tools/tla/tla2tools.jar')))
     # This needs Node.js, which nothing else uses
     if shutil.which('node'): all_ += engine_checks(jobs, py, scripts, data, many)
     return all_
@@ -442,7 +445,7 @@ def main():
     if heavy and (not (args.names or args.changed) or any(c.starts > 1 for c in heavy)):
         shared().mkdir(parents=True, exist_ok=True); lock = L.Lock(shared() / 'verify.lock', R, first=(R / '.git').is_dir())
         if not lock.take(wait=False):
-            if args.no_wait: print(f'{lock.describe()}. Not waiting, as --no-wait was given: nothing was checked.'); return 2
+            if args.no_wait: lock.release(); print(f'{lock.describe()}. Not waiting, as --no-wait was given: nothing was checked.'); return 2
             waited = time.time()
             lock.take(say=lambda line: print(f'{line}. Waiting for it to end; --no-wait stops here instead.', flush=True))
             print(f'Waited {took(time.time() - waited)}.', flush=True)
@@ -480,6 +483,7 @@ def main():
     if len(chosen) < len(all_): print(f'{len(all_) - len(chosen)} checks were not chosen. Everything, with every version: --full.')
     if not any(n.startswith('Simulator engine') for n in names): print('The simulator engine was skipped: Node.js is not installed')
     if 'Rebuilding' not in names: print('Rebuilding was skipped: the Arm toolchain is not in .tools/arm-gnu')
+    if 'TLA+ models' not in names: print('The TLA+ models were skipped: tla2tools.jar is not in .tools/tla')
     return 1 if failed else 0
 
 
