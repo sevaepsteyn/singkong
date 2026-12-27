@@ -46,6 +46,9 @@ export class Activity {
     return ((newest.counts[name] ?? 0) - (first.counts[name] ?? 0)) / (newest.time - first.time)
   }
 
+  // A count so far, in the newest sample
+  total(name) { return this.#samples.at(-1)?.counts[name] }
+
   // A level in the newest sample
   level(name) { return this.#samples.at(-1)?.levels[name] }
 

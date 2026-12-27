@@ -15,6 +15,7 @@ import { Drive } from '../drive.js'
 import { Wheel, RIDDEN } from '../wheel.js'
 import { Pack, connect as plug } from '../pack.js'
 import { Microphone } from '../microphone.js'
+import { listen } from '../voicechip.js'
 
 export const FIRMWARE = join(ROOT, 'firmware/display')
 // The display files, oldest first: 1.04 to 1.13, with the "db" copy of 1.08
@@ -332,4 +333,26 @@ export function music(shows) {
   const silent = ride(null)
   return { version: version(shows), options: silent.options, silent, tone: ride({ hz: 1000, amplitude: 0.2 }), high: ride({ hz: 2000, amplitude: 0.2 }),
     faint: ride({ hz: 1000, amplitude: 0.002 }), off: ride({ hz: 1000, amplitude: 0.2 }, 0) }
+}
+
+// Controller 2.55 with this display on its wire (attach, displaychip.js): switched on, then the power button pressed shortly three times. Returns
+// the voice numbers in the controller's messages, those the voice chip read off the display's pins, and how long after its message each train began [ms]
+export function spoken(shows) {
+  const board = new Board(prepared(controllers.at(-1)).flash), rig = new Rig(); rig.add(board.machine)
+  const { heard, voice, machine } = attach(rig, board, image(shows)), sent = [], at = [], began = [], hears = []
+  const select = heard.select.bind(heard); let messages = 0
+  heard.select = level => { select(level); if (heard.messages === messages) return; messages = heard.messages; if (heard.status?.voice) { sent.push(heard.status.voice); at.push(machine.seconds) } }
+  machine.parts.pinsA.watch(1, level => { if (level) began.push(machine.seconds) })
+  voice.played = number => hears.push(number)
+  board.hall(1, 0, 1); board.button(true); rig.run(1.5); board.button(false); rig.run(3)
+  for (let k = 0; k < 3; k++) { board.button(true); rig.run(0.2); board.button(false); rig.run(1.5) }
+  return { version: version(shows), sent, heard: hears, unclear: voice.unclear, late: at.map((t, k) => (began[k] - t) * 1000) }
+}
+
+// A display alone, sent a message with each of these voice numbers, half a second apart. Returns what a voice chip on its pins read
+export function pulsed(file, { numbers }) {
+  const machine = display(image(file)), voice = listen(machine), heard = []
+  voice.played = number => heard.push(number); machine.run(HZ / 2)
+  for (const number of numbers) { const data = status({ screen: 3 }); data[7] = number; send(machine, data); machine.run(HZ / 4) }
+  return { version: version(file), heard, unclear: voice.unclear }
 }

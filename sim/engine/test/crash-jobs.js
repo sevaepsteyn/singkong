@@ -12,14 +12,15 @@ import { names, value, version } from './versions.js'
 const DEGREES = 180 / Math.PI
 
 // Ride up to this speed [km/h], then lean this far ahead of the vertical, or to the side [rad], until the wheel goes over, and on until it lies still,
-// `after` seconds more. Returns a line of the true state and the program's own every 20 ms from the fall on: { time, driven, state, pitch and roll
+// `after` seconds more. off: the rider is thrown off at that speed instead, and the wheel is upright. Returns a line of the true state and the program's own every 20 ms from the fall on: { time, driven, state, pitch and roll
 // true and as the program has them [degrees; to the right positive], kmh over the ground, spin: the tyre's own speed [km/h], its: the program's, lying }
-export function crashed(file, { kmh, lean = 0, tip = 0, after = 3 }) {
+export function crashed(file, { kmh, lean = 0, tip = 0, off = false, after = 3 }) {
   const named = names(file), board = new Board(prepared(file).flash), v = name => value(board.machine, named, name), timer = board.machine.parts.timer1
   const wheel = new Wheel(ridden(RIDERS[0]).wheel); wheel.poise = POISE; wheel.crash = new Crash(); wheel.crash.who = RIDERS[0]
   new Drive(board, { motor: new Motor(S16.motor), battery: new Battery(S16.battery), load: wheel })
   wheel.held = true; board.button(true); board.run(1.5); board.button(false); board.run(2.5); wheel.held = false
   wheel.asked = 0.06; while (wheel.velocity * 3.6 < kmh && board.time < 60) board.run(0.02)
+  if (off) { wheel.fallen = true; wheel.crash.begin(wheel, true) }
   wheel.asked = lean; wheel.tip = tip; for (let k = 0; k < 500 && !wheel.fallen; k++) board.run(0.02)
   const began = board.time, lines = []; let still = 0
   while (wheel.fallen && board.time < began + 40 && still < after) {

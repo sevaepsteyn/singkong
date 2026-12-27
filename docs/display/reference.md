@@ -268,7 +268,20 @@ drawn on the screen, 9 speed warning, 10 error or locked.
 | `01` | PA7: byte 4 (low 4 bits) short pulses, then one pulse of byte 5 x 20 ticks |
 | `02` | PA8 driven low for 100 ticks, then high |
 
-This looks like button and reset lines to a separate tracker module (likely).
+This looks like button and reset lines to a separate tracker module (likely). The S16 Pro has no Find My module (the owner's word, 2026-12-27), so on this wheel the two pins
+likely lead nowhere; the program sets them up and drives them all the same.
+
+### Voice messages
+Byte 7 of a live-status message holds a number. The display sends it on two pins (`08009914`, every 2 ms, calls `08006f24`; 1.13, read):
+1. PA1 goes high, and PA0 with it.
+2. PA0 is high for number x 2 ms, then low for as long, three times.
+3. PA1 goes low.
+
+Run on the JavaScript machine, all 11 versions: number 6 took 72 ms, 11 took 132 ms, with pulses of 12 and 22 ms. A message that comes while a train runs does not
+start it again. What is on the other end is not known; that PA1 is an enable is likely. Test: `sim/engine/test/voicechip.test.js` (6, 11 and 24, all 11).
+
+On the controller's side (2.55, `0801648c`, read): a number goes into one message only and is then taken away. After a number for an event of its own, at least six
+messages pass before the next such one. A table at `20000604` gives the number for each event; the app can change some of its entries (`08010350`).
 
 ## Update entry
 1. A `B0` frame with a valid sum arrives. No other byte is checked.
