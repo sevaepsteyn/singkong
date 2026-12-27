@@ -230,3 +230,105 @@ test('a change on the inputs does nothing to a timer that is not set to follow t
   motor(t); t.clock.advance(100); t.timer.edge()
   assert.deepEqual([t.get(CNT), t.get(SR)], [100, 0])
 })
+
+// ---- What KingSong's display program asks of its timers (docs/display/reference.md, "Chip wiring") ----------------------
+// A plain timer, as timers 2, 3 and 6 are: no main-output switch
+function plain(update) {
+  const clock = new Clock(), asked = [], wanted = [], updates = []
+  const timer = new Timer({ clock, system: { request: n => asked.push([clock.now, n]) }, update, plain: true })
+  timer.base = 0x40000400
+  timer.ask = event => wanted.push([clock.now, event])
+  timer.updated = () => updates.push(clock.now)
+  const set = (offset, value) => timer.write(0x40000400 + offset, 2, value), get = offset => timer.read(0x40000400 + offset, 2)
+  return { clock, timer, asked, wanted, updates, set, get }
+}
+const DCR = 0x48, DMAR = 0x4C, CCR2 = 0x38, CCR3 = 0x3C
+
+test('timer 6 as the display sets it: divider 1 and top 16,000 give an interrupt every 32,002 cycles, 0.5 ms at 64 MHz', () => {
+  const t = plain(54)
+  t.set(PSC, 1); t.set(ARR, 16000); t.set(EGR, 1); t.set(SR, 0); t.set(DIER, 1); t.set(CR1, 1)
+  t.clock.advance(3 * 32_002 + 10)                           // (1 + 1) x (16,000 + 1) cycles for each round
+  assert.deepEqual(t.asked, [[32_002, 54], [64_004, 54], [96_006, 54]])
+  assert.equal(t.get(SR) & 1, 1)
+  t.set(SR, 0xFFFE)                                         // how the display's handler clears the flag
+  assert.equal(t.get(SR) & 1, 0)
+  assert.equal(Math.round(32_002 / 64e6 * 1e6), 500)
+})
+
+test('timer 2 as the display sets it: divider 1 and top 3,200 give 9,997 interrupts a second at 64 MHz', () => {
+  const t = plain(28)
+  t.set(PSC, 1); t.set(ARR, 3200); t.set(DIER, 1); t.set(CR1, 1)
+  t.clock.advance(64_000_000 / 100)
+  assert.deepEqual([t.asked.length, t.asked[0]], [99, [6402, 28]])           // 640,000 / 6,402 = 99.97
+})
+
+test('a compare match asks for a transfer when that is switched on: once in each round, where the count equals the value', () => {
+  const t = plain(29)
+  t.set(ARR, 88); t.set(CCR1, 0); t.set(CR1, 0x81)
+  t.clock.advance(300)
+  assert.deepEqual(t.wanted, [])                             // not switched on: nothing is asked
+  t.set(DIER, 0x200)                                         // channel 1's match asks for a transfer
+  t.clock.advance(600)                                       // the count is 0 at 356, 445 and 534: 89 cycles a round
+  assert.deepEqual(t.wanted, [[356, 1], [445, 1], [534, 1]])
+  assert.equal(t.get(SR) & 2, 2)                             // and the match sets channel 1's flag
+})
+
+test('a match in the middle of the round; a compare value above the top never matches', () => {
+  const t = plain(29)
+  t.set(ARR, 88); t.set(CCR2, 10); t.set(CR1, 1)
+  t.clock.advance(5); t.set(DIER, 0x400)                     // switched on while counting: the match at 10 already asks
+  t.clock.advance(200)
+  assert.deepEqual(t.wanted, [[10, 2], [99, 2], [188, 2]])
+  t.set(CCR2, 50)                                           // not buffered: the new value counts at once. The count is 22 now
+  t.clock.advance(300)
+  assert.deepEqual(t.wanted.slice(3), [[228, 2]])           // 178 + 50, and not at 277 where the old value would match
+  t.set(CCR2, 89); t.clock.advance(1000)
+  assert.equal(t.wanted.length, 4)
+})
+
+test('with "ask at the update" chosen the transfer is asked for at the update, not at the match; an update can ask too', () => {
+  const t = plain(29)
+  t.set(ARR, 88); t.set(CCR2, 10); t.set(DIER, 0x400); t.set(CR1, 1)
+  t.clock.advance(5); t.set(CR2, 8)                          // chosen while counting, before the first match at 10
+  t.clock.advance(200)
+  assert.deepEqual(t.wanted, [[89, 2], [178, 2]])
+  const u = plain(29)
+  u.set(ARR, 88); u.set(DIER, 0x100); u.set(CR1, 1)
+  u.clock.advance(200)
+  assert.deepEqual(u.wanted, [[89, 'update'], [178, 'update']])
+})
+
+test('a buffered compare value fetched at a match is used from the next update on: one round later', () => {
+  const t = plain(29), next = [66, 22, 66], seen = []
+  t.timer.ask = () => { if (next.length) { t.set(CCR3, next.shift()); assert.notEqual(t.timer.compare(3), t.get(CCR3)) } }     // written, not yet in use
+  t.timer.updated = () => seen.push([t.clock.now, t.timer.compare(3)])
+  t.set(ARR, 88); t.set(CCMR2, 0x68); t.set(CCER, 0x100); t.set(DIER, 0x200); t.set(CR1, 0x81)
+  t.clock.advance(89 * 4 + 1)
+  // The first match is at 89, with the first update: 66 is fetched then, and counts from the update at 178
+  assert.deepEqual(seen, [[89, 0], [178, 66], [267, 22], [356, 66]])
+  assert.equal(t.timer.duty(3), 66 / 89)
+})
+
+test('a burst: one match brings three values, which go to compare 2, 3 and 4 through the burst address', () => {
+  const t = plain(27), values = [1, 2, 3, 4, 5, 6, 7], asks = []
+  t.timer.ask = event => { asks.push([t.clock.now, event]); if (values.length) t.set(DMAR, values.shift()) }
+  t.set(ARR, 88); t.set(DCR, 0x20E); t.set(DIER, 0x200); t.set(CR1, 1)      // 3 transfers from register 14: compare 2
+  t.clock.advance(100)
+  assert.deepEqual([t.get(CCR2), t.get(CCR3), t.get(CCR4), asks], [1, 2, 3, [[89, 1], [89, 1], [89, 1]]])
+  t.clock.advance(180)
+  assert.deepEqual([t.get(CCR2), t.get(CCR3), t.get(CCR4), asks.length], [4, 5, 6, 6])
+  t.clock.advance(270)                                       // only one value is left: the burst stops short
+  assert.deepEqual([t.get(CCR2), t.get(CCR3), t.get(CCR4), asks.length], [7, 5, 6, 8])
+  t.set(DMAR, 99)                                           // the program's own write is no part of the burst that stopped
+  assert.deepEqual([t.get(CCR2), t.get(CCR3)], [99, 5])
+  values.push(8, 9, 10); t.clock.advance(360)                // the next match starts at compare 2 again
+  assert.deepEqual([t.get(CCR2), t.get(CCR3), t.get(CCR4)], [8, 9, 10])
+})
+
+test('the program\'s own write to the burst address goes to the first register of the burst', () => {
+  const t = plain(27)
+  t.set(DCR, 0x20E); t.set(DMAR, 44); t.set(DMAR, 55)
+  assert.deepEqual([t.get(CCR2), t.get(CCR3)], [55, 0])
+  t.set(DCR, 17); t.set(DMAR, 0x8000)                       // register 17 is the one at 0x44
+  assert.equal(t.get(BDTR), 0x8000)
+})

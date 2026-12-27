@@ -15,37 +15,44 @@ export class Bus {
   memory = null                // where RAM is, for bit-band: something with read32(address) and write32(address, value)
   #parts = []                  // { first, end, part }
   #rest = []                   // the same, for stand-ins: used only where no part owns the address
+  #last = null                 // the part that owned the last address asked for: the next one is most often its neighbour
+  #plain = true                // no part or stand-in lies where flash and RAM are: fetch() and store() need not look
 
   // Give the addresses from `first` on, `size` bytes of them, to a part
   add(first, size, part) {
     const end = first + size
     for (const p of this.#parts) if (first < p.end && p.first < end) throw new RangeError(`${h(first)} to ${h(end - 1)} is already taken from ${h(p.first)}`)
-    this.#parts.push({ first, end, part })
+    this.#parts.push({ first, end, part }); this.#covers(first, end)
     if ('base' in part) part.base = first
   }
 
   // Give a stand-in every address of this range that no part owns
-  rest(first, size, part) { this.#rest.push({ first, end: first + size, part }) }
+  rest(first, size, part) { this.#rest.push({ first, end: first + size, part }); this.#covers(first, first + size) }
+
+  // Note whether a range reaches into the addresses of flash (0x0...) or RAM (0x2...)
+  #covers(first, end) { if (first < 0x10000000 || (first < 0x30000000 && end > 0x20000000)) this.#plain = false }
 
   // For a part of the chip that moves data by itself, such as a transfer: like read and write, but for flash and RAM as well,
   // and without before(): the clock is already where it should be
   fetch(address, size) {
     address >>>= 0
-    const part = this.#owner(address, true)
+    const part = this.#plain && this.memory && (address >>> 28 === 2 || address >>> 28 === 0) ? null : this.#owner(address, true)
     if (part) return part.read(address, size) >>> 0
     return size === 4 ? this.memory.read32(address) : size === 2 ? this.memory.read16(address) : this.memory.read8(address)
   }
 
   store(address, size, value) {
     address >>>= 0
-    const part = this.#owner(address, true)
+    const part = this.#plain && this.memory && (address >>> 28 === 2 || address >>> 28 === 0) ? null : this.#owner(address, true)
     if (part) return part.write(address, size, value)
     if (size === 4) this.memory.write32(address, value); else if (size === 2) this.memory.write16(address, value); else this.memory.write8(address, value)
   }
 
   // The part that owns this address, or null for RAM (and for flash too, if asked)
   #owner(address, flash = false) {
-    for (const p of this.#parts) if (address >= p.first && address < p.end) return p.part
+    const last = this.#last
+    if (last !== null && address >= last.first && address < last.end) return last.part     // parts never overlap
+    for (const p of this.#parts) if (address >= p.first && address < p.end) { this.#last = p; return p.part }
     for (const p of this.#rest) if (address >= p.first && address < p.end) return p.part
     if (this.memory && (address >>> 28 === 2 || (flash && address >>> 28 === 0))) return null
     throw new Error(`nothing at ${h(address)}`)

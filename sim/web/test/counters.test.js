@@ -8,6 +8,8 @@ import { Board } from '../../engine/board.js'
 import { Display, connect as show, message } from '../../engine/display.js'
 import { Pack, connect as plug, frame } from '../../engine/pack.js'
 import { Suspension, SPRUNG } from '../../engine/suspension.js'
+import { Rig } from '../../engine/rig.js'
+import { attach } from '../../engine/displaychip.js'
 
 // A board as the worker makes it, without a motor: the display, a pack on each line, and stand-ins for the rest
 function made() {
@@ -116,4 +118,49 @@ test('a new board after a power-off goes on counting where the old one stopped',
   second.parts.serial4.sent(1); second.board.machine.taken[16 + 25] += 5
   const s = c.sample(0)
   assert.equal(s.counts.serial4Out, 2); assert.equal(s.counts.timer1Interrupts, 15); assert.equal(s.counts.watchdogServed, 1)
+})
+
+// A board with the display's own chip beside it, as the worker makes it when a display file is chosen: here with an empty program
+function twoChips() {
+  const board = new Board(new Uint8Array(64)), rig = new Rig()
+  rig.add(board.machine)
+  const real = attach(rig, board, new Uint8Array(64))
+  const packs = { 3: plug(board, 3, new Pack({})), 4: plug(board, 4, new Pack({})) }
+  const drive = { torque: 0, current: 0, volts: 84 }, wheel = { velocity: 0, lean: 0 }, suspension = new Suspension(SPRUNG)
+  return { board, real, display: real.heard, packs, drive, wheel, suspension, parts: board.machine.parts }
+}
+
+test('with the display\'s own chip: its instructions, handlers, strip rounds, pin changes to the screen and microphone readings are counted', () => {
+  const m = twoChips(), c = new Counters(); c.attach(m.board, m)
+  const chip = m.real.machine, before = chip.screen.rows()
+  for (const name of COUNTS) assert.equal(c.sample(0).counts[name], 0, name)
+  chip.core.steps += 640; chip.strips[0].frames += 2; chip.strips[3].frames += 1
+  chip.taken[16 + 12] += 3; chip.taken[16 + 16] += 4; chip.taken[16 + 28] += 5; chip.taken[16 + 54] += 6; chip.taken[15] += 100
+  chip.screen.pin('A', 15, 0); chip.screen.pin('A', 15, 1)                // the call is passed on to the LED drivers unchanged
+  assert.deepEqual(chip.screen.rows(), before)
+  chip.analog[chip.microphone] = 0.75
+  assert.equal(chip.parts.converter.input(chip.microphone), 0.75); chip.parts.converter.input(chip.microphone); chip.parts.converter.input(5)
+  const s = c.sample(0.1)
+  assert.equal(s.counts.displaySteps, 640); assert.equal(s.counts.stripRounds, 3); assert.equal(s.counts.screenEdges, 2); assert.equal(s.counts.micSamples, 2)
+  assert.equal(s.counts.displayTransferInterrupts, 7); assert.equal(s.counts.displaySoundInterrupts, 5); assert.equal(s.counts.displayBeatInterrupts, 6)
+  assert.equal(s.counts.steps, 0); assert.equal(s.counts.transferInterrupts, 0)       // the controller's own counts are not touched
+  assert.equal(s.levels.supply, 0)
+})
+
+test('with the display\'s own chip: the bytes on the wire and the controller\'s messages are counted through the model that listens', () => {
+  const m = twoChips(), c = new Counters(); c.attach(m.board, m)
+  const { spi3 } = m.parts, pin = level => m.real.wire.select(level)
+  // the wire tells the listening model of each change of the select line and of each byte; the line is moved by hand here
+  spi3.exchange(0)
+  pin(0); for (const byte of message([0x01])) spi3.exchange(byte); pin(1)
+  const s = c.sample(0)
+  assert.equal(s.counts.otherBytes, 1); assert.equal(s.counts.displayBytes, 21); assert.equal(s.counts.displayMessages, 1); assert.equal(s.last.display, '01')
+  assert.equal(m.real.wire.bytes, 22)                                   // every byte still went down the wire to the display's chip
+})
+
+test('without the display\'s own chip its counts stay at nothing and its supply level is 0', () => {
+  const m = made(), c = new Counters(); c.attach(m.board, m)
+  const s = c.sample(0)
+  for (const name of ['displaySteps', 'screenEdges', 'stripRounds', 'micSamples', 'displayTransferInterrupts', 'displaySoundInterrupts', 'displayBeatInterrupts']) assert.equal(s.counts[name], 0, name)
+  assert.equal(s.levels.supply, 0)
 })

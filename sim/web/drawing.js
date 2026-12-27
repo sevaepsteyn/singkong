@@ -1,7 +1,7 @@
 // Puts the Architecture panel's drawing on the page: the boxes and lines of architecture.js as SVG, lit from an Activity,
 // with the words for the part or line that is pointed at. The page calls light() for each picture while the panel is
 // open; an element is written only when its light has changed by a step, so a quiet drawing costs nothing.
-import { KINDS, PARTS, LINKS, VIEW, route, trace, facts } from './architecture.js'
+import { KINDS, PARTS, LINKS, VIEWS, shows, route, trace, facts } from './architecture.js'
 
 const SVG = 'http://www.w3.org/2000/svg'
 const STEPS = 10                                     // a light has this many steps between dark and full
@@ -22,12 +22,13 @@ export class Drawing {
   #groups = new Map()            // id -> the group of a part or a link
   #details = new Map()           // id -> one more sentence for its words, set by the page
   #pointed = null; #chosen = null
+  #svg; #variant = null
   #said = ''
   #title; #kind; #about; #facts
 
   // svg: the element to draw in. words: the element for the words under it. legend: the element for the list of kinds
   constructor(svg, words, legend) {
-    svg.setAttribute('viewBox', VIEW.join(' '))
+    this.#svg = svg
     for (const link of LINKS) {
       const group = make(svg, 'g', { class: 'link' }), path = trace(route(link))
       make(group, 'path', { class: 'wire', d: path })
@@ -37,7 +38,7 @@ export class Drawing {
       this.#listen(group, link); this.#lights.push({ glow, names: link.signals ?? [], step: 0 })
     }
     for (const part of PARTS) {
-      const [x, y, width, height] = part.box, frame = part.id === 'chip'
+      const [x, y, width, height] = part.box, frame = Boolean(part.frame)
       const group = make(svg, 'g', { class: `part ${part.kind}${frame ? ' frame' : ''}` }), rx = frame ? 16 : CORNER[part.kind]
       if (frame) svg.prepend(group)                                  // the chip's frame lies under everything in it
       make(group, 'rect', { class: 'box', x, y, width, height, rx })
@@ -54,6 +55,18 @@ export class Drawing {
     this.#about = words.appendChild(document.createElement('p')); this.#facts = words.appendChild(document.createElement('p'))
     this.#kind.className = 'kind'; this.#facts.className = 'facts'
     svg.addEventListener('click', event => { if (!event.target.closest('.part, .link')) this.#choose(null) })
+    this.show('model')
+  }
+
+  // Draw the display as a ride has it: 'model' for our model, 'real' for KingSong's program on its own chip. The parts
+  // and links of the other way are taken out of the picture, and the picture takes the room its parts need
+  show(variant) {
+    if (variant === this.#variant) return
+    this.#variant = variant
+    this.#svg.setAttribute('viewBox', VIEWS[variant].join(' '))
+    for (const item of [...PARTS, ...LINKS]) this.#groups.get(item.id).style.display = shows(item, variant) ? '' : 'none'
+    if (this.#chosen && !shows(this.#chosen, variant)) this.#choose(null)
+    this.#pointed = null
   }
 
   // Pointing at a part or a link shows its words; a click keeps them, and a second click lets go

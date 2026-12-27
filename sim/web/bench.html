@@ -2,12 +2,13 @@
 <meta charset="utf-8">
 <title>Simulator speed</title>
 <!-- Measures how fast the simulator runs a ride in this browser, in a worker as the 3D view does: see sim/bench.js.
-     Serve the top folder of the repository to your own computer and open /sim/web/bench.html?version=255&seconds=20 -->
+     Serve the top folder of the repository to your own computer and open /sim/web/bench.html?version=255&seconds=20
+     Add &display=113 to run KingSong's display program as well, on a second chip -->
 <pre id="out">Measuring: this takes up to a minute…</pre>
 <script type="module">
   const out = document.getElementById('out'), asked = new URLSearchParams(location.search)
   const worker = new Worker('bench-worker.js', { type: 'module' })
   worker.onmessage = ({ data }) => { out.textContent = data.lines.join('\n'); document.title = 'done' }
   worker.onerror = e => { out.textContent = `failed: ${e.message}`; document.title = 'failed' }
-  worker.postMessage({ version: asked.get('version') ?? '255', seconds: Number(asked.get('seconds') ?? 20) })
+  worker.postMessage({ version: asked.get('version') ?? '255', seconds: Number(asked.get('seconds') ?? 20), display: asked.get('display') })
 </script>

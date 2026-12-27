@@ -45,6 +45,7 @@ export class Core {
   attention = false              // set by anyone who changes what interrupt may come next: run() then stops after the instruction
   flashGuard = null              // if set, every write to flash by the program goes to flashGuard(address, size, value) instead
   watch = null                   // told when a handler starts and ends: watch.entered(number) and watch.returned(number)
+  wait = null                    // if set, called at a "wait for interrupt" instruction: the machine may put the processor to sleep
   masked = null                  // asked when the program has changed an interrupt mask: true if run() must stop for it. Not set: it must
   #marked = -1                   // address marked by an exclusive load, or -1: an exclusive store works only on a marked address
   translating = true             // run() may use translated functions; false makes it use step() only
@@ -538,7 +539,8 @@ export class Core {
       }
       case 15:
         if (hw & 15) this.it = hw & 0xFF              // start of a conditional group
-        return                                        // otherwise a hint, such as "nothing" or "wait for interrupt"
+        else if (hw === 0xBF30 && this.wait) this.wait()   // wait for interrupt
+        return                                        // otherwise a hint, such as "nothing"
     }
     this.#unknown(pc, hw)
   }

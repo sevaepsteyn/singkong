@@ -34,12 +34,15 @@
     <label class="row">Controller <select id="version" class="pill small"></select></label>
     <label class="row">Battery <select id="pack-kind" class="pill small"><option value="model">Our model of 2.19</option><option value="real" disabled>KingSong's program (not built yet)</option></select></label>
     <label class="row sub">reports as <select id="pack" class="pill small"></select></label>
-    <label class="row">Display <select id="screen-kind" class="pill small"><option value="model">Our model of 1.13</option><option value="real" disabled>KingSong's program (not built yet)</option></select></label>
-    <label class="row sub">reports as <select id="screen" class="pill small"></select></label>
+    <label class="row">Display <select id="screen-kind" class="pill small"><option value="model">Our model of 1.13</option><option value="real" disabled>KingSong's program</option></select></label>
+    <label class="row sub" id="screen-row">reports as <select id="screen" class="pill small"></select></label>
+    <label class="row sub" id="screen-file-row" hidden>file <select id="screen-file" class="pill small"></select></label>
     <p><button class="pill small" id="ride">Start a new ride</button></p>
     <p class="quiet">The controller's program is KingSong's own and really runs. The battery and the display are our
     small models, made to answer as battery program 2.19 and display program 1.13 do; the version chosen is only what
-    they report to the controller. Running KingSong's battery and display programs themselves is not built yet.</p>
+    they report to the controller. For the display, "KingSong's program" runs the display's own program as well, on a
+    second simulated chip: it takes about twice the computer's time, and applies from the next new ride. Running
+    KingSong's battery program is not built yet.</p>
   </div>
   <p class="quiet" id="own">KingSong's programs are not part of this project: choose a decrypted controller file from your own
   copy (<code>firmware/controller/…-decrypted.bin</code>).</p>
@@ -83,9 +86,10 @@
 <section class="panel" id="shown" style="right:24px; top:420px; width:250px">
   <h2>Display <button class="close" aria-label="Close">×</button></h2>
   <canvas id="dots" width="352" height="352"></canvas>
-  <div class="strips"><span id="strip-left"></span><span id="strip-right"></span></div>
+  <div class="strips" id="strips-drawn"><span id="strip-left"></span><span id="strip-right"></span></div>
+  <canvas id="leds" width="320" height="32" hidden></canvas>
   <p id="shown-text" class="quiet"></p>
-  <p class="quiet">What the controller tells the display, drawn our way: not KingSong's font, effects or colours.</p>
+  <p class="quiet" id="shown-how">What the controller tells the display, drawn our way: not KingSong's font, effects or colours.</p>
 </section>
 
 <section class="panel" id="springs" style="right:300px; top:132px; width:300px" hidden>

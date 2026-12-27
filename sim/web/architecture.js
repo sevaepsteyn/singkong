@@ -5,8 +5,15 @@
 // the engine's chip (chip). `signals` are the counts and levels of counters.js that light it; `also` are shown as numbers
 // without lighting it. test/architecture.test.js checks all of these against the engine and the worker.
 
-// The part of the plane the drawing takes, in its own units: left, top, width, height, as an SVG view box
-export const VIEW = [0, 32, 1000, 520]
+// The display is drawn in one of two ways, as the ride has it: 'model' for our small model of it, 'real' for KingSong's
+// display program on a second simulated chip. A part or link with `when` belongs to that way only; the rest are in both.
+// The part of the plane the drawing takes, in its own units: left, top, width, height, as an SVG view box. The second
+// chip is drawn above the first, so that way's picture is taller
+export const VIEWS = { model: [0, 32, 1000, 520], real: [0, -158, 1000, 710] }
+export const VIEW = VIEWS.model
+
+// Whether a part or a link is in the picture when the display is drawn this way
+export const shows = (item, variant) => !item.when || item.when === variant
 
 // The kinds of part, told apart by colour and by the box's outline
 export const KINDS = {
@@ -39,6 +46,11 @@ export const SIGNALS = {
   beatInterrupts: rate('beats a second'), transferInterrupts: rate('transfer interrupts a second'),
   flashWrites: rate('flash writes a second'), watchdogServed: rate('times a second served'),
   motionChanges: hidden, suspensionMoves: hidden, leanChanges: hidden, beeps: hidden,
+  displaySteps: rate('instructions a second'), screenEdges: rate('pin changes a second to the LED drivers'),
+  stripRounds: rate('rounds of colours a second taken by the four strips'), micSamples: rate('measurements a second of the microphone'),
+  displayTransferInterrupts: rate('transfer interrupts a second'), displaySoundInterrupts: rate('timer 2 interrupts a second'),
+  displayBeatInterrupts: rate('timer 6 interrupts a second'),
+  supply: level(v => v ? 'Supply pin B1 high: screen and strips on' : 'Supply pin B1 low: screen and strips dark'),
   driven: level(v => v ? 'The motor outputs are on' : 'The motor outputs are off'),
   torque: level(v => `${v.toFixed(1)} N·m`), amps: level(v => `${v.toFixed(1)} A`), volts: level(v => `${v.toFixed(1)} V`),
   kmh: level(v => `${v.toFixed(1)} km/h`), lean: level(v => `${(v * DEGREES).toFixed(1)}° ahead`),
@@ -58,12 +70,12 @@ const M = 'engine/', W = 'web/'
 
 export const PARTS = [
   // ---- the chip ----
-  { id: 'chip', kind: 'model', box: [230, 120, 440, 328], name: ['The chip:', 'our model, from', "ST's manual"], label: [242, 366], title: 'The chip',
+  { id: 'chip', kind: 'model', frame: true, box: [230, 120, 440, 328], name: ['The chip:', 'our model, from', "ST's manual"], label: [242, 366], title: 'The chip',
     source: [M + 'controller.js', M + 'bus.js'],
     about: "The chip the program runs on, as our model of it: the parts the program uses, each written from ST's manual for the STM32F103 family. The chip is only likely to be of this family; no board was looked at. What the program uses and we have not modelled is a plain register that keeps what was written." },
   { id: 'program', kind: 'kingsong', box: [350, 176, 200, 56], name: ["KingSong's own", 'controller program', ''], title: "KingSong's controller program", signals: ['steps'],
     source: [M + 'controller.js', W + 'firmware.js'],
-    about: "KingSong's controller program, the file itself, run instruction by instruction from power-on. Nothing in it is changed or left out. It is the only program of KingSong's that runs in the page. The version is the one chosen in the Firmware panel." },
+    about: "KingSong's controller program, the file itself, run instruction by instruction from power-on. Nothing in it is changed or left out. It is the only program of KingSong's that runs in the page, unless the display's own is chosen in the Firmware panel. The version is the one chosen there." },
   { id: 'core', kind: 'model', box: [350, 238, 200, 36], name: ['Our Cortex-M3 core,', 'interrupts and clock'], title: 'The processor', signals: ['steps'],
     source: [M + 'core.js', M + 'translate.js', M + 'system.js', M + 'clock.js', M + 'machine.js'],
     about: 'Our own model of the processor, an ARM Cortex-M3, with its interrupt controller and the one clock everything runs on. Every instruction takes 2 cycles here; on the chip it takes 1 to 12. The core was checked against Unicorn, one instruction at a time and on KingSong\'s own start-up.' },
@@ -99,14 +111,49 @@ export const PARTS = [
     source: [M + 'bus.js', M + 'controller.js'], about: 'Timers 4 and 8, pin remapping, power control and the backup registers are not modelled: plain registers that keep what the program writes and do nothing. Timer 8 likely sends the light strips their data, which is not followed. The headlight is read from what the program wrote for timer 4.' },
 
   // ---- on the buses ----
-  { id: 'picture', kind: 'model', box: [14, 40, 150, 44], name: ['Screen and lights', 'as the page draws them'], title: 'The screen and the light strips in the page', signals: ['displayMessages'],
+  { id: 'picture', when: 'model', kind: 'model', box: [14, 40, 150, 44], name: ['Screen and lights', 'as the page draws them'], title: 'The screen and the light strips in the page', signals: ['displayMessages'],
     source: [W + 'screen.js'], about: "The dots and the light strips as this page draws them, from the controller's last live-status message. The rules were read in KingSong's display program; the digits, the padlock and the colours are our own, and music mode and the moving effects are left out." },
-  { id: 'display', kind: 'model', box: [300, 40, 120, 44], name: ['Display:', 'our model'], title: 'The display', signals: ['displayMessages'], last: ['display', 'Last message taken', MESSAGES],
+  { id: 'display', when: 'model', kind: 'model', box: [300, 40, 120, 44], name: ['Display:', 'our model'], title: 'The display', signals: ['displayMessages'], last: ['display', 'Last message taken', MESSAGES],
     source: [M + 'display.js'], about: "Our small model of the display. It takes the controller's 21-byte message while pin D2 is low and answers in the next transfer, with the bytes KingSong's display program 1.13 gives in the emulator. It draws nothing and drives no lights. KingSong's display program itself does not run here." },
   { id: 'memory', kind: 'absent', box: [432, 40, 106, 44], name: ['Memory chip:', 'not modelled'], title: 'A memory chip', also: ['otherBytes'],
     source: [M + 'spi.js'], about: "A memory chip that the program reads on the display's bus, selected by pin A15. Not modelled: nothing is known of what it holds, so every byte reads 0. The program runs all the same." },
   { id: 'imu', kind: 'model', box: [552, 40, 130, 44], name: ['Motion sensor:', 'our model'], title: 'The motion sensor', signals: ['imuBytes'],
     source: [M + 'sensor.js'], about: 'Our model of the motion sensor as an ICM-42688-P, from its datasheet: it answers while pin A4 is low with its identity, its settings and 14 bytes of readings. The readings come from the wheel model. No noise, offset, delay or filter. Which sensor an S16 Pro has, and how it is mounted, is not known.' },
+
+  // ---- KingSong's display program on its own chip: only when that is chosen in the Firmware panel ----
+  { id: 'displayChip', when: 'real', kind: 'model', frame: true, box: [200, -150, 470, 178], name: ["The display's chip: our model, from ST's manual"], label: [212, -134], title: "The display's chip",
+    source: [M + 'displaychip.js', M + 'rig.js', M + 'bus.js'],
+    about: "A second simulated chip, for the display, run beside the controller's in steps of 0.1 ms. Its parts are the controller chip's models at an STM32F103's addresses, which the display's chip is only taken to be. Backup registers, power control and pin remap are plain registers. Both chips start at the same moment, which is made up." },
+  { id: 'displayProgram', when: 'real', kind: 'kingsong', box: [330, -112, 200, 56], name: ["KingSong's own", 'display program', ''], title: "KingSong's display program", signals: ['displaySteps'],
+    source: [M + 'displaychip.js', W + 'firmware.js'],
+    about: "KingSong's display program, the file itself, run instruction by instruction from power-on on its own chip. Nothing in it is changed or left out. The file is the one chosen in the Firmware panel. Nothing was tried on a display." },
+  { id: 'displayCore', when: 'real', kind: 'model', box: [330, -50, 200, 36], name: ['Our Cortex-M3 core,', 'interrupts and clock'], title: "The display chip's processor", signals: ['displaySteps'],
+    source: [M + 'core.js', M + 'translate.js', M + 'system.js', M + 'clock.js', M + 'machine.js'],
+    about: "A second copy of our processor model, at the 64 MHz the display program sets. Every instruction takes 2 cycles here too. It repeated 50 million instructions of display 1.13's start as Unicorn ran them." },
+  { id: 'displaySpi', when: 'real', kind: 'model', dchip: ['spi2'], box: [315, -10, 90, 30], name: ['SPI 2, a slave'], title: "The display chip's SPI bus 2", signals: ['displayBytes'],
+    source: [M + 'spi.js'], about: "SPI bus 2 of the display's chip, as a slave: the controller gives the clock, and a transfer channel hands each byte to the program and fetches the next one to send. Bits on the wire are not modelled, only whole bytes." },
+  { id: 'displayPins', when: 'real', kind: 'model', dchip: ['pinsA', 'pinsB'], box: [212, -112, 104, 30], name: ['Pins: ports A, B'], title: "The display chip's pins", signals: ['screenEdges'], also: ['supply'],
+    source: [M + 'pins.js', M + 'displaychip.js'], about: 'Ports A and B of the display\'s chip. Twelve pins lead to the screen\'s four LED drivers. Pin B1 is taken to switch the supply of the screen and the strips: likely, not known. The voice chip\'s pins A0 and A1 and the Find My pins A7 and A8 lead nowhere.' },
+  { id: 'displayStripTimers', when: 'real', kind: 'model', dchip: ['timer1', 'timer3'], box: [212, -66, 104, 32], name: ['Timers 1 and 3:', 'the strips'], title: 'Timers 1 and 3 of the display\'s chip', signals: ['stripRounds'],
+    source: [M + 'timer.js'], about: 'Timers 1 and 3 make the pulses for the four light strips: one pulse in each period, its length fetched from memory by a transfer channel. A long pulse is a 1. Each timer turns round 719,000 times a second, which is most of what the display costs the simulator.' },
+  { id: 'displaySound', when: 'real', kind: 'model', dchip: ['converter', 'timer2'], box: [544, -112, 114, 32], name: ['Converter and', 'timer 2: sound'], title: "The display chip's converter and timer 2", signals: ['displaySoundInterrupts'], also: ['micSamples'],
+    source: [M + 'converter.js', M + 'timer.js'], about: 'The converter measures the microphone over and over, 42,328 times a second, and timer 2 interrupts the program 9,997 times a second to take a reading.' },
+  { id: 'displayTransfers', when: 'real', kind: 'model', dchip: ['transfers'], box: [544, -72, 114, 32], name: ['Transfer', 'controller'], title: "The display chip's transfer controller", signals: ['displayTransferInterrupts'],
+    source: [M + 'transfer.js'], about: "The display chip's transfer controller (DMA): it moves the controller's message in and the reply out, the pulse lengths to the strip timers and the microphone's readings to memory. A transfer takes no time here." },
+  { id: 'displayRest', when: 'real', kind: 'model', dchip: ['timer6', 'flash', 'clocks'], box: [544, -32, 114, 32], name: ['Timer 6, flash,', 'clocks'], title: 'Timer 6, flash and clock control of the display\'s chip', signals: ['displayBeatInterrupts'],
+    source: [M + 'timer.js', M + 'flash.js', M + 'clocks.js'], about: "Timer 6 interrupts the program 2,000 times a second. The flash controller and the clock control are the controller chip's models; the program runs from the chip's own oscillator. Lit by timer 6's interrupts." },
+  { id: 'leds', when: 'real', kind: 'model', box: [14, -119, 150, 44], name: ['Screen: four LED', 'drivers, our model'], title: "The screen's four LED drivers", signals: ['screenEdges'], also: ['supply'],
+    source: [M + 'leds.js'], about: "Our model of the four LED driver chips behind the 16 by 16 dots, three wires each, from a TM1629A datasheet. The chips' marking is not known; the signals are that datasheet's. The model keeps the 16 bytes each chip was sent, and whether it is on." },
+  { id: 'strips', when: 'real', kind: 'model', box: [14, -72, 150, 44], name: ['Four light strips:', 'our decoder'], title: 'The four light strips', signals: ['stripRounds'], also: ['supply'],
+    source: [M + 'leds.js'], about: "Our decoder for the four strips of 80 LEDs: it reads each pulse's length as a bit, 24 bits for an LED, in the order green, red, blue (likely), as a WS2812B does. The LED type is not known, and the pause that ends a round is our own setting." },
+  { id: 'drawn', when: 'real', kind: 'model', box: [14, 40, 150, 44], name: ['Screen and lights', 'as the page draws them'], title: 'The screen and the light strips in the page', signals: ['screenEdges', 'stripRounds'],
+    source: [W + 'real.js', W + 'app.js'], about: "The page draws the dots the LED drivers were sent and the four strips LED by LED. Where each strip is on the wheel is not known, so the 3D wheel's two strips show the average colour of all four. The words under the picture come from our display model, which listens." },
+  { id: 'heard', when: 'real', kind: 'model', box: [172, 40, 116, 44], name: ['Our display model:', 'listens only'], title: 'Our display model, listening', signals: ['displayMessages'], last: ['display', 'Last message heard', MESSAGES],
+    source: [M + 'display.js', M + 'displaychip.js'], about: "Our small model of the display, here only listening on the wire: it reads the controller's messages so that the page can put them into words, and answers nothing. The answers on the wire are KingSong's display program's." },
+  { id: 'microphone', when: 'real', kind: 'input', box: [706, -118, 130, 44], name: ['Microphone:', 'a fixed level'], title: 'The microphone', also: ['micSamples'],
+    source: [M + 'displaychip.js'], about: "A fixed input on converter input 3 of the display's chip: half of the range, always. So the program's music mode never sees a sound. Using the computer's microphone is planned, not built." },
+  { id: 'voice', when: 'real', kind: 'absent', box: [706, -62, 150, 44], name: ['Voice chip, Find My:', 'not modelled'], title: 'The voice chip and the Find My module',
+    source: [M + 'displaychip.js'], about: "The voice chip behind pins A0 and A1 of the display's chip and the Find My module on pins A7 and A8 are not modelled: the program's pulses go nowhere and are not counted. What the voice chip says is not known." },
 
   // ---- on the serial lines ----
   { id: 'phone', kind: 'absent', box: [14, 171, 150, 44], name: ['Phone or Bluetooth', 'module: not connected'], title: 'The phone', also: ['serial1Out', 'serial1In'],
@@ -156,12 +203,28 @@ export const LINKS = [
     about: 'Serial line 4 at 9,600 baud: pin C10 out, C11 in. The same four requests as on line 3, to the second pack model.' },
   { id: 'sensorBus', from: ['spi1', 'top'], to: ['imu', 'bottom'], label: [611, 116, 'SPI 1, select A4', 'end'], title: 'SPI bus 1, to the motion sensor', signals: ['imuBytes'],
     about: 'SPI bus 1: pins A5, A6 and A7, with pin A4 as the select line. The program reads the sensor\'s readings over and over while it runs.' },
-  { id: 'displayBus', from: ['spi3', 'top'], to: ['display', 'bottom'], label: [354, 108, 'SPI 3, select D2', 'end'], title: 'SPI bus 3, to the display', signals: ['displayBytes'], also: ['displayMessages'], last: ['display', 'Last message taken', MESSAGES],
+  { id: 'displayBus', when: 'model', from: ['spi3', 'top'], to: ['display', 'bottom'], label: [354, 108, 'SPI 3, select D2', 'end'], title: 'SPI bus 3, to the display', signals: ['displayBytes'], also: ['displayMessages'], last: ['display', 'Last message taken', MESSAGES],
     about: 'SPI bus 3: pins B3, B4 and B5, with pin D2 as the select line. The program makes a transfer of 21 bytes every 20 ms; one in ten carries a message and the others are zeros.' },
   { id: 'memoryBus', from: ['spi3', 'right'], to: ['memory', 'bottom'], via: [[485, 147]], label: [491, 104, 'select A15', 'start'], title: 'SPI bus 3, to the memory chip', signals: ['otherBytes'],
     about: "The display's bus with pin A15 as the select line. The program sends its read commands; nothing is there, and every byte comes back 0. Counted as the bytes on the bus while the display is not selected." },
-  { id: 'told', from: ['display', 'left'], to: ['picture', 'right'], label: [232, 56, 'what it is told', 'middle'], title: 'From the display model to the page', signals: ['displayMessages'],
+  { id: 'told', when: 'model', from: ['display', 'left'], to: ['picture', 'right'], label: [232, 56, 'what it is told', 'middle'], title: 'From the display model to the page', signals: ['displayMessages'],
     about: 'The display model keeps the last live-status message. The worker sends its contents to the page with each state of the ride, and the page draws the screen and the strips from it.' },
+  { id: 'displayWire', when: 'real', from: ['spi3', 'top'], to: ['displaySpi', 'bottom'], label: [366, 108, 'SPI 3, select D2', 'start'], title: "SPI bus 3, to the display's chip", signals: ['displayBytes'], also: ['displayMessages'], last: ['display', 'Last message heard', MESSAGES],
+    about: "The controller's SPI bus 3 as master, select on its pin D2, to SPI bus 2 of the display's chip with select on pin B12. 21 bytes every 20 ms; one transfer in ten carries a message. Before each byte the display's chip is brought up to the controller's time, so each chip gets the byte the other had ready. The display's program answers in the second transfer after a message." },
+  { id: 'tap', when: 'real', from: ['spi3', 'top', 0.2], to: ['heard', 'right'], via: [[333, 62]], title: 'What our display model hears', signals: ['displayMessages'],
+    about: "The same bytes, read by our display model as they pass. It only listens. Lit when it has read a whole, sound message from the controller." },
+  { id: 'words', when: 'real', from: ['heard', 'left'], to: ['drawn', 'right'], title: 'From the listening model to the page', signals: ['displayMessages'],
+    about: "The contents of the controller's last live-status message, for the words under the page's picture of the screen. The picture itself does not come this way." },
+  { id: 'dots', when: 'real', from: ['displayPins', 'left'], to: ['leds', 'right'], label: [188, -101, '12 pins', 'middle'], title: 'Twelve pins to the LED drivers', signals: ['screenEdges'], also: ['supply'],
+    about: 'Three pins for each of the four LED drivers: select, clock and data. The display program sends every driver its 16 bytes again in each pass of 10 ms. Lit when a pin changes.' },
+  { id: 'pulses', when: 'real', from: ['displayStripTimers', 'left'], to: ['strips', 'right'], label: [188, -54, '4 outputs', 'middle'], title: 'Four timer outputs to the strips', signals: ['stripRounds'],
+    about: "Timer 3's third output (pin B0) and timer 1's second to fourth (pins A9 to A11), one strip on each. The decoder is given every period's pulse length. Lit when a strip has taken a whole round of colours." },
+  { id: 'lit', when: 'real', from: ['leds', 'left'], to: ['drawn', 'left'], via: [[7, -97], [7, 62]], title: 'The dots, to the page', signals: ['screenEdges'],
+    about: 'The 16 rows of 16 dots as the four LED drivers hold them, sent to the page with each state of the ride. With the supply pin low the page is given a dark screen.' },
+  { id: 'colours', when: 'real', from: ['strips', 'bottom'], to: ['drawn', 'top'], label: [95, 12, 'colours', 'start'], title: "The strips' colours, to the page", signals: ['stripRounds'],
+    about: 'Three bytes for each of the 4 times 80 LEDs, as the decoder last took them, sent to the page with each state of the ride. With the supply pin low the page is given dark strips.' },
+  { id: 'sound', when: 'real', from: ['microphone', 'left'], to: ['displaySound', 'right'], title: 'The microphone, converter input 3', signals: ['micSamples'],
+    about: "Converter input 3 of the display's chip, pin A3. Lit when the program's converter measures it, which it does all the time; what it reads never changes." },
   { id: 'pwm', from: ['timer1', 'right'], to: ['motor', 'left'], label: [695, 187, 'PWM', 'middle'], title: 'PWM to the motor', signals: ['driven'], also: ['timer1Interrupts'],
     about: "Timer 1's three outputs, pins A8, A9 and A10. Once in every PWM period the simulator takes the part of the time each output is high, times the battery's voltage, as that phase's voltage. Lit while the program has the three outputs switched on." },
   { id: 'hall', from: ['motor', 'left', 0.8], to: ['timer3', 'right'], via: [[700, 206.2], [700, 255]], label: [705, 236, 'Hall', 'start'], title: 'The Hall signals', signals: ['hallEdges'],
