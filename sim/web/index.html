@@ -99,10 +99,11 @@
 
 <section class="panel" id="world" style="right:300px; top:520px; width:300px" hidden>
   <h2>Scene <button class="close" aria-label="Close">×</button></h2>
-  <label class="row">Time of day <output id="hour-value"></output><input type="range" id="hour" min="0" max="24" step="0.25" value="17.5"></label>
+  <label class="row">Time of day <output id="hour-value"></output><input type="range" id="hour" min="0" max="24" step="any" value="17.5"></label>
+  <p class="row"><span class="quiet" id="hour-say"></span> <button class="pill small" id="hour-now" hidden>Follow the clock</button></p>
   <label class="row">Road <select id="road" class="pill small"><option value="smooth">Smooth</option><option value="bumps">A bump every 20 m</option><option value="rough">Rough</option></select></label>
   <p class="quiet">The headlight is the controller's own doing in a live ride: a short press of the power button steps
-  through its modes. The light sensor it reads follows the time of day, with made-up levels.</p>
+  through its modes. The light sensor it reads follows the time of day set here: dark at night, bright by day (the two levels are made up).</p>
 </section>
 
 <section class="panel" id="speed" style="left:380px; top:132px; width:300px" hidden>
@@ -125,29 +126,29 @@
   <div id="arch-choices" hidden>
     <div class="choice" data-choice="controller" hidden>
       <label class="row" id="local" hidden>Controller program <select id="version" class="pill small"></select></label>
-      <span class="quiet" id="own">KingSong's programs are not part of this project: choose a decrypted controller file from your own
-      copy (<code>firmware/controller/…-decrypted.bin</code>).</span>
+      <span class="quiet" id="own">KingSong's programs are not part of this project: choose a controller file from your own
+      copy, as KingSong's update server gives it.</span>
       <label class="pill small file">Choose a controller file<input type="file" id="firmware" accept=".bin"></label>
       <button class="pill small" data-changes="controller">Changelog</button>
       <span class="note" id="note-controller"></span>
       <span class="quiet more" id="standing"></span>
     </div>
     <div class="choice" data-choice="display" hidden>
-      <label class="row">Display <select id="screen-kind" class="pill small"><option value="model">Our model of 1.13</option><option value="real" disabled>KingSong's program</option></select></label>
+      <label class="row">Display <select id="screen-kind" class="pill small"><option value="model">Emulated display 1.13</option><option value="real" disabled>KingSong's program</option></select></label>
       <label class="row" id="screen-row">reports as <select id="screen" class="pill small"></select></label>
       <label class="row" id="screen-file-row" hidden>file <select id="screen-file" class="pill small"></select></label>
       <button class="pill small" data-changes="display">Changelog</button>
       <span class="note" id="note-display"></span>
-      <span class="quiet more">Our model answers as display program 1.13 does; the version chosen is only what it reports to the
+      <span class="quiet more">The emulated display answers as display program 1.13 does; the version chosen is only what it reports to the
       controller. "KingSong's program" runs the display's own program as well, on a second simulated chip: it takes about
       twice the computer's time.</span>
     </div>
     <div class="choice" data-choice="pack" hidden>
-      <label class="row">Both battery packs <select id="pack-kind" class="pill small"><option value="model">Our model of 2.19</option><option value="real" disabled>KingSong's program (not built yet)</option></select></label>
+      <label class="row">Both battery packs <select id="pack-kind" class="pill small"><option value="model">Emulated pack 2.19</option><option value="real" disabled>KingSong's program (not built yet)</option></select></label>
       <label class="row">report as <select id="pack" class="pill small"></select></label>
       <button class="pill small" data-changes="bms">Changelog</button>
       <span class="note" id="note-pack"></span>
-      <span class="quiet more">Our model answers as battery program 2.19 does; the version chosen is only what both packs report to
+      <span class="quiet more">The emulated packs answer as battery program 2.19 does; the version chosen is only what both packs report to
       the controller. Running KingSong's battery program is not built yet.</span>
     </div>
     <div class="choice" data-choice="charger" hidden>

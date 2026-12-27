@@ -1,6 +1,6 @@
 # Progress: app-settings
 
-Branch `app-settings`, worktree `worktrees/app-settings`. Main at `62d2d43` (with the first App settings panel) is merged in.
+Branch `app-settings`, worktree `worktrees/app-settings`. Main at `439aa95` is merged in.
 The coordinator merges; nothing is merged into main or pushed from here.
 
 ## Goal

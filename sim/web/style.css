@@ -110,10 +110,13 @@ body.popped #dots { width: min(60vw, calc(100vh - 220px)); height: auto; aspect-
 #arch .part.outside .box { stroke: var(--outside); stroke-width: 2; stroke-dasharray: 10 3; } #arch .part.outside .glow { fill: #8ff0a459; }
 #arch .part.frame { cursor: default; } #arch .part.frame .box { fill: #8ad7ff0f; stroke: #8ad7ff73; }
 #arch .wire { fill: none; stroke: #ffffff4d; stroke-width: 1.5; }
-#arch .link .glow { fill: none; stroke: var(--lit); stroke-width: 3.5; stroke-linecap: round; }
+#arch .tip { fill: #a5a2bd; }
+#arch .link .run { fill: none; stroke: var(--lit); stroke-width: 3.5; }
+#arch .link .tips { fill: var(--lit); }
 #arch .hit { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; }
 #arch .part:hover .box, #arch .part.chosen .box { stroke: var(--ink); }
 #arch .link:hover .wire, #arch .link.chosen .wire { stroke: var(--ink); }
+#arch .link:hover .tip, #arch .link.chosen .tip { fill: var(--ink); }
 #arch .link:hover .tag, #arch .link.chosen .tag { fill: var(--ink); }
 #arch-legend { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 6px 0 8px; }
 .key::before { content: ""; display: inline-block; width: 22px; height: 12px; margin-right: 6px; vertical-align: -1px; border-radius: 4px; border: 1.3px solid var(--model); }
@@ -121,6 +124,7 @@ body.popped #dots { width: min(60vw, calc(100vh - 220px)); height: auto; aspect-
 .key.input::before { border-color: var(--input); border-radius: 8px; }
 .key.absent::before { border: 1.3px dashed var(--absent); }
 .key.outside::before { border: 2px dashed var(--outside); border-radius: 8px; }
+.key.arrow::before { width: 0; border: 5px solid transparent; border-left: 10px solid #a5a2bd; border-right: 0; border-radius: 0; height: 0; }
 .key.lit::before { height: 0; border: 0; border-top: 3.5px solid var(--lit); border-radius: 0; vertical-align: 3px; }
 #changes-body { max-height: calc(100vh - 230px); overflow: auto; font-size: 13px; line-height: 1.45; }
 body.popped #changes-body { max-height: calc(100vh - 110px); }

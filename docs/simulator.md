@@ -642,7 +642,10 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   this repository. Served from the top folder of a copy that has fetched and decrypted them, the page lists the versions it
   finds in `firmware/controller/` (from `manifest-decrypted.csv`) at the controller program's box in the **Architecture**
   panel and rides the newest on KingSong's main list (2.54; see [Which version the page starts with](#which-version-the-page-starts-with)). Otherwise it says that no controller program was found, opens that panel at that box and
-  asks there for a decrypted controller file. The program stays in the
+  asks there for a controller file. It takes one as KingSong's update server gives it, or one already made readable by
+  `tools/decrypt_controller.py`, and does not ask which: `sim/web/image.js` undoes the cipher in the browser
+  ([encryption.md](controller/encryption.md)), checked against the Python tool's output for 2.55. The page's words do not
+  mention the cipher. The program stays in the
   browser. **Serve it only to your own computer** (`--bind 127.0.0.1`): the server gives out the whole folder, KingSong's
   files included.
 - **Recorded rides are set aside for now, and will come back.** It used to play three recorded rides of 2.55 and showed them
@@ -661,7 +664,7 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
 - **Battery and display programs** can be chosen in the same panel, from the project's own lists. **Only the controller's
   program really runs.** The battery and the display are our models of battery program 2.19 and display program 1.13
   (above); choosing another only changes the name and version they report to the controller. The panel has a choice
-  between "our model" and "KingSong's program" for each; the second is switched off, because running those two programs
+  between an emulated one and "KingSong's program" for each; the second is switched off, because running those two programs
   themselves is not built yet.
 - **Controls:** the arrow keys lean the rider, up to 20° forward or back and 40° to the side (made-up limits). The power
   button and the switch under the handle work while they are held; what happens then is the program's own doing. Switched off at a
@@ -688,7 +691,8 @@ Step 8 of the plan. `sim/web/` is a page that rides the simulator live:
   or rough, is chosen in the Scene panel. It moves the picture only. In the picture the shell, the pedals and the rider ride up and down on it, and the spring at the back
   gets longer and shorter by the wheel's whole movement: the drawing has no linkage yet, so the drawn spring moves more
   than the model's shock does.
-- **Time of day:** a slider for the sky and the light (`sky.js`): sunrise at 6, noon overhead, sunset at 18.
+- **Time of day:** a slider for the sky and the light (`sky.js`): sunrise at 6, noon overhead, sunset at 18. It starts at this
+  computer's own time and follows its clock until the slider is moved; **Follow the clock** goes back to that.
 - **Performance:** the panel shows how fast the ride runs against the clock, pictures a second and the computer's work
   for each 20 ms of the ride. Below 0.9 of real time the page says "slow motion" at the bottom. A slow ride shows the same
   things happening, only more slowly.
@@ -766,7 +770,7 @@ now catches it. One miss made no difference to any result. One is a guard in the
 The **Architecture** button opens a drawing of the simulator as the page runs it: 38 boxes and 28 lines
 (`sim/web/architecture.js`). It is there so that nobody takes a model for the real thing.
 
-**The display is drawn as the ride has it.** With "Our model" chosen at the display's box, which is the default, the
+**The display is drawn as the ride has it.** With "Emulated display 1.13" chosen at the display's box, which is the default, the
 drawing is as described below. With "KingSong's program" it changes from the next new ride: 51 boxes and 34 lines, with a
 second chip drawn above the first. See [With KingSong's display program](#with-kingsongs-display-program).
 
@@ -775,13 +779,12 @@ marked ▾ carries a choice and shows what the ride has now; a click on it shows
 
 | Box | Shows | Choice |
 |---|---|---|
-| KingSong's own controller program | The version riding, such as "2.55 (KS-S16Pt)" | The version, from the files found; or a decrypted controller file chosen by hand, which starts a ride at once |
-| The display (our model), or KingSong's display program when that rides | "our model, as 1.13", or the program's version | Our model or KingSong's program; what our model reports as; for KingSong's program, which file |
-| Each battery pack | "our model, as 2.19" | What both packs report as. KingSong's battery program is listed but cannot be chosen: it is not built |
+| KingSong's own controller program | The version riding, such as "2.55 (KS-S16Pt)" | The version, from the files found; or a controller file chosen by hand, which starts a ride at once |
+| The emulated display, or KingSong's display program when that rides | "emulated, as 1.13", or the program's version | The emulated display or KingSong's program; what the emulated display reports as; for KingSong's program, which file |
+| Each battery pack | "emulated, as 2.19" | What both packs report as. KingSong's battery program is listed but cannot be chosen: it is not built |
 
-A choice made during a ride does not change that ride. The box goes on showing what rides, and an orange note says
-what is chosen and that it applies from the next new ride; the **Start a new ride** button is beside it. When the ride
-starts, the box shows the new choice, and the drawing changes to the matching view. If the page finds no controller
+A program or a model chosen here takes effect at once: a new ride starts with it, the box shows the new choice, and the
+drawing changes to the matching view. The **Start a new ride** button beside it starts the same choices again. If the page finds no controller
 file, the Architecture panel opens with the controller program's box chosen, the box says "no file yet: click here",
 and the file chooser is under the drawing.
 
@@ -804,13 +807,33 @@ file by hand in the browser (the chooser needs a person).
 | Kind | Looks like | Which |
 |---|---|---|
 | KingSong's own program, run as it is | Orange, filled, thick outline | The controller program, with its version. The only one, unless KingSong's display program is chosen: then that one too |
-| Our model of a part | Blue, thin outline | The processor core; the chip's parts (serial lines 1, 3 and 4, SPI buses 1 and 3, timers 1, 3 and 5, the two converters, the two transfer controllers, the pins, flash, the watchdog, the clocks); the motion sensor; the display; the two battery packs; the motor; the battery; the wheel and rider; the suspension; the screen and light strips as the page draws them; the power hold, the beeper and the headlight as the page follows them |
-| An input: yours, made up or fixed | Violet, rounded like a pill | The rider's lean (the keys), the [App settings panel](#the-app-settings-panel) (its commands go into serial line 1), the power button, the lift switch, the charger (yours to plug in; made up), the light sensor (two made-up levels), and the converter inputs with nothing behind them (the temperatures and two of unknown use at half of the range, the reference at 1.2 V) |
+| An emulated part, or a model of our own | Blue, thin outline | The processor core; the parts of the emulated STM32F103 (serial lines 1, 3 and 4, SPI buses 1 and 3, timers 1, 3 and 5, the two converters, the two transfer controllers, the pins, flash, the watchdog, the clocks); the emulated ICM-42688-P motion sensor; the emulated display and battery packs; and our own models: the motor, the battery, the wheel and rider, the suspension; the screen and light strips as the page draws them; the power hold, the beeper and the headlight as the page follows them |
+| An input: yours, made up or fixed | Violet, rounded like a pill | The rider's lean (the keys), the [App settings panel](#the-app-settings-panel) (its commands go into serial line 1), the power button, the lift switch, the charger (yours to plug in; made up), the light sensor (from the time of day in the Scene panel; its two levels, dark and bright, are made up), and the converter inputs with nothing behind them (the temperatures and two of unknown use at half of the range, the reference at 1.2 V) |
 | Real, outside the simulator | Green, long dashes, rounded | The phone app and this computer's own Bluetooth radio, only while the **Phone link** in the Controls panel is on ([bluetooth-feasibility.md](bluetooth-feasibility.md#12-the-wheel-in-the-3d-page-behind-the-radio)) |
 | Not modelled, or not connected | Grey, dashed | The Bluetooth module on serial line 1, unless the **Phone link** is on; the memory chip on the display's bus (every byte reads 0), and timers 4 and 8 with the other plain registers |
 
 **The settings** have two lines of their own: the panel's commands into serial line 1, and, not a wire of the wheel, the look into
 the chip's memory that fills the panel. Each is lit only when that happens.
+
+**What the names say.** "Emulated" and a part number means that the part's registers or signals are followed, from its maker's
+document. It does not mean that the wheel has that part:
+
+| Name in the drawing | What is known of the wheel |
+|---|---|
+| Emulated STM32F103 (controller) | Likely this, or a GD32F30x |
+| Emulated STM32F103 (display) | Likely this, or a compatible chip |
+| Emulated ICM-42688-P | The motion sensor is likely this or one of the MPU-6000/6500 kind; which is not known |
+| Emulated TM1629A | Likely, from the signals; the chips' marking is not known |
+| Emulated WS2812B-style | The signals are like a WS2812B's; the LED type is not known |
+| Emulated display, emulated battery pack | Not a chip: they answer as display program 1.13 and battery program 2.19 do |
+
+What we made ourselves is not called emulated: "our physics" (motor, wheel and rider, suspension) and "made-up model" (battery).
+
+**An arrowhead shows which way things pass:** it lies at the end that receives. A line with one at each end passes something
+each way: serial lines 3 and 4, serial line 1 while the phone link is on (otherwise nothing answers there), the SPI buses to the motion sensor and the display, the charger's port (B12 in, C1 out), the
+current between battery and motor (braking gives it back), and the motor and the wheel (torque out, speed back). All others
+go one way. The bus to the memory chip does too, because nothing is there to answer; on a wheel the chip would. The arrowheads light with their
+line. Each link in `architecture.js` says it with `flow: 'one'` (from its first box to its second) or `flow: 'both'`.
 
 **The lines** are named for what they are: serial lines 1, 3 and 4; SPI bus 1 with its select pin A4, SPI bus 3 with D2
 for the display and A15 for the memory chip; PWM to the motor; the Hall signals back; the phase currents, the battery's
@@ -847,15 +870,15 @@ many a second of the wheel's time over the last second, or the level now. The dr
 lit only while the panel is open, and an element is written only when its light changes by a tenth.
 
 #### With KingSong's display program
-When a ride runs [the display's own program](#the-display-on-its-own-chip), the boxes "Display: our model" and its line
+When a ride runs [the display's own program](#the-display-on-its-own-chip), the box "Display: emulated" and its line
 to the page's picture are not drawn. In their place:
 
 | Box | Kind |
 |---|---|
 | KingSong's display program, with its file's name | KingSong's own program, run as it is |
-| The display's chip, as a frame: our processor core a second time; SPI bus 2 as a slave; ports A and B; timers 1 and 3 for the strips; the converter and timer 2 for the microphone; the transfer controller; timer 6, flash and clocks | Our models |
-| The screen's four LED drivers; the four light strips' decoder; the screen and lights as the page draws them | Our models |
-| Our display model, which here only listens on the wire, for the words under the page's picture. It answers nothing | Our model |
+| The display's chip, as a frame, an emulated STM32F103: the emulated processor a second time; SPI bus 2 as a slave; ports A and B; timers 1 and 3 for the strips; the converter and timer 2 for the microphone; the transfer controller; timer 6, flash and clocks | Emulated |
+| The screen's four LED drivers (emulated TM1629A); the four light strips (emulated, WS2812B-style); the screen and lights as the page draws them | Emulated, or our own |
+| The small emulated display, which here only listens on the wire, for the words under the page's picture. It answers nothing | Emulated |
 | The microphone: a fixed level | An input |
 | The voice chip and the Find My module | Not modelled |
 
@@ -864,7 +887,7 @@ its words to the page; twelve pins to the LED drivers; four timer outputs to the
 page; the microphone's input. A test demands that every part of the engine's display chip (`displaychip.js`) is drawn,
 under its name there, and only in this picture.
 
-Counted for these, in the same way, and all 0 in a ride with our model:
+Counted for these, in the same way, and all 0 in a ride with the emulated display:
 
 | Counted | How |
 |---|---|
@@ -877,7 +900,7 @@ Counted for these, in the same way, and all 0 in a ride with our model:
 Seen with controller 2.55 and display 1.13 in the page's worker, run in Node (`sim/web/test/worker.test.js`), standing
 still: 32 million display instructions a second, 2,000 timer 6 and 9,997 timer 2 interrupts, 1,356 strip rounds and 42,328
 microphone readings a second, the supply pin high, and on the controller's side the same 1,050 bytes and 5 messages a
-second on the wire as with our model.
+second on the wire as with the emulated display.
 
 **Seen with 2.55** (run in the simulator, in Node and in Chrome): standing still, the lines to both packs, both SPI
 buses, the PWM, the phase currents and the other converter inputs are lit, and the Hall, torque, current and lean lines
@@ -897,13 +920,16 @@ panel open and closed; the computer was busy, and the ride ran at 0.74 to 0.86 o
 **How it is checked.** `sim/web/test/architecture.test.js`: every box names files of the simulator that exist; every
 box inside the chip is a part of the engine's chip under that name, and every part of the engine's chip is drawn; every
 signal the drawing names is one the counters count; the packs are drawn on the lines the worker plugs them into; lines
-bend only at right angles, end on their boxes and cross no other box; names fit their boxes. `counters.test.js` uses
+bend only at right angles, end on their boxes and cross no other box; names fit their boxes. The arrows are checked against what
+each count or level counts, the pins that the engine drives and those it reads, whether something answers on each bus, and, between our own
+models, a motor, a battery and a load moved by hand; turning any one arrow round, or giving it a second head, fails a test (each was tried). `counters.test.js` uses
 each part of a real board by hand and checks each count. `activity.test.js` checks the light and the rates against
 values worked by hand. `worker.test.js` runs the page's worker whole with 2.55, in a thread: no samples while the panel
 is closed, a sample every 0.1 s when asked, the rates above, nothing heard on the phone's line, and Hall changes once
 the rider leans. It needs the controller files. How the panel looks was judged by eye in Chrome at one window size
 (1339 x 783) with 2.55: the drawing, the key, pointing and clicking, the keys for lean, lift and power, and no errors
-from the page in the console.
+from the page in the console. The arrowheads and the new names were looked at there too, with 2.54 (1339 x 732), in both ways the
+display is drawn. In a window of its own the panel's lines and heads were read from the page, lit; the window itself was not seen.
 
 **Not shown, or not checked**
 - The links inside the chip, between the program and each part: the frame stands for them. The clocks never light:

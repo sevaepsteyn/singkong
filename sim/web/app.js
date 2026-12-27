@@ -22,6 +22,7 @@ import { changelog } from './changes.js'
 import { CHOICES, carriers, label, plug, told as says, fit } from './choices.js'
 import { popouts } from './windows.js'
 import { Radio } from './radio.js'
+import { plain } from './image.js'
 import { Remote, sentence } from './remote.js'
 import { controls } from './remotepanel.js'
 
@@ -213,11 +214,17 @@ mount(rider); showRider(); sayRider()
 // What the wheel's light sensor is given for the time of day, as a part of its full reading. Made-up levels: the program
 // lights the headlight in its automatic mode below about 0.27 and puts it out above about 0.32
 const daylight = () => sky(Number($('hour').value)).dark ? 0.05 : 0.6
-const setHour = () => { scene.hour = Number($('hour').value); const h = Math.floor(scene.hour) % 24, m = Math.round(scene.hour % 1 * 60)
+const setHour = () => { scene.hour = Number($('hour').value); const h = Math.floor(scene.hour) % 24, m = Math.floor(scene.hour % 1 * 60)
   $('hour-value').textContent = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
   document.querySelector('.dusk').style.opacity = 1 - 0.7 * sky(scene.hour).light
   live?.worker.postMessage({ daylight: daylight() }) }
-$('hour').addEventListener('input', setHour); setHour()
+// The scene's time is this computer's clock until the slider is moved, and again after "Follow the clock"
+let clocked = true
+const byClock = () => { if (!clocked) return; const now = new Date(); $('hour').value = now.getHours() + now.getMinutes() / 60; setHour() }
+const sayHour = () => { $('hour-say').textContent = clocked ? "Following this computer's clock." : 'Set by hand.'; $('hour-now').hidden = clocked }
+$('hour').addEventListener('input', () => { clocked = false; sayHour(); setHour() })
+$('hour-now').addEventListener('click', () => { clocked = true; sayHour(); byClock() })
+sayHour(); byClock(); setInterval(byClock, 30000)
 
 const CHARTS = [['kmh', 'Speed, km/h', '#ffb86b', 1], ['pitch', 'Pedals tilted, °', '#8ad7ff', DEGREES], ['amps', 'Battery current, A', '#ff7a8a', 1]]
 
@@ -324,8 +331,10 @@ function showChoices() {
     $(`note-${choice}`).textContent = note
   }
 }
-for (const id of ['version', 'screen', 'pack', 'pack-kind']) $(id).addEventListener('change', showChoices)
-for (const id of ['screen-kind', 'screen-file']) $(id).addEventListener('change', async () => { await chooseDisplay(); showChoices() })
+// A program or a model chosen on the drawing takes effect at once: a new ride starts with it, as if its button were pressed
+const again = () => { showChoices(); if (live) $('ride').click() }
+for (const id of ['version', 'screen', 'pack', 'pack-kind']) $(id).addEventListener('change', again)
+for (const id of ['screen-kind', 'screen-file']) $(id).addEventListener('change', async () => { await chooseDisplay(); again() })
 let last = null                                    // the controller program of the last ride started: { name, firmware }
 
 // Start a live ride with a controller program and the chosen rider: the program's name for the title, and its bytes
@@ -362,7 +371,12 @@ function startLive(name, firmware) {
   worker.onerror = error => { $('live-state').textContent = `It stopped: ${error.message}`; banner(null) }
   worker.postMessage({ firmware, name, level: $('level').value / 100, rider: { mass: rider.mass, height: rider.height }, parts, ...settings(), road: $('road').value, daylight: daylight() })
 }
-$('firmware').addEventListener('change', async e => { const file = e.target.files[0]; if (file) startLive(file.name, new Uint8Array(await file.arrayBuffer())) })
+// A controller file of your own: as KingSong publishes it or already readable (image.js). One that is neither is said so
+$('firmware').addEventListener('change', async e => {
+  const file = e.target.files[0]; if (!file) return
+  try { startLive(file.name.replace(/(-decrypted)?\.bin$/, ''), await plain(new Uint8Array(await file.arrayBuffer()))) }
+  catch (error) { $('live-state').textContent = error.message; banner(error.message); setTimeout(() => banner(null), 6000) }
+})
 $('ride').addEventListener('click', async () => { const option = $('version').selectedOptions[0]; if (option) startLive(option.dataset.label, await bytes(option.value)) })
 
 // The Changelog panel, opened from a box's choice at the version that box has now, or from its own button
@@ -390,11 +404,11 @@ async function offerLocal() {
   fill('screen', screens, (item, k) => { picked.set(`screen ${k}`, item); return `screen ${k}` })
   showChoices()
   if (!files.length) {                               // open the Architecture panel at the controller's box, where a file can be chosen
-    const say = "No controller program was found here. Choose a decrypted controller file at the controller program's box in the Architecture panel."
+    const say = "No controller program was found here. Choose a controller file at the controller program's box in the Architecture panel."
     $('live-state').textContent = say; banner(say); $('built').hidden = false; document.querySelector('[data-panel=built]').classList.add('on'); drawing.choose('program'); return
   }
   $('local').hidden = false
-  $('own').textContent = 'Or choose another decrypted controller file:'
+  $('own').textContent = 'Or choose another controller file:'
   $('ride').click()
 }
 
