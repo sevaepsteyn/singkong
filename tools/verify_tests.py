@@ -445,6 +445,17 @@ class Runs(Case):
         self.verify('--all-versions', 'A'); self.assertEqual(os.environ.get('KS_VERSIONS'), 'all')
 
 
+# The time limit that verify.py gives a test file
+class Limits(unittest.TestCase):
+    def test_a_program_that_ends_in_time_gives_its_exit_code_and_what_it_printed(self):
+        r = V.limited(['sh', '-c', 'echo done; exit 3'], 20)
+        self.assertEqual((r.returncode, r.stdout), (3, 'done\n'))
+
+    def test_a_program_that_hangs_is_stopped_at_the_limit_with_what_it_started(self):
+        started = time.time(); r = V.limited(['sh', '-c', 'sleep 60 & echo $!; sleep 60'], 0.5)
+        self.assertIsNone(r); self.assertLess(time.time() - started, 10)
+
+
 # The checks that verify.py makes for a made-up project
 class Lists(Case):
     def setUp(self):

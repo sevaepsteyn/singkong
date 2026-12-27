@@ -18,7 +18,7 @@ const CHANGES = {
 }
 const FORGOTTEN = ['flash', 'headlight']               // not kept over a power cycle: see docs/controller/reference.md
 
-test('every setting: a reset\'s value, a change the program takes, and what is kept over a power cycle', { skip, timeout: 180_000 }, () => {
+test('every setting: a reset\'s value, a change the program takes, and what is kept over a power cycle', { skip, timeout: 40_000 }, () => {
   assert.deepEqual(Object.keys(CHANGES).sort(), SETTINGS.map(s => s.id).sort())
   const w = wheel(), reset = w.has                     // what a reset gives (080188d8)
   for (const [id, v] of Object.entries({ pitch: 0, roll: 50, alarm1: 18, alarm2: 19, alarm3: 20, limit: 20, load: 85, idle: 10, lift: 1, strength: 50, miles: 0, speedPassword: '123456' })) assert.equal(reset[id], v, id)

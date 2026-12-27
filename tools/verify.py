@@ -28,7 +28,7 @@ run they wait for. With nothing remembered, a run with --full takes about 20 min
 Works offline and changes nothing in the project. Exits with 1 if any check fails.
 Setup, including how to get the firmware, is in docs/tools.md.
 """
-import argparse, concurrent.futures, csv, filecmp, hashlib, importlib.metadata, os, pathlib, re, shutil, subprocess, sys, tempfile, time
+import argparse, concurrent.futures, csv, filecmp, hashlib, importlib.metadata, os, pathlib, re, shutil, signal, subprocess, sys, tempfile, time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import verify_lib as L
@@ -137,10 +137,27 @@ def boot_probe():
     return [] if r.returncode == 0 else r.stderr.strip().split('\n')[-12:]
 
 
+# The longest a test file may run [s]: 5 minutes with the newest versions, where the slowest takes one; 30 with every version.
+# main() sets it. Without it a test that hangs holds the whole run up until its own limits end, if it has any
+LIMIT = 1800
+
+
+# Run a program and wait for it, but no longer than `seconds`: then it and what it started are stopped, and None is returned
+def limited(command, seconds, **more):
+    p = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True, **more)
+    try: p.stdout_text, p.stderr_text = p.communicate(timeout=seconds)
+    except subprocess.TimeoutExpired:
+        try: os.killpg(p.pid, signal.SIGKILL)
+        except OSError: pass
+        p.communicate(); return None
+    return subprocess.CompletedProcess(command, p.returncode, p.stdout_text, p.stderr_text)
+
+
 # One test file of the simulator's JavaScript engine or of its 3D view. `threads` is given to the files that run every
 # controller version in worker threads: see sim/engine/test/versions.js
 def engine(file, threads):
-    r = subprocess.run(['node', '--test', file], capture_output=True, text=True, cwd=R, env={**os.environ, 'KS_JOBS': str(threads)})
+    r = limited(['node', '--test', file], LIMIT, cwd=R, env={**os.environ, 'KS_JOBS': str(threads)})
+    if r is None: return [f'still running after {LIMIT} s: stopped. A test that hangs, or a very busy computer']
     return [] if r.returncode == 0 else [l for l in r.stdout.split('\n') if l.startswith(('✖', 'not ok'))][:12] or r.stderr.strip().split('\n')[-6:]
 
 
@@ -384,6 +401,7 @@ def main():
     # the tests read this setting, and run the newest version of each program without it
     if args.full or args.all_versions: os.environ['KS_VERSIONS'] = 'all'
     versions = os.environ.get('KS_VERSIONS') or 'newest'
+    global LIMIT; LIMIT = 1800 if versions == 'all' else 300
     folder = pathlib.Path(os.environ.get('KS_VERIFY_CACHE') or shared() / 'verify-cache')
     passes, checked = L.Passes(folder), L.Checked(folder / 'checked')
 

@@ -35,11 +35,11 @@ test('nothing is read before the program has loaded its settings; a factory rese
   assert.equal(w.store.read(blank), null)
 })
 
-test('all 20 versions: a made chip that was never switched on again has settings in flash to show', { skip, timeout: 900_000 }, () => {
+test('all 20 versions: a made chip that was never switched on again has settings in flash to show', { skip, timeout: chosen.length > 1 ? 900_000 : 60_000 }, () => {
   for (const f of chosen) { const has = new Store(image(f)).read(new Board(prepared(f).flash)); assert.deepEqual([f, has?.limit, has?.alarm1, has?.headlight], [f, 20, 18, undefined]) }
 })
 
-test('all 20 versions: memory says what the program answers, before and after every change, and commands are taken with nothing on the line', { skip, timeout: 900_000 }, async () => {
+test('all 20 versions: memory says what the program answers, before and after every change, and commands are taken with nothing on the line', { skip, timeout: chosen.length > 1 ? 900_000 : 60_000 }, async () => {
   for (const r of await each(new URL('./settings-wheel.js', import.meta.url), 'settle')) {
     const has = id => r.version >= '2.54' || !NEWER.includes(id)
     assert.deepEqual(r.taken, r.taken.map(() => true), `${r.version}: a command close to the question for the module's name was lost`)

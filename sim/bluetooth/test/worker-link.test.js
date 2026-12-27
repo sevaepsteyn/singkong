@@ -13,7 +13,7 @@ const opening = JSON.parse(readFileSync(new URL('./iphone-opening.json', import.
 const command = (n, data = '') => 'aa55' + data.padEnd(28, '0') + n + '145a5a'
 const TOKEN = '0123456789abcdef0123456789abcdef'
 
-test('the page\'s worker joins its wheel to the socket: a phone is answered, counted, and seen to act on the wheel', { skip: !file && 'needs the decrypted controller file of 2.55', timeout: 180_000 }, async () => {
+test('the page\'s worker joins its wheel to the socket: a phone is answered, counted, and seen to act on the wheel', { skip: !file && 'needs the decrypted controller file of 2.55', timeout: 60_000 }, async () => {
   const worker = new Worker(new URL('./page-host.js', import.meta.url))
   const got = { state: null, states: 0, settings: null, sockets: [], sent: [], radio: [], samples: [], closed: 0 }
   let check = null
