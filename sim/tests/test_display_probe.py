@@ -6,7 +6,7 @@ Needs the display programs (firmware/display). All 11 take about a minute.
 """
 import multiprocessing, unittest
 from sim.display import ANSWERS, DisplayProbe, HZ, files
-from sim.probe import name_of
+from sim.probe import name_of, EVERY
 
 STEPS = 72_000_000                                    # 2.25 s of the display's time: the whole story of sim/display.py
 FILES = files()
@@ -52,7 +52,7 @@ def boot(item):
 class TestDisplayProbe(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        with multiprocessing.Pool(6) as pool: cls.boots = {b['version']: b for b in pool.map(boot, FILES.items())}
+        with multiprocessing.Pool(6) as pool: cls.boots = {b['version']: b for b in pool.map(boot, FILES.items() if EVERY else [('1.13', FILES['1.13'])])}   # the newest, or all 11 with KS_VERSIONS=all
         cls.new = cls.boots['1.13']
 
     def test_every_version_runs_the_whole_story(self):

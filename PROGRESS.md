@@ -23,6 +23,7 @@ branches stay after a merge, for more work. Branches stay on this computer; only
 Opus 5.6 at medium effort, by the owner's word.
 
 ## Merged
+- `verify-speed` on 2026-12-27: the tests ride or start the newest version of each program only (controller 2.55, display 1.13, battery 2.19); `verify.py --full` or `--all-versions` gives every version. Every check with nothing remembered: 4.2 minutes (13 to 20 before). A page or style edit calls for the 1 to 5 tests that read it (41 before); listings call for none; shorter time limits. Checked before the merge: `--changed` with main merged in, all 143 passed. **No run with every version was made since**: what the pages say of older versions' rides is unchecked until someone runs `--full`. See [Checking](docs/tools.md#checking).
 - `second-opinion` on 2026-12-26: the rp2040js second opinion on the interrupt rules and the notes on Unicorn. Checked before the merge: its engine test (12 pass), its new probe test, the doc links.
 - `verify-speed` on 2026-12-26: `verify.py` runs only what a change calls for, remembers passes, limits its processes, and lets one heavy run go at a time. See [Checking](docs/tools.md#checking).
 - `web-performance` on 2026-12-26: the 3D view draws in fewer calls, the worker posts a state per step and gives way between steps. Its worktree stays for more work.

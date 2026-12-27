@@ -8,7 +8,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { files as controllers, skip as noControllers, each } from './versions.js'
-import { files as displays, skip as noDisplays } from './display-jobs.js'
+import { files as displays, chosen, skip as noDisplays } from './display-jobs.js'
 
 const JOBS = new URL('./display-jobs.js', import.meta.url), skip = noControllers || noDisplays
 const recording = JSON.parse(readFileSync(new URL('./display-boot.json', import.meta.url)))
@@ -91,7 +91,7 @@ test('the same display told the same messages without the wire ends on the same 
 
 let byController, byDisplay
 const everyController = () => byController ??= each(JOBS, 'wired', { seconds: 6, passes: false })
-const everyDisplay = () => byDisplay ??= each(JOBS, 'wiredTo', { seconds: 6, passes: false }, displays)
+const everyDisplay = () => byDisplay ??= each(JOBS, 'wiredTo', { seconds: 6, passes: false }, chosen)
 
 test('all 20 controller versions with display 1.13: ready, no warning, every answer one transfer later than the model\'s, the screen lit', { skip }, async () => {
   for (const r of await everyController()) {

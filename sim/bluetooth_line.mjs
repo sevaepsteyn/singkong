@@ -2,7 +2,7 @@
 // phone has said anything, what it asks of the Bluetooth module, what a phone's command starts, and how a command must arrive.
 // The findings are in docs/bluetooth-feasibility.md. It exits with 1 if a result differs from that page.
 //   node sim/bluetooth_line.mjs [controller file]        (about four minutes)
-import { prepared } from './engine/test/jobs.js'
+import { prepared } from './engine/test/made.js'
 import { Board } from './engine/board.js'
 
 const file = process.argv[2] ?? 'KS-S16Pt_v255-decrypted.bin'

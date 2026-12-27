@@ -5,7 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { skip, files, image, each } from './versions.js'
-import { prepared } from './jobs.js'
+import { prepared } from './made.js'
 import { files as displays, skip as noDisplays, image as displayImage } from './display-jobs.js'
 import { Board, factory } from '../board.js'
 import { Rig } from '../rig.js'

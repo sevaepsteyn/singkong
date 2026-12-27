@@ -9,6 +9,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { pick } from './versions.js'
 import { controller, PLAIN_ANSWERS as ANSWERS, PLAIN_EFFECTS as EFFECTS, BASE } from '../controller.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..'), FIRMWARE = join(ROOT, 'firmware/controller'), PYTHON = join(ROOT, '.venv/bin/python')
@@ -41,7 +42,8 @@ function boot(file) {
 }
 
 let boots
-const all = () => boots ??= files.map(boot)
+// the files that run: the newest, unless the KS_VERSIONS setting says otherwise (pick() in versions.js)
+const all = () => boots ??= pick(files).map(boot)
 
 test('every version starts: none stops for missing hardware, and each needs every made-up answer', { skip }, () => {
   const needed = [...Object.keys(ANSWERS), ...Object.keys(EFFECTS)].map(Number).sort()

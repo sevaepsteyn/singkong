@@ -7,21 +7,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { each } from './versions.js'
-import { files, skip, image, send, status } from './display-jobs.js'
+import { each, runs } from './versions.js'
+import { files, chosen, skip, image, send, status } from './display-jobs.js'
 import { display, BASE, HZ } from '../displaychip.js'
 import { Display, message } from '../display.js'
 
 const JOBS = new URL('./display-jobs.js', import.meta.url)
 let starts
-const all = () => starts ??= each(JOBS, 'started', null, files)
+const all = () => starts ??= each(JOBS, 'started', null, chosen)
 
 test('every display version runs for 5 s on the modelled chip: nothing unknown is touched, nothing is refused', { skip }, async () => {
   for (const b of await all()) {
     // A register that no part owns would have ended the run with an error: there is no stand-in outside the three plain blocks
     assert.deepEqual([b.version, b.stopped, b.seconds, b.plain, b.answered, b.refused, b.underruns], [b.version, null, 5, [], [], 0, 0])
   }
-  assert.deepEqual((await all()).map(b => b.version), [104, 105, 106, 107, 108, 108, 109, 110, 111, 112, 113])
+  assert.deepEqual((await all()).map(b => b.version), [104, 105, 106, 107, 108, 108, 109, 110, 111, 112, 113].filter(v => runs(v, chosen)))
 })
 
 test('every version sets the chip up as the boot probe found', { skip }, async () => {
@@ -64,7 +64,7 @@ test('the microphone is converter input 3: its level is what the converter measu
 })
 
 test('with nothing on its wire the screen stays dark from 1.06 on; 1.04 and 1.05 light it', { skip }, async () => {
-  assert.deepEqual((await all()).filter(b => b.lit).map(b => b.version), [104, 105])
+  assert.deepEqual((await all()).filter(b => b.lit).map(b => b.version), [104, 105].filter(v => runs(v, chosen)))
 })
 
 // ---- 1.13 told the story of tools/boot_display.py: the pictures and colours must be the recording's -------------------

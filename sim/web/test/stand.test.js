@@ -29,7 +29,7 @@ async function stoodUp(fall, rider) {
 
 const RIDER = { mass: 80, height: 1.75 }, NOBODY = { mass: 0, height: 0 }
 for (const [name, fall, rider] of [['sideways', { tip: 1.5 }, RIDER], ['forwards, from a lean too far for the motor', { lean: 0.7 }, RIDER], ['sideways with no rider', { tip: 1.5 }, NOBODY]]) {
-  test(`a wheel that fell ${name} and is stood up stands still and balances`, { skip: !file && 'needs a controller file', timeout: 180_000 }, async () => {
+  test(`a wheel that fell ${name} and is stood up stands still and balances`, { skip: !file && 'needs a controller file', timeout: 60_000 }, async () => {
     const after = await stoodUp(fall, rider), last = after.at(-1)
     assert.ok(after.every(state => !state.fallen), 'it fell again')
     assert.equal(last.powered, true); assert.equal(last.driven, true); assert.equal(last.held, false)
@@ -41,7 +41,7 @@ for (const [name, fall, rider] of [['sideways', { tip: 1.5 }, RIDER], ['forwards
   })
 }
 
-test('"Stand it up" pressed while the wheel rides: nothing happens, no notice and no restart', { skip: !file && 'needs a controller file', timeout: 180_000 }, async () => {
+test('"Stand it up" pressed while the wheel rides: nothing happens, no notice and no restart', { skip: !file && 'needs a controller file', timeout: 60_000 }, async () => {
   const worker = new Worker(new URL('./host.js', import.meta.url)), says = [], states = []
   try {
     await new Promise((done, fail) => {

@@ -9,7 +9,7 @@ import { action, setting } from '../settings.js'
 
 const file = files.find(f => f.includes('_v255'))
 
-test('settings and the level calibration through the worker', { skip: !file && 'needs the controller files', timeout: 480_000 }, async t => {
+test('settings and the level calibration through the worker', { skip: !file && 'needs the controller files', timeout: 90_000 }, async t => {
   const worker = new Worker(new URL('./host.js', import.meta.url), { workerData: { hurry: 50 } }), told = []; let state = null, check = null, known = {}
   t.after(() => worker.terminate())                  // also when it runs out of time: a worker left alone would ride on for ever
   const until = met => new Promise(done => { check = () => { if (met()) { check = null; done() } }; check() })
@@ -43,7 +43,7 @@ test('settings and the level calibration through the worker', { skip: !file && '
   worker.postMessage({ commands: setting('idle').write(20, known) }); from = state.time; await wait(() => state.time > from + 1); assert.equal(told.length, count, 'closed: no more is read')
 })
 
-test('parked and never switched on in this ride, the panel gets what the made chip has in flash; switched on, it takes a change', { skip: !file && 'needs the controller files', timeout: 240_000 }, async t => {
+test('parked and never switched on in this ride, the panel gets what the made chip has in flash; switched on, it takes a change', { skip: !file && 'needs the controller files', timeout: 90_000 }, async t => {
   const worker = new Worker(new URL('./host.js', import.meta.url), { workerData: { hurry: 50 } }); let state = null, known, version, check = null
   t.after(() => worker.terminate())
   worker.on('message', data => { if (data.state) state = data.state; if (data.settings !== undefined) { known = data.settings; version = data.version } check?.() })

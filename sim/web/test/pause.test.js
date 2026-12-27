@@ -8,7 +8,7 @@ import { files, image } from '../../engine/test/versions.js'
 const file = files.findLast(f => f.includes('_v255')) ?? files.at(-1)
 const wait = ms => new Promise(done => setTimeout(done, ms))
 
-test('paused, the wheel\'s time stands still; let go, it goes on from there', { skip: !file && 'needs a controller file', timeout: 120_000 }, async t => {
+test('paused, the wheel\'s time stands still; let go, it goes on from there', { skip: !file && 'needs a controller file', timeout: 60_000 }, async t => {
   const worker = new Worker(new URL('./host.js', import.meta.url))
   t.after(() => worker.terminate())
   let time = null, states = 0
@@ -27,7 +27,7 @@ test('paused, the wheel\'s time stands still; let go, it goes on from there', { 
   assert.ok(time < held + 1.3, `${time} after ${held}`)             // and not racing to make up the second it waited
 })
 
-test('"Stand it up" does nothing to a wheel that is riding: no restart', { skip: !file && 'needs a controller file', timeout: 120_000 }, async t => {
+test('"Stand it up" does nothing to a wheel that is riding: no restart', { skip: !file && 'needs a controller file', timeout: 60_000 }, async t => {
   const worker = new Worker(new URL('./host.js', import.meta.url))
   t.after(() => worker.terminate())
   const failed = new Promise((_, fail) => worker.on('error', fail))

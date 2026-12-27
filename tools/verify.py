@@ -1,6 +1,7 @@
 """Check the project: files, documentation links, and every result that can be re-run.
 
-Usage: .venv/bin/python tools/verify.py                  every check: needed before a branch is merged into main
+Usage: .venv/bin/python tools/verify.py                  every check, with the newest version of each program only
+       .venv/bin/python tools/verify.py --full           every check, with every version: 20 controllers, 11 displays, 2 batteries
        .venv/bin/python tools/verify.py --changed        only the checks that the files changed since main call for;
                                                          on main: changed since the last commit that passed
        .venv/bin/python tools/verify.py NAME ...         the checks whose names contain one of these words, such as: engine
@@ -10,19 +11,24 @@ Options: --since BRANCH   with --changed: compare with this branch or commit and
          --jobs N         keep at most N processors busy (default: four fifths of them, or the KS_VERIFY_JOBS setting)
          --no-cache       run every chosen check, also those that passed before with the same files
          --no-wait        if another run holds the lock, stop at once with exit code 2
-         --full           every check: the same as giving no names
+         --full           every check, and every version of each program in the tests that ride or start them
+         --all-versions   every version, for the checks chosen by --changed or by name
 
 A check that passed is not run again while everything it reads is the same: its own script, the scripts that one uses,
 the firmware, analysis files and pages that those name, and the versions of Python, its packages and Node.js. The passes are kept in
 verify-cache/ in git's own folder, which all worktrees share. The quick checks (files, links, packages) always run.
 
+The long tests ride or start the newest controller (2.55), display (1.13) and battery (2.19) only: 20 rides cost 20 times
+as much as one. --full and --all-versions give every version (they set KS_VERSIONS=all, which the tests read; KS_VERSIONS=254,255
+names versions). A pass with every version also counts when only the newest is asked for, and not the other way round.
+
 Only one run with heavy checks goes on at a time on this computer, in any worktree: the others wait for it, and say whose
-run they wait for. With nothing remembered, a full run takes about 20 minutes on 5 of 10 processors and 13 on 8; see docs/tools.md.
+run they wait for. With nothing remembered, a run with --full takes about 20 minutes on 5 of 10 processors and 13 on 8; see docs/tools.md.
 
 Works offline and changes nothing in the project. Exits with 1 if any check fails.
 Setup, including how to get the firmware, is in docs/tools.md.
 """
-import argparse, concurrent.futures, csv, filecmp, hashlib, importlib.metadata, os, pathlib, re, shutil, subprocess, sys, tempfile, time
+import argparse, concurrent.futures, csv, filecmp, hashlib, importlib.metadata, os, pathlib, re, shutil, signal, subprocess, sys, tempfile, time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import verify_lib as L
@@ -125,16 +131,34 @@ def run(script, *args):
     return [] if r.returncode == 0 else (r.stdout + r.stderr).strip().split('\n')[-6:]
 
 
-def boot_probe():
-    """The probe's own tests pass, and all 20 controller programs start in it as docs/controller/reference.md says."""
-    r = subprocess.run([sys.executable, '-m', 'unittest', 'discover', '-s', 'sim/tests', '-t', '.'], capture_output=True, text=True, cwd=R)
+# One file of the probe's own tests (sim/tests/): KingSong's programs start in it as the reference pages say
+def boot_probe(module):
+    r = limited([sys.executable, '-m', 'unittest', module], LIMIT, cwd=R)
+    if r is None: return [f'still running after {LIMIT} s: stopped. A test that hangs, or a very busy computer']
     return [] if r.returncode == 0 else r.stderr.strip().split('\n')[-12:]
+
+
+# The longest a test file may run [s]: 5 minutes with the newest versions, where the slowest takes one; 30 with every version.
+# main() sets it. Without it a test that hangs holds the whole run up until its own limits end, if it has any
+LIMIT = 1800
+
+
+# Run a program and wait for it, but no longer than `seconds`: then it and what it started are stopped, and None is returned
+def limited(command, seconds, **more):
+    p = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True, **more)
+    try: p.stdout_text, p.stderr_text = p.communicate(timeout=seconds)
+    except subprocess.TimeoutExpired:
+        try: os.killpg(p.pid, signal.SIGKILL)
+        except OSError: pass
+        p.communicate(); return None
+    return subprocess.CompletedProcess(command, p.returncode, p.stdout_text, p.stderr_text)
 
 
 # One test file of the simulator's JavaScript engine or of its 3D view. `threads` is given to the files that run every
 # controller version in worker threads: see sim/engine/test/versions.js
 def engine(file, threads):
-    r = subprocess.run(['node', '--test', file], capture_output=True, text=True, cwd=R, env={**os.environ, 'KS_JOBS': str(threads)})
+    r = limited(['node', '--test', file], LIMIT, cwd=R, env={**os.environ, 'KS_JOBS': str(threads)})
+    if r is None: return [f'still running after {LIMIT} s: stopped. A test that hangs, or a very busy computer']
     return [] if r.returncode == 0 else [l for l in r.stdout.split('\n') if l.startswith(('✖', 'not ok'))][:12] or r.stderr.strip().split('\n')[-6:]
 
 
@@ -181,10 +205,17 @@ def rebuilding():
 # This script is on every check's list, so that `--changed` runs everything after a change to it; but only those functions
 # are part of the key, so that a change elsewhere in this script does not make every check run again
 class Check:
-    def __init__(self, name, run, needs, starts=1, quick=False, about='', code=()):
+    def __init__(self, name, run, needs, starts=1, quick=False, about='', code=(), own=False):
         self.name, self.run, self.needs, self.starts, self.quick = name, run, sorted(set(needs)), starts, quick
         self.about = f'{about} {L.source_mark(code)} {PARTS} {APP}'
-        self.keyed = [n for n in self.needs if n not in OWN]
+        self.keyed = [n for n in self.needs if own or n not in OWN]
+        self.wider = None
+
+    # Say which versions the tests run, if not all of them: this goes into the key, so that a pass with the newest version
+    # is not taken for a pass with all. `wider` is the key's text for all versions: such a pass counts for fewer too
+    def narrow(self, versions):
+        if versions != 'all' and not self.quick: self.wider, self.about = self.about, f'{self.about} versions {versions}'
+        return self
 
 
 # What every check's result may depend on: this script and the pinned packages
@@ -194,6 +225,10 @@ COMMON = [*OWN, 'requirements.txt']
 # in firmware/ as they run, so a folder of it counts as a whole. analysis/<part>/<version>/ also holds files that only
 # people read, such as decompiled.c, so there the files count whose own names the scripts give. See Named in verify_lib.py
 DATA, SORTS = ['firmware'], {'analysis': 3}
+# What no check reads, so that a change to it calls for the quick checks only: the listings in analysis/ that are for people
+# (a file there that a check does read is on that check's list, which is looked at first), the scripts that make them, and
+# git's own list. Any other file that is on no list still calls for every check, as nobody can say what it affects
+UNREAD = ['.gitignore', 'analysis/', 'tools/ghidra/', 'tools/blutter-dispatch.patch']
 # Folders in sim/bluetooth/ for what is made on each computer: git ignores them and no check reads them
 MADE = {'build', 'log', 'state'}
 
@@ -213,8 +248,15 @@ def program_about(path):
     except OSError: return f'{path.name} missing'
 
 
-# All the checks, in the order they are listed. `jobs` is the most processors a run may keep busy
-def checks(jobs):
+# All the checks, in the order they are listed. `jobs` is the most processors a run may keep busy. `versions` is what the
+# tests run of each program: 'all', or the KS_VERSIONS setting they are given, or 'newest'
+def checks(jobs, versions='all'):
+    return [c.narrow(versions) for c in every_check(jobs, versions == 'all')]
+
+
+# `wide`: the tests run every version, so those that run them side by side start many processes; with a few versions, 2
+def every_check(jobs, wide=True):
+    many = lambda starts: starts if wide else 2
     py, data = python_about(), L.Named(R, DATA, SORTS, MADE)
     # what a check reads: these scripts, every script they use, and the other files that those or its own functions name
     def reads(entries, code=()):
@@ -232,19 +274,25 @@ def checks(jobs):
         Check('App files', app_files, [f'{APP}/', *COMMON], quick=True),
         Check('Documentation links', doc_links, [*pages, 'docs/', *COMMON], quick=True),
         Check('Python scripts', python_scripts, [*scripts, *COMMON], quick=True),
-        Check('Choosing the checks', lambda: run('verify_tests.py'), ['tools/verify_tests.py', *COMMON], quick=True),
+        # the tests of this script: they also look at the lists of the real checks, which are made from the scripts. Its key
+        # holds this script too, unlike the others', so it runs again after a change here and not after a change to a page
+        Check('Choosing the checks', lambda: run('verify_tests.py'), ['tools/verify_tests.py', *scripts, *sorted(p.relative_to(R).as_posix() for p in (R / 'sim').glob('**/*.js') if not (MADE | L.SKIP) & set(p.relative_to(R).parts)), *COMMON], own=True, code=[run]),
         made('Decryption', decryption, ['tools/decrypt_controller.py']),
         made('Starting memory rebuilds', starting_memory, ['tools/restore_ram.py', 'tools/emulate_tiltback.py']),
         tool('Controller model', 'controller_model.py', starts=4), tool('Battery model', 'bms_model.py'),
         tool('Display model', 'display_model.py'), made('Display from power-on', display_boot, ['tools/boot_display.py']),
         made('Pictures of the display', display_pictures, ['tools/display_screens.py'], starts=5, more=['docs/display/img/']),
         tool('Error numbers', 'error_codes.py'), tool('Texts in the app', 'app_texts.py'),
-        tool('Tilt-back, 20 versions', 'emulate_tiltback.py', starts=6), tool('Tilt-back after a fault, 20 versions', 'fault_tiltback.py', starts=6),
+        tool('Tilt-back', 'emulate_tiltback.py', starts=many(6)), tool('Tilt-back after a fault', 'fault_tiltback.py', starts=many(6)),
         tool('Serial number check', 'check_serial.py', '--test'),
         tool('Phone, controller and battery', 'battery_link.py', starts=6), tool('Starting values of RAM', 'ram_values.py'),
-        made('Controller from power-on, 20 versions', boot_probe, [p for p in scripts if p.startswith('sim/')], starts=6,
-             more=[p.relative_to(R).as_posix() for p in (R / 'sim/engine/test').glob('*.json')]),
     ]
+    # one check for each file of the probe's tests, so that they run side by side and a change calls for those that read it.
+    # Those that start many versions at once count as 6
+    for p in sorted((R / 'sim/tests').glob('test_*.py')):
+        file = p.relative_to(R).as_posix(); module = file[:-3].replace('/', '.')
+        all_.append(Check(f'Probe: {p.stem[5:]}', lambda module=module: boot_probe(module), [*reads([file, 'sim/tests/__init__.py']), *COMMON],
+                          many(6) if 'multiprocessing' in p.read_text() else 1, about=f'{py} {module}', code=[boot_probe]))
     # This needs a copy of KingSong's app, which is not needed for anything else
     if (R / APP / 'SoftTuner_1.4.173.apk').exists():
         all_.append(tool('Commands in the newer app', 'app_commands.py', more=[f'{APP}/SoftTuner_1.4.173.apk', f'{APP}/manifest.csv']))
@@ -254,15 +302,16 @@ def checks(jobs):
         all_ += [made('Rebuilding', rebuilding, ['tools/disassemble.py', 'tools/build_firmware.py'], about=arm),
                  tool('Rebuilding with moved code', 'test_rebuild.py', '--fresh', starts=4, about=arm)]
     # This needs Node.js, which nothing else uses
-    if shutil.which('node'): all_ += engine_checks(jobs, py, scripts, data)
+    if shutil.which('node'): all_ += engine_checks(jobs, py, scripts, data, many)
     return all_
 
 
 # One check for each test file of the simulator's JavaScript engine (sim/engine/test/), of its 3D view (sim/web/test/) and of
 # the Bluetooth bridge (sim/bluetooth/test/).
-# Each reads the JavaScript files it imports, the other files in its part of sim/, and the firmware, analysis files and pages
-# that those name. Those that start Python read the simulator's Python scripts too, and what those name. Those that run every controller version get `jobs` threads
-def engine_checks(jobs, py, scripts, data):
+# Each reads the JavaScript files it imports, the other files of sim/engine/ (and of sim/bluetooth/ for its tests), and the
+# firmware, analysis files, pages and page files (index.html, style.css, models) that those scripts name. Those that start Python read the simulator's Python scripts too, and what those name. Those that run every controller version get `jobs` threads,
+# and count as 2 when only a few versions run (`many`)
+def engine_checks(jobs, py, scripts, data, many=lambda starts: starts):
     node = subprocess.run(['node', '--version'], capture_output=True, text=True).stdout.strip()
     other = lambda folder: [p.relative_to(R).as_posix() for p in (R / folder).glob('**/*') if p.is_file() and p.suffix not in ('.js', '.mjs') and not (MADE | L.SKIP) & set(p.relative_to(R).parts)]
     probe = sorted(L.python_needs(R, [p for p in scripts if p.startswith('sim/') and not p.startswith('sim/tests/')]))
@@ -272,10 +321,11 @@ def engine_checks(jobs, py, scripts, data):
         for p in sorted((R / folder).glob('*.test.js')):
             file, text = p.relative_to(R).as_posix(), p.read_text()
             scripts_used = L.js_needs(R, [file]); loaded |= scripts_used
-            needs = [*scripts_used, *data.inputs(scripts_used), *other('sim/engine'), *COMMON]
-            if prefix: needs += other('sim/bluetooth' if 'bluetooth' in folder else 'sim/web')
+            # of sim/engine/ only package.json counts for all: the recorded replies in test/ are read by the tests that name them
+            needs = [*scripts_used, *data.inputs(scripts_used), 'sim/engine/package.json', *COMMON]
+            # the page, its style sheet and the Bluetooth helper's files are read by the few tests that name them: an edit calls for those
             if any('.venv' in (R / s).read_text() for s in scripts_used): needs += probe
-            starts = jobs if re.search(r"import \{[^}]*\beach\b[^}]*\} from '[./a-z]*/versions\.js'", text) else 6 if 'sim.trace' in text else 1
+            starts = many(jobs) if re.search(r"import \{[^}]*\beach\b[^}]*\} from '[./a-z]*/versions\.js'", text) else many(6) if 'sim.trace' in text else 1
             found.append(Check(f'Simulator engine: {prefix}{p.name.removesuffix(".test.js")}', lambda file=file: engine(file, jobs), needs, starts, about=f'{py} node {node} {file}', code=[engine]))
     # the files that no test loads, such as the page's own script, get the one check that can be made without a browser
     rest = sorted(q.relative_to(R).as_posix() for q in (R / 'sim').glob('**/*') if q.suffix in ('.js', '.mjs') and q.relative_to(R).as_posix() not in loaded)
@@ -283,7 +333,9 @@ def engine_checks(jobs, py, scripts, data):
     if shutil.which('swiftc') and (R / 'sim/bluetooth/run.sh').exists():
         swift = subprocess.run(['swiftc', '--version'], capture_output=True, text=True).stdout.strip().split('\n')[0]
         found.append(Check('Bluetooth helper', bluetooth_helper, [*other('sim/bluetooth'), *COMMON], 1, about=swift, code=[bluetooth_helper]))
-    return [Check('JavaScript that no test loads', lambda: javascript_reads(rest), [*rest, *COMMON], quick=True), *found]
+    # the files of the page that no test names, such as a picture, are listed here so that a change to one does not call for every check
+    loose = [f for folder in ('sim/web', 'sim/engine', 'sim/bluetooth') for f in other(folder) if not any(L.covers(c.needs, f) for c in found)]
+    return [Check('JavaScript that no test loads', lambda: javascript_reads(rest), [*rest, *loose, *COMMON], quick=True), *found]
 
 
 # Run one check, time it, and turn a crash into a failure. Also gives the key of the files it ran with, read just before it
@@ -339,6 +391,7 @@ def choose(all_, args, base=None):
     paths, since = L.changed(R, base=base), args.since if L.left(R, args.since) == base else f'{base[:7]}, the last commit that passed'
     if paths is None: return all_, f'Git cannot tell what changed since {since}: all {len(all_)} checks'
     names, unknown = L.select({c.name: c.needs for c in all_}, paths)
+    unknown = [p for p in unknown if not L.covers(UNREAD, p)]
     if unknown:
         return all_, f'No check knows what {unknown[0]}{f" and {len(unknown) - 1} more" if len(unknown) > 1 else ""} affects: all {len(all_)} checks'
     chosen = [c for c in all_ if c.quick or c.name in names]
@@ -352,30 +405,35 @@ def took(seconds):
 
 def main():
     """Read the command, choose the checks, leave out those that passed before with the same files, and run the rest."""
-    a = argparse.ArgumentParser(usage='verify.py [--changed [--since BRANCH]] [--full] [--list] [--jobs N] [--no-cache] [--no-wait] [NAME ...]',
+    a = argparse.ArgumentParser(usage='verify.py [--changed [--since BRANCH]] [--full] [--all-versions] [--list] [--jobs N] [--no-cache] [--no-wait] [NAME ...]',
                                 description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument('names', nargs='*', metavar='NAME'); a.add_argument('--changed', action='store_true'); a.add_argument('--since', default='main')
     a.add_argument('--full', action='store_true'); a.add_argument('--list', action='store_true'); a.add_argument('--jobs', type=int)
-    a.add_argument('--no-cache', action='store_true'); a.add_argument('--no-wait', action='store_true')
+    a.add_argument('--no-cache', action='store_true'); a.add_argument('--no-wait', action='store_true'); a.add_argument('--all-versions', action='store_true')
     args = a.parse_args()
     if args.full and (args.names or args.changed): a.error('--full runs everything: give it without names and without --changed')
     jobs = L.limit(args.jobs, os.environ, os.cpu_count() or 2)
+    # the tests read this setting, and run the newest version of each program without it
+    if args.full or args.all_versions: os.environ['KS_VERSIONS'] = 'all'
+    versions = os.environ.get('KS_VERSIONS') or 'newest'
+    global LIMIT; LIMIT = 1800 if versions == 'all' else 300
     folder = pathlib.Path(os.environ.get('KS_VERIFY_CACHE') or shared() / 'verify-cache')
     passes, checked = L.Passes(folder), L.Checked(folder / 'checked')
 
     # look at the files as they are now: which checks there are, which are chosen and why, and which of those passed before with the same files
     def plan():
         commit, base = L.clean_commit(R), L.starting_point(R, args.since, checked) if args.changed else None
-        all_ = checks(jobs); chosen, why = choose(all_, args, base); hashes = L.Hashes(R)
-        kept = {} if args.no_cache else {c.name: r for c in chosen if not c.quick and (r := passes.passed(c.name, hashes.key(c.name, c.keyed, c.about)))}
+        all_ = checks(jobs, versions); chosen, why = choose(all_, args, base); hashes = L.Hashes(R)
+        kept = {} if args.no_cache else {c.name: r for c in chosen if not c.quick and (r := passes.passed(c.name, hashes.key(c.name, c.keyed, c.about)) or c.wider and passes.passed(c.name, hashes.key(c.name, c.keyed, c.wider)))}
         return commit, base, all_, chosen, why, kept, [c for c in chosen if c.name not in kept]
     commit, base, all_, chosen, why, kept, todo = plan()
+    which = 'Every version of each program' if versions == 'all' else f'The {"newest version" if versions == "newest" else f"versions {versions}"} of each program only (--full or --all-versions: every one)'
 
     if args.list:
         for c in all_:
             state = 'not chosen' if c not in chosen else 'quick: always runs' if c.quick else f'passed {kept[c.name]["when"]} with the same files' if c.name in kept else 'to run'
             print(f'{c.name:46}{"" if c.quick else f"{L.width(c.starts, jobs)} at once":>10}{took(passes.seconds(c.name)) if passes.seconds(c.name) else "":>9}  {state}')
-        print(f'\n{why}. {len(todo)} to run, at most {jobs} processors busy.')
+        print(f'\n{why}. {len(todo)} to run, at most {jobs} processors busy. {which}.')
         return 0
 
     # a full run, and any run with a check that starts several processes, waits for its turn on this computer
@@ -393,7 +451,7 @@ def main():
             except BaseException: lock.release(); raise
 
     load, started, failed, times, unsteady = os.getloadavg()[0], time.time(), [], [], []
-    print(f'{why}. {len(todo)} to run, {len(kept)} passed before with the same files. At most {jobs} processors busy; load {load:.0f}.', flush=True)
+    print(f'{why}. {len(todo)} to run, {len(kept)} passed before with the same files. At most {jobs} processors busy; load {load:.0f}. {which}.', flush=True)
     # print one finished check, and remember a pass
     def done(c, bad, seconds, key):
         times.append((seconds, c.name))
@@ -419,7 +477,7 @@ def main():
     names = {c.name for c in all_}
     if failed: print(f'\n{len(failed)} of {len(chosen)} checks failed, in {took(time.time() - started)}. If firmware is missing, see "Setup" in docs/tools.md.')
     else: print(f'\n{f"All {len(chosen)} checks" if len(chosen) > 1 else "The check"} passed, in {took(time.time() - started)}' + (f': {len(todo)} run now, {len(kept)} passed before with the same files (--no-cache runs those again)' if kept else ''))
-    if len(chosen) < len(all_): print(f'{len(all_) - len(chosen)} checks were not chosen. Everything, with no names and without --changed, is run on main after a batch of merges.')
+    if len(chosen) < len(all_): print(f'{len(all_) - len(chosen)} checks were not chosen. Everything, with every version: --full.')
     if not any(n.startswith('Simulator engine') for n in names): print('The simulator engine was skipped: Node.js is not installed')
     if 'Rebuilding' not in names: print('Rebuilding was skipped: the Arm toolchain is not in .tools/arm-gnu')
     return 1 if failed else 0

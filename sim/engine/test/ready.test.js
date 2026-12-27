@@ -8,7 +8,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { files, skip, names, value, image, each } from './versions.js'
 import { Board, SERIAL } from '../board.js'
-import { prepared } from './jobs.js'
+import { prepared } from './made.js'
 
 let lives
 const all = () => lives ??= each(new URL('./jobs.js', import.meta.url), 'ready')

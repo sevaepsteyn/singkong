@@ -3,7 +3,7 @@ import { Worker } from 'node:worker_threads'
 import { files, image } from '../../engine/test/versions.js'
 
 export const file = files.findLast(f => f.includes('_v255')) ?? files.at(-1)
-export const more = { skip: !file && 'needs a controller file', timeout: 240_000 }
+export const more = { skip: !file && 'needs a controller file', timeout: 90_000 }
 export const RIDER = { mass: 80, height: 1.75 }, NOBODY = { mass: 0, height: 0 }, DEGREES = 180 / Math.PI
 
 // A ride in the worker, for `body` to steer: send(message), until(what holds for the latest state), pass(seconds). Its

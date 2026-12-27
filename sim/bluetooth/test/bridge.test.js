@@ -7,7 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Bridge } from '../bridge.js'
 import { Board } from '../../engine/board.js'
-import { prepared } from '../../engine/test/jobs.js'
+import { prepared } from '../../engine/test/made.js'
 import { files } from '../../engine/test/versions.js'
 
 const text = s => [...s].map(c => c.charCodeAt(0))

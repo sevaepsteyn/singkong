@@ -7,13 +7,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { files as controllers, skip as noControllers, image, each } from './versions.js'
-import { files as displays, skip as noDisplays, image as displayImage } from './display-jobs.js'
+import { files as displays, chosen, skip as noDisplays, image as displayImage } from './display-jobs.js'
 import { bench } from '../../bench.js'
 
 const JOBS = new URL('./display-jobs.js', import.meta.url), skip = noControllers || noDisplays
 
 test('every display program with controller 2.55: the same ride, to the last bit, with the strip timers working ahead and without', { skip }, async () => {
-  const rides = await each(JOBS, 'aheadOrNot', null, displays)
+  const rides = await each(JOBS, 'aheadOrNot', null, chosen)
   for (const r of rides) {
     assert.equal(r.with.moments.length, 6)
     r.with.moments.forEach((moment, k) => assert.deepEqual(moment, r.without.moments[k], `display ${r.version}, moment ${k}`))
