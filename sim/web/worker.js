@@ -146,7 +146,7 @@ self.onmessage = ({ data }) => {
   if (data.firmware) {
     parts = data.parts ?? {}
     if (data.daylight !== undefined) daylight = data.daylight
-    postMessage({ say: 'A new chip: the program calibrates its motion sensor and switches itself off. About ten seconds…', busy: true })
+    postMessage({ say: 'Getting the wheel ready, about ten seconds: the controller program runs its first power-on, when it sets up its motion sensor…', busy: true })
     const made = factory(data.firmware, { serial: SERIAL })
     link.about.controller = data.name ?? null; store = new Store(data.firmware)
     postMessage({ say: 'Switching on…', busy: true })
