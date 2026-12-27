@@ -426,7 +426,8 @@ class Runs(Case):
 # The checks that verify.py makes for a made-up project
 class Lists(Case):
     def setUp(self):
-        super().setUp(); p = mock.patch.object(V, 'R', self.root); p.start(); self.addCleanup(p.stop)
+        super().setUp()
+        for p in (mock.patch.object(V, 'R', self.root), mock.patch.object(V.shutil, 'which', lambda name: None)): p.start(); self.addCleanup(p.stop)
         tree(self.root, {'tools/bms_model.py': "\"\"\"See decompiled.c.\"\"\"\nram = R / 'analysis/bms' / version / 'ram.bin'   # not listing.asm\nfw = R / 'firmware/bms/x.bin'\n",
                          'analysis/bms/2.19/ram.bin': '1', 'analysis/bms/2.19/decompiled.c': '1', 'analysis/bms/2.19/listing.asm': '1',
                          'firmware/bms/x.bin': '1', 'firmware/display/y.bin': '1', 'requirements.txt': ''})

@@ -37,8 +37,8 @@ Options: `--jobs N` keeps at most N processors busy; `--no-cache` runs checks ag
 names, and the firmware, analysis files and pages that those scripts name. Each JavaScript test file is a check of its own, and reads the engine files it imports.
 On a branch, `--changed` asks git which files differ from the point where the branch left main, committed or not, and runs the checks that
 read one of them. The quick checks always run: packages, firmware and app files, documentation links, that every Python script
-can be read, that the JavaScript no test loads can be read, and the tests of `verify.py` itself. So a change to pages only takes about
-a second. If a changed file is on no check's list, such as `.gitignore`, every check runs.
+can be read, that the JavaScript no test loads can be read, and the tests of `verify.py` itself. So a change to pages only takes
+seconds, unless a test reads the page: most of it is the tests of `verify.py`, 23 s on a very busy computer (load above 100). If a changed file is on no check's list, such as `.gitignore`, every check runs.
 
 **`--changed` on main** compares with the last commit in main's history that is known to have passed, so it also sees what was
 committed on main since then. A commit is marked as passed when a run on it ends with no failure, nothing was left uncommitted, and
@@ -110,7 +110,7 @@ so one run could have more than 30 threads busy on 10 processors, and three runs
 | Every check, nothing remembered, 5 of 10 processors (the default when this was measured) | 19.6 minutes |
 | Every check, nothing remembered, `--jobs 8` (the default now) | 13.1 minutes |
 | Every check again, nothing changed | 1 to 3 seconds |
-| `--changed` after a change to pages only | 1 to 2 seconds |
+| `--changed` after a change to pages only (before the tests of whole runs were added to `verify_tests.py`; not measured on a quiet computer since) | 1 to 2 seconds |
 | One engine test of all 20 versions, such as `verify.py turning` | 1.5 to 2.4 minutes |
 | The old script, every check, about 30 threads busy | about 8 minutes |
 
